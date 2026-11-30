@@ -5,13 +5,28 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
+import { isIP } from 'node:net';
 import { CurrentUser } from './current-user.decorator';
 import type { CurrentUserPayload } from './current-user.decorator';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
+
+// The visitor's address as forwarded by the web app (X-Client-IP), for the
+// per-client login limit in AuthService.login. Deliberately no fallback to
+// the socket address: every login arrives from the Next server, so falling
+// back would put all users of all clinics under one shared counter.
+function forwardedClientIp(req: Request): string | null {
+  const header = req.headers['x-client-ip'];
+  const value = (Array.isArray(header) ? header[0] : header)
+    ?.split(',')[0]
+    ?.trim();
+  return value && isIP(value) ? value : null;
+}
 
 @Controller('auth')
 export class AuthController {
@@ -19,8 +34,13 @@ export class AuthController {
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  login(@Body() dto: LoginDto) {
-    return this.auth.login(dto.identifier, dto.password, dto.deviceToken);
+  login(@Body() dto: LoginDto, @Req() req: Request) {
+    return this.auth.login(
+      dto.identifier,
+      dto.password,
+      dto.deviceToken,
+      forwardedClientIp(req),
+    );
   }
 
   // Renueva el JWT de una sesión en curso — ver AuthService.refresh.
