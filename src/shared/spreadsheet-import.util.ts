@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+import { Worker } from 'node:worker_threads';
 import * as XLSX from 'xlsx';
 
 // xlsx's own type declarations give SSF a bare `any` — narrowed here to the
@@ -49,20 +51,127 @@ export interface RawSheet {
 // problem — those formats carry their own encoding metadata — so they're
 // read directly as a buffer instead; decoding a binary spreadsheet as UTF-8
 // text first would corrupt it.
-export function readSheet(buffer: Buffer, filename: string): RawSheet {
-  const ext = extensionOf(filename);
-  const workbook = CSV_EXTENSIONS.includes(ext)
-    ? XLSX.read(buffer.toString('utf-8').replace(/^\uFEFF/, ''), {
-        type: 'string',
-        raw: true,
-      })
-    : XLSX.read(buffer, { type: 'buffer', cellDates: true });
+//
+// Security audit (30/11/2026): the parsing runs in a separate worker
+// thread. The xlsx release on npm (0.18.5) has known issues when reading a
+// crafted file (CVE-2023-30533 prototype pollution, CVE-2024-22363 ReDoS),
+// and an .xlsx is a zip with no bound on its uncompressed size. In a worker
+// a polluted Object.prototype stays inside the worker's own isolate (only
+// structured-cloned plain data comes back), and the worker has its own heap
+// cap and a time limit, so a hostile file can no longer block or exhaust the
+// API process that every clinic shares. Upgrading to the patched SheetJS
+// build (cdn.sheetjs.com) is still recommended on top of this.
+const WORKER_SOURCE = `
+const { parentPort, workerData } = require('node:worker_threads');
+const XLSX = require(workerData.xlsxPath);
+const { csv, input } = workerData;
+const workbook = csv
+  ? XLSX.read(input, { type: 'string', raw: true })
+  : XLSX.read(Buffer.from(input), { type: 'buffer', cellDates: true });
+const sheet = workbook.Sheets[workbook.SheetNames[0]];
+const rows = sheet ? XLSX.utils.sheet_to_json(sheet, { defval: '', raw: true }) : [];
+parentPort.postMessage(rows);
+`;
 
-  const sheet = workbook.Sheets[workbook.SheetNames[0]];
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
-    defval: '',
-    raw: true,
+const PARSE_TIMEOUT_MS = 60_000;
+const PARSE_MAX_HEAP_MB = 1024;
+// At most this many files parsed at once; the rest wait their turn.
+const MAX_CONCURRENT_PARSES = 2;
+
+let activeParses = 0;
+const parseQueue: (() => void)[] = [];
+
+async function withParseSlot<T>(fn: () => Promise<T>): Promise<T> {
+  if (activeParses >= MAX_CONCURRENT_PARSES) {
+    await new Promise<void>((resolve) => parseQueue.push(resolve));
+  }
+  activeParses += 1;
+  try {
+    return await fn();
+  } finally {
+    activeParses -= 1;
+    parseQueue.shift()?.();
+  }
+}
+
+// A 400 with a readable message instead of a 500 for a broken or hostile
+// file.
+export class SpreadsheetReadError extends BadRequestException {}
+
+function parseInWorker(
+  csv: boolean,
+  input: string | Uint8Array,
+): Promise<Record<string, unknown>[]> {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(WORKER_SOURCE, {
+      eval: true,
+      workerData: { xlsxPath: require.resolve('xlsx'), csv, input },
+      resourceLimits: { maxOldGenerationSizeMb: PARSE_MAX_HEAP_MB },
+    });
+    let settled = false;
+    const finish = (error: Error | null, rows?: Record<string, unknown>[]) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      void worker.terminate();
+      if (error) reject(error);
+      else resolve(rows ?? []);
+    };
+    const timer = setTimeout(
+      () =>
+        finish(
+          new SpreadsheetReadError(
+            'El fichero ha tardado demasiado en leerse. Comprueba que es una hoja de cálculo válida.',
+          ),
+        ),
+      PARSE_TIMEOUT_MS,
+    );
+    worker.once('message', (rows: Record<string, unknown>[]) =>
+      finish(null, rows),
+    );
+    worker.once('error', () =>
+      finish(
+        new SpreadsheetReadError(
+          'No se ha podido leer el fichero. Comprueba que es una hoja de cálculo válida.',
+        ),
+      ),
+    );
+    worker.once('exit', (code) => {
+      if (code !== 0) {
+        finish(
+          new SpreadsheetReadError(
+            'No se ha podido leer el fichero. Comprueba que es una hoja de cálculo válida.',
+          ),
+        );
+      }
+    });
   });
+}
+
+// Dates come back from the worker as Date objects of whichever realm received
+// the message; re-created here so `instanceof Date` (cellToText, cellToDate)
+// holds in every context, test sandboxes included.
+function rehydrateDates(row: Record<string, unknown>): Record<string, unknown> {
+  for (const [key, value] of Object.entries(row)) {
+    if (Object.prototype.toString.call(value) === '[object Date]') {
+      row[key] = new Date((value as Date).getTime());
+    }
+  }
+  return row;
+}
+
+export async function readSheet(
+  buffer: Buffer,
+  filename: string,
+): Promise<RawSheet> {
+  const ext = extensionOf(filename);
+  const csv = CSV_EXTENSIONS.includes(ext);
+  const input = csv
+    ? buffer.toString('utf-8').replace(/^\uFEFF/, '')
+    : new Uint8Array(buffer);
+  const rows = (await withParseSlot(() => parseInWorker(csv, input))).map(
+    rehydrateDates,
+  );
   const headers = rows.length > 0 ? Object.keys(rows[0]) : [];
   return { headers, rows };
 }
