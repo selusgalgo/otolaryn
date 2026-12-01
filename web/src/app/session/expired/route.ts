@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 import { safeRedirectTarget } from "@/lib/safe-redirect";
 import { clearSessionToken } from "@/lib/session";
 
@@ -18,7 +18,10 @@ const KNOWN_REASONS = new Set([
 export async function GET(request: NextRequest): Promise<Response> {
   await clearSessionToken();
 
-  const loginUrl = new URL("/login", request.url);
+  // Built against a dummy origin and sent as a relative Location: behind
+  // the reverse proxy request.url carries the Node process's own
+  // host/port, not the public domain (same issue as /device-auth).
+  const loginUrl = new URL("/login", "http://localhost");
   const reason = request.nextUrl.searchParams.get("reason") ?? "";
   if (KNOWN_REASONS.has(reason)) loginUrl.searchParams.set("reason", reason);
   const redirectTarget = safeRedirectTarget(
@@ -27,5 +30,8 @@ export async function GET(request: NextRequest): Promise<Response> {
   if (redirectTarget && redirectTarget !== "/")
     loginUrl.searchParams.set("redirect", redirectTarget);
 
-  return NextResponse.redirect(loginUrl);
+  return new Response(null, {
+    status: 307,
+    headers: { Location: `${loginUrl.pathname}${loginUrl.search}` },
+  });
 }
