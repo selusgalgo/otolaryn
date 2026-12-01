@@ -28,6 +28,13 @@ export class InsuranceService {
     return this.repo.find({ order: { name: 'ASC' } });
   }
 
+  // Through the RLS-scoped repo, so another clinic's aseguradora is simply
+  // "not found". The FK alone doesn't check the tenant.
+  async assertInOwnTenant(id: string): Promise<void> {
+    const found = await this.repo.exists({ where: { id } });
+    if (!found) throw new NotFoundException('Aseguradora no encontrada');
+  }
+
   async create(dto: CreateInsuranceEntityDto): Promise<InsuranceEntity> {
     const entity = this.repo.create({
       tenantId: this.tenancyContext.tenantId,
