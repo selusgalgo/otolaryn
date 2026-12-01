@@ -5,8 +5,11 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
+import { clientContext } from '../shared/client-context';
 import { CurrentUser } from './current-user.decorator';
 import type { CurrentUserPayload } from './current-user.decorator';
 import { AuthService } from './auth.service';
@@ -19,8 +22,13 @@ export class AuthController {
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  login(@Body() dto: LoginDto) {
-    return this.auth.login(dto.identifier, dto.password, dto.deviceToken);
+  login(@Body() dto: LoginDto, @Req() req: Request) {
+    return this.auth.login(
+      dto.identifier,
+      dto.password,
+      dto.deviceToken,
+      clientContext(req).ip,
+    );
   }
 
   // Renueva el JWT de una sesión en curso — ver AuthService.refresh.

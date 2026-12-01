@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { apiFetch, ApiError } from "@/lib/api";
+import { clientHeaders } from "@/lib/client-headers";
 import { homeForRole } from "@/lib/auth";
 import { safeRedirectTarget } from "@/lib/safe-redirect";
 import {
@@ -39,6 +40,9 @@ export async function loginAction(
       method: "POST",
       body: { identifier, password, ...(deviceToken ? { deviceToken } : {}) },
       skipAuth: true,
+      // The API limits failed logins per visitor address as well as per
+      // account, so it needs the visitor's address, not this server's.
+      headers: await clientHeaders(),
     });
     await setSessionToken(accessToken);
     // Superadmin never enters the clinic app — route it straight to the

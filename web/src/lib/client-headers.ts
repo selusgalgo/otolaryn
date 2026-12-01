@@ -20,7 +20,12 @@ export async function clientHeaders(): Promise<Record<string, string>> {
     .filter(Boolean);
   const ip = h.get("x-real-ip")?.trim() || forwarded?.at(-1) || "";
   const userAgent = h.get("user-agent") ?? "";
+  // Proves to the API that these forwarded headers come from this server and
+  // not from someone calling the public API directly (see the API's
+  // shared/client-context.ts). Server-only: never prefix it NEXT_PUBLIC_.
+  const internalSecret = process.env.INTERNAL_API_SECRET;
   return {
+    ...(internalSecret ? { "X-Internal-Secret": internalSecret } : {}),
     ...(ip ? { "X-Client-IP": ip } : {}),
     ...(userAgent ? { "X-Client-User-Agent": userAgent.slice(0, 300) } : {}),
   };
