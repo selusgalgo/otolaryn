@@ -8,7 +8,7 @@
 // `new Date(`${date}T${time}`).toISOString()` (what every one of these call
 // sites used to do) parses the string as local time *of whatever process
 // runs it* — the viewer's browser for a client component, but UTC for a
-// Vercel serverless function. A profesional/admin typing "09:00" from a
+// server process. A profesional/admin typing "09:00" from a
 // Server Action therefore got it stored as 09:00 UTC, which the backend's
 // (correctly Madrid-aware) horario check and the Agenda calendar's busy-time
 // math both then read back as 11:00 Europe/Madrid in summer (CEST, UTC+2) —

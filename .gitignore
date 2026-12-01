@@ -24,7 +24,6 @@ npm-debug.log*
 !.vscode/launch.json
 !.vscode/extensions.json
 .idea
-.vercel
 .env*
 
 # adjuntos subidos en local (ATTACHMENTS_DIR por defecto)

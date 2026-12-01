@@ -239,7 +239,7 @@ export function computeDayFreeSlots(
 
   const now = new Date();
   // Derived from the clinic's own calendar day, not the executing process's
-  // — this can run server-side during SSR on Vercel (UTC), where "today"
+  // — this can run server-side during SSR on a server in UTC, where "today"
   // near midnight Madrid time would otherwise be off by a day.
   const todayKey = clinicDateInputValue(now.toISOString());
   const todayStart = new Date(`${todayKey}T00:00:00`);
@@ -344,7 +344,7 @@ export function findNextFreeSlots(
   const slots: Date[] = [];
   // Both derived from the clinic's own calendar day/clock, not the
   // executing process's — `from` can be "now" computed server-side during
-  // SSR on Vercel (UTC), where the wrong day/hour would shift every
+  // SSR on a server in UTC, where the wrong day/hour would shift every
   // suggested slot by the clinic's UTC offset. searchStartDay itself stays
   // a plain process-local Date used only for day-by-day arithmetic
   // (.setDate/.getDate never touch its hour), so building it from the

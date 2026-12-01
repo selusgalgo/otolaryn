@@ -26,7 +26,7 @@ const ALLOWED_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 // without re-deriving it on every PDF export. Jimp is pure JS (no native
 // bindings, unlike sharp) — deliberately picked after the htmlparser2
 // incident (see commit history) made native/ESM-only dependency risk in
-// this Vercel serverless backend very concrete. Throws a validation error
+// this backend very concrete. Throws a validation error
 // the controller doesn't need to spell out itself — shared by
 // SettingsController (own clinic) and PlatformController (superadmin, any
 // clinic), which both accept the same multipart shape.

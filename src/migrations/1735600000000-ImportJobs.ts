@@ -3,7 +3,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // Backs the batched import flow (Pacientes/Consultas) — a bulk import used
 // to run start-to-finish inside one HTTP request, which a large legacy
 // file (thousands of rows, each needing its own sequential DB round trips)
-// blows straight through Vercel's 300s function timeout. A job row holds
+// blows straight through the request timeout. A job row holds
 // the already-parsed rows and a cursor; each `.../import/:id/continue`
 // call processes one bounded batch and commits before returning, so the
 // client can poll for real progress and the whole import survives being
