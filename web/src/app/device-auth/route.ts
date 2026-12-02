@@ -22,8 +22,9 @@ export async function GET(request: NextRequest) {
   // servidor.eiduo.es and Vercel), request.url reflects the Node process's
   // own bind host/port, not the public domain — an absolute redirect built
   // from it pointed browsers at http://localhost:3001/login instead of the
-  // real site. middleware.ts's own redirects use the same relative-path
-  // approach for the same reason.
+  // real site. (middleware.ts can keep absolute redirects: Next relativizes
+  // middleware redirects itself, but never a Route Handler's — see
+  // session/expired/route.ts.)
   return new NextResponse(null, {
     status: 302,
     headers: { Location: "/login" },

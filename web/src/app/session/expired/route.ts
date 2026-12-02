@@ -18,14 +18,24 @@ const KNOWN_REASONS = new Set([
 export async function GET(request: NextRequest): Promise<Response> {
   await clearSessionToken();
 
-  const loginUrl = new URL("/login", request.url);
+  const params = new URLSearchParams();
   const reason = request.nextUrl.searchParams.get("reason") ?? "";
-  if (KNOWN_REASONS.has(reason)) loginUrl.searchParams.set("reason", reason);
+  if (KNOWN_REASONS.has(reason)) params.set("reason", reason);
   const redirectTarget = safeRedirectTarget(
     request.nextUrl.searchParams.get("redirect"),
   );
   if (redirectTarget && redirectTarget !== "/")
-    loginUrl.searchParams.set("redirect", redirectTarget);
+    params.set("redirect", redirectTarget);
+  const query = params.toString();
 
-  return NextResponse.redirect(loginUrl);
+  // Location relativo, no NextResponse.redirect(new URL("/login",
+  // request.url)): en un Route Handler request.url lleva el host y puerto
+  // internos del proceso Node (http://localhost:3001), no el dominio
+  // público, y Next no lo corrige (solo relativiza las redirecciones del
+  // middleware). Cada vez que la API rechazaba una sesión, el navegador
+  // acababa en localhost. Mismo arreglo que device-auth/route.ts.
+  return new NextResponse(null, {
+    status: 307,
+    headers: { Location: query ? `/login?${query}` : "/login" },
+  });
 }
