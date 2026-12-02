@@ -5,12 +5,12 @@ Superadmin → **Mantenimiento** (`/platform/maintenance`). Sigue el modelo de
 
 ## Modos
 
-| Modo | Clínicas | Superadmin |
-| --- | --- | --- |
-| Funcionamiento normal | Sin aviso | — |
-| Aviso sin restricciones | Banner arriba, todo funciona | — |
-| Solo consulta | Banner; pueden ver pacientes, historias y agenda, pero la API rechaza cualquier escritura (503) | Todo |
-| Mantenimiento | Pantalla de mantenimiento; la API rechaza todo (503) | Todo |
+| Modo                    | Clínicas                                                                                        | Superadmin |
+| ----------------------- | ----------------------------------------------------------------------------------------------- | ---------- |
+| Funcionamiento normal   | Sin aviso                                                                                       | —          |
+| Aviso sin restricciones | Banner arriba, todo funciona                                                                    | —          |
+| Solo consulta           | Banner; pueden ver pacientes, historias y agenda, pero la API rechaza cualquier escritura (503) | Todo       |
+| Mantenimiento           | Pantalla de mantenimiento; la API rechaza todo (503)                                            | Todo       |
 
 - Alcance: todas las clínicas o solo las elegidas.
 - Siempre siguen abiertos: inicio y cierre de sesión (`/auth/*`), la
