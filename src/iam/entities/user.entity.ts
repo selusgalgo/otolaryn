@@ -68,6 +68,12 @@ export class User {
   @Column({ default: true })
   active: boolean;
 
+  // Goes into every JWT as `tv`; JwtStrategy rejects a token whose value no
+  // longer matches. Bumped on password change/reset and on logout so those
+  // actually end existing sessions (migration UserTokenVersion1738800000000).
+  @Column({ name: 'token_version', type: 'integer', default: 0 })
+  tokenVersion: number;
+
   // Only meaningful for role = 'profesional' — admin/recepcion are never
   // checked against this (see AgendaAccessGuard) and UsersService.update()
   // forces it back to true the moment a user stops being 'profesional',

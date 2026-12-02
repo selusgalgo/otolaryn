@@ -94,13 +94,36 @@ export class RateLimiter {
     }
     recent.push(now);
     this.hits.set(key, recent);
-    if (this.hits.size > 10_000) this.sweep(now);
+    if (this.hits.size > SWEEP_AT) this.sweep(now);
     return true;
   }
 
+  // A full scan is O(keys), so it runs at most once a second; and if a flood
+  // of distinct keys keeps the map above the hard cap anyway, the oldest
+  // keys are dropped. Without both, each request past 10,000 keys rescanned
+  // the whole map and a stream of fresh keys could stall the process.
+  private lastSweep = 0;
+
   private sweep(now: number): void {
-    for (const [key, times] of this.hits) {
-      if (times.every((t) => now - t >= this.windowMs)) this.hits.delete(key);
+    if (now - this.lastSweep >= 1000) {
+      this.lastSweep = now;
+      for (const [key, times] of this.hits) {
+        if (times.every((t) => now - t >= this.windowMs)) this.hits.delete(key);
+      }
     }
+    evictOldest(this.hits, MAX_KEYS);
+  }
+}
+
+const SWEEP_AT = 10_000;
+const MAX_KEYS = 50_000;
+
+// Maps iterate in insertion order, so the first keys are the oldest.
+export function evictOldest(map: Map<string, unknown>, max: number): void {
+  if (map.size <= max) return;
+  let excess = map.size - Math.floor(max * 0.9);
+  for (const key of map.keys()) {
+    if (excess-- <= 0) break;
+    map.delete(key);
   }
 }

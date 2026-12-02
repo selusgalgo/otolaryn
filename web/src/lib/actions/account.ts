@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { apiFetch, ApiError } from "@/lib/api";
+import { setSessionToken } from "@/lib/session";
 import type { AccountProfile } from "@/lib/types";
 
 export interface ProfileFormState {
@@ -52,13 +53,19 @@ export async function updatePasswordAction(
   }
 
   try {
-    await apiFetch("/account/password", {
-      method: "PATCH",
-      body: {
-        currentPassword: String(formData.get("currentPassword") ?? ""),
-        newPassword,
+    // Changing the password ends every open session, this one included; the
+    // API hands back a fresh token so this person stays signed in.
+    const { accessToken } = await apiFetch<{ accessToken: string }>(
+      "/account/password",
+      {
+        method: "PATCH",
+        body: {
+          currentPassword: String(formData.get("currentPassword") ?? ""),
+          newPassword,
+        },
       },
-    });
+    );
+    await setSessionToken(accessToken);
   } catch (err) {
     if (err instanceof ApiError) {
       return {

@@ -20,6 +20,8 @@ export interface CurrentUserPayload {
   staffFunction: StaffFunction | null;
   // Fin absoluto de la sesión (segundos epoch), ver session-limits.ts.
   sessionEnd?: number;
+  // iam.users.token_version de la fila fresca; refresh lo copia al token nuevo.
+  tokenVersion?: number;
 }
 
 // Pulls the object JwtStrategy.validate() attached as request.user, so

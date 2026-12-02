@@ -18,8 +18,8 @@ export async function GET(request: NextRequest) {
     await setDeviceToken(token);
   }
   // A relative Location, not NextResponse.redirect(new URL("/login",
-  // request.url)): behind this app's reverse proxy (both on
-  // servidor.eiduo.es and Vercel), request.url reflects the Node process's
+  // request.url)): behind this app's reverse proxy (on
+  // the VPS), request.url reflects the Node process's
   // own bind host/port, not the public domain — an absolute redirect built
   // from it pointed browsers at http://localhost:3001/login instead of the
   // real site. middleware.ts's own redirects use the same relative-path

@@ -26,22 +26,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es">
-      <head>
-        {/* Google Tag Manager (GTM-PVW9FTLQ) */}
-        {/* Etiquetas planas (no next/script) para que salgan en el HTML del
-            servidor y el verificador de Google las detecte. */}
-        <script
-          async
-          src="https://www.googletagmanager.com/gtm.js?id=GTM-PVW9FTLQ"
-        />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());`,
-          }}
-        />
-      </head>
+      {/* Sin Google Tag Manager ni otros scripts de terceros: esta app
+          muestra historias clínicas e IBAN, y cualquier etiqueta publicada en
+          el contenedor de GTM se ejecutaría con acceso a esa página. */}
       <body className={`${inter.variable} font-sans antialiased`}>
         {children}
       </body>

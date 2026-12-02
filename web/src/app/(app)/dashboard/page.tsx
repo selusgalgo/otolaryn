@@ -23,7 +23,7 @@ import { stripHtml, truncateText } from "@/lib/utils";
 const MOTIVO_MAX_CHARS = 50;
 
 // The clinic's own calendar day, not the executing process's — this page
-// renders server-side on Vercel (UTC), where reading the date directly off
+// renders server-side on a server in UTC, where reading the date directly off
 // `new Date()` would show the wrong day/month right around midnight Madrid
 // time.
 function todayIso(): string {

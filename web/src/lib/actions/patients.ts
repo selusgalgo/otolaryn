@@ -286,8 +286,8 @@ export async function bulkDeletePatientsAction(
 
 // Mirrors ImportJobProgress on the backend (see ImportJobsService) — a
 // bulk import runs as a job processed in bounded batches, not inside one
-// request, so a large legacy file doesn't blow through Vercel's 300s
-// function timeout. `status: "completed"` is the signal to stop polling.
+// request, so a large legacy file doesn't blow through the request
+// timeout. `status: "completed"` is the signal to stop polling.
 export interface ImportJobProgress {
   jobId: string;
   status: "running" | "completed";

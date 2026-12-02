@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as argon2 from 'argon2';
+import { loginThrottle } from '../iam/login-throttle';
 import { QueryFailedError, Repository } from 'typeorm';
 import { User, type AgendaView } from '../iam/entities/user.entity';
 import { UpdatePasswordDto } from './dto/update-password.dto';
@@ -81,12 +82,18 @@ export class AccountService {
     if (!result.affected) throw new NotFoundException('Usuario no encontrado');
   }
 
-  async updatePassword(userId: string, dto: UpdatePasswordDto): Promise<void> {
+  async updatePassword(
+    userId: string,
+    dto: UpdatePasswordDto,
+  ): Promise<number> {
     const user = await this.findSelf(userId);
 
-    const currentMatches = await argon2.verify(
-      user.passwordHash,
-      dto.currentPassword,
+    // Throttled like login: otherwise a stolen session could brute-force
+    // the real password here and keep access after the session ends.
+    const currentMatches = await loginThrottle.attempt(
+      `account:${userId}`,
+      null,
+      () => argon2.verify(user.passwordHash, dto.currentPassword),
     );
     if (!currentMatches) {
       throw new UnauthorizedException('La contraseña actual no es correcta');
@@ -95,7 +102,10 @@ export class AccountService {
     user.passwordHash = await argon2.hash(dto.newPassword, {
       type: argon2.argon2id,
     });
+    // Cierra las sesiones abiertas con la contraseña anterior.
+    user.tokenVersion = (user.tokenVersion ?? 0) + 1;
     await this.users.save(user);
+    return user.tokenVersion;
   }
 }
 

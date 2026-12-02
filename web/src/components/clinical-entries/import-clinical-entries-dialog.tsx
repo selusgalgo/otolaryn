@@ -146,7 +146,7 @@ export function ImportClinicalEntriesDialog({
   // Runs as a job processed in small batches (see ImportJobsService on
   // the backend), not one request that waits for every row — a legacy
   // consultas.xls has thousands of rows, each needing its own sequential
-  // DB round trips, which blows through Vercel's 300s function timeout if
+  // DB round trips, which blows through the request timeout if
   // done in one call. startImportClinicalEntriesAction kicks the job off;
   // this then polls continueClinicalEntriesImportJobAction, advancing the
   // progress bar with each batch, until the job reports done.
