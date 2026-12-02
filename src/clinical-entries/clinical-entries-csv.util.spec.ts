@@ -41,8 +41,8 @@ describe('clinical-entries-csv.util — plantillas', () => {
     });
   });
 
-  it('solo copia los campos de la plantilla aunque vengan mapeados otros', () => {
-    const { rows, missingColumns } = parseClinicalEntriesFile(
+  it('solo copia los campos de la plantilla aunque vengan mapeados otros', async () => {
+    const { rows, missingColumns } = await parseClinicalEntriesFile(
       Buffer.from(CIRUGIA_CSV, 'utf-8'),
       'consultas.csv',
       {
@@ -69,8 +69,8 @@ describe('clinical-entries-csv.util — plantillas', () => {
     expect(rows[0].examinationFindings).toBeUndefined();
   });
 
-  it('pide "Enfermedad actual" como columna obligatoria en cirugía', () => {
-    const { missingColumns } = parseClinicalEntriesFile(
+  it('pide "Enfermedad actual" como columna obligatoria en cirugía', async () => {
+    const { missingColumns } = await parseClinicalEntriesFile(
       Buffer.from('Informe\nalgo', 'utf-8'),
       'consultas.csv',
       { report: 'Informe' },
