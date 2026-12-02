@@ -381,6 +381,8 @@ export class PlatformService {
       user.passwordHash = await argon2.hash(dto.newPassword, {
         type: argon2.argon2id,
       });
+      // Cierra las sesiones abiertas con la contraseña anterior.
+      user.tokenVersion = (user.tokenVersion ?? 0) + 1;
       await this.users.save(user);
     });
   }

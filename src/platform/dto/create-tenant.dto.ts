@@ -20,5 +20,6 @@ export class CreateTenantDto {
 
   @IsString()
   @MinLength(8)
+  @MaxLength(1024)
   adminPassword: string;
 }

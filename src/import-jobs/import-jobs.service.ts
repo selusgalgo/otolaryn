@@ -31,8 +31,8 @@ function toProgress(job: ImportJob): ImportJobProgress {
 
 // See ImportJobs1735600000000 for why this exists: a bulk import used to
 // run start-to-finish inside one HTTP request, which a large file (each
-// row needing its own sequential DB round trips) blows through Vercel's
-// 300s function timeout well before finishing. A job holds the
+// row needing its own sequential DB round trips) blows through the
+// request timeout well before finishing. A job holds the
 // already-parsed rows and a cursor; `advance()` processes one bounded
 // batch and persists before returning, so PatientsService/
 // ClinicalEntriesService can expose a "continue" endpoint the client

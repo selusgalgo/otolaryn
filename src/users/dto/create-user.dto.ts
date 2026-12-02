@@ -38,6 +38,7 @@ export class CreateUserDto {
 
   @IsString()
   @MinLength(8)
+  @MaxLength(1024)
   password: string;
 
   @IsIn(ASSIGNABLE_ROLES)

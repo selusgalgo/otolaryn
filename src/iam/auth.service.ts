@@ -7,6 +7,7 @@ import { Repository } from 'typeorm';
 import { AuthErrorCode } from './auth-error-codes';
 import type { CurrentUserPayload } from './current-user.decorator';
 import { enforceDeviceLock } from './device-lock.util';
+import { loginThrottle } from './login-throttle';
 import { Tenant } from './entities/tenant.entity';
 import { User } from './entities/user.entity';
 import {
@@ -42,6 +43,7 @@ export class AuthService {
     identifier: string,
     password: string,
     deviceToken?: string,
+    clientIp: string | null = null,
   ): Promise<{ accessToken: string }> {
     // iam.users carries no RLS (see entity comment), so this lookup runs on
     // the plain pooled connection — there is no tenant context yet.
@@ -63,9 +65,12 @@ export class AuthService {
     // Always run argon2.verify, even for a nonexistent user, against the
     // dummy hash — so "no such user" and "wrong password" take the same
     // amount of time.
-    const passwordMatches = await argon2.verify(
-      user?.passwordHash ?? DUMMY_PASSWORD_HASH,
-      password,
+    // loginThrottle blocks an account or address after repeated failures
+    // and caps how many argon2 checks run at once (see login-throttle.ts).
+    const passwordMatches = await loginThrottle.attempt(
+      identifier,
+      clientIp,
+      () => argon2.verify(user?.passwordHash ?? DUMMY_PASSWORD_HASH, password),
     );
 
     if (!user || !passwordMatches) {
@@ -108,6 +113,7 @@ export class AuthService {
       role: user.role,
       first_name: user.firstName,
       last_name: user.lastName,
+      tv: user.tokenVersion,
       session_end: sessionEndFrom(
         Math.floor(Date.now() / 1000),
         this.sessionMaxHours(),
@@ -142,6 +148,7 @@ export class AuthService {
       role: current.role,
       first_name: current.firstName,
       last_name: current.lastName,
+      tv: current.tokenVersion ?? 0,
       session_end: current.sessionEnd,
     });
     return { accessToken };

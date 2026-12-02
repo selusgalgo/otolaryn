@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -166,9 +167,33 @@ export class ClinicalEntriesService {
     rows: ClinicalEntryImportRow[],
     doctorMapping: Record<string, string>,
   ): Promise<ImportJobProgress> {
+    await this.assertUsersInOwnTenant(Object.values(doctorMapping));
     return this.importJobs.create('clinical-entries', rows, {
       doctorMapping,
     });
+  }
+
+  // The doctor mapping comes from the client. iam.users has no RLS and the
+  // author FK doesn't look at the tenant, so without this an admin could
+  // attribute imported consultas to another clinic's user (and learn their
+  // name through the author join).
+  private async assertUsersInOwnTenant(userIds: string[]): Promise<void> {
+    const ids = [...new Set(userIds)];
+    if (ids.length === 0) return;
+    const uuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!ids.every((id) => typeof id === 'string' && uuid.test(id))) {
+      throw new BadRequestException('El mapeo de médicos no es válido');
+    }
+    const found: Array<{ id: string }> = await this.tenants.manager.query(
+      'SELECT id FROM iam.users WHERE tenant_id = $1 AND id = ANY($2::uuid[])',
+      [this.tenancyContext.tenantId, ids],
+    );
+    if (found.length !== ids.length) {
+      throw new BadRequestException(
+        'El mapeo de médicos incluye usuarios que no son de esta clínica',
+      );
+    }
   }
 
   async continueBulkImportJob(
@@ -364,7 +389,11 @@ export class ClinicalEntriesService {
 
     const qb = this.repo
       .createQueryBuilder('ce')
-      .leftJoin(User, 'author', 'author.id = ce.authorUserId')
+      .leftJoin(
+        User,
+        'author',
+        'author.id = ce.authorUserId AND author.tenantId = ce.tenantId',
+      )
       .addSelect(
         "NULLIF(TRIM(CONCAT(author.firstName, ' ', author.lastName)), '')",
         'authorName',

@@ -22,6 +22,8 @@ interface JwtPayload {
   first_name: string;
   last_name: string;
   session_end?: number;
+  // iam.users.token_version al emitirse; ausente en tokens antiguos (= 0).
+  tv?: number;
   iat?: number;
 }
 
@@ -99,6 +101,16 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (this.demoOnlyTenant && user.tenantId !== this.demoOnlyTenant) {
       throw new UnauthorizedException();
     }
+    // Cambiar o restablecer la contraseña incrementa token_version: los
+    // tokens emitidos antes dejan de valer (y de poder renovarse) al momento.
+    if ((payload.tv ?? 0) !== (user.tokenVersion ?? 0)) {
+      throw new UnauthorizedException({
+        statusCode: 401,
+        message: 'Unauthorized',
+        error: 'Unauthorized',
+        code: AuthErrorCode.SessionExpired,
+      });
+    }
 
     if (user.tenantId) {
       const tenant = await this.tenants.findOne({
@@ -124,6 +136,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       honorific: user.honorific,
       staffFunction: user.staffFunction,
       sessionEnd,
+      tokenVersion: user.tokenVersion ?? 0,
     };
   }
 }

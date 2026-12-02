@@ -50,8 +50,8 @@ function isMappingComplete(mapping: ColumnMapping): boolean {
 // The import itself runs as a job processed in small batches (see
 // ImportJobsService on the backend) rather than one request that waits for
 // every row — a legacy file has thousands of rows, each needing its own
-// sequential DB round trips, which blows straight through Vercel's 300s
-// function timeout if done in one call. startImportPatientsAction kicks the
+// sequential DB round trips, which blows straight through the request
+// timeout if done in one call. startImportPatientsAction kicks the
 // job off; this component then polls continueImportJobAction in a loop,
 // advancing the progress bar with each batch, until the job reports done.
 //
