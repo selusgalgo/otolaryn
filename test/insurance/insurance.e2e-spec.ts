@@ -154,6 +154,26 @@ describe('Insurance entities', () => {
     ).toBe(false);
   });
 
+  it("refuses to assign another tenant's insurance entity to a patient", async () => {
+    const created = await request(server)
+      .post('/insurance-entities')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ name: 'Ajena de A' });
+    const id = (created.body as InsuranceEntityResponse).id;
+
+    const attempt = await request(server)
+      .patch(`/patients/${tenantB.patientId}`)
+      .set('Authorization', `Bearer ${tokenB}`)
+      .send({ insuranceEntityId: id });
+    expect(attempt.status).toBe(404);
+
+    // ...so tenant A can still delete it (no foreign row pins it).
+    const del = await request(server)
+      .delete(`/insurance-entities/${id}`)
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(del.status).toBe(204);
+  });
+
   it('lets recepcion read but not write the catalog', async () => {
     const read = await request(server)
       .get('/insurance-entities')

@@ -6,6 +6,7 @@ import {
   Headers,
   HttpCode,
   HttpStatus,
+  NotFoundException,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -57,8 +58,20 @@ export class AppointmentsController {
   }
 
   @Get('appointments/:id')
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.appointments.findOne(id);
+  async findOne(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const appointment = await this.appointments.findOne(id);
+    // Same rule as the list and update: a profesional only sees their own
+    // citas. 404, not 403, so ids of other doctors' citas aren't confirmed.
+    if (
+      user.role === 'profesional' &&
+      appointment.practitionerId !== user.userId
+    ) {
+      throw new NotFoundException('Cita no encontrada');
+    }
+    return appointment;
   }
 
   @Patch('appointments/:id')

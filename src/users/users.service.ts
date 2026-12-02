@@ -18,7 +18,10 @@ import { UpdateUserDto } from './dto/update-user.dto';
 
 const UNIQUE_VIOLATION = '23505';
 
-export type SafeUser = Omit<User, 'passwordHash' | 'agendaView'>;
+export type SafeUser = Omit<
+  User,
+  'passwordHash' | 'agendaView' | 'tokenVersion'
+>;
 
 // iam.users carries no RLS (see User entity comment) — every query here
 // must filter by tenant_id explicitly, the same way login itself does.
@@ -183,6 +186,8 @@ export class UsersService {
     user.passwordHash = await argon2.hash(dto.newPassword, {
       type: argon2.argon2id,
     });
+    // Cierra las sesiones abiertas con la contraseña anterior.
+    user.tokenVersion = (user.tokenVersion ?? 0) + 1;
     await this.repo.save(user);
   }
 
