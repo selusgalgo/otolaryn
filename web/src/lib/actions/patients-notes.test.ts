@@ -1,0 +1,52 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const apiFetch = vi.fn();
+
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api")>()),
+  apiFetch: (...args: unknown[]) => apiFetch(...args),
+}));
+
+import { updatePatientAction } from "./patients";
+
+function form(fields: Record<string, string>): FormData {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(fields)) data.append(key, value);
+  return data;
+}
+
+const base = {
+  firstName: "Ana",
+  lastName: "Pérez",
+  dateOfBirth: "1990-01-01",
+  phone: "600000000",
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  apiFetch.mockResolvedValue({});
+});
+
+function sentBody(): Record<string, unknown> {
+  const [, init] = apiFetch.mock.calls[0] as [
+    string,
+    { body: Record<string, unknown> },
+  ];
+  return init.body;
+}
+
+describe("updatePatientAction y la historia clínica", () => {
+  it("no envía notes si el formulario no tiene ese campo (Editar desde la ficha)", async () => {
+    await updatePatientAction("p1", {}, form(base));
+    expect(sentBody()).not.toHaveProperty("notes");
+  });
+
+  it("envía notes, también vacía, si el formulario lo lleva (alta o listado)", async () => {
+    await updatePatientAction("p1", {}, form({ ...base, notes: "" }));
+    expect(sentBody()).toHaveProperty("notes", null);
+    apiFetch.mockClear();
+    await updatePatientAction("p1", {}, form({ ...base, notes: "Otitis" }));
+    expect(sentBody()).toHaveProperty("notes", "Otitis");
+  });
+});
