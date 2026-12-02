@@ -53,6 +53,37 @@ export function toVisitDate(visitDate: string): Date {
     : new Date(visitDate);
 }
 
+// Recepción ve que hubo una consulta (fecha y médico) y puede imprimir el
+// tratamiento o el informe para entregarlo, pero no lee el contenido clínico
+// en pantalla: estos campos le llegan vacíos.
+const CLINICAL_CONTENT_FIELDS = [
+  'chiefComplaint',
+  'examinationFindings',
+  'diagnosis',
+  'treatment',
+  'followUpNotes',
+  'evolution',
+  'report',
+  'referringDoctor',
+] as const;
+
+export function redactClinicalContentFor<T extends ClinicalEntry>(
+  entry: T,
+  viewer: { role: string },
+): T & { hasTreatment?: boolean; hasReport?: boolean } {
+  if (viewer.role !== 'recepcion') return entry;
+  // Sin el texto, recepción necesita saber al menos si hay algo que imprimir.
+  const redacted = {
+    ...entry,
+    hasTreatment: !!entry.treatment,
+    hasReport: !!entry.report,
+  };
+  for (const field of CLINICAL_CONTENT_FIELDS) {
+    (redacted as unknown as Record<string, unknown>)[field] = null;
+  }
+  return redacted;
+}
+
 @Injectable()
 export class ClinicalEntriesService {
   constructor(
@@ -429,7 +460,7 @@ export class ClinicalEntriesService {
 
     const { entities, raw } = await qb.getRawAndEntities();
     const data = entities.map((entry, i) => ({
-      ...withDraftExpiry(entry),
+      ...redactClinicalContentFor(withDraftExpiry(entry), viewer),
       authorName: (raw[i] as { authorName: string | null }).authorName,
       authorHonorific: (raw[i] as { authorHonorific: Honorific | null })
         .authorHonorific,
@@ -479,7 +510,7 @@ export class ClinicalEntriesService {
         throw new NotFoundException('Consulta no encontrada');
       }
     }
-    return withDraftExpiry(entry);
+    return redactClinicalContentFor(withDraftExpiry(entry), viewer);
   }
 
   private assertSigned(entry: ClinicalEntry): void {

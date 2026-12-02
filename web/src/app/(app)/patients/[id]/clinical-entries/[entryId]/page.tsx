@@ -170,53 +170,102 @@ export default async function ClinicalEntryDetailPage({
         </div>
       </div>
 
-      {/* Campos según la plantilla de la clínica, en su orden. El primero
-          (Motivo / Enfermedad actual) sale siempre; el resto solo si tiene
-          texto. Tratamiento e Informe se pueden imprimir. */}
-      {visibleFields(template, entry, enabledFields)
-        .filter((field) => field === "chiefComplaint" || !!entry[field])
-        .map((field) => {
-          const printHref = isDraft ? null : PRINTABLE[field];
-          return (
-            <Card key={field}>
-              <CardHeader
-                className={
-                  printHref
-                    ? "flex flex-row items-center justify-between"
-                    : undefined
-                }
-              >
-                <CardTitle className="text-base">
-                  {fieldLabel(template, field)}
-                </CardTitle>
-                {printHref && (
+      {/* Recepción no ve el contenido clínico (la API se lo manda vacío),
+          pero puede imprimir el tratamiento o el informe para entregarlo. */}
+      {me.role === "recepcion" && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              Contenido de la consulta
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            <p className="text-muted-foreground">
+              Solo lo ven los médicos y los administradores.
+            </p>
+            {!isDraft && (entry.hasTreatment || entry.hasReport) && (
+              <div className="flex flex-wrap gap-2">
+                {entry.hasTreatment && (
                   <Button asChild size="sm" variant="outline">
                     <a
-                      href={`/patients/${id}/clinical-entries/${entryId}/${printHref}`}
+                      href={`/patients/${id}/clinical-entries/${entryId}/treatment-pdf`}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
                       <ArrowDownTrayIcon data-icon="inline-start" />
-                      Imprimir
+                      Imprimir tratamiento
                     </a>
                   </Button>
                 )}
-              </CardHeader>
-              {FIELD_KIND[field] === "rich" ? (
-                <CardContent>
-                  <RichTextContent html={entry[field] ?? ""} />
-                </CardContent>
-              ) : (
-                <CardContent className="whitespace-pre-wrap text-sm">
-                  {entry[field]}
-                </CardContent>
-              )}
-            </Card>
-          );
-        })}
+                {entry.hasReport && (
+                  <Button asChild size="sm" variant="outline">
+                    <a
+                      href={`/patients/${id}/clinical-entries/${entryId}/report-pdf`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <ArrowDownTrayIcon data-icon="inline-start" />
+                      Imprimir informe
+                    </a>
+                  </Button>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
-      {/* Lo ve quien ve la consulta; se añaden y quitan desde «Editar». */}
-      <AttachmentsPanel patientId={id} entryId={entryId} canManage={false} />
+      {/* Campos según la plantilla de la clínica, en su orden. El primero
+          (Motivo / Enfermedad actual) sale siempre; el resto solo si tiene
+          texto. Tratamiento e Informe se pueden imprimir. */}
+      {me.role !== "recepcion" &&
+        visibleFields(template, entry, enabledFields)
+          .filter((field) => field === "chiefComplaint" || !!entry[field])
+          .map((field) => {
+            const printHref = isDraft ? null : PRINTABLE[field];
+            return (
+              <Card key={field}>
+                <CardHeader
+                  className={
+                    printHref
+                      ? "flex flex-row items-center justify-between"
+                      : undefined
+                  }
+                >
+                  <CardTitle className="text-base">
+                    {fieldLabel(template, field)}
+                  </CardTitle>
+                  {printHref && (
+                    <Button asChild size="sm" variant="outline">
+                      <a
+                        href={`/patients/${id}/clinical-entries/${entryId}/${printHref}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <ArrowDownTrayIcon data-icon="inline-start" />
+                        Imprimir
+                      </a>
+                    </Button>
+                  )}
+                </CardHeader>
+                {FIELD_KIND[field] === "rich" ? (
+                  <CardContent>
+                    <RichTextContent html={entry[field] ?? ""} />
+                  </CardContent>
+                ) : (
+                  <CardContent className="whitespace-pre-wrap text-sm">
+                    {entry[field]}
+                  </CardContent>
+                )}
+              </Card>
+            );
+          })}
+
+      {/* Médicos y administradores; se añaden y quitan desde «Editar».
+          Recepción no ve los adjuntos (son contenido clínico). */}
+      {me.role !== "recepcion" && (
+        <AttachmentsPanel patientId={id} entryId={entryId} canManage={false} />
+      )}
     </div>
   );
 }

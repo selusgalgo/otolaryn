@@ -197,7 +197,7 @@ describe('Roles — RolesGuard + scoping matrix', () => {
     expect((loginNewAdmin.body as LoginResponse).accessToken).toBeDefined();
   });
 
-  it('lets recepcion read clinical entries and print their PDFs, but never create or import them', async () => {
+  it('lets recepcion list clinical entries (no clinical content) and print their PDFs, but never create or import them', async () => {
     const created = await request(server)
       .post(`/patients/${tenantA.patientId}/clinical-entries`)
       .set('Authorization', `Bearer ${tokenAdmin}`)
@@ -223,11 +223,27 @@ describe('Roles — RolesGuard + scoping matrix', () => {
       .get(`/patients/${tenantA.patientId}/clinical-entries`)
       .set('Authorization', `Bearer ${tokenRecepcion}`);
     expect(list.status).toBe(200);
+    const listed = (
+      list.body as { data: { id: string; [k: string]: unknown }[] }
+    ).data.find((e) => e.id === entryId);
+    expect(listed).toBeDefined();
+    expect(listed?.chiefComplaint).toBeNull();
+    expect(listed?.treatment).toBeNull();
+    expect(listed?.visitDate).toBeDefined();
 
     const one = await request(server)
       .get(`/clinical-entries/${entryId}`)
       .set('Authorization', `Bearer ${tokenRecepcion}`);
     expect(one.status).toBe(200);
+    expect((one.body as { chiefComplaint: unknown }).chiefComplaint).toBeNull();
+
+    // El autor y el admin siguen viendo el contenido.
+    const asAdmin = await request(server)
+      .get(`/clinical-entries/${entryId}`)
+      .set('Authorization', `Bearer ${tokenAdmin}`);
+    expect((asAdmin.body as { chiefComplaint: unknown }).chiefComplaint).toBe(
+      'Dolor de garganta',
+    );
 
     const fichaPdf = await request(server)
       .get(`/patients/${tenantA.patientId}/pdf`)

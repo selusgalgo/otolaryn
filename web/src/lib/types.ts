@@ -111,6 +111,10 @@ export interface ClinicalEntry {
   evolution: string | null;
   report: string | null;
   referringDoctor: string | null;
+  // Solo para recepción, que recibe los campos clínicos vacíos: si hay
+  // tratamiento o informe que imprimir.
+  hasTreatment?: boolean;
+  hasReport?: boolean;
   // Resolved by the backend from authorUserId regardless of that user's
   // current active status — unlike the "bookable" practitioner list used
   // for picking who to book a new appointment with, a past consulta's

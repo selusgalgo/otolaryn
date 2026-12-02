@@ -97,6 +97,9 @@ export default async function PatientDetailPage({
       getClinicConsultationTemplate(),
     ]);
   const canCreateClinicalEntries = me.role !== "recepcion";
+  // Recepción ve qué consultas hay (fecha y médico) pero no su contenido: la
+  // API le manda el motivo vacío.
+  const showClinicalContent = me.role !== "recepcion";
   const canDeleteClinicalEntries = me.role === "admin";
   const totalEntryPages = Math.max(
     1,
@@ -184,14 +187,20 @@ export default async function PatientDetailPage({
                     <TableHead>Fecha</TableHead>
                     {/* "Motivo" (corto, como siempre) en ORL; en otra
                         plantilla, su propio nombre ("Enfermedad actual"). */}
-                    <TableHead>
-                      {template === "orl"
-                        ? "Motivo"
-                        : fieldLabel(template, "chiefComplaint")}
-                    </TableHead>
-                    <TableHead className="hidden md:table-cell">
-                      Doctor
-                    </TableHead>
+                    {showClinicalContent ? (
+                      <TableHead>
+                        {template === "orl"
+                          ? "Motivo"
+                          : fieldLabel(template, "chiefComplaint")}
+                      </TableHead>
+                    ) : (
+                      <TableHead>Doctor</TableHead>
+                    )}
+                    {showClinicalContent && (
+                      <TableHead className="hidden md:table-cell">
+                        Doctor
+                      </TableHead>
+                    )}
                     <TableHead className="text-right">Acciones</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -222,7 +231,7 @@ export default async function PatientDetailPage({
                             </div>
                           )}
                           <div>
-                            {entry.chiefComplaint
+                            {showClinicalContent && entry.chiefComplaint
                               ? truncateText(
                                   stripHtml(entry.chiefComplaint),
                                   MOTIVO_MAX_CHARS,
@@ -247,17 +256,25 @@ export default async function PatientDetailPage({
                               oculta, se muestra aquí debajo para no
                               perder el dato. */}
                           {authorName && (
-                            <div className="text-left text-xs font-bold text-muted-foreground md:hidden">
+                            <div
+                              className={
+                                showClinicalContent
+                                  ? "text-left text-xs font-bold text-muted-foreground md:hidden"
+                                  : "text-left font-bold"
+                              }
+                            >
                               {authorHonorific}{" "}
                               {truncateText(authorName, DOCTOR_NAME_MAX_CHARS)}
                             </div>
                           )}
                         </TableCell>
-                        <TableCell className="align-top hidden font-bold md:table-cell">
-                          {authorName
-                            ? `${authorHonorific} ${truncateText(authorName, DOCTOR_NAME_MAX_CHARS)}`
-                            : "—"}
-                        </TableCell>
+                        {showClinicalContent && (
+                          <TableCell className="align-top hidden font-bold md:table-cell">
+                            {authorName
+                              ? `${authorHonorific} ${truncateText(authorName, DOCTOR_NAME_MAX_CHARS)}`
+                              : "—"}
+                          </TableCell>
+                        )}
                         <TableCell className="align-top whitespace-nowrap">
                           <div className="-mt-[3px] flex items-start justify-end">
                             {isOwnDraft ? (
