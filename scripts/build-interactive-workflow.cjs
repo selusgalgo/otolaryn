@@ -49,4 +49,4 @@ workflow.settings = { ...workflow.settings, saveDataErrorExecution: 'none', save
 const result = { id: randomUUID().replaceAll('-', '').slice(0, 16), name: workflow.name, active: false, nodes: workflow.nodes, connections: workflow.connections, settings: workflow.settings };
 // The original manual fixture contains the authorised real phone; a new draft
 // starts with an unrelated fictitious phone and cannot accidentally test it.
-process.stdout.write(JSON.stringify(result, null, 2).replaceAll('34695853627', '34600000990'));
+process.stdout.write(JSON.stringify(result, null, 2).replaceAll('34600000001', '34600000990'));

@@ -290,8 +290,21 @@ describe('Roles — RolesGuard + scoping matrix', () => {
       .send({ diagnosis: 'No debería poder editar esto' });
     expect(blockedForRecepcion.status).toBe(403);
 
-    const editedByProfesional = await request(server)
+    // A signed consulta is only editable by its author or an admin: the
+    // profesional can't edit the admin's, but can edit their own.
+    const blockedForOtherProfesional = await request(server)
       .patch(`/clinical-entries/${entryId}`)
+      .set('Authorization', `Bearer ${tokenProfesional}`)
+      .send({ diagnosis: 'No es suya' });
+    expect(blockedForOtherProfesional.status).toBe(403);
+
+    const own = await request(server)
+      .post(`/patients/${tenantA.patientId}/clinical-entries`)
+      .set('Authorization', `Bearer ${tokenProfesional}`)
+      .send({ chiefComplaint: 'Entrada del profesional' });
+    expect(own.status).toBe(201);
+    const editedByProfesional = await request(server)
+      .patch(`/clinical-entries/${(own.body as UserResponse).id}`)
       .set('Authorization', `Bearer ${tokenProfesional}`)
       .send({ diagnosis: 'Editado por profesional' });
     expect(editedByProfesional.status).toBe(200);

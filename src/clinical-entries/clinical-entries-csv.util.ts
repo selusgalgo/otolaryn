@@ -153,13 +153,13 @@ export interface ClinicalEntriesImportPreview {
   suggestedMapping: ClinicalEntryFieldMapping;
 }
 
-export function previewClinicalEntriesFile(
+export async function previewClinicalEntriesFile(
   buffer: Buffer,
   filename: string,
   template: ConsultationTemplate = DEFAULT_CONSULTATION_TEMPLATE,
   enabledFields?: ConsultationField[],
-): ClinicalEntriesImportPreview {
-  const { headers, rows } = readSheet(buffer, filename);
+): Promise<ClinicalEntriesImportPreview> {
+  const { headers, rows } = await readSheet(buffer, filename);
   const sampleRows = rows.slice(0, PREVIEW_ROW_COUNT).map((row) => {
     const display: Record<string, string> = {};
     for (const header of headers) display[header] = cellToText(row[header]);
@@ -182,13 +182,13 @@ export function previewClinicalEntriesFile(
 // preview sample — the doctor-resolution wizard step needs every name
 // that will actually need mapping to a real user, and a legacy file's
 // doctor almost never appears only in the first 5 rows.
-export function distinctDoctorNames(
+export async function distinctDoctorNames(
   buffer: Buffer,
   filename: string,
   mapping: ClinicalEntryFieldMapping,
-): string[] {
+): Promise<string[]> {
   if (!mapping.doctorName) return [];
-  const { rows } = readSheet(buffer, filename);
+  const { rows } = await readSheet(buffer, filename);
   const seen = new Set<string>();
   for (const row of rows) {
     const name = cellToText(row[mapping.doctorName]).trim();
@@ -216,14 +216,14 @@ export interface ParseClinicalEntriesResult {
   missingColumns: string[];
 }
 
-export function parseClinicalEntriesFile(
+export async function parseClinicalEntriesFile(
   buffer: Buffer,
   filename: string,
   mapping?: ClinicalEntryFieldMapping,
   template: ConsultationTemplate = DEFAULT_CONSULTATION_TEMPLATE,
   enabledFields?: ConsultationField[],
-): ParseClinicalEntriesResult {
-  const { headers, rows } = readSheet(buffer, filename);
+): Promise<ParseClinicalEntriesResult> {
+  const { headers, rows } = await readSheet(buffer, filename);
   const effectiveMapping =
     mapping ?? suggestClinicalEntryMapping(headers, template, enabledFields);
   const fields = importableFields(template, enabledFields);

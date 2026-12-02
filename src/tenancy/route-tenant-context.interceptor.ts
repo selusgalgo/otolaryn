@@ -13,6 +13,7 @@ import { TenancyContext } from './tenancy-context';
 
 interface RouteRequest {
   params: Record<string, string>;
+  user?: { role?: string };
 }
 
 // Same RLS-transaction mechanics as TenantContextInterceptor, but the
@@ -32,6 +33,13 @@ export class RouteTenantContextInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const request = context.switchToHttp().getRequest<RouteRequest>();
     const tenantId = request.params.id;
+
+    // Belt and braces: the controller's @Roles('superadmin') already ensures
+    // this, but if someone ever reuses this interceptor on a route without
+    // it, any user could pick any clinic from the URL.
+    if (request.user?.role !== 'superadmin') {
+      throw new ForbiddenException('Solo el superadministrador');
+    }
 
     if (!tenantId || !isUUID(tenantId)) {
       throw new ForbiddenException('Contexto de clínica ausente o no válido');

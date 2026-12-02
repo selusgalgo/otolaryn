@@ -308,12 +308,12 @@ export interface ImportPreview {
 // Step 1 of the import wizard: read the file just far enough to show the
 // user its columns and a handful of real rows, so they can confirm (or
 // fix) the mapping before anything is actually imported.
-export function previewPatientsFile(
+export async function previewPatientsFile(
   buffer: Buffer,
   filename: string,
   antecedenteTypes: AntecedenteTypeOption[] = [],
-): ImportPreview {
-  const { headers, rows } = readSheet(buffer, filename);
+): Promise<ImportPreview> {
+  const { headers, rows } = await readSheet(buffer, filename);
   const sampleRows = rows.slice(0, PREVIEW_ROW_COUNT).map((row) => {
     const display: Record<string, string> = {};
     for (const header of headers) display[header] = cellToText(row[header]);
@@ -515,13 +515,13 @@ function splitAddress(text: string): {
 // suggestMapping when no mapping is given at all, so a caller that skips
 // the wizard entirely (existing tests, a future non-UI integration) keeps
 // working the way plain auto-detection always did.
-export function parsePatientsFile(
+export async function parsePatientsFile(
   buffer: Buffer,
   filename: string,
   mapping?: FieldMapping,
   antecedenteTypes: AntecedenteTypeOption[] = [],
-): ParsePatientsFileResult {
-  const { headers, rows } = readSheet(buffer, filename);
+): Promise<ParsePatientsFileResult> {
+  const { headers, rows } = await readSheet(buffer, filename);
   const effectiveMapping = mapping ?? suggestMapping(headers, antecedenteTypes);
 
   const missingColumns: string[] = [];
@@ -765,12 +765,12 @@ export function suggestUpdateMapping(
   return mapping;
 }
 
-export function previewPatientsUpdateFile(
+export async function previewPatientsUpdateFile(
   buffer: Buffer,
   filename: string,
   antecedenteTypes: AntecedenteTypeOption[] = [],
-): UpdateImportPreview {
-  const { headers, rows } = readSheet(buffer, filename);
+): Promise<UpdateImportPreview> {
+  const { headers, rows } = await readSheet(buffer, filename);
   const sampleRows = rows.slice(0, PREVIEW_ROW_COUNT).map((row) => {
     const display: Record<string, string> = {};
     for (const header of headers) display[header] = cellToText(row[header]);
@@ -821,13 +821,13 @@ function updateFieldsFromRow(
 // required fields) — but an individual row with an *empty* legacyId cell
 // isn't rejected here; it's reported per-row by the caller (nothing to
 // match it to), same spirit as every other per-row skip reason.
-export function parsePatientsUpdateFile(
+export async function parsePatientsUpdateFile(
   buffer: Buffer,
   filename: string,
   mapping?: UpdateFieldMapping,
   antecedenteTypes: AntecedenteTypeOption[] = [],
-): ParsePatientsUpdateFileResult {
-  const { headers, rows } = readSheet(buffer, filename);
+): Promise<ParsePatientsUpdateFileResult> {
+  const { headers, rows } = await readSheet(buffer, filename);
   const effectiveMapping =
     mapping ?? suggestUpdateMapping(headers, antecedenteTypes);
 

@@ -125,7 +125,7 @@ export class ClinicalEntriesController {
     }
     const { template, fields } =
       await this.clinicalEntries.getConsultationConfig();
-    return previewClinicalEntriesFile(
+    return await previewClinicalEntriesFile(
       file.buffer,
       file.originalname,
       template,
@@ -146,7 +146,7 @@ export class ClinicalEntriesController {
       limits: { fileSize: MAX_IMPORT_FILE_BYTES },
     }),
   )
-  importDoctors(
+  async importDoctors(
     @UploadedFile() file?: Express.Multer.File,
     @Body('mapping') mappingJson?: string,
   ) {
@@ -158,7 +158,7 @@ export class ClinicalEntriesController {
       'El mapeo de columnas',
     );
     return {
-      doctorNames: distinctDoctorNames(
+      doctorNames: await distinctDoctorNames(
         file.buffer,
         file.originalname,
         mapping ?? {},
@@ -205,7 +205,7 @@ export class ClinicalEntriesController {
     // campo de otra plantilla se ignora aunque venga mapeado.
     const { template, fields } =
       await this.clinicalEntries.getConsultationConfig();
-    const { rows, missingColumns } = parseClinicalEntriesFile(
+    const { rows, missingColumns } = await parseClinicalEntriesFile(
       file.buffer,
       file.originalname,
       mapping,
@@ -240,10 +240,11 @@ export class ClinicalEntriesController {
 
   @Patch('clinical-entries/:id')
   update(
+    @CurrentUser() user: CurrentUserPayload,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateClinicalEntryDto,
   ) {
-    return this.clinicalEntries.update(id, dto);
+    return this.clinicalEntries.update(id, dto, user);
   }
 
   // Admin only — ver ClinicalEntriesService.softDelete. No está pensado

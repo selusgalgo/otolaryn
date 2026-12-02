@@ -3,6 +3,17 @@
 const { randomUUID } = require('node:crypto');
 const { inboundText } = require('./whatsapp-interactive.cjs');
 
+// Demo allow-list of patient phones. Real numbers are personal data and stay
+// out of Git: pass them as WHATSAPP_DEMO_ALLOWED_PHONES=34xxxxxxxxx,34yyyyyyyyy
+// when building the workflow. The defaults are placeholders.
+function allowedPhones() {
+  const fromEnv = (process.env.WHATSAPP_DEMO_ALLOWED_PHONES || '')
+    .split(',')
+    .map(p => p.trim().replace(/^\+/, ''))
+    .filter(Boolean);
+  return fromEnv.length ? fromEnv : ['34600000001', '34600000002'];
+}
+
 // Builds an inactive candidate; it never edits the published workflow or a webhook.
 function build(base) {
   const names = ['WhatsApp Trigger', 'Normalizar mensaje', 'Mederi conversación', '¿Mensaje real?', 'Resultado de prueba', 'Prueba manual', 'Mensaje ficticio'];
@@ -12,7 +23,7 @@ function build(base) {
     return structuredClone(node);
   });
   const node = name => nodes.find(n => n.name === name);
-  node('Normalizar mensaje').parameters.jsCode = `${inboundText.toString()}\nconst out=[]; for(const [i,item] of $input.all().entries()){const data=item.json;const phoneNumberId=data.__mederi_test===true?'1262575040283464':String(data.metadata?.phone_number_id||'');if(phoneNumberId!=='1262575040283464')continue;for(const m of data.messages||[]){const text=inboundText(m);if(!text)continue;const phone=String(m.from||'').replace(/^\\+/,'');if(!['34695853627','34626079025'].includes(phone))continue;if(typeof m.id!=='string'||!m.id||m.id.length>256||text.length>500)continue;out.push({json:{text,phone:'+'+phone,phoneNumberId,event_id:m.id,is_test:data.__mederi_test===true},pairedItem:{item:i}});}}return out;`;
+  node('Normalizar mensaje').parameters.jsCode = `${inboundText.toString()}\nconst out=[]; for(const [i,item] of $input.all().entries()){const data=item.json;const phoneNumberId=data.__mederi_test===true?'1262575040283464':String(data.metadata?.phone_number_id||'');if(phoneNumberId!=='1262575040283464')continue;for(const m of data.messages||[]){const text=inboundText(m);if(!text)continue;const phone=String(m.from||'').replace(/^\\+/,'');if(!${JSON.stringify(allowedPhones())}.includes(phone))continue;if(typeof m.id!=='string'||!m.id||m.id.length>256||text.length>500)continue;out.push({json:{text,phone:'+'+phone,phoneNumberId,event_id:m.id,is_test:data.__mederi_test===true},pairedItem:{item:i}});}}return out;`;
   node('Mederi conversación').parameters = {
     method: 'POST', url: 'http://172.18.0.1:31093/integrations/whatsapp-tenant-router/messages',
     authentication: 'genericCredentialType', genericAuthType: 'httpHeaderAuth', sendBody: true, specifyBody: 'json',

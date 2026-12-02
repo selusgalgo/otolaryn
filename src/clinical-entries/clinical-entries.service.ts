@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -464,11 +465,19 @@ export class ClinicalEntriesService {
 
   // Lectura para el usuario que consulta (GET /clinical-entries/:id): un
   // borrador solo lo ve su autor o un administrador, y caducado ya no existe.
-  // Para cualquier otro, 404 — igual que si no existiera.
+  // Para cualquier otro, 404 — igual que si no existiera. Incluye el doctor
+  // (authorName/authorHonorific) igual que el listado, también si el usuario
+  // está desactivado, para mostrarlo en la página de la consulta.
   async findOneVisibleTo(
     id: string,
     viewer: { userId: string; role: string },
-  ): Promise<ClinicalEntry & { draftExpiresAt: Date | null }> {
+  ): Promise<
+    ClinicalEntry & {
+      draftExpiresAt: Date | null;
+      authorName: string | null;
+      authorHonorific: Honorific | null;
+    }
+  > {
     const entry = await this.findOne(id);
     if (entry.status === 'borrador') {
       const isAuthorOrAdmin =
@@ -479,7 +488,17 @@ export class ClinicalEntriesService {
         throw new NotFoundException('Consulta no encontrada');
       }
     }
-    return withDraftExpiry(entry);
+    const author = await this.tenancyContext.manager
+      .getRepository(User)
+      .findOne({ where: { id: entry.authorUserId } });
+    const authorName = author
+      ? `${author.firstName ?? ''} ${author.lastName ?? ''}`.trim() || null
+      : null;
+    return {
+      ...withDraftExpiry(entry),
+      authorName,
+      authorHonorific: author?.honorific ?? null,
+    };
   }
 
   private assertSigned(entry: ClinicalEntry): void {
@@ -496,9 +515,11 @@ export class ClinicalEntriesService {
   async update(
     id: string,
     dto: UpdateClinicalEntryDto,
+    editor: { userId: string; role: string },
   ): Promise<ClinicalEntry> {
     const entry = await this.findOne(id);
     this.assertSigned(entry);
+    assertCanEditSigned(entry, editor);
     if (dto.visitDate !== undefined)
       entry.visitDate = toVisitDate(dto.visitDate);
     if (dto.chiefComplaint !== undefined)
@@ -529,5 +550,19 @@ export class ClinicalEntriesService {
   async softDelete(id: string): Promise<void> {
     this.assertSigned(await this.findOne(id));
     await this.repo.softDelete(id);
+  }
+}
+
+// A signed consulta stays attributed to its author, so only that author or
+// a clinic admin may change it. Otherwise another doctor could rewrite it
+// while it still reads as the author's.
+export function assertCanEditSigned(
+  entry: ClinicalEntry,
+  editor: { userId: string; role: string },
+): void {
+  if (editor.role !== 'admin' && entry.authorUserId !== editor.userId) {
+    throw new ForbiddenException(
+      'Solo el autor de la consulta o un administrador pueden modificarla',
+    );
   }
 }

@@ -146,7 +146,7 @@ export class PatientsController {
         'Formato no admitido — sube un fichero .csv, .xls o .xlsx',
       );
     }
-    return previewPatientsFile(
+    return await previewPatientsFile(
       file.buffer,
       file.originalname,
       await this.activeAntecedenteTypes(),
@@ -189,7 +189,7 @@ export class PatientsController {
       }
     }
 
-    const { rows, missingColumns } = parsePatientsFile(
+    const { rows, missingColumns } = await parsePatientsFile(
       file.buffer,
       file.originalname,
       mapping,
@@ -239,7 +239,7 @@ export class PatientsController {
         'Formato no admitido — sube un fichero .csv, .xls o .xlsx',
       );
     }
-    return previewPatientsUpdateFile(
+    return await previewPatientsUpdateFile(
       file.buffer,
       file.originalname,
       await this.activeAntecedenteTypes(),
@@ -278,7 +278,7 @@ export class PatientsController {
       }
     }
 
-    const { rows, missingColumns } = parsePatientsUpdateFile(
+    const { rows, missingColumns } = await parsePatientsUpdateFile(
       file.buffer,
       file.originalname,
       mapping,

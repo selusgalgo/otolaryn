@@ -39,7 +39,7 @@ describe('gender and insurance number columns', () => {
     });
   });
 
-  it('round-trips through export and import', () => {
+  it('round-trips through export and import', async () => {
     const patient = {
       firstName: 'Ana',
       lastName: 'López',
@@ -52,16 +52,16 @@ describe('gender and insurance number columns', () => {
     expect(csv).toContain('Género');
     expect(csv).toContain('Mujer');
 
-    const { rows } = parsePatientsFile(buffer, 'pacientes.csv');
+    const { rows } = await parsePatientsFile(buffer, 'pacientes.csv');
     expect(rows[0]).toMatchObject({
       gender: 'mujer',
       insuranceNumber: 'ASI-0012345',
     });
   });
 
-  it('imports an unrecognized gender as empty instead of failing', () => {
+  it('imports an unrecognized gender as empty instead of failing', async () => {
     const csv = Buffer.from('Nombre,Apellidos,Sexo\nLuis,Pérez,?\n');
-    const { rows } = parsePatientsFile(csv, 'p.csv');
+    const { rows } = await parsePatientsFile(csv, 'p.csv');
     expect(rows[0].gender).toBeUndefined();
     expect(rows[0].firstName).toBe('Luis');
   });
@@ -122,8 +122,8 @@ describe('update mode (parsePatientsUpdateFile)', () => {
     });
   });
 
-  it('keeps only non-empty cells, normalized (ISO date, gender, split phone)', () => {
-    const { rows } = parsePatientsUpdateFile(
+  it('keeps only non-empty cells, normalized (ISO date, gender, split phone)', async () => {
+    const { rows } = await parsePatientsUpdateFile(
       csv(
         'Nº de historia,Teléfono,Email,Sexo,Fecha de nacimiento,Aseguradora\n' +
           '10,622222222/633333333,,V,02/03/1985,MAPFRE\n',
@@ -142,8 +142,8 @@ describe('update mode (parsePatientsUpdateFile)', () => {
     });
   });
 
-  it('an explicit Teléfono 2 column wins over the split of Teléfono', () => {
-    const { rows } = parsePatientsUpdateFile(
+  it('an explicit Teléfono 2 column wins over the split of Teléfono', async () => {
+    const { rows } = await parsePatientsUpdateFile(
       csv(
         'Nº de historia,Teléfono,Teléfono 2\n10,111111111/222222222,333333333\n',
       ),
@@ -152,8 +152,8 @@ describe('update mode (parsePatientsUpdateFile)', () => {
     expect(rows[0].fields).toEqual({ phone: '111111111', phone2: '333333333' });
   });
 
-  it('an unrecognized gender is dropped instead of failing the row', () => {
-    const { rows } = parsePatientsUpdateFile(
+  it('an unrecognized gender is dropped instead of failing the row', async () => {
+    const { rows } = await parsePatientsUpdateFile(
       csv('Nº de historia,Sexo\n10,?\n'),
       'u.csv',
     );
@@ -175,7 +175,7 @@ describe('alergias medicamentosas y medicación actual', () => {
     });
   });
 
-  it('round-trips through export and import', () => {
+  it('round-trips through export and import', async () => {
     const patient = {
       firstName: 'Ana',
       lastName: 'López',
@@ -187,14 +187,14 @@ describe('alergias medicamentosas y medicación actual', () => {
     expect(csv).toContain('Alergias medicamentosas');
     expect(csv).toContain('Medicación actual');
 
-    const { rows } = parsePatientsFile(buffer, 'pacientes.csv');
+    const { rows } = await parsePatientsFile(buffer, 'pacientes.csv');
     expect(rows[0]).toMatchObject({
       drugAllergies: 'Penicilina',
       currentMedications: 'Omeprazol 20 mg',
     });
   });
 
-  it('the update wizard can overwrite them', () => {
+  it('the update wizard can overwrite them', async () => {
     const file = Buffer.from(
       'Nº de historia,Alergias medicamentosas,Medicación actual\n' +
         '10,AAS,Sintrom\n',
@@ -210,7 +210,7 @@ describe('alergias medicamentosas y medicación actual', () => {
       drugAllergies: 'Alergias medicamentosas',
       currentMedications: 'Medicación actual',
     });
-    const { rows } = parsePatientsUpdateFile(file, 'u.csv');
+    const { rows } = await parsePatientsUpdateFile(file, 'u.csv');
     expect(rows[0]).toEqual({
       legacyId: '10',
       fields: { drugAllergies: 'AAS', currentMedications: 'Sintrom' },

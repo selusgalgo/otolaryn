@@ -202,6 +202,17 @@ export class ClinicalEntryAttachmentsService {
     if (!attachment) throw new NotFoundException('Archivo no encontrado');
     const entry = await this.visibleEntry(attachment.clinicalEntryId, viewer);
     this.assertCanModify(entry, viewer);
+    // Adding a result to someone else's signed consulta is fine, but taking
+    // one away changes what its author signed: only the author or an admin.
+    if (
+      entry.status !== 'borrador' &&
+      viewer.role !== 'admin' &&
+      entry.authorUserId !== viewer.userId
+    ) {
+      throw new ForbiddenException(
+        'Solo el autor de la consulta o un administrador pueden quitar sus adjuntos',
+      );
+    }
     await this.attachments.delete(id);
     await this.storage.deleteMany([attachment.storageKey]);
   }
