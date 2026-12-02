@@ -26,7 +26,10 @@ import { RichTextContent } from "@/components/ui/rich-text-content";
 import { AttachmentsPanel } from "@/components/clinical-entries/attachments-panel";
 import { ClinicalEntryForm } from "@/components/clinical-entries/clinical-entry-form";
 import { DeleteClinicalEntryButton } from "@/components/clinical-entries/delete-clinical-entry-button";
-import { getReferringDoctorSuggestions, updateClinicalEntryAction } from "@/lib/actions/clinical-entries";
+import {
+  getReferringDoctorSuggestions,
+  updateClinicalEntryAction,
+} from "@/lib/actions/clinical-entries";
 import {
   FIELD_KIND,
   fieldLabel,
@@ -35,7 +38,10 @@ import {
   type ConsultationTemplate,
 } from "@/lib/consultation-template";
 import type { ClinicalEntry } from "@/lib/types";
-import { confirmDiscardUnsavedChanges, useUnsavedChangesWarning } from "@/lib/unsaved-changes";
+import {
+  confirmDiscardUnsavedChanges,
+  useUnsavedChangesWarning,
+} from "@/lib/unsaved-changes";
 
 // Panel flotante a la derecha de la ficha (sobre ella, con el fondo
 // oscurecido) para ver y editar una consulta sin salir de la
@@ -62,7 +68,9 @@ interface ConsultaPanelContextValue {
   open: (entryId: string) => void;
 }
 
-const ConsultaPanelContext = createContext<ConsultaPanelContextValue | null>(null);
+const ConsultaPanelContext = createContext<ConsultaPanelContextValue | null>(
+  null,
+);
 
 function urlWithConsulta(entryId: string | null): string {
   const url = new URL(window.location.href);
@@ -72,7 +80,10 @@ function urlWithConsulta(entryId: string | null): string {
 }
 
 function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString("es-ES", { dateStyle: "long", timeStyle: "short" });
+  return new Date(iso).toLocaleString("es-ES", {
+    dateStyle: "long",
+    timeStyle: "short",
+  });
 }
 
 interface ConsultaWorkspaceProps {
@@ -132,9 +143,7 @@ export function ConsultaWorkspace({
     <ConsultaPanelContext.Provider value={{ openId, open }}>
       {/* inert: con el panel abierto la ficha de detrás no recibe foco ni
           clics (el tabulador se queda en el panel). */}
-      <div inert={isOpen}>
-        {children}
-      </div>
+      <div inert={isOpen}>{children}</div>
       {isOpen && (
         <>
           {/* Panel flotante a la derecha sobre la ficha oscurecida; un clic
@@ -166,7 +175,11 @@ export function ConsultaWorkspace({
                 dirtyRef={dirtyRef}
               />
             ) : (
-              <MissingEntry patientId={patientId} entryId={openId} onClose={close} />
+              <MissingEntry
+                patientId={patientId}
+                entryId={openId}
+                onClose={close}
+              />
             )}
           </aside>
         </>
@@ -193,7 +206,15 @@ export function OpenConsultaLink({
   const isCurrent = ctx?.openId === entryId;
 
   function handleClick(event: MouseEvent<HTMLAnchorElement>) {
-    if (!ctx || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (
+      !ctx ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
     event.preventDefault();
     if (!isCurrent) ctx.open(entryId);
   }
@@ -225,14 +246,23 @@ function MissingEntry({
     <div className="flex flex-col gap-4 p-5">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">Consulta</h2>
-        <Button variant="ghost" size="icon-sm" aria-label="Cerrar" onClick={onClose}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Cerrar"
+          onClick={onClose}
+        >
           <XMarkIcon />
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">Esta consulta no está en la página actual del listado.</p>
+      <p className="text-sm text-muted-foreground">
+        Esta consulta no está en la página actual del listado.
+      </p>
       {entryId && (
         <Button asChild variant="outline" className="w-fit">
-          <Link href={`/patients/${patientId}/clinical-entries/${entryId}`}>Abrir la consulta</Link>
+          <Link href={`/patients/${patientId}/clinical-entries/${entryId}`}>
+            Abrir la consulta
+          </Link>
         </Button>
       )}
     </div>
@@ -285,7 +315,11 @@ function ConsultaPanelBody({
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("[role=dialog]")) {
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !document.querySelector("[role=dialog]")
+      ) {
         onClose();
       }
     }
@@ -313,18 +347,28 @@ function ConsultaPanelBody({
     stopEditing();
   }
 
-  const doctor = entry.authorName ? `${entry.authorHonorific ?? "Dr."} ${entry.authorName}` : null;
+  const doctor = entry.authorName
+    ? `${entry.authorHonorific ?? "Dr."} ${entry.authorName}`
+    : null;
   const pageHref = `/patients/${patientId}/clinical-entries/${entry.id}`;
 
   return (
     <>
       <header className="flex items-start justify-between gap-3 border-b px-5 py-4">
         <div className="min-w-0">
-          <h2 ref={headingRef} tabIndex={-1} className="text-lg leading-tight font-semibold outline-none">
+          <h2
+            ref={headingRef}
+            tabIndex={-1}
+            className="text-lg leading-tight font-semibold outline-none"
+          >
             {formatDateTime(entry.visitDate)}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {doctor ? <span className="font-medium text-foreground">{doctor}</span> : "Doctor no indicado"}
+            {doctor ? (
+              <span className="font-medium text-foreground">{doctor}</span>
+            ) : (
+              "Doctor no indicado"
+            )}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -348,12 +392,24 @@ function ConsultaPanelBody({
           >
             <ChevronRightIcon />
           </Button>
-          <Button asChild variant="ghost" size="icon-sm" aria-label="Abrir en página completa" title="Abrir en página completa">
+          <Button
+            asChild
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Abrir en página completa"
+            title="Abrir en página completa"
+          >
             <Link href={pageHref}>
               <ArrowTopRightOnSquareIcon />
             </Link>
           </Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Cerrar" title="Cerrar" onClick={onClose}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Cerrar"
+            title="Cerrar"
+            onClick={onClose}
+          >
             <XMarkIcon />
           </Button>
         </div>
@@ -363,7 +419,10 @@ function ConsultaPanelBody({
         {editing ? (
           // Cualquier tecleo o cambio dentro del formulario lo marca como
           // modificado (el editor de texto enriquecido también emite "input").
-          <div onInputCapture={() => setDirty(true)} onChangeCapture={() => setDirty(true)}>
+          <div
+            onInputCapture={() => setDirty(true)}
+            onChangeCapture={() => setDirty(true)}
+          >
             <ClinicalEntryForm
               template={template}
               enabledFields={enabledFields}
@@ -391,10 +450,16 @@ function ConsultaPanelBody({
                 return (
                   <section key={field} className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-semibold">{fieldLabel(template, field)}</h3>
+                      <h3 className="text-sm font-semibold">
+                        {fieldLabel(template, field)}
+                      </h3>
                       {printHref && (
                         <Button asChild size="sm" variant="ghost">
-                          <a href={`${pageHref}/${printHref}`} target="_blank" rel="noopener noreferrer">
+                          <a
+                            href={`${pageHref}/${printHref}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
                             <ArrowDownTrayIcon data-icon="inline-start" />
                             Imprimir
                           </a>
@@ -404,18 +469,27 @@ function ConsultaPanelBody({
                     {FIELD_KIND[field] === "rich" ? (
                       <RichTextContent html={entry[field] ?? ""} />
                     ) : (
-                      <p className="text-sm whitespace-pre-wrap">{entry[field]}</p>
+                      <p className="text-sm whitespace-pre-wrap">
+                        {entry[field]}
+                      </p>
                     )}
                   </section>
                 );
               })}
-            <AttachmentsPanel patientId={patientId} entryId={entry.id} canManage={false} />
+            <AttachmentsPanel
+              patientId={patientId}
+              entryId={entry.id}
+              canManage={false}
+            />
           </div>
         )}
       </div>
 
       {(editing || canEdit || canDelete) && (
-        <footer ref={setFooter} className="flex flex-wrap items-center gap-2 border-t px-5 py-4">
+        <footer
+          ref={setFooter}
+          className="flex flex-wrap items-center gap-2 border-t px-5 py-4"
+        >
           {!editing && (
             <>
               {canEdit && (
@@ -424,7 +498,12 @@ function ConsultaPanelBody({
                   Editar
                 </Button>
               )}
-              {canDelete && <DeleteClinicalEntryButton patientId={patientId} entryId={entry.id} />}
+              {canDelete && (
+                <DeleteClinicalEntryButton
+                  patientId={patientId}
+                  entryId={entry.id}
+                />
+              )}
             </>
           )}
         </footer>

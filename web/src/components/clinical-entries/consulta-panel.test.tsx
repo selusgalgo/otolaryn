@@ -61,15 +61,26 @@ vi.mock("@/components/clinical-entries/clinical-entry-form", () => ({
       </>
     );
     return (
-      <form aria-label="Formulario de consulta" data-full-width={fullWidth ? "true" : "false"}>
-        <input aria-label="Diagnóstico" defaultValue={initialValues.diagnosis ?? ""} />
-        {actionsContainer === undefined ? actions : actionsContainer && createPortal(actions, actionsContainer)}
+      <form
+        aria-label="Formulario de consulta"
+        data-full-width={fullWidth ? "true" : "false"}
+      >
+        <input
+          aria-label="Diagnóstico"
+          defaultValue={initialValues.diagnosis ?? ""}
+        />
+        {actionsContainer === undefined
+          ? actions
+          : actionsContainer && createPortal(actions, actionsContainer)}
       </form>
     );
   },
 }));
 
-function entry(id: string, overrides: Partial<ClinicalEntry> = {}): ClinicalEntry {
+function entry(
+  id: string,
+  overrides: Partial<ClinicalEntry> = {},
+): ClinicalEntry {
   return {
     id,
     tenantId: "t1",
@@ -96,8 +107,15 @@ function entry(id: string, overrides: Partial<ClinicalEntry> = {}): ClinicalEntr
 // Más reciente primero, como el listado; el borrador no entra en el panel.
 const ENTRIES = [
   entry("e1"),
-  entry("draft", { status: "borrador", draftExpiresAt: "2026-12-01T00:00:00.000Z" }),
-  entry("e2", { visitDate: "2026-10-01T09:00:00.000Z", authorName: null, authorHonorific: null }),
+  entry("draft", {
+    status: "borrador",
+    draftExpiresAt: "2026-12-01T00:00:00.000Z",
+  }),
+  entry("e2", {
+    visitDate: "2026-10-01T09:00:00.000Z",
+    authorName: null,
+    authorHonorific: null,
+  }),
   entry("e3", { visitDate: "2026-08-01T09:00:00.000Z" }),
 ];
 
@@ -107,7 +125,13 @@ function renderWorkspace({ canEdit = true, canDelete = false } = {}) {
       patientId="p1"
       entries={ENTRIES}
       template="orl"
-      enabledFields={["chiefComplaint", "examinationFindings", "diagnosis", "treatment", "followUpNotes"]}
+      enabledFields={[
+        "chiefComplaint",
+        "examinationFindings",
+        "diagnosis",
+        "treatment",
+        "followUpNotes",
+      ]}
       canEdit={canEdit}
       canDelete={canDelete}
     >
@@ -129,7 +153,8 @@ function renderWorkspace({ canEdit = true, canDelete = false } = {}) {
 }
 
 const panel = () => screen.getByRole("complementary", { name: "Consulta" });
-const consultaParam = () => new URLSearchParams(window.location.search).get("consulta");
+const consultaParam = () =>
+  new URLSearchParams(window.location.search).get("consulta");
 
 beforeEach(() => {
   window.history.replaceState(null, "", "/patients/p1?entriesPage=1");
@@ -151,11 +176,16 @@ describe("ConsultaWorkspace", () => {
 
     expect(consultaParam()).toBe("e1");
     // No pierde los demás parámetros de la ficha (página del listado).
-    expect(new URLSearchParams(window.location.search).get("entriesPage")).toBe("1");
+    expect(new URLSearchParams(window.location.search).get("entriesPage")).toBe(
+      "1",
+    );
     expect(within(panel()).getByText("Dra. Ana Pérez")).toBeInTheDocument();
     expect(within(panel()).getByText("Motivo e1")).toBeInTheDocument();
     expect(within(panel()).getByText("Diagnóstico e1")).toBeInTheDocument();
-    expect(screen.getByText("Abrir e1").closest("a")).toHaveAttribute("aria-current", "true");
+    expect(screen.getByText("Abrir e1").closest("a")).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
   });
 
   it("flota sobre la ficha: la deja inerte y sin scroll, y un clic en el fondo oscuro lo cierra", () => {
@@ -199,16 +229,26 @@ describe("ConsultaWorkspace", () => {
     window.history.replaceState(null, "", "/patients/p1?consulta=e1");
     renderWorkspace();
 
-    expect(within(panel()).getByRole("button", { name: "Consulta más reciente" })).toBeDisabled();
-    fireEvent.click(within(panel()).getByRole("button", { name: "Consulta anterior" }));
+    expect(
+      within(panel()).getByRole("button", { name: "Consulta más reciente" }),
+    ).toBeDisabled();
+    fireEvent.click(
+      within(panel()).getByRole("button", { name: "Consulta anterior" }),
+    );
     expect(consultaParam()).toBe("e2");
     expect(within(panel()).getByText("Doctor no indicado")).toBeInTheDocument();
 
-    fireEvent.click(within(panel()).getByRole("button", { name: "Consulta anterior" }));
+    fireEvent.click(
+      within(panel()).getByRole("button", { name: "Consulta anterior" }),
+    );
     expect(consultaParam()).toBe("e3");
-    expect(within(panel()).getByRole("button", { name: "Consulta anterior" })).toBeDisabled();
+    expect(
+      within(panel()).getByRole("button", { name: "Consulta anterior" }),
+    ).toBeDisabled();
 
-    fireEvent.click(within(panel()).getByRole("button", { name: "Consulta más reciente" }));
+    fireEvent.click(
+      within(panel()).getByRole("button", { name: "Consulta más reciente" }),
+    );
     expect(consultaParam()).toBe("e2");
   });
 
@@ -217,16 +257,26 @@ describe("ConsultaWorkspace", () => {
     renderWorkspace();
 
     // Editar va en el pie fijo del panel, como la cabecera arriba.
-    const footer = within(panel()).getByRole("button", { name: "Editar" }).closest("footer")!;
+    const footer = within(panel())
+      .getByRole("button", { name: "Editar" })
+      .closest("footer")!;
     expect(footer).not.toBeNull();
     fireEvent.click(within(panel()).getByRole("button", { name: "Editar" }));
-    const form = within(panel()).getByRole("form", { name: "Formulario de consulta" });
+    const form = within(panel()).getByRole("form", {
+      name: "Formulario de consulta",
+    });
     expect(form).toHaveAttribute("data-full-width", "true");
     // Y al editar, ese mismo pie recibe Guardar cambios/Cancelar.
-    expect(footer).toContainElement(within(panel()).getByRole("button", { name: "Guardar cambios" }));
-    expect(footer).toContainElement(within(panel()).getByRole("button", { name: "Cancelar" }));
+    expect(footer).toContainElement(
+      within(panel()).getByRole("button", { name: "Guardar cambios" }),
+    );
+    expect(footer).toContainElement(
+      within(panel()).getByRole("button", { name: "Cancelar" }),
+    );
 
-    fireEvent.click(within(panel()).getByRole("button", { name: "Guardar cambios" }));
+    fireEvent.click(
+      within(panel()).getByRole("button", { name: "Guardar cambios" }),
+    );
     expect(within(panel()).queryByRole("form")).not.toBeInTheDocument();
     expect(within(panel()).getByText("Diagnóstico e1")).toBeInTheDocument();
   });
@@ -234,7 +284,9 @@ describe("ConsultaWorkspace", () => {
   it("sin permiso de edición (recepción) no hay Editar", () => {
     window.history.replaceState(null, "", "/patients/p1?consulta=e1");
     renderWorkspace({ canEdit: false });
-    expect(within(panel()).queryByRole("button", { name: "Editar" })).not.toBeInTheDocument();
+    expect(
+      within(panel()).queryByRole("button", { name: "Editar" }),
+    ).not.toBeInTheDocument();
     // Sin acciones no queda un pie vacío.
     expect(panel().querySelector("footer")).toBeNull();
   });
@@ -245,7 +297,9 @@ describe("ConsultaWorkspace", () => {
     renderWorkspace();
 
     fireEvent.click(within(panel()).getByRole("button", { name: "Editar" }));
-    fireEvent.input(within(panel()).getByLabelText("Diagnóstico"), { target: { value: "Otitis" } });
+    fireEvent.input(within(panel()).getByLabelText("Diagnóstico"), {
+      target: { value: "Otitis" },
+    });
     fireEvent.click(within(panel()).getByRole("button", { name: "Cerrar" }));
 
     expect(confirm).toHaveBeenCalled();
@@ -273,10 +327,11 @@ describe("ConsultaWorkspace", () => {
   it("una consulta que no está en la página del listado ofrece abrirla en su página", () => {
     window.history.replaceState(null, "", "/patients/p1?consulta=otra");
     renderWorkspace();
-    expect(within(panel()).getByText(/no está en la página actual/)).toBeInTheDocument();
-    expect(within(panel()).getByRole("link", { name: "Abrir la consulta" })).toHaveAttribute(
-      "href",
-      "/patients/p1/clinical-entries/otra",
-    );
+    expect(
+      within(panel()).getByText(/no está en la página actual/),
+    ).toBeInTheDocument();
+    expect(
+      within(panel()).getByRole("link", { name: "Abrir la consulta" }),
+    ).toHaveAttribute("href", "/patients/p1/clinical-entries/otra");
   });
 });

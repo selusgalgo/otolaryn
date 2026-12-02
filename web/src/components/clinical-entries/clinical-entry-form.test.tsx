@@ -121,7 +121,12 @@ describe("ClinicalEntryForm", () => {
     const onCancel = vi.fn();
     render(
       <DraftScopeProvider scope={SCOPE}>
-        <ClinicalEntryForm action={action} draftKey="new:p1" onCancel={onCancel} actionsContainer={footer} />
+        <ClinicalEntryForm
+          action={action}
+          draftKey="new:p1"
+          onCancel={onCancel}
+          actionsContainer={footer}
+        />
       </DraftScopeProvider>,
     );
     fillAll();
@@ -135,7 +140,9 @@ describe("ClinicalEntryForm", () => {
 
     fireEvent.click(save);
     await waitFor(() => expect(action).toHaveBeenCalled());
-    expect((action.mock.calls[0][1] as FormData).get("diagnosis")).toBe("Otitis media");
+    expect((action.mock.calls[0][1] as FormData).get("diagnosis")).toBe(
+      "Otitis media",
+    );
     footer.remove();
   });
 
