@@ -924,6 +924,19 @@ describe('Roles — RolesGuard + scoping matrix', () => {
     expect(res.status).toBe(400);
   });
 
+  it('blocks an admin from removing their own admin role', async () => {
+    const res = await request(server)
+      .patch(`/users/${decodeSub(tokenAdmin)}`)
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .send({ role: 'profesional' });
+    expect(res.status).toBe(400);
+
+    const me = await request(server)
+      .get('/auth/me')
+      .set('Authorization', `Bearer ${tokenAdmin}`);
+    expect((me.body as { role: string }).role).toBe('admin');
+  });
+
   it('lets a profesional see any patient in the tenant, not only patients they already have an appointment or entry with', async () => {
     // tenantA.patientId has no appointment/clinical entry with
     // tokenProfesional at this point — used to 404 here (see git history)
