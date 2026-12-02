@@ -9,6 +9,7 @@ import {
   CircleStackIcon,
   EllipsisVerticalIcon,
   UserIcon,
+  WrenchScrewdriverIcon,
 } from "@heroicons/react/24/outline";
 import { Avatar } from "@/components/ui/avatar";
 import {
@@ -28,6 +29,11 @@ const NAV_ITEMS = [
   { href: "/platform", label: "Clínicas", icon: BuildingOffice2Icon },
   { href: "/platform/billing", label: "Facturación", icon: CreditCardIcon },
   { href: "/platform/backups", label: "Copias", icon: CircleStackIcon },
+  {
+    href: "/platform/maintenance",
+    label: "Mantenimiento",
+    icon: WrenchScrewdriverIcon,
+  },
 ];
 
 function isActive(pathname: string, href: string): boolean {
