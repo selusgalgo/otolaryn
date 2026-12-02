@@ -92,7 +92,7 @@ export async function getDistinctDoctorsAction(
 // Mirrors ImportJobProgress on the backend (see ImportJobsService) — same
 // batched-job reasoning as the Pacientes importer: a legacy consultas.xls
 // has thousands of rows, each needing its own sequential DB round trips,
-// which blows through Vercel's 300s function timeout if run as one
+// which blows through the request timeout if run as one
 // request. `status: "completed"` is the signal to stop polling.
 export interface ImportJobProgress {
   jobId: string;

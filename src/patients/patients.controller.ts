@@ -49,8 +49,8 @@ import { PatientsService } from './patients.service';
 
 // Conservative on purpose: a real legacy row needs several sequential DB
 // round trips (aseguradora lookup, patient insert, antecedentes insert),
-// and this batch still has to finish comfortably inside Vercel's 300s
-// function timeout even on a slow connection to the database.
+// and this batch still has to finish comfortably inside the request
+// timeout even on a slow connection to the database.
 const IMPORT_BATCH_SIZE = 100;
 
 @Controller('patients')
@@ -204,7 +204,7 @@ export class PatientsController {
     // created until the frontend drives .../import/:jobId/continue in a
     // loop (see ImportJobsService). A single request importing thousands
     // of legacy rows one by one is exactly what used to blow through
-    // Vercel's 300s function timeout.
+    // the request timeout.
     return this.patients.startBulkImportJob(rows);
   }
 

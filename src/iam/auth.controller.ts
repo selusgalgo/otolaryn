@@ -9,24 +9,12 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { isIP } from 'node:net';
+import { clientContext } from '../shared/client-context';
 import { CurrentUser } from './current-user.decorator';
 import type { CurrentUserPayload } from './current-user.decorator';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
-
-// The visitor's address as forwarded by the web app (X-Client-IP), for the
-// per-client login limit in AuthService.login. Deliberately no fallback to
-// the socket address: every login arrives from the Next server, so falling
-// back would put all users of all clinics under one shared counter.
-function forwardedClientIp(req: Request): string | null {
-  const header = req.headers['x-client-ip'];
-  const value = (Array.isArray(header) ? header[0] : header)
-    ?.split(',')[0]
-    ?.trim();
-  return value && isIP(value) ? value : null;
-}
 
 @Controller('auth')
 export class AuthController {
@@ -39,7 +27,7 @@ export class AuthController {
       dto.identifier,
       dto.password,
       dto.deviceToken,
-      forwardedClientIp(req),
+      clientContext(req).ip,
     );
   }
 

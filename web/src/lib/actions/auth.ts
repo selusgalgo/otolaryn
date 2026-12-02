@@ -2,8 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { apiFetch, ApiError } from "@/lib/api";
-import { homeForRole } from "@/lib/auth";
 import { clientHeaders } from "@/lib/client-headers";
+import { homeForRole } from "@/lib/auth";
 import { safeRedirectTarget } from "@/lib/safe-redirect";
 import {
   clearSessionToken,
@@ -40,7 +40,8 @@ export async function loginAction(
       method: "POST",
       body: { identifier, password, ...(deviceToken ? { deviceToken } : {}) },
       skipAuth: true,
-      // Visitor's address, for the API's per-client login attempt limit.
+      // The API limits failed logins per visitor address as well as per
+      // account, so it needs the visitor's address, not this server's.
       headers: await clientHeaders(),
     });
     await setSessionToken(accessToken);

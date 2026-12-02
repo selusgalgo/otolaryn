@@ -41,7 +41,7 @@ const STANDARD_FONT_NAMES = new Set([
 // Same clinic timezone every other PDF date in this app uses (see
 // patient-record-pdf.util.ts's own CLINIC_TIME_ZONE comment) — this app is
 // built for one clinic in Spain, so "today" always means the clinic's day,
-// not whatever zone the Vercel function generating the PDF happens to run
+// not whatever zone the server process generating the PDF happens to run
 // in (UTC, typically).
 const CLINIC_TIME_ZONE = 'Europe/Madrid';
 

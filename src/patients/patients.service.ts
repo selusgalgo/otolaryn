@@ -237,6 +237,9 @@ export class PatientsService {
     // secuencia del tenant — cubre tanto el alta normal como una fila
     // importada sin NUMHISTORIA en el legado.
     await this.assertHolder(null, dto);
+    if (dto.insuranceEntityId) {
+      await this.insurance.assertInOwnTenant(dto.insuranceEntityId);
+    }
     const legacyId = dto.legacyId ?? (await this.assignNextPatientNumber());
     const patient = this.repo.create({
       ...dto,
@@ -647,6 +650,9 @@ export class PatientsService {
   async update(id: string, dto: UpdatePatientDto): Promise<Patient> {
     const patient = await this.findOne(id);
     await this.assertHolder(patient, dto);
+    if (dto.insuranceEntityId) {
+      await this.insurance.assertInOwnTenant(dto.insuranceEntityId);
+    }
     this.repo.merge(patient, {
       ...dto,
       ...(dto.notes ? { notes: sanitizeRichText(dto.notes) } : {}),

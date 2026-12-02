@@ -198,7 +198,20 @@ describe('Account (mi cuenta)', () => {
         currentPassword: SECOND_USER_PASSWORD,
         newPassword: 'AccountTest-New1!',
       });
-    expect(changed.status).toBe(204);
+    expect(changed.status).toBe(200);
+    const newToken = (changed.body as { accessToken: string }).accessToken;
+    expect(typeof newToken).toBe('string');
+
+    // Changing the password ends the sessions opened with the old one
+    // (token_version), and the token handed back keeps this one going.
+    const oldSession = await request(server)
+      .get('/auth/me')
+      .set('Authorization', `Bearer ${secondToken}`);
+    expect(oldSession.status).toBe(401);
+    const newSession = await request(server)
+      .get('/auth/me')
+      .set('Authorization', `Bearer ${newToken}`);
+    expect(newSession.status).toBe(200);
 
     const loginOldPassword = await request(server)
       .post('/auth/login')

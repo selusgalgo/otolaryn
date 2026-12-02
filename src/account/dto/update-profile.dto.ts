@@ -1,4 +1,10 @@
-import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 export class UpdateProfileDto {
   @IsString()
@@ -16,5 +22,8 @@ export class UpdateProfileDto {
   @IsOptional()
   @IsString()
   @MaxLength(50)
+  // Login looks up the email column first, so an email-shaped username
+  // could be shadowed by another clinic's user created with that email.
+  @Matches(/^[^@]*$/, { message: 'El nombre de usuario no puede contener @' })
   username?: string;
 }

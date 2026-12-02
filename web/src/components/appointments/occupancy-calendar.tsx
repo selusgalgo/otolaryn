@@ -121,8 +121,8 @@ export function OccupancyCalendar({
   initialOpenDayKey,
 }: OccupancyCalendarProps) {
   // Derived from the clinic's own calendar day, not the viewer's/process's
-  // — see clinic-time.ts. This can render server-side during SSR on Vercel
-  // (UTC), where reading the date directly off `new Date()` would be wrong
+  // — see clinic-time.ts. This can render server-side during SSR on a
+  // server in UTC, where reading the date directly off `new Date()` would be wrong
   // right around midnight Madrid time.
   const todayKey = clinicDateInputValue(new Date().toISOString());
   // Date-only, local midnight — comparing against cell.date (also local
