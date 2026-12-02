@@ -45,6 +45,9 @@ import { WhatsappBookingModule } from './whatsapp-booking/whatsapp-booking.modul
     WhatsappBookingModule,
   ],
   controllers: [AppController],
-  providers: [AppService, { provide: APP_FILTER, useClass: SentryGlobalFilter }],
+  providers: [
+    AppService,
+    { provide: APP_FILTER, useClass: SentryGlobalFilter },
+  ],
 })
 export class AppModule {}
