@@ -17,7 +17,6 @@ import { memoryStorage } from 'multer';
 import { JwtAuthGuard } from '../iam/jwt-auth.guard';
 import { Roles } from '../iam/roles.decorator';
 import { RolesGuard } from '../iam/roles.guard';
-import { ListPatientsQueryDto } from '../patients/dto/list-patients-query.dto';
 import { PatientsService } from '../patients/patients.service';
 import {
   logoFileToDataUri,
@@ -172,15 +171,16 @@ export class PlatformController {
     });
   }
 
-  // Read-only, view-only on the frontend — reuses PatientsService.findAll()
-  // completely unmodified. RouteTenantContextInterceptor opens the same
-  // RLS-scoped transaction TenantContextInterceptor would, just pointed at
-  // :id (the clinic superadmin is browsing) instead of the caller's own
-  // tenant.
-  @Get(':id/patients')
+  // Solo cuántos pacientes tiene la clínica. Eiduo es encargado del
+  // tratamiento y para dar soporte no necesita nombres, DNI ni teléfonos:
+  // antes esta ruta devolvía el listado completo. RouteTenantContextInterceptor
+  // abre la misma transacción con RLS que TenantContextInterceptor, apuntada
+  // a :id en vez de a la clínica del usuario.
+  @Get(':id/patients/count')
   @UseInterceptors(RouteTenantContextInterceptor)
-  findPatients(@Query() query: ListPatientsQueryDto) {
-    return this.patients.findAll(query.page, query.pageSize, query.search);
+  async countPatients(): Promise<{ total: number }> {
+    const { total } = await this.patients.findAll(1, 1);
+    return { total };
   }
 
   @Get(':id/users')
