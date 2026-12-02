@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatInClinicTimeZone } from "@/lib/clinic-time";
 import { notFound } from "next/navigation";
 import {
   ChevronLeftIcon,
@@ -47,8 +48,11 @@ const MOTIVO_MAX_CHARS = 60;
 const DOCTOR_NAME_MAX_CHARS = 24;
 const CLINICAL_ENTRIES_PAGE_SIZE = 50;
 
+// En la zona horaria de la clínica, no en la del proceso que pinta la
+// página (el servidor): con el servidor en UTC una consulta de las 18:30
+// salía a las 17:30, y una de madrugada, con el día anterior.
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("es-ES", { dateStyle: "medium" });
+  return formatInClinicTimeZone(iso, { dateStyle: "medium" });
 }
 
 export default async function PatientDetailPage({

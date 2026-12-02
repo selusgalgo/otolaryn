@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatInClinicTimeZone } from "@/lib/clinic-time";
 import {
   ArrowDownTrayIcon,
   ArrowLeftIcon,
@@ -37,7 +38,7 @@ import type {
 } from "@/lib/types";
 
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("es-ES", { dateStyle: "medium" });
+  return formatInClinicTimeZone(iso, { dateStyle: "medium" });
 }
 
 export default async function TenantOverviewPage({
@@ -154,9 +155,21 @@ export default async function TenantOverviewPage({
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Pacientes</CardTitle>
+            <CardTitle className="text-base">
+              Pacientes{" "}
+              <span className="text-sm font-normal text-muted-foreground">
+                ({patients.total})
+              </span>
+            </CardTitle>
           </CardHeader>
           <CardContent>
+            {/* Solo se pide la primera página: que no parezca que la clínica
+                tiene 100 pacientes cuando tiene más. */}
+            {patients.total > patients.data.length && (
+              <p className="mb-2 text-xs text-muted-foreground">
+                Se muestran {patients.data.length} de {patients.total}.
+              </p>
+            )}
             {patients.data.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 Sin pacientes todavía.

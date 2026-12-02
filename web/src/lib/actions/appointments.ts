@@ -107,6 +107,29 @@ export interface CalendarAppointment {
 // popover from "is anyone at all busy" into "is this specific profesional
 // busy" — irrelevant (and unused) for a profesional caller, who's already
 // scoped server-side regardless of what's passed here.
+// Todas las citas del rango, no solo la primera página: la API devuelve como
+// mucho 100 por página, y una clínica con varios profesionales pasa de 100
+// citas al mes enseguida. Con solo la primera página, el calendario del mes
+// pintaba días llenos como "Disponible" y "Próximos horarios libres"
+// proponía huecos ya ocupados.
+async function fetchAllAppointmentsInRange(
+  from: string,
+  to: string,
+  practitionerId?: string,
+): Promise<Appointment[]> {
+  const query = (page: number) =>
+    `/appointments?from=${from}&to=${to}&pageSize=100&page=${page}${practitionerId ? `&practitionerId=${practitionerId}` : ""}`;
+  const first = await apiFetch<Paginated<Appointment>>(query(1));
+  const pageCount = Math.ceil(first.total / first.pageSize);
+  if (pageCount <= 1) return first.data;
+  const rest = await Promise.all(
+    Array.from({ length: pageCount - 1 }, (_, i) =>
+      apiFetch<Paginated<Appointment>>(query(i + 2)),
+    ),
+  );
+  return first.data.concat(...rest.map((r) => r.data));
+}
+
 export async function getMonthAppointmentsAction(
   year: number,
   month: number,
@@ -121,9 +144,9 @@ export async function getMonthAppointmentsAction(
   end.setUTCSeconds(59, 999);
   const to = end.toISOString();
 
-  const result = await apiFetch<Paginated<Appointment>>(
-    `/appointments?from=${from}&to=${to}&pageSize=100${practitionerId ? `&practitionerId=${practitionerId}` : ""}`,
-  );
+  const result = {
+    data: await fetchAllAppointmentsInRange(from, to, practitionerId),
+  };
 
   // Same name-resolution pattern as the rest of Escritorio: the API only
   // returns patientId, not a name.
@@ -185,13 +208,11 @@ export async function getNextFreeSlotsAction(
 
   const [schedule, result] = await Promise.all([
     apiFetch<Schedule>("/settings/schedule"),
-    apiFetch<Paginated<Appointment>>(
-      // 100 is the API's max pageSize (see ListAppointmentsQueryDto) — same
-      // cap and same "good enough at realistic volume" acceptance as
-      // getMonthAppointmentsAction above, just over 14 days instead of a
-      // whole month.
-      `/appointments?from=${from.toISOString()}&to=${to.toISOString()}&pageSize=100${practitionerId ? `&practitionerId=${practitionerId}` : ""}`,
-    ),
+    fetchAllAppointmentsInRange(
+      from.toISOString(),
+      to.toISOString(),
+      practitionerId,
+    ).then((data) => ({ data })),
   ]);
 
   const appointmentsByDay = new Map<string, Appointment[]>();

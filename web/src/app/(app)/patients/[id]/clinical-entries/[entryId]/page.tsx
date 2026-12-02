@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatInClinicTimeZone } from "@/lib/clinic-time";
 import { notFound } from "next/navigation";
 import { ArrowDownTrayIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
@@ -34,8 +35,11 @@ const PRINTABLE: Partial<Record<ConsultationField, string>> = {
   report: "report-pdf",
 };
 
+// En la zona horaria de la clínica, no en la del proceso que pinta la
+// página (el servidor): con el servidor en UTC una consulta de las 18:30
+// salía a las 17:30, y una de madrugada, con el día anterior.
 function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString("es-ES", {
+  return formatInClinicTimeZone(iso, {
     dateStyle: "medium",
     timeStyle: "short",
   });
