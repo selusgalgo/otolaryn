@@ -43,7 +43,8 @@ import { stripHtml, truncateText } from "@/lib/utils";
 // las cuatro sin que la fila crezca de alto — Motivo es rich text ya
 // pasado por stripHtml, Doctor es "Dr. "/"Dra. " + el nombre completo.
 const MOTIVO_MAX_CHARS = 60;
-const DOCTOR_NAME_MAX_CHARS = 12;
+// 12 cortaba ya nombres normales ("Marcos Ibane…") aunque sobrara sitio.
+const DOCTOR_NAME_MAX_CHARS = 24;
 const CLINICAL_ENTRIES_PAGE_SIZE = 50;
 
 function formatDate(iso: string): string {
@@ -207,7 +208,10 @@ export default async function PatientDetailPage({
                             {formatDate(entry.visitDate)}
                           </Link>
                         </TableCell>
-                        <TableCell className="align-top">
+                        {/* whitespace-normal: las celdas no parten línea por
+                            defecto y en móvil el motivo empujaba la columna
+                            Acciones (el ojo) fuera de la tarjeta. */}
+                        <TableCell className="align-top whitespace-normal">
                           {isDraft && (
                             <div className="mb-1">
                               <DraftBadge expiresAt={entry.draftExpiresAt} />
