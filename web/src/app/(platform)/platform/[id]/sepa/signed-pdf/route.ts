@@ -12,7 +12,7 @@ export async function GET(
   const token = await getSessionToken();
 
   const upstream = await fetch(
-    `${API_URL}/platform/tenants/${id}/sepa-mandate/signed-pdf`,
+    `${API_URL}/platform/tenants/${encodeURIComponent(id)}/sepa-mandate/signed-pdf`,
     {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       cache: "no-store",
