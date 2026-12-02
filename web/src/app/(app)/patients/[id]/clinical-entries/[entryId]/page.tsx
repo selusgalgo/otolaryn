@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RichTextContent } from "@/components/ui/rich-text-content";
 import { AttachmentsPanel } from "@/components/clinical-entries/attachments-panel";
 import { ClinicalEntryForm } from "@/components/clinical-entries/clinical-entry-form";
+import { ClinicalEntryHistory } from "@/components/clinical-entries/clinical-entry-history";
 import { DeleteClinicalEntryButton } from "@/components/clinical-entries/delete-clinical-entry-button";
 import { DiscardDraftButton } from "@/components/clinical-entries/discard-draft-button";
 import { DraftBadge } from "@/components/clinical-entries/draft-badge";
@@ -27,7 +28,7 @@ import { ApiError, apiFetch } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
 import { decodeJwtClaims } from "@/lib/jwt";
 import { getSessionToken } from "@/lib/session";
-import type { ClinicalEntry } from "@/lib/types";
+import type { ClinicalEntry, ClinicalEntryRevision } from "@/lib/types";
 
 // Campos con su propio PDF imprimible (ruta hermana de esta página).
 const PRINTABLE: Partial<Record<ConsultationField, string>> = {
@@ -125,6 +126,15 @@ export default async function ClinicalEntryDetailPage({
       </div>
     );
   }
+
+  // Quién ha editado la consulta ya firmada, cuándo y qué había antes. Solo
+  // para administradores (la API responde 403 al resto).
+  const revisions =
+    me.role === "admin" && !isDraft
+      ? await apiFetch<ClinicalEntryRevision[]>(
+          `/clinical-entries/${encodeURIComponent(entryId)}/revisions`,
+        )
+      : null;
 
   return (
     <div className="space-y-4">
@@ -265,6 +275,10 @@ export default async function ClinicalEntryDetailPage({
           Recepción no ve los adjuntos (son contenido clínico). */}
       {me.role !== "recepcion" && (
         <AttachmentsPanel patientId={id} entryId={entryId} canManage={false} />
+      )}
+
+      {revisions && (
+        <ClinicalEntryHistory revisions={revisions} template={template} />
       )}
     </div>
   );

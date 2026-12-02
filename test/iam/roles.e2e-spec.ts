@@ -323,6 +323,33 @@ describe('Roles — RolesGuard + scoping matrix', () => {
     expect((editedByAdmin.body as UserResponse).diagnosis).toBe(
       'Editado por admin',
     );
+
+    // Historial de cambios: solo admin lo ve, y guarda quién editó y qué.
+    for (const token of [tokenProfesional, tokenRecepcion]) {
+      const blocked = await request(server)
+        .get(`/clinical-entries/${entryId}/revisions`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(blocked.status).toBe(403);
+    }
+    const history = await request(server)
+      .get(`/clinical-entries/${entryId}/revisions`)
+      .set('Authorization', `Bearer ${tokenAdmin}`);
+    expect(history.status).toBe(200);
+    const revisions = history.body as Array<{
+      editedByName: string;
+      changes: Record<string, { before: unknown; after: unknown }>;
+    }>;
+    expect(revisions).toHaveLength(2);
+    // Más reciente primero.
+    expect(revisions[0].changes.diagnosis).toEqual({
+      before: 'Editado por profesional',
+      after: 'Editado por admin',
+    });
+    expect(revisions[1].editedByName).toBe('Roles Profesional');
+    expect(revisions[1].changes.diagnosis).toEqual({
+      before: null,
+      after: 'Editado por profesional',
+    });
   });
 
   it('lets admin and recepcion delete an appointment, but not profesional', async () => {

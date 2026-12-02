@@ -96,6 +96,17 @@ export interface WhatsappBookingSettings {
   practitionerIds: string[];
 }
 
+// Una edición de una consulta firmada: quién, cuándo y cada campo que
+// cambió con su valor anterior y el nuevo. Solo la ven los administradores.
+export interface ClinicalEntryRevision {
+  id: string;
+  clinicalEntryId: string;
+  editedByUserId: string | null;
+  editedByName: string;
+  changes: Record<string, { before: string | null; after: string | null }>;
+  createdAt: string;
+}
+
 export interface ClinicalEntry {
   id: string;
   tenantId: string;

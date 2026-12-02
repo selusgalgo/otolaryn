@@ -34,6 +34,10 @@ import {
 import { CreateClinicalEntryDto } from './dto/create-clinical-entry.dto';
 import { UpdateClinicalEntryDto } from './dto/update-clinical-entry.dto';
 import { ClinicalEntry } from './entities/clinical-entry.entity';
+import {
+  ClinicalEntryRevision,
+  type ClinicalEntryChanges,
+} from './entities/clinical-entry-revision.entity';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -527,9 +531,11 @@ export class ClinicalEntriesService {
   async update(
     id: string,
     dto: UpdateClinicalEntryDto,
+    editor: { userId: string; firstName: string; lastName: string },
   ): Promise<ClinicalEntry> {
     const entry = await this.findOne(id);
     this.assertSigned(entry);
+    const before = snapshotForRevision(entry);
     if (dto.visitDate !== undefined)
       entry.visitDate = toVisitDate(dto.visitDate);
     if (dto.chiefComplaint !== undefined)
@@ -549,7 +555,41 @@ export class ClinicalEntriesService {
       entry.report = dto.report ? sanitizeRichText(dto.report) : null;
     if (dto.referringDoctor !== undefined)
       entry.referringDoctor = dto.referringDoctor || null;
-    return this.repo.save(entry);
+
+    // Historial de cambios: quién, cuándo y qué campos cambiaron. Guardar sin
+    // cambios reales no deja entrada.
+    const after = snapshotForRevision(entry);
+    const changes: ClinicalEntryChanges = {};
+    for (const field of Object.keys(after)) {
+      if (before[field] !== after[field]) {
+        changes[field] = { before: before[field], after: after[field] };
+      }
+    }
+    const saved = await this.repo.save(entry);
+    if (Object.keys(changes).length > 0) {
+      await this.tenancyContext.manager
+        .getRepository(ClinicalEntryRevision)
+        .insert({
+          tenantId: entry.tenantId,
+          clinicalEntryId: entry.id,
+          editedByUserId: editor.userId,
+          editedByName:
+            `${editor.firstName} ${editor.lastName}`.trim() || 'Desconocido',
+          changes,
+        });
+    }
+    return saved;
+  }
+
+  // Historial de cambios de una consulta, del más reciente al más antiguo.
+  async findRevisions(id: string): Promise<ClinicalEntryRevision[]> {
+    await this.findOne(id);
+    return this.tenancyContext.manager
+      .getRepository(ClinicalEntryRevision)
+      .find({
+        where: { clinicalEntryId: id },
+        order: { createdAt: 'DESC' },
+      });
   }
 
   // Admin-only override of the append-only rule (see entity comment) — a
@@ -561,4 +601,18 @@ export class ClinicalEntriesService {
     this.assertSigned(await this.findOne(id));
     await this.repo.softDelete(id);
   }
+}
+
+const REVISION_FIELDS = ['visitDate', ...CLINICAL_CONTENT_FIELDS] as const;
+
+function snapshotForRevision(
+  entry: ClinicalEntry,
+): Record<string, string | null> {
+  const snapshot: Record<string, string | null> = {};
+  for (const field of REVISION_FIELDS) {
+    const value = entry[field];
+    snapshot[field] =
+      value instanceof Date ? value.toISOString() : (value ?? null);
+  }
+  return snapshot;
 }
