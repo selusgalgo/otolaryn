@@ -283,10 +283,19 @@ describe('Clinical entry attachments — PDF e imágenes en las consultas', () =
     ).toBe(403);
   });
 
-  it('en una consulta firmada, otro profesional y un administrador también pueden añadir y quitar (editar)', async () => {
+  it('en una consulta firmada, otro profesional puede añadir pero no quitar; un administrador sí puede quitar', async () => {
     const entryId = await signedEntry();
     const byOther = await upload(entryId, tokenOtro, PDF, 'resultado.pdf');
     expect(byOther.status).toBe(201);
+    expect(
+      (
+        await request(server)
+          .delete(
+            `/clinical-entry-attachments/${(byOther.body as AttachmentResponse).id}`,
+          )
+          .set(as(tokenOtro))
+      ).status,
+    ).toBe(403);
     const byAdmin = await upload(
       entryId,
       tokenAdmin,
@@ -310,6 +319,25 @@ describe('Clinical entry attachments — PDF e imágenes en las consultas', () =
     expect(
       (list.body as AttachmentResponse[]).map((a) => a.originalName),
     ).toEqual(['foto.png']);
+  });
+
+  it('una consulta firmada solo la editan su autor o un administrador', async () => {
+    const entryId = await signedEntry();
+    const byOther = await request(server)
+      .patch(`/clinical-entries/${entryId}`)
+      .set(as(tokenOtro))
+      .send({ diagnosis: 'Cambiado por otro médico' });
+    expect(byOther.status).toBe(403);
+    const byAuthor = await request(server)
+      .patch(`/clinical-entries/${entryId}`)
+      .set(as(tokenDoctora))
+      .send({ diagnosis: 'Corregido por la autora' });
+    expect(byAuthor.status).toBe(200);
+    const byAdmin = await request(server)
+      .patch(`/clinical-entries/${entryId}`)
+      .set(as(tokenAdmin))
+      .send({ diagnosis: 'Corregido por el administrador' });
+    expect(byAdmin.status).toBe(200);
   });
 
   it('quitar un adjunto borra también el archivo del disco', async () => {

@@ -20,7 +20,7 @@ test('generated inactive workflow normalizes clicks and builds Meta payload afte
   assert.equal(get('Enviar WhatsApp').parameters.nodeCredentialType, 'whatsAppApi');
   assert.match(get('Enviar WhatsApp').parameters.url, /^https:\/\/graph\.facebook\.com\//);
   const selection = 'S:00000000-0000-4000-8000-000000000001:2026-11-20T09:00:00.000Z';
-  const input = [{ json: { messages: [{ type: 'interactive', interactive: { type: 'list_reply', list_reply: { id: selection } }, from: '34695853627', id: 'm1' }] } }];
+  const input = [{ json: { messages: [{ type: 'interactive', interactive: { type: 'list_reply', list_reply: { id: selection } }, from: '34600000001', id: 'm1' }] } }];
   const normalized = new Function('$input', get('Normalizar mensaje').parameters.jsCode)({ all: () => input });
   assert.equal(normalized[0].json.text, selection);
   const origin = { ...normalized[0].json, reply: 'Elige un horario escribiendo su número:\n1. 20/11/2026, 10:00\nEscribe FECHA para elegir otro día.', menu: { kind: 'slots', options: [{ id: selection, title: '20/11/2026, 10:00' }] } };

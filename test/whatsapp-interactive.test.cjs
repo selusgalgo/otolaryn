@@ -4,7 +4,7 @@ const { inboundText, outbound } = require('../scripts/whatsapp-interactive.cjs')
 
 test('renders each main action as a selectable option', () => {
   const options = ['CITA', 'CANCELAR CITA', 'CAMBIAR CITA', 'RECEPCIÓN'].map(id => ({id}));
-  const result = outbound('34695853627', 'Elige una opción', {kind: 'main', options});
+  const result = outbound('34600000001', 'Elige una opción', {kind: 'main', options});
   const rows = result.interactive.action.sections[0].rows;
   assert.deepEqual(rows.map(row => row.id), options.map(option => option.id));
   for (const row of rows) {
@@ -12,7 +12,7 @@ test('renders each main action as a selectable option', () => {
   }
 });
 
-const phone = '34695853627';
+const phone = '34600000001';
 const practitioner = '00000000-0000-4000-8000-000000000001';
 const first = `S:${practitioner}:2026-11-20T09:00:00.000Z`;
 const second = `S:${practitioner}:2026-11-20T09:30:00.000Z`;
@@ -55,7 +55,7 @@ test('offers dates and a confirmation bound to the chosen appointment', () => {
 });
 test('offers another booking buttons and accepts their replies', () => {
   const menu = { kind: 'another', options: [{ id: 'OTRA_MISMA', title: 'Para mí' }, { id: 'OTRA_PERSONA', title: 'Para otra persona' }] };
-  const result = outbound('34695853627', 'Cita confirmada. ¿Quieres otra?', menu);
+  const result = outbound('34600000001', 'Cita confirmada. ¿Quieres otra?', menu);
   assert.equal(result.interactive.type, 'button');
   assert.deepEqual(result.interactive.action.buttons.map(button => button.reply.id), ['OTRA_MISMA', 'OTRA_PERSONA']);
   assert.equal(inboundText({ type: 'interactive', interactive: { type: 'button_reply', button_reply: { id: 'OTRA_PERSONA' } } }), 'OTRA_PERSONA');

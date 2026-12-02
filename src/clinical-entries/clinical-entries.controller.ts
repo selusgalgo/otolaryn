@@ -240,10 +240,11 @@ export class ClinicalEntriesController {
 
   @Patch('clinical-entries/:id')
   update(
+    @CurrentUser() user: CurrentUserPayload,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateClinicalEntryDto,
   ) {
-    return this.clinicalEntries.update(id, dto);
+    return this.clinicalEntries.update(id, dto, user);
   }
 
   // Admin only — ver ClinicalEntriesService.softDelete. No está pensado
