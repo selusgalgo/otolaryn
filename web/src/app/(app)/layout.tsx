@@ -1,11 +1,14 @@
 import { redirect } from "next/navigation";
 import { DraftScopeProvider } from "@/components/layout/draft-scope";
 import { HotjarSuppress } from "@/components/layout/hotjar-suppress";
+import { MaintenanceBanner } from "@/components/maintenance/maintenance-banner";
+import { MaintenanceScreen } from "@/components/maintenance/maintenance-screen";
 import { SessionGuard } from "@/components/layout/session-guard";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Toaster } from "@/components/ui/sonner";
 import { getCurrentUser } from "@/lib/auth";
 import { decodeJwtClaims } from "@/lib/jwt";
+import { getMaintenanceNotice } from "@/lib/maintenance-server";
 import { getSessionToken } from "@/lib/session";
 
 export default async function AppLayout({
@@ -13,13 +16,30 @@ export default async function AppLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const me = await getCurrentUser();
+  // En paralelo: el aviso no depende del usuario y así no alarga la carga.
+  const [me, maintenance] = await Promise.all([
+    getCurrentUser(),
+    getMaintenanceNotice(),
+  ]);
 
   // superadmin has no tenant and none of these routes apply to it — the
   // backend would 403 every one of them anyway (RolesGuard), this just
   // avoids ever rendering the clinic chrome for that role.
   if (me.role === "superadmin") {
     redirect("/platform");
+  }
+
+  // Mantenimiento completo de la clínica: no se pinta nada de la app (la API
+  // rechazaría cada consulta con 503), solo el aviso. El banner, invisible
+  // aquí, sigue consultando el estado y refresca al reabrirse.
+  if (maintenance?.mode === "maintenance") {
+    return (
+      <>
+        <MaintenanceScreen notice={maintenance} />
+        <MaintenanceBanner initialNotice={maintenance} />
+        <SessionGuard />
+      </>
+    );
   }
 
   // Identifica clínica + usuario para las claves de los borradores locales.
@@ -39,7 +59,10 @@ export default async function AppLayout({
         <HotjarSuppress />
         <Sidebar me={me} />
         <main className="pb-16 md:pb-0 md:pl-60">
-          <div className="px-4 py-6">{children}</div>
+          <div className="px-4 py-6">
+            <MaintenanceBanner initialNotice={maintenance} />
+            {children}
+          </div>
         </main>
         <SessionGuard />
         <Toaster position="top-center" />

@@ -13,6 +13,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { DatabaseModule } from './database/database.module';
 import { IamModule } from './iam/iam.module';
 import { InsuranceModule } from './insurance/insurance.module';
+import { MaintenanceModule } from './maintenance/maintenance.module';
 import { PatientsModule } from './patients/patients.module';
 import { PdfModule } from './pdf/pdf.module';
 import { PlatformModule } from './platform/platform.module';
@@ -27,6 +28,9 @@ import { WhatsappBookingModule } from './whatsapp-booking/whatsapp-booking.modul
     SentryModule.forRoot(),
     ConfigModule.forRoot({ isGlobal: true }),
     DatabaseModule,
+    // Primero entre los módulos de negocio: su middleware decide si la
+    // petición puede seguir antes que cualquier otro.
+    MaintenanceModule,
     TenancyModule,
     IamModule,
     PatientsModule,
