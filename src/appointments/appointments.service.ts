@@ -12,6 +12,7 @@ import { ClinicHour } from '../iam/entities/clinic-hour.entity';
 import { Tenant } from '../iam/entities/tenant.entity';
 import { type Honorific, User } from '../iam/entities/user.entity';
 import type { CurrentUserPayload } from '../iam/current-user.decorator';
+import { Patient } from '../patients/entities/patient.entity';
 import { PaginatedResult, PatientsService } from '../patients/patients.service';
 import { groupByWeekday } from '../settings/schedule.util';
 import { TenancyContext } from '../tenancy/tenancy-context';
@@ -272,6 +273,7 @@ export class AppointmentsService {
       Appointment & {
         practitionerName: string | null;
         practitionerHonorific: Honorific | null;
+        patientName: string | null;
       }
     >
   > {
@@ -287,7 +289,22 @@ export class AppointmentsService {
         'practitionerName',
       )
       .addSelect('practitioner.honorific', 'practitionerHonorific')
-      .orderBy('a.scheduledAt', 'ASC');
+      // patientName: same idea as practitionerName, so the agenda doesn't
+      // need one GET /patients/:id per patient. A soft-deleted patient gives
+      // null (GET /patients/:id answers 404 for them too).
+      .leftJoin(
+        Patient,
+        'patient',
+        'patient.id = a.patientId AND patient.tenantId = a.tenantId AND patient.deletedAt IS NULL',
+      )
+      .addSelect(
+        "NULLIF(TRIM(CONCAT(patient.firstName, ' ', patient.lastName)), '')",
+        'patientName',
+      )
+      // id as tiebreaker: without it, citas at the same time may repeat or
+      // vanish between pages.
+      .orderBy('a.scheduledAt', 'ASC')
+      .addOrderBy('a.id', 'ASC');
 
     if (query.from) {
       qb.andWhere('a.scheduledAt >= :from', { from: query.from });
@@ -320,6 +337,7 @@ export class AppointmentsService {
       practitionerHonorific: (
         raw[i] as { practitionerHonorific: Honorific | null }
       ).practitionerHonorific,
+      patientName: (raw[i] as { patientName: string | null }).patientName,
     }));
     const total = await qb.getCount();
     return { data, total, page: query.page, pageSize: query.pageSize };

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const apiFetch = vi.fn();
 
@@ -10,7 +10,11 @@ vi.mock("@/lib/api", async (importOriginal) => ({
 }));
 
 import { ApiError } from "@/lib/api";
-import { createAppointmentFromAgendaAction } from "./appointments";
+import {
+  createAppointmentFromAgendaAction,
+  getMonthAppointmentsAction,
+  getNextFreeSlotsAction,
+} from "./appointments";
 
 function form(overrides: Record<string, string> = {}): FormData {
   const data = new FormData();
@@ -90,5 +94,90 @@ describe("createAppointmentFromAgendaAction con paciente nuevo", () => {
     });
     expect(result.fieldErrors).not.toHaveProperty("date");
     expect(apiFetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Simula GET /appointments (pageSize máximo 100) y /settings/schedule sobre
+// una lista ya ordenada; cualquier otra ruta falla el test.
+function mockApi(
+  appointments: Record<string, unknown>[],
+  schedule?: unknown,
+): void {
+  apiFetch.mockImplementation((path: string) => {
+    const url = new URL(path, "http://x");
+    if (url.pathname === "/appointments") {
+      const page = Number(url.searchParams.get("page") ?? "1");
+      const pageSize = Number(url.searchParams.get("pageSize") ?? "20");
+      return Promise.resolve({
+        data: appointments.slice((page - 1) * pageSize, page * pageSize),
+        total: appointments.length,
+        page,
+        pageSize,
+      });
+    }
+    if (url.pathname === "/settings/schedule") return Promise.resolve(schedule);
+    return Promise.reject(new Error(`Ruta inesperada: ${path}`));
+  });
+}
+
+function appointment(i: number, overrides: Record<string, unknown> = {}) {
+  return {
+    id: `a${String(i).padStart(4, "0")}`,
+    scheduledAt: "2026-12-07T08:00:00.000Z",
+    durationMinutes: 30,
+    status: "scheduled",
+    patientId: `p${i}`,
+    patientName: i % 2 ? null : `Paciente ${i}`,
+    practitionerId: "doc",
+    ...overrides,
+  };
+}
+
+describe("getMonthAppointmentsAction", () => {
+  it("devuelve las citas posteriores a la 100 y no consulta /patients", async () => {
+    mockApi(Array.from({ length: 101 }, (_, i) => appointment(i)));
+
+    const result = await getMonthAppointmentsAction(2026, 11);
+
+    expect(result).toHaveLength(101);
+    expect(result[100].id).toBe("a0100");
+    expect(result[0].patientName).toBe("Paciente 0");
+    expect(result[1].patientName).toBe("—");
+    const paths = apiFetch.mock.calls.map(([path]) => path as string);
+    expect(paths.some((path) => path.startsWith("/patients"))).toBe(false);
+  });
+});
+
+describe("getNextFreeSlotsAction", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("no propone un hueco ocupado por una cita de la segunda página", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-07T06:00:00.000Z"));
+    const schedule = {
+      days: Array.from({ length: 7 }, (_, weekday) => ({
+        weekday,
+        slots: [{ startTime: "09:00", endTime: "10:00" }],
+      })),
+    };
+    // 100 canceladas a las 08:00 y la 101 (página 2) ocupa las 09:00 de Madrid.
+    mockApi(
+      [
+        ...Array.from({ length: 100 }, (_, i) =>
+          appointment(i, {
+            status: "cancelled",
+            scheduledAt: "2026-12-07T07:00:00.000Z",
+          }),
+        ),
+        appointment(100, { scheduledAt: "2026-12-07T08:00:00.000Z" }),
+      ],
+      schedule,
+    );
+
+    const slots = await getNextFreeSlotsAction(undefined, 1);
+
+    expect(slots).toEqual(["2026-12-07T08:30:00.000Z"]);
   });
 });

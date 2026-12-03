@@ -413,6 +413,89 @@ describe('Agenda (appointments)', () => {
     expect(body.data.every((a) => a.tenantId === tenantB.id)).toBe(true);
   });
 
+  describe('listing: patientName and stable paging', () => {
+    it('includes patientName and returns null for a soft-deleted patient', async () => {
+      const second = await request(server)
+        .post('/patients')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          firstName: 'Borrada',
+          lastName: 'Lógica',
+          documentId: `BL-${Date.now()}`.slice(0, 20),
+          dateOfBirth: '1991-04-04',
+          phone: '+34600000077',
+        });
+      const deletedPatientId = (second.body as PatientResponse).id;
+
+      const live = await request(server)
+        .post(`/patients/${tenantA.patientId}/appointments`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send(slot('2031-02-01T09:00:00.000Z', 30, practitionerA));
+      const gone = await request(server)
+        .post(`/patients/${deletedPatientId}/appointments`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send(slot('2031-02-01T10:00:00.000Z', 30, practitionerA));
+      expect(live.status).toBe(201);
+      expect(gone.status).toBe(201);
+
+      const del = await request(server)
+        .delete(`/patients/${deletedPatientId}`)
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(del.status).toBe(204);
+
+      const res = await request(server)
+        .get(
+          '/appointments?from=2031-02-01T00:00:00.000Z&to=2031-02-01T23:59:59.999Z',
+        )
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(res.status).toBe(200);
+      const byId = new Map(
+        (
+          res.body as {
+            data: { id: string; patientName: string | null }[];
+          }
+        ).data.map((a) => [a.id, a.patientName]),
+      );
+      expect(byId.get((live.body as AppointmentResponse).id)).toBe(
+        tenantA.patientName,
+      );
+      expect(byId.get((gone.body as AppointmentResponse).id)).toBeNull();
+    });
+
+    it('lists appointments at the same time exactly once across small pages', async () => {
+      const created = [
+        slot('2031-03-01T09:00:00.000Z', 30, practitionerA),
+        slot('2031-03-01T09:00:00.000Z', 30, practitionerA2),
+        slot('2031-03-01T10:00:00.000Z', 30, practitionerA),
+        slot('2031-03-01T10:00:00.000Z', 30, practitionerA2),
+      ];
+      const ids: string[] = [];
+      for (const body of created) {
+        const res = await request(server)
+          .post(`/patients/${tenantA.patientId}/appointments`)
+          .set('Authorization', `Bearer ${tokenA}`)
+          .send(body);
+        expect(res.status).toBe(201);
+        ids.push((res.body as AppointmentResponse).id);
+      }
+
+      const seen: string[] = [];
+      for (let page = 1; page <= 4; page++) {
+        const res = await request(server)
+          .get(
+            `/appointments?from=2031-03-01T00:00:00.000Z&to=2031-03-01T23:59:59.999Z&pageSize=1&page=${page}`,
+          )
+          .set('Authorization', `Bearer ${tokenA}`);
+        expect(res.status).toBe(200);
+        const body = res.body as PaginatedAppointments;
+        expect(body.total).toBe(4);
+        seen.push(...body.data.map((a) => a.id));
+      }
+      expect(seen).toHaveLength(4);
+      expect([...seen].sort()).toEqual([...ids].sort());
+    });
+  });
+
   // These come last on purpose: createTestTenants({ openAllHours: true })
   // seeds tenantA wide open (00:00-23:59, every weekday) so every test
   // above can pick an arbitrary timestamp without also having to think
