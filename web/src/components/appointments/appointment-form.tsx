@@ -24,9 +24,11 @@ import {
 } from "@/lib/appointment-status";
 import {
   getAppointmentDefaultDurationAction,
+  getDayFreeSlotsAction,
   getNextFreeSlotsAction,
 } from "@/lib/actions/appointments";
 import type { AppointmentFormState } from "@/lib/actions/appointments";
+import { parseDateKey } from "@/lib/calendar-grid";
 import {
   clinicDateInputValue,
   clinicLocalToUtcIso,
@@ -68,13 +70,12 @@ interface AppointmentFormProps {
   // — Escritorio's calendar passes the day currently selected. Ignored once
   // initialValues is set (editing always wins).
   defaultDate?: string;
-  // Pre-fills the time field (HH:MM) — Agenda's "horas disponibles" popover
-  // passes the exact slot clicked. Same initialValues precedence as
-  // defaultDate.
+  // Pre-fills the time field (HH:MM) — Agenda's day/week views pass the
+  // exact gap clicked. Same initialValues precedence as defaultDate.
   defaultTime?: string;
-  // Pre-selects the Profesional field — Agenda's calendar passes whichever
-  // profesional its own filter is scoped to, so a slot picked from that
-  // profesional's free-hours popover arrives with them already chosen.
+  // Pre-selects the Profesional field — Agenda passes whichever profesional
+  // its own filter is scoped to, so a gap clicked there arrives with them
+  // already chosen.
   defaultPractitionerId?: string;
   // Shows a row of the next 5 free slots (see getNextFreeSlotsAction),
   // clicking one fills in Fecha/Hora — only makes sense for a new
@@ -85,6 +86,13 @@ interface AppointmentFormProps {
   // answers, never a combined "anyone's free" list a person could safely
   // click without then also picking who it's actually free for.
   suggestSlots?: boolean;
+  // With suggestSlots and a defaultDate: instead of the next 5 free slots,
+  // lists every free hour of that one day (see getDayFreeSlotsAction),
+  // split into Mañana/Tarde — Agenda's month grid opens the dialog on a
+  // day, so the day is already decided and only the hour is left to pick.
+  // Picking one fills in Hora and also Fecha, in case the date was changed
+  // by hand: the hour is free on the listed day, not on whatever was typed.
+  listDayFreeSlots?: boolean;
   // Rendered above the date/time fields — used by /appointments/new to
   // embed <PatientPicker /> inside this same <form> so patient selection
   // (or inline creation) and the appointment details submit together.
@@ -152,6 +160,7 @@ export function AppointmentForm({
   defaultTime,
   defaultPractitionerId,
   suggestSlots,
+  listDayFreeSlots,
   children,
   onSuccess,
   confirmationPatientName,
@@ -244,6 +253,8 @@ export function AppointmentForm({
   const showSuggestions = suggestSlots && !initialValues;
   const canFetchSuggestions =
     showSuggestions && (!needsPractitionerFirst || practitionerId !== "");
+  const dayDate = listDayFreeSlots ? defaultDate : undefined;
+  // ISO instants for the next-5 list, plain "HH:MM" times for a day's list.
   const [suggestedSlots, setSuggestedSlots] = useState<string[] | null>(null);
 
   useEffect(() => {
@@ -282,11 +293,14 @@ export function AppointmentForm({
     if (!canFetchSuggestions || !duration) return;
     let cancelled = false;
     setSuggestedSlots(null);
-    getNextFreeSlotsAction(
-      defaultDate,
-      5,
-      practitionerId || undefined,
-      duration,
+    (dayDate
+      ? getDayFreeSlotsAction(dayDate, practitionerId || undefined, duration)
+      : getNextFreeSlotsAction(
+          defaultDate,
+          5,
+          practitionerId || undefined,
+          duration,
+        )
     ).then((slots) => {
       if (!cancelled) setSuggestedSlots(slots);
     });
@@ -297,7 +311,7 @@ export function AppointmentForm({
     // practitionerId scopes it, and duration sizes the gaps being searched
     // for — re-fetch whenever any of them changes so the suggestions stay
     // relevant to whichever day/profesional/duración is currently picked.
-  }, [canFetchSuggestions, defaultDate, practitionerId, duration]);
+  }, [canFetchSuggestions, defaultDate, dayDate, practitionerId, duration]);
 
   // Only for a brand-new appointment — editing always keeps whatever
   // durationMinutes the appointment already has (set via initialValues'
@@ -327,6 +341,12 @@ export function AppointmentForm({
       dateInputRef.current.value = toDateInputValue(iso);
     if (timeInputRef.current)
       timeInputRef.current.value = toTimeInputValue(iso);
+    scheduleRefresh();
+  }
+
+  function applyTime(time: string) {
+    if (dateInputRef.current && dayDate) dateInputRef.current.value = dayDate;
+    if (timeInputRef.current) timeInputRef.current.value = time;
     scheduleRefresh();
   }
 
@@ -370,7 +390,14 @@ export function AppointmentForm({
 
   const suggestionsField = showSuggestions && (
     <div className="space-y-2">
-      <Label>Próximos horarios libres</Label>
+      <Label>
+        {dayDate
+          ? `Horarios libres del ${parseDateKey(dayDate).toLocaleDateString(
+              "es-ES",
+              { weekday: "long", day: "numeric", month: "long" },
+            )}`
+          : "Próximos horarios libres"}
+      </Label>
       {needsPractitionerFirst && practitionerId === "" ? (
         <p className="text-sm text-muted-foreground">
           Selecciona un profesional para ver sus horarios libres.
@@ -381,8 +408,39 @@ export function AppointmentForm({
         </p>
       ) : suggestedSlots.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No se encontraron horarios libres en las próximas dos semanas.
+          {dayDate
+            ? "No quedan huecos libres este día."
+            : "No se encontraron horarios libres en las próximas dos semanas."}
         </p>
+      ) : dayDate ? (
+        <div className="max-h-40 space-y-2 overflow-y-auto">
+          {(
+            [
+              ["Mañana", suggestedSlots.filter((time) => time < "14:00")],
+              ["Tarde", suggestedSlots.filter((time) => time >= "14:00")],
+            ] as const
+          ).map(
+            ([label, times]) =>
+              times.length > 0 && (
+                <div key={label} role="group" aria-label={label}>
+                  <p className="mb-1 text-xs text-muted-foreground">{label}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {times.map((time) => (
+                      <button
+                        key={time}
+                        type="button"
+                        onClick={() => applyTime(time)}
+                        disabled={pending}
+                        className="rounded-full border px-3 py-1 text-xs transition-colors hover:bg-muted disabled:opacity-50"
+                      >
+                        {time}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ),
+          )}
+        </div>
       ) : (
         <div className="flex flex-wrap gap-2">
           {suggestedSlots.map((iso) => (

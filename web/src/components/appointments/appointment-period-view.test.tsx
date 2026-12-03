@@ -19,7 +19,20 @@ vi.mock("@/lib/actions/appointments", () => ({
   rescheduleAppointmentAction: (...args: unknown[]) => reschedule(...args),
 }));
 vi.mock("@/components/appointments/new-appointment-dialog", () => ({
-  NewAppointmentDialog: () => null,
+  NewAppointmentDialog: (props: {
+    open?: boolean;
+    defaultDate?: string;
+    defaultTime?: string;
+    defaultPractitionerId?: string;
+  }) =>
+    props.open ? (
+      <div
+        role="dialog"
+        data-date={props.defaultDate}
+        data-time={props.defaultTime}
+        data-practitioner={props.defaultPractitionerId}
+      />
+    ) : null,
 }));
 
 const schedule = {
@@ -134,5 +147,112 @@ describe("Agenda con citas cortas", () => {
     expect(first.parentElement).toHaveStyle({ top: "0px", height: "32px" });
     expect(second.parentElement).toHaveStyle({ top: "32px", height: "32px" });
     expect(within(first).getByText("Paciente 1")).toBeVisible();
+  });
+});
+
+const doctors = [
+  { id: "Médico A", label: "Dr. A", firstName: "A", lastName: "A" },
+  { id: "Médico B", label: "Dr. B", firstName: "B", lastName: "B" },
+];
+const slotName = (time: string) =>
+  new RegExp(`^Nueva cita el .*18 de noviembre de 2026 a las ${time}$`);
+
+describe("Agenda diaria: huecos pulsables", () => {
+  it("permite reservar el tramo libre que queda tras una cita corta", () => {
+    render(
+      <AppointmentPeriodView
+        {...props}
+        appointments={[appointment("1", "10:00", "Médico A", 15)]}
+        view="day"
+      />,
+    );
+    expect(
+      screen.queryByRole("button", {
+        name: "Nueva cita con Médico A a las 10:00",
+      }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Nueva cita con Médico A a las 10:15",
+      }),
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveAttribute("data-date", "2026-11-18");
+    expect(dialog).toHaveAttribute("data-time", "10:15");
+    expect(dialog).toHaveAttribute("data-practitioner", "Médico A");
+  });
+});
+
+describe("Agenda semanal: huecos pulsables", () => {
+  it("abre la nueva cita con el día y la hora del hueco", () => {
+    render(<AppointmentPeriodView {...props} appointments={[]} view="week" />);
+    fireEvent.click(screen.getByRole("button", { name: slotName("10:30") }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveAttribute("data-date", "2026-11-18");
+    expect(dialog).toHaveAttribute("data-time", "10:30");
+    expect(dialog).not.toHaveAttribute("data-practitioner");
+  });
+
+  it("no mete los huecos en el orden de tabulación", () => {
+    render(<AppointmentPeriodView {...props} appointments={[]} view="week" />);
+    expect(
+      screen.getByRole("button", { name: slotName("10:30") }),
+    ).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("con varios profesionales, una hora con cita sigue siendo reservable", () => {
+    render(
+      <AppointmentPeriodView
+        {...props}
+        practitioners={doctors}
+        appointments={[appointment("1", "10:00", "Médico A", 30)]}
+        view="week"
+      />,
+    );
+    expect(
+      screen.getByRole("link", { name: /Ver cita de Paciente 1/ }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: slotName("10:00") }));
+    expect(screen.getByRole("dialog")).toHaveAttribute("data-time", "10:00");
+    expect(screen.getByRole("dialog")).not.toHaveAttribute("data-practitioner");
+  });
+
+  it("con varios profesionales deja una franja libre a la derecha de las tarjetas", () => {
+    render(
+      <AppointmentPeriodView
+        {...props}
+        practitioners={doctors}
+        appointments={[appointment("1", "10:00", "Médico A", 30)]}
+        view="week"
+      />,
+    );
+    const card = screen.getByRole("link", {
+      name: /Ver cita de Paciente 1/,
+    }).parentElement!;
+    expect(card).toHaveClass("right-3.5");
+  });
+
+  it("con un profesional filtrado, la parte ocupada no es pulsable", () => {
+    render(
+      <AppointmentPeriodView
+        {...props}
+        practitioners={doctors}
+        practitionerId="Médico A"
+        appointments={[appointment("1", "10:00", "Médico A", 30)]}
+        view="week"
+      />,
+    );
+    expect(
+      screen.queryByRole("button", { name: slotName("10:00") }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: slotName("10:30") }));
+    expect(screen.getByRole("dialog")).toHaveAttribute(
+      "data-practitioner",
+      "Médico A",
+    );
+    expect(
+      screen.getByRole("link", { name: /Ver cita de Paciente 1/ })
+        .parentElement,
+    ).not.toHaveClass("right-3.5");
   });
 });

@@ -29,6 +29,7 @@ import {
   formatInClinicTimeZone,
 } from "@/lib/clinic-time";
 import { parseDateKey } from "@/lib/calendar-grid";
+import { computeBookableRanges } from "@/lib/bookable-ranges";
 import type { PractitionerOption } from "@/lib/practitioners";
 import type { Schedule } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -346,8 +347,12 @@ export function AppointmentPeriodView({
     setBookingPractitioner(practitionerId);
     setBookingOpen(true);
   };
-  const openSlotBooking = (time: number, doctorId: string) => {
-    setBookingDate(dateKey);
+  const openSlotBooking = (
+    dayKey: string,
+    time: number,
+    doctorId: string | undefined,
+  ) => {
+    setBookingDate(dayKey);
     setBookingTime(
       `${String(Math.floor(time / 60)).padStart(2, "0")}:${String(time % 60).padStart(2, "0")}`,
     );
@@ -789,49 +794,39 @@ export function AppointmentPeriodView({
                               )}
                             {Array.from(
                               { length: (endMinute - startMinute) / 30 },
-                              (_, i) => {
-                                const time = startMinute + i * 30;
-                                const insideHours = slots.some(
-                                  (slot) =>
-                                    time >= toMinutes(slot.startTime) &&
-                                    time < toMinutes(slot.endTime),
-                                );
-                                const occupied = column.appointments.some(
-                                  (a) =>
-                                    a.status !== "cancelled" &&
-                                    clinicMinutesOfDay(a.scheduledAt) <
-                                      time + 30 &&
-                                    clinicMinutesOfDay(a.scheduledAt) +
-                                      a.durationMinutes >
-                                      time,
-                                );
-                                const canBook =
-                                  insideHours &&
-                                  !occupied &&
-                                  key !== "unassigned" &&
-                                  (practitioners == null ||
-                                    practitioners.some((p) => p.id === key));
-                                return canBook ? (
-                                  <button
-                                    key={i}
-                                    type="button"
-                                    aria-label={`Nueva cita con ${column.label} a las ${String(Math.floor(time / 60)).padStart(2, "0")}:${String(time % 60).padStart(2, "0")}`}
-                                    onClick={() => openSlotBooking(time, key)}
-                                    className="absolute inset-x-0 border-t border-border/60 hover:bg-primary/10 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                                    style={{
-                                      top: i * 30 * pixelsPerMinute,
-                                      height: 30 * pixelsPerMinute,
-                                    }}
-                                  />
-                                ) : (
-                                  <div
-                                    key={i}
-                                    className="pointer-events-none absolute inset-x-0 border-t border-border/60"
-                                    style={{ top: i * 30 * pixelsPerMinute }}
-                                  />
-                                );
-                              },
+                              (_, i) => (
+                                <div
+                                  key={i}
+                                  className="pointer-events-none absolute inset-x-0 border-t border-border/60"
+                                  style={{ top: i * 30 * pixelsPerMinute }}
+                                />
+                              ),
                             )}
+                            {key !== "unassigned" &&
+                              (practitioners == null ||
+                                practitioners.some((p) => p.id === key)) &&
+                              computeBookableRanges(
+                                slots,
+                                column.appointments,
+                              ).map((range) => (
+                                <button
+                                  key={range.start}
+                                  type="button"
+                                  aria-label={`Nueva cita con ${column.label} a las ${minuteLabel(range.start)}`}
+                                  onClick={() =>
+                                    openSlotBooking(dateKey, range.start, key)
+                                  }
+                                  className="absolute inset-x-0 hover:bg-primary/10 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                                  style={{
+                                    top:
+                                      (range.start - startMinute) *
+                                      pixelsPerMinute,
+                                    height:
+                                      (range.end - range.start) *
+                                      pixelsPerMinute,
+                                  }}
+                                />
+                              ))}
                             {placed.map(({ appointment, start, lane }) => (
                               <div
                                 key={appointment.id}
@@ -1060,6 +1055,14 @@ export function AppointmentPeriodView({
               );
               const weekScale = weekShortest < 15 ? 32 / weekShortest : 2;
               const grid = "64px repeat(7, minmax(170px, 1fr))";
+              // Con varios profesionales y ninguno filtrado, una hora con
+              // cita sigue libre para otro: las tarjetas dejan una franja
+              // a la derecha por la que pulsar el hueco de debajo.
+              const severalPractitioners =
+                !practitionerId && (practitioners?.length ?? 0) > 1;
+              const weekPractitioner =
+                practitionerId ??
+                (practitioners?.length === 1 ? practitioners[0].id : undefined);
               return (
                 <div className="overflow-x-auto rounded-xl border">
                   <div style={{ minWidth: "1254px" }}>
@@ -1176,6 +1179,34 @@ export function AppointmentPeriodView({
                                 />
                               ),
                             )}
+                            {computeBookableRanges(
+                              daySlots,
+                              severalPractitioners ? [] : events,
+                            ).map((range) => {
+                              const label = `Nueva cita el ${formatDateHeading(day)} a las ${minuteLabel(range.start)}`;
+                              return (
+                                <button
+                                  key={range.start}
+                                  type="button"
+                                  tabIndex={-1}
+                                  title={label}
+                                  aria-label={label}
+                                  onClick={() =>
+                                    openSlotBooking(
+                                      day,
+                                      range.start,
+                                      weekPractitioner,
+                                    )
+                                  }
+                                  className="absolute inset-x-0 hover:bg-primary/10"
+                                  style={{
+                                    top: (range.start - first) * weekScale,
+                                    height:
+                                      (range.end - range.start) * weekScale,
+                                  }}
+                                />
+                              );
+                            })}
                             {day === currentDateKey &&
                               currentMinute !== null &&
                               currentTimeLabel &&
@@ -1189,7 +1220,12 @@ export function AppointmentPeriodView({
                             {groups.map((group) => (
                               <div
                                 key={group.appointments[0].id}
-                                className="absolute inset-x-0 px-0.5 pb-0.5 focus-within:z-20 has-[details[open]]:z-20"
+                                className={cn(
+                                  "absolute px-0.5 pb-0.5 focus-within:z-20 has-[details[open]]:z-20",
+                                  severalPractitioners
+                                    ? "left-0 right-3.5"
+                                    : "inset-x-0",
+                                )}
                                 style={{
                                   top: (group.start - first) * weekScale,
                                   height: (group.end - group.start) * weekScale,

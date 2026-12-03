@@ -213,8 +213,9 @@ function minutesToTime(minutes: number): string {
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
-// Every bookable "HH:MM" start time on one specific day — backs the
-// calendars' "click a day, see its free hours" popover. Unlike
+// Every bookable "HH:MM" start time on one specific day — backs
+// getDayFreeSlotsAction, the free hours AppointmentForm lists when it opens
+// from a day of Agenda's month grid. Unlike
 // findNextFreeSlots (which scans forward across many days hunting for a
 // fixed count), this always returns the *whole* day's remaining slots, so
 // clicking today mid-afternoon shows only what's still actually bookable
@@ -222,11 +223,10 @@ function minutesToTime(minutes: number): string {
 // to tomorrow.
 //
 // slotMinutes is the length of appointment this is hunting gaps for, not a
-// fixed display grid — callers without one specific cita in mind (this
-// popover isn't tied to a particular profesional/duración) should pass the
-// clinic's own configured default (Configuración → Citas), not a hardcoded
-// 30: a clinic whose profesionales mostly book 10-15 minute citas would
-// otherwise have real free time hidden behind a 30-minute-grid blind spot.
+// fixed display grid — callers should pass the Duración actually being
+// booked rather than a hardcoded 30: a clinic whose profesionales mostly
+// book 10-15 minute citas would otherwise have real free time hidden behind
+// a 30-minute-grid blind spot.
 export function computeDayFreeSlots(
   date: Date,
   appointmentsThatDay: OccupancyAppointment[],

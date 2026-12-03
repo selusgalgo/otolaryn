@@ -28,6 +28,7 @@ export function NewAppointmentDialog({
   defaultDate,
   defaultTime,
   defaultPractitionerId,
+  listDayFreeSlots,
   triggerLabel = "Nueva cita",
   onCreated,
   open: openProp,
@@ -36,17 +37,21 @@ export function NewAppointmentDialog({
 }: {
   practitioners?: PractitionerOption[] | null;
   // Pre-fills the date field — Escritorio passes the day selected on its
-  // mini-calendar; Agenda leaves this unset and lets the user pick.
+  // mini-calendar, Agenda's views the day that was clicked; the "Nueva cita"
+  // button leaves this unset and lets the user pick.
   defaultDate?: string;
-  // Pre-fills the time field too — Agenda's "horas disponibles" popover
-  // passes the exact slot clicked. Suppresses "Próximos horarios libres"
-  // below (see suggestSlots): with a slot already chosen there's nothing
-  // left to suggest, and a suggestion's own click would just overwrite it.
+  // Pre-fills the time field too — Agenda's day/week views pass the exact
+  // slot clicked. Suppresses "Próximos horarios libres" below (see
+  // suggestSlots): with a slot already chosen there's nothing left to
+  // suggest, and a suggestion's own click would just overwrite it.
   defaultTime?: string;
-  // Pre-selects the Profesional field — Agenda's calendar passes whichever
-  // profesional its own filter is scoped to, since that's exactly who the
-  // popover's free hours were computed for.
+  // Pre-selects the Profesional field — Agenda passes whichever profesional
+  // its own filter is scoped to.
   defaultPractitionerId?: string;
+  // Agenda's month grid: the day is chosen but not the hour, so the free-slots
+  // block lists that whole day instead of the next 5 slots. See
+  // AppointmentForm's listDayFreeSlots.
+  listDayFreeSlots?: boolean;
   triggerLabel?: string;
   // Called after a successful create, in addition to closing the dialog —
   // Escritorio's calendar uses this to re-fetch the visible month so the
@@ -54,9 +59,9 @@ export function NewAppointmentDialog({
   // (the server-side revalidatePath alone doesn't reach into a client
   // component's own state).
   onCreated?: () => void;
-  // Controlled open state — Agenda's popover opens this dialog itself
-  // (picking an hour), so it needs to drive `open` from outside instead of
-  // this component's own trigger button. Uncontrolled (internal state) by
+  // Controlled open state — Agenda's calendars open this dialog themselves
+  // (clicking a day or a gap), so they need to drive `open` from outside
+  // instead of this component's own trigger button. Uncontrolled (internal state) by
   // default, so every existing call site is unaffected.
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -111,6 +116,7 @@ export function NewAppointmentDialog({
           defaultTime={defaultTime}
           defaultPractitionerId={defaultPractitionerId}
           suggestSlots={!defaultTime}
+          listDayFreeSlots={listDayFreeSlots}
           onDirtyChange={(dirty) => {
             dirtyRef.current = dirty;
           }}

@@ -1,16 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import { Card, CardContent } from "@/components/ui/card";
 import { InitialsAvatar } from "@/components/ui/initials-avatar";
 import { NewAppointmentDialog } from "@/components/appointments/new-appointment-dialog";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import type { CalendarAppointment } from "@/lib/actions/appointments";
 import {
   WEEKDAYS,
@@ -23,7 +18,6 @@ import { clinicDateInputValue } from "@/lib/clinic-time";
 import {
   OCCUPANCY_LEGEND,
   OCCUPANCY_STYLES,
-  computeDayFreeSlots,
   computeDayOccupancy,
 } from "@/lib/occupancy";
 import type { PractitionerOption } from "@/lib/practitioners";
@@ -51,61 +45,25 @@ interface OccupancyCalendarProps {
   from: string;
   to?: string;
   practitionerId?: string;
-  // The clinic's configured default (Configuración → Citas) — sizes the
-  // gaps this popover's computeDayFreeSlots hunts for. Not tied to one
-  // specific profesional/cita here (unlike AppointmentForm's own
-  // suggestions), so the clinic-wide default is the best available
-  // approximation instead of a hardcoded 30.
-  defaultDurationMinutes: number;
-  // Mirrors the URL's own "openDay" param (see appointments/page.tsx) — set
-  // when a practitioner switch in the side panel carried over whichever
-  // day's popover was open at the time, so that day reopens here instead
-  // of the switch silently closing it.
-  initialOpenDayKey?: string;
 }
 
-function formatDayHeading(date: Date): string {
-  const label = date.toLocaleDateString("es-ES", {
+function formatLongDate(date: Date): string {
+  return date.toLocaleDateString("es-ES", {
     weekday: "long",
     day: "numeric",
     month: "long",
+    year: "numeric",
   });
-  return `${label.charAt(0).toUpperCase()}${label.slice(1)}`;
-}
-
-// Quick time-of-day narrowing for a day's free-slots popover — generic
-// fixed bands, same idea as Booksy's Mañana/Mediodía/Tarde chips, not tied
-// to any one tenant's configured tramos (a clinic with a 13:00-16:00 break
-// simply has nothing under "Mediodía" most of the time, same as it would
-// show no slots there today).
-type TimeOfDay = "morning" | "midday" | "afternoon";
-
-const TIME_OF_DAY_FILTERS: {
-  key: TimeOfDay;
-  label: string;
-  from: number;
-  to: number;
-}[] = [
-  { key: "morning", label: "Mañana", from: 0, to: 12 * 60 },
-  { key: "midday", label: "Mediodía", from: 12 * 60, to: 16 * 60 },
-  { key: "afternoon", label: "Tarde", from: 16 * 60, to: 24 * 60 },
-];
-
-function minutesOf(time: string): number {
-  const [hours, minutes] = time.split(":").map(Number);
-  return hours * 60 + minutes;
 }
 
 // Agenda's calendar: same navigable month grid as Escritorio's
 // AgendaCalendar, but each day is colored by how full it is (against the
 // clinic's configured hours) instead of showing a dot, and it doubles as
-// the appointments list's own filter — switching month or clicking a day
-// navigates, it doesn't just redraw locally. Today or a future in-month day
-// opens a popover of that day's free hours on click — pick one to jump
-// straight into "Nueva cita" with the date and time already filled; a link
-// inside the popover still reaches the "ver citas de este día" filter. A
-// past or adjacent-month day has nothing to book, so it's a plain link to
-// that filter instead of a popover.
+// the appointments list's own filter. Today or a future in-month day opens
+// "Nueva cita" with that day on click (the form lists the day's free hours
+// itself); a "N citas" link inside the cell reaches the day's appointments.
+// A closed day opens nothing, and a past or adjacent-month day has nothing
+// to book, so it's a plain link to its appointments.
 export function OccupancyCalendar({
   year,
   month,
@@ -117,8 +75,6 @@ export function OccupancyCalendar({
   from,
   to,
   practitionerId,
-  defaultDurationMinutes,
-  initialOpenDayKey,
 }: OccupancyCalendarProps) {
   // Derived from the clinic's own calendar day, not the viewer's/process's
   // — see clinic-time.ts. This can render server-side during SSR on a
@@ -130,45 +86,15 @@ export function OccupancyCalendar({
   const todayStart = parseDateKey(todayKey);
   // "" = Todos los profesionales.
   const selectedPractitionerId = practitionerId ?? "";
-  // Only meaningful for the "Todos" aggregate view — computeDayOccupancy/
-  // computeDayFreeSlots use it to treat each practitioner as their own
-  // parallel calendar instead of one shared one (see occupancy.ts). Once a
+  // Only meaningful for the "Todos" aggregate view — computeDayOccupancy
+  // uses it to treat each practitioner as their own parallel calendar
+  // instead of one shared one (see occupancy.ts). Once a
   // specific practitioner is selected, `appointments` is already scoped to
   // just them server-side, so there's nothing to union.
   const allPractitionerIds =
     selectedPractitionerId === "" ? practitioners?.map((p) => p.id) : undefined;
-  // Which day's popover is open — at most one at a time, keyed by
-  // toDateKey. Also doubles as the anchor for the quick-book dialog: once
-  // an hour is picked, quickBook carries {date, time} and this is cleared.
-  // Seeded from initialOpenDayKey (the URL's "openDay") rather than always
-  // null, so switching profesional in the side panel — a full navigation,
-  // which would otherwise silently close whatever day you had open — lands
-  // back on that same day already open.
-  const [openDayKey, setOpenDayKey] = useState<string | null>(
-    initialOpenDayKey ?? null,
-  );
-  // A practitioner switch is a Link, not a hard reload — Next's router
-  // keeps this same component instance mounted and just hands it new
-  // props, so useState's initializer above only ever ran once, back when
-  // there was no "openDay" yet. Re-syncing here is what actually makes the
-  // day reopen after switching. Depending on practitionerId too (not just
-  // initialOpenDayKey) matters: clicking a profesional in the side panel is
-  // itself an outside click on the open popover, which Radix's own
-  // dismiss-on-outside-click already closes before this runs — if the day
-  // being carried over happens to be the *same* one as last time (still
-  // "2026-09-30", say), initialOpenDayKey wouldn't change and this
-  // wouldn't re-fire to undo that dismissal.
-  useEffect(() => {
-    if (initialOpenDayKey) setOpenDayKey(initialOpenDayKey);
-  }, [initialOpenDayKey, practitionerId]);
-  const [quickBook, setQuickBook] = useState<{
-    date: string;
-    time: string;
-  } | null>(null);
-  // Shared across whichever day's popover is open — picking "Tarde" once
-  // and then browsing to the next day keeps that same narrowing instead of
-  // resetting it every time a different day is clicked.
-  const [timeFilter, setTimeFilter] = useState<TimeOfDay | null>(null);
+  // The day whose "Nueva cita" dialog is open, if any.
+  const [bookingDate, setBookingDate] = useState<string | null>(null);
 
   function dayHref(dayKey: string): string {
     const qs = new URLSearchParams();
@@ -184,9 +110,6 @@ export function OccupancyCalendar({
     qs.set("from", from);
     if (to) qs.set("to", to);
     if (id) qs.set("practitionerId", id);
-    // Carries whichever day's popover is currently open across the switch
-    // — see initialOpenDayKey above for the other half of this.
-    if (openDayKey) qs.set("openDay", openDayKey);
     return `/appointments?${qs.toString()}`;
   }
 
@@ -237,13 +160,11 @@ export function OccupancyCalendar({
   const monthLabel = formatMonthLabel(year, month);
 
   // Which day each profesional's own dot (in the side panel below) reflects
-  // — whichever day's popover is currently open, so the dots update live as
-  // you click around the grid; failing that, whatever single day the page
-  // is already filtered to; failing that, today. Falls back to "free" for
-  // a day outside the currently displayed month (appointmentsByDay simply
-  // has nothing for it), which only matters in the rare case of a
-  // cross-month selectedDateKey.
-  const activeDayKey = openDayKey ?? selectedDateKey ?? todayKey;
+  // — whatever single day the page is already filtered to, else today. Falls
+  // back to "free" for a day outside the currently displayed month
+  // (appointmentsByDay simply has nothing for it), which only matters in the
+  // rare case of a cross-month selectedDateKey.
+  const activeDayKey = selectedDateKey ?? todayKey;
   const activeDate = parseDateKey(activeDayKey);
 
   return (
@@ -289,134 +210,77 @@ export function OccupancyCalendar({
                 schedule,
                 allPractitionerIds,
               );
-              const dayButtonClassName = cn(
-                "w-full rounded-md py-1.5 text-sm transition-colors",
+              const toneClassName = cn(
                 !showOccupancy && "text-muted-foreground/40",
                 showOccupancy && OCCUPANCY_STYLES[occupancy],
                 isSelected && "ring-2 ring-inset ring-primary",
                 !isSelected && isToday && "ring-1 ring-inset ring-primary/60",
               );
 
-              // No hours to book on a day that's already gone or outside the
-              // visible month — same click-to-filter shortcut this calendar
-              // always had, instead of a popover with nothing useful in it.
+              // Nothing to book on a day that's already gone or outside the
+              // visible month — a click-to-filter link to its appointments.
               if (!showOccupancy) {
                 return (
                   <Link
                     key={key}
                     href={dayHref(key)}
-                    className={cn(dayButtonClassName, "text-center")}
+                    className={cn(
+                      "flex w-full justify-center rounded-md py-1.5 text-sm transition-colors",
+                      toneClassName,
+                    )}
                   >
                     {cell.date.getDate()}
                   </Link>
                 );
               }
 
-              const freeSlots = computeDayFreeSlots(
-                cell.date,
-                appointmentsByDay.get(key) ?? [],
-                schedule,
-                defaultDurationMinutes,
-                allPractitionerIds,
-              );
+              const dayAppointmentCount = (
+                appointmentsByDay.get(key) ?? []
+              ).filter((a) => a.status !== "cancelled").length;
+              const isClosed = occupancy === "closed";
+              const occupancyLabel = OCCUPANCY_LEGEND.find(
+                (l) => l.key === occupancy,
+              )?.label;
+              const fullDate = formatLongDate(cell.date);
 
+              // The cell is a wrapper (it carries the color) with the day
+              // button and the "N citas" link as siblings: a link can't live
+              // inside a button, and pressing it must not open the form.
               return (
-                <Popover
+                <div
                   key={key}
-                  open={openDayKey === key}
-                  onOpenChange={(next) => setOpenDayKey(next ? key : null)}
+                  className={cn(
+                    "flex flex-col rounded-md transition-colors",
+                    toneClassName,
+                  )}
                 >
-                  <PopoverTrigger asChild>
-                    <button
-                      type="button"
-                      title={
-                        OCCUPANCY_LEGEND.find((l) => l.key === occupancy)?.label
-                      }
-                      className={dayButtonClassName}
-                    >
-                      {cell.date.getDate()}
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-64">
-                    <p className="mb-2 text-sm font-medium">
-                      {formatDayHeading(cell.date)}
-                    </p>
-                    {occupancy === "closed" ? (
-                      <p className="text-sm text-muted-foreground">
-                        La clínica no atiende este día.
-                      </p>
-                    ) : freeSlots.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">
-                        No quedan huecos libres este día.
-                      </p>
-                    ) : (
-                      <>
-                        <div className="mb-2 flex gap-1.5">
-                          {TIME_OF_DAY_FILTERS.map((f) => (
-                            <button
-                              key={f.key}
-                              type="button"
-                              onClick={() =>
-                                setTimeFilter(
-                                  timeFilter === f.key ? null : f.key,
-                                )
-                              }
-                              className={cn(
-                                "rounded-full border px-2.5 py-1 text-xs transition-colors",
-                                timeFilter === f.key
-                                  ? "border-primary bg-primary/5 text-primary"
-                                  : "border-input hover:bg-muted",
-                              )}
-                            >
-                              {f.label}
-                            </button>
-                          ))}
-                        </div>
-                        {(() => {
-                          const activeFilter = TIME_OF_DAY_FILTERS.find(
-                            (f) => f.key === timeFilter,
-                          );
-                          const visibleSlots = activeFilter
-                            ? freeSlots.filter(
-                                (time) =>
-                                  minutesOf(time) >= activeFilter.from &&
-                                  minutesOf(time) < activeFilter.to,
-                              )
-                            : freeSlots;
-                          return visibleSlots.length === 0 ? (
-                            <p className="text-sm text-muted-foreground">
-                              Ningún hueco por{" "}
-                              {activeFilter?.label.toLowerCase()} este día.
-                            </p>
-                          ) : (
-                            <div className="flex flex-wrap gap-1.5">
-                              {visibleSlots.map((time) => (
-                                <button
-                                  key={time}
-                                  type="button"
-                                  onClick={() => {
-                                    setOpenDayKey(null);
-                                    setQuickBook({ date: key, time });
-                                  }}
-                                  className="rounded-full border px-2.5 py-1 text-xs transition-colors hover:bg-muted"
-                                >
-                                  {time}
-                                </button>
-                              ))}
-                            </div>
-                          );
-                        })()}
-                      </>
+                  <button
+                    type="button"
+                    title={occupancyLabel}
+                    aria-label={
+                      isClosed
+                        ? `${fullDate}. La clínica no atiende este día.`
+                        : `Nueva cita el ${fullDate}. ${occupancyLabel}.`
+                    }
+                    aria-disabled={isClosed || undefined}
+                    onClick={isClosed ? undefined : () => setBookingDate(key)}
+                    className={cn(
+                      "flex w-full flex-1 justify-center rounded-md py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                      isClosed && "cursor-default",
                     )}
+                  >
+                    {cell.date.getDate()}
+                  </button>
+                  {dayAppointmentCount > 0 && (
                     <Link
                       href={dayHref(key)}
-                      className="mt-3 inline-block text-xs text-muted-foreground hover:underline"
-                      onClick={() => setOpenDayKey(null)}
+                      className="block whitespace-nowrap rounded-md pb-1 text-center text-[10px] leading-none underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     >
-                      Ver citas de este día →
+                      {dayAppointmentCount}{" "}
+                      {dayAppointmentCount === 1 ? "cita" : "citas"}
                     </Link>
-                  </PopoverContent>
-                </Popover>
+                  )}
+                </div>
               );
             })}
           </div>
@@ -432,16 +296,16 @@ export function OccupancyCalendar({
 
         <NewAppointmentDialog
           practitioners={practitioners}
-          defaultDate={quickBook?.date}
-          defaultTime={quickBook?.time}
+          defaultDate={bookingDate ?? undefined}
+          listDayFreeSlots
           // Only when a specific profesional is the active filter — under
-          // "Todos" the slot was free for the whole clinic in aggregate, not
-          // provably free for any one profesional in particular, so there's
-          // no honest default to pre-fill and admin/recepcion still choose.
+          // "Todos" the day isn't free for any one profesional in
+          // particular, so there's no honest default to pre-fill and
+          // admin/recepcion still choose.
           defaultPractitionerId={selectedPractitionerId || undefined}
-          open={quickBook !== null}
+          open={bookingDate !== null}
           onOpenChange={(next) => {
-            if (!next) setQuickBook(null);
+            if (!next) setBookingDate(null);
           }}
           hideTrigger
         />
