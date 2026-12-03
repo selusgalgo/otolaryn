@@ -16,7 +16,7 @@
   "dependencies": {
     "@heroicons/react": "^2.2.0",
     "@sentry/nextjs": "^11.17.0",
-    "@tiptap/extension-placeholder": "^3.31.3",
+    "@tiptap/extension-placeholder": "^3.35.1",
     "@tiptap/pm": "^3.31.3",
     "@tiptap/react": "^3.31.3",
     "@tiptap/starter-kit": "^3.31.3",
