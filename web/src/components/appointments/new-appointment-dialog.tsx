@@ -37,8 +37,8 @@ export function NewAppointmentDialog({
 }: {
   practitioners?: PractitionerOption[] | null;
   // Pre-fills the date field — Escritorio passes the day selected on its
-  // mini-calendar, Agenda's views the day that was clicked; the "Nueva cita"
-  // button leaves this unset and lets the user pick.
+  // mini-calendar, Agenda's views the day that was clicked or the active day; a
+  // "Nueva cita" button without a day leaves this unset and lets the user pick.
   defaultDate?: string;
   // Pre-fills the time field too — Agenda's day/week views pass the exact
   // slot clicked. Suppresses "Próximos horarios libres" below (see
@@ -48,7 +48,7 @@ export function NewAppointmentDialog({
   // Pre-selects the Profesional field — Agenda passes whichever profesional
   // its own filter is scoped to.
   defaultPractitionerId?: string;
-  // Agenda's month grid: the day is chosen but not the hour, so the free-slots
+  // Agenda's month view: the day is chosen but not the hour, so the free-slots
   // block lists that whole day instead of the next 5 slots. See
   // AppointmentForm's listDayFreeSlots.
   listDayFreeSlots?: boolean;
@@ -59,8 +59,8 @@ export function NewAppointmentDialog({
   // (the server-side revalidatePath alone doesn't reach into a client
   // component's own state).
   onCreated?: () => void;
-  // Controlled open state — Agenda's calendars open this dialog themselves
-  // (clicking a day or a gap), so they need to drive `open` from outside
+  // Controlled open state — Agenda's day and week views open this dialog
+  // themselves (clicking a gap), so they need to drive `open` from outside
   // instead of this component's own trigger button. Uncontrolled (internal state) by
   // default, so every existing call site is unaffected.
   open?: boolean;

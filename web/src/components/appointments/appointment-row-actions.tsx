@@ -18,9 +18,10 @@ import {
 import { AppointmentForm } from "@/components/appointments/appointment-form";
 import { RowActions } from "@/components/ui/row-actions";
 import {
-  cancelAppointmentAction,
-  deleteAppointmentAction,
+  cancelAppointmentInPlaceAction,
+  deleteAppointmentInPlaceAction,
   updateAppointmentAction,
+  type AppointmentFormState,
 } from "@/lib/actions/appointments";
 import type { PractitionerOption } from "@/lib/practitioners";
 import type { Appointment } from "@/lib/types";
@@ -35,6 +36,10 @@ interface AppointmentRowActionsProps {
   canDelete: boolean;
 }
 
+// Acciones de una cita en la lista del día de la Agenda: cancelar y eliminar
+// no redirigen (se sigue en el mismo día), y si fallan el error se ve en el
+// diálogo, que se queda abierto.
+//
 // Same "dialogs live outside DropdownMenuContent, as siblings" pattern as
 // PatientRowActions — each dialog keeps its own open state independent of
 // the menu, so it stays open after the menu itself closes on select.
@@ -48,6 +53,7 @@ export function AppointmentRowActions({
   const [cancelOpen, setCancelOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const editDirtyRef = useRef(false);
+  const [actionError, setActionError] = useState("");
   const [pending, startTransition] = useTransition();
   const boundUpdate = updateAppointmentAction.bind(null, appointment.id);
 
@@ -55,6 +61,31 @@ export function AppointmentRowActions({
     if (!next && !confirmDiscardUnsavedChanges(editDirtyRef.current)) return;
     if (!next) editDirtyRef.current = false;
     setEditOpen(next);
+  }
+
+  function runAction(
+    action: (id: string) => Promise<AppointmentFormState>,
+    close: () => void,
+  ) {
+    setActionError("");
+    startTransition(async () => {
+      const result = await action(appointment.id);
+      if (result.error) {
+        setActionError(result.error);
+        return;
+      }
+      close();
+    });
+  }
+
+  function handleCancelOpenChange(next: boolean) {
+    setActionError("");
+    setCancelOpen(next);
+  }
+
+  function handleDeleteOpenChange(next: boolean) {
+    setActionError("");
+    setDeleteOpen(next);
   }
 
   return (
@@ -116,7 +147,7 @@ export function AppointmentRowActions({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
+      <Dialog open={cancelOpen} onOpenChange={handleCancelOpenChange}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>¿Cancelar esta cita?</DialogTitle>
@@ -125,10 +156,15 @@ export function AppointmentRowActions({
               la agenda, pero sigue apareciendo en el historial.
             </DialogDescription>
           </DialogHeader>
+          {actionError && (
+            <p role="alert" className="text-sm text-destructive">
+              {actionError}
+            </p>
+          )}
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => setCancelOpen(false)}
+              onClick={() => handleCancelOpenChange(false)}
               disabled={pending}
             >
               Volver
@@ -137,7 +173,9 @@ export function AppointmentRowActions({
               variant="destructive"
               disabled={pending}
               onClick={() =>
-                startTransition(() => cancelAppointmentAction(appointment.id))
+                runAction(cancelAppointmentInPlaceAction, () =>
+                  setCancelOpen(false),
+                )
               }
             >
               {pending ? "Cancelando..." : "Confirmar cancelación"}
@@ -146,7 +184,7 @@ export function AppointmentRowActions({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+      <Dialog open={deleteOpen} onOpenChange={handleDeleteOpenChange}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>¿Eliminar esta cita?</DialogTitle>
@@ -156,10 +194,15 @@ export function AppointmentRowActions({
               mejor cancelarla.
             </DialogDescription>
           </DialogHeader>
+          {actionError && (
+            <p role="alert" className="text-sm text-destructive">
+              {actionError}
+            </p>
+          )}
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => setDeleteOpen(false)}
+              onClick={() => handleDeleteOpenChange(false)}
               disabled={pending}
             >
               Volver
@@ -168,7 +211,9 @@ export function AppointmentRowActions({
               variant="destructive"
               disabled={pending}
               onClick={() =>
-                startTransition(() => deleteAppointmentAction(appointment.id))
+                runAction(deleteAppointmentInPlaceAction, () =>
+                  setDeleteOpen(false),
+                )
               }
             >
               {pending ? "Eliminando..." : "Confirmar eliminación"}
