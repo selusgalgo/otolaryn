@@ -423,7 +423,7 @@ export async function createAppointmentForPatientAction(
 }
 
 // Backs the "Nueva cita" dialog on Agenda — revalidates and reports success
-// instead of redirecting, so the dialog just closes and the table
+// instead of redirecting, so the dialog just closes and the list
 // underneath refreshes in place rather than navigating to a whole new
 // screen.
 export async function createAppointmentFromAgendaAction(
@@ -526,6 +526,55 @@ export async function updateAppointmentAction(
   revalidatePath("/appointments");
   revalidatePath(`/appointments/${id}`);
   revalidatePath(`/patients/${appointment.patientId}`);
+  return { success: true };
+}
+
+// Cancelar y eliminar desde la lista del día de la Agenda (vista Mes): se
+// queda en la misma pantalla y, si falla, devuelve el error para mostrarlo
+// en el diálogo en lugar de lanzarlo. Las de abajo redirigen y las siguen
+// usando la ficha de la cita. El id va en la ruta de la API, así que se
+// acepta solo con forma de identificador.
+const APPOINTMENT_ID = /^[\w-]+$/;
+
+export async function cancelAppointmentInPlaceAction(
+  id: string,
+): Promise<AppointmentFormState> {
+  if (typeof id !== "string" || !APPOINTMENT_ID.test(id)) {
+    return { error: "La cita no es válida." };
+  }
+  try {
+    await apiFetch(`/appointments/${id}`, {
+      method: "PATCH",
+      body: { status: "cancelled" },
+    });
+  } catch (err) {
+    return {
+      error:
+        err instanceof ApiError ? err.message : "No se pudo cancelar la cita.",
+    };
+  }
+  revalidatePath("/appointments");
+  revalidatePath(`/appointments/${id}`);
+  return { success: true };
+}
+
+// Mismo permiso que deleteAppointmentAction: solo admin/recepcion, y lo
+// comprueba el backend.
+export async function deleteAppointmentInPlaceAction(
+  id: string,
+): Promise<AppointmentFormState> {
+  if (typeof id !== "string" || !APPOINTMENT_ID.test(id)) {
+    return { error: "La cita no es válida." };
+  }
+  try {
+    await apiFetch(`/appointments/${id}`, { method: "DELETE" });
+  } catch (err) {
+    return {
+      error:
+        err instanceof ApiError ? err.message : "No se pudo eliminar la cita.",
+    };
+  }
+  revalidatePath("/appointments");
   return { success: true };
 }
 
