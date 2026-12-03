@@ -87,6 +87,20 @@ function missingDateTimeError(): AppointmentFormState {
   };
 }
 
+function missingNewPatientFieldErrors(
+  formData: FormData,
+): Record<string, string> {
+  const required: [string, string][] = [
+    ["patientFirstName", "Indica el nombre del paciente."],
+    ["patientLastName", "Indica los apellidos del paciente."],
+    ["patientDateOfBirth", "Indica la fecha de nacimiento del paciente."],
+    ["patientPhone", "Indica el teléfono del paciente."],
+  ];
+  return Object.fromEntries(
+    required.filter(([field]) => !String(formData.get(field) ?? "").trim()),
+  );
+}
+
 export interface CalendarAppointment {
   id: string;
   scheduledAt: string;
@@ -305,6 +319,11 @@ async function createPatientAndAppointment(
   let patientId: string;
 
   if (mode === "new") {
+    const missing = missingNewPatientFieldErrors(formData);
+    if (Object.keys(missing).length) {
+      return { fieldErrors: missing };
+    }
+
     const documentId = String(formData.get("patientDocumentId") ?? "").trim();
     const email = String(formData.get("patientEmail") ?? "").trim();
     const patientBody = {
