@@ -6,7 +6,7 @@ import { apiFetch, ApiError } from "@/lib/api";
 import { toDateKey } from "@/lib/calendar-grid";
 import { fetchAllAppointments } from "@/lib/appointments-range";
 import { clinicDateInputValue, clinicLocalToUtcIso } from "@/lib/clinic-time";
-import { findNextFreeSlots } from "@/lib/occupancy";
+import { computeDayFreeSlots, findNextFreeSlots } from "@/lib/occupancy";
 import { mapFormError } from "@/lib/form-errors";
 import type {
   Appointment,
@@ -116,10 +116,10 @@ export interface CalendarAppointment {
 // the existing GET /appointments date-range filter — already scoped
 // correctly per role server-side (profesional forced to their own,
 // admin/recepcion see the whole clinic unless practitionerId narrows it).
-// practitionerId is what turns the calendar's occupancy colors/free-slot
-// popover from "is anyone at all busy" into "is this specific profesional
-// busy" — irrelevant (and unused) for a profesional caller, who's already
-// scoped server-side regardless of what's passed here.
+// practitionerId is what turns the calendar's occupancy colors from "is
+// anyone at all busy" into "is this specific profesional busy" — irrelevant
+// (and unused) for a profesional caller, who's already scoped server-side
+// regardless of what's passed here.
 export async function getMonthAppointmentsAction(
   year: number,
   month: number,
@@ -200,6 +200,49 @@ export async function getNextFreeSlotsAction(
     count,
     daysAhead,
   }).map((d) => d.toISOString());
+}
+
+// Backs the "horas libres" list AppointmentForm shows when the dialog opens
+// from a day of Agenda's month grid: every start time still free that day
+// for one profesional and one duración, not just the next few. Every export
+// of a "use server" file is a public endpoint, so the arguments are checked
+// here instead of trusting the form that calls this.
+export async function getDayFreeSlotsAction(
+  dateKey: string,
+  practitionerId?: string,
+  durationMinutes = 30,
+): Promise<string[]> {
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(dateKey)
+    ? new Date(`${dateKey}T00:00:00`)
+    : null;
+  if (
+    !day ||
+    Number.isNaN(day.getTime()) ||
+    toDateKey(day) !== dateKey ||
+    !Number.isInteger(durationMinutes) ||
+    durationMinutes < 5 ||
+    durationMinutes > 480
+  ) {
+    return [];
+  }
+
+  const end = new Date(clinicLocalToUtcIso(dateKey, "23:59"));
+  end.setUTCSeconds(59, 999);
+  const [schedule, appointments] = await Promise.all([
+    apiFetch<Schedule>("/settings/schedule"),
+    fetchAllAppointments(
+      clinicLocalToUtcIso(dateKey, "00:00"),
+      end.toISOString(),
+      practitionerId,
+    ),
+  ]);
+
+  return computeDayFreeSlots(
+    day,
+    appointments.filter((a) => clinicDateInputValue(a.scheduledAt) === dateKey),
+    schedule,
+    durationMinutes,
+  );
 }
 
 // Backs AppointmentForm's Duración field for a brand-new appointment —

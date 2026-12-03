@@ -32,13 +32,7 @@ import {
 } from "@/lib/clinic-time";
 import { withHonorific } from "@/lib/doctor-name";
 import { getPractitionerOptions } from "@/lib/practitioners";
-import type {
-  Appointment,
-  AppointmentDefaults,
-  Paginated,
-  Patient,
-  Schedule,
-} from "@/lib/types";
+import type { Appointment, Paginated, Patient, Schedule } from "@/lib/types";
 import { formatDocumentId, splitName } from "@/lib/utils";
 
 const PAGE_SIZE = 20;
@@ -199,7 +193,6 @@ export default async function AppointmentsPage({
     view?: string;
     page?: string;
     practitionerId?: string;
-    openDay?: string;
   }>;
 }) {
   const me = await getCurrentUser();
@@ -266,7 +259,6 @@ export default async function AppointmentsPage({
     ]),
     view === "month"
       ? Promise.all([
-          apiFetch<AppointmentDefaults>("/settings/appointment-defaults"),
           getMonthAppointmentsAction(
             monthDate.getFullYear(),
             monthDate.getMonth(),
@@ -307,9 +299,8 @@ export default async function AppointmentsPage({
     }),
   );
 
-  const appointmentDefaults = monthData?.[0] ?? null;
-  const appointments = monthData?.[1] ?? [];
-  const allAppointments = monthData?.[2] ?? [];
+  const appointments = monthData?.[0] ?? [];
+  const allAppointments = monthData?.[1] ?? [];
 
   const selectedDateKey = from === to ? from : undefined;
   const tabAnchorKey =
@@ -444,10 +435,6 @@ export default async function AppointmentsPage({
             from={from}
             to={to}
             practitionerId={practitionerId}
-            defaultDurationMinutes={
-              appointmentDefaults?.defaultDurationMinutes ?? 30
-            }
-            initialOpenDayKey={params.openDay}
           />
 
           <div className="rounded-md border bg-background">
