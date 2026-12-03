@@ -118,7 +118,7 @@ function groupByPractitioner(
 // agregada de "Todos los profesionales". Se mide contra las horas
 // *abiertas* de la clínica, no un recuento de citas — una cita larga llena
 // un tramo tanto como varias cortas. Las citas canceladas liberan su hueco
-// y no cuentan; el resto (scheduled, completed, no_show) sigue contando
+// y no cuentan; el resto (scheduled, confirmed, completed, no_show) sigue contando
 // como ocupado aunque ya haya pasado.
 export function computeDayOccupancy(
   date: Date,

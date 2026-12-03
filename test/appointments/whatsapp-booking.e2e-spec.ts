@@ -760,6 +760,11 @@ describe('WhatsApp booking isolation and booking', () => {
           .expect(200);
       const original = (await appointment()).body;
       expect(original.durationMinutes).toBe(45);
+      await request(server)
+        .patch(`/appointments/${(original as { id: string }).id}`)
+        .set('Authorization', auth)
+        .send({ status: 'confirmed' })
+        .expect(200);
 
       const selectNewTime = async () => {
         await send('CAMBIAR CITA');
@@ -777,6 +782,9 @@ describe('WhatsApp booking isolation and booking', () => {
       expect((await send('SI')).reply).toContain('se ha cambiado');
       expect((await appointment()).body.scheduledAt).not.toBe(
         original.scheduledAt,
+      );
+      expect(((await appointment()).body as { status: string }).status).toBe(
+        'confirmed',
       );
       expect((await activity()).body.events).toEqual(
         expect.arrayContaining([

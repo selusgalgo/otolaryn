@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { isUUID } from 'class-validator';
 import { from } from 'rxjs';
 import { DataSource } from 'typeorm';
+import { PENDING_APPOINTMENT_STATUSES } from '../appointments/entities/appointment.entity';
 import { TenancyContext } from '../tenancy/tenancy-context';
 import { runInTenantTransaction } from '../tenancy/run-in-tenant-transaction';
 import { WhatsappBookingService } from './whatsapp-booking.service';
@@ -284,7 +285,8 @@ export class WhatsappFlowService {
           flowIdempotencyKey(request.flow_token as string),
         ),
       );
-      if (result.status !== 'scheduled') throw new Error('Cita no programada');
+      if (!PENDING_APPOINTMENT_STATUSES.includes(result.status))
+        throw new Error('Cita no programada');
       return {
         screen: 'SUCCESS',
         data: {

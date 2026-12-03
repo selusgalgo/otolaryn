@@ -1,6 +1,7 @@
 import { ConflictException, HttpException, Injectable } from '@nestjs/common';
 import { isDateString } from 'class-validator';
 import { createHash } from 'node:crypto';
+import { PENDING_APPOINTMENT_STATUSES } from '../appointments/entities/appointment.entity';
 import { TenancyContext } from '../tenancy/tenancy-context';
 import { InboundMessageDto } from './whatsapp-booking.dto';
 import { WhatsappBookingService } from './whatsapp-booking.service';
@@ -1010,10 +1011,9 @@ export class WhatsappConversationService {
               },
               `wa:${messageHash}`,
             );
-            reply =
-              result.status === 'scheduled'
-                ? `¡Listo! Tu cita con ${state.practitionerName} está reservada para el ${formatSlot(result.scheduledAt.toISOString())}.${cancellationHint}`
-                : 'Lo siento, la cita no se ha podido dejar programada. Contacta con recepción y te ayudarán.';
+            reply = PENDING_APPOINTMENT_STATUSES.includes(result.status)
+              ? `¡Listo! Tu cita con ${state.practitionerName} está reservada para el ${formatSlot(result.scheduledAt.toISOString())}.${cancellationHint}`
+              : 'Lo siento, la cita no se ha podido dejar programada. Contacta con recepción y te ayudarán.';
           }
           await manager.query('RELEASE SAVEPOINT whatsapp_booking_attempt');
           if (!state.original && reply.startsWith('¡Listo!')) {

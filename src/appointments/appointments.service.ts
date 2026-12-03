@@ -375,6 +375,7 @@ export class AppointmentsService {
       throw new ForbiddenException('Solo puede modificar sus propias citas');
     }
 
+    const statusBeforeUpdate = appointment.status;
     if (dto.scheduledAt !== undefined || dto.durationMinutes !== undefined) {
       const scheduledAt =
         dto.scheduledAt !== undefined
@@ -385,6 +386,15 @@ export class AppointmentsService {
           ? dto.durationMinutes
           : appointment.durationMinutes;
       await this.assertWithinClinicHours(scheduledAt);
+      // El paciente confirmó la hora antigua: al moverla hay que volver a
+      // confirmarla. Un status explícito distinto del actual manda sobre esto.
+      if (
+        appointment.status === 'confirmed' &&
+        scheduledAt.getTime() !== appointment.scheduledAt.getTime() &&
+        (dto.status === undefined || dto.status === appointment.status)
+      ) {
+        appointment.status = 'scheduled';
+      }
       appointment.scheduledAt = scheduledAt;
       appointment.durationMinutes = durationMinutes;
     }
@@ -399,7 +409,7 @@ export class AppointmentsService {
     if (dto.notes !== undefined) {
       appointment.notes = dto.notes;
     }
-    if (dto.status !== undefined) {
+    if (dto.status !== undefined && dto.status !== statusBeforeUpdate) {
       appointment.status = dto.status;
     }
 

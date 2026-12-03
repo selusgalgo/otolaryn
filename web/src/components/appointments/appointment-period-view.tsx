@@ -21,7 +21,11 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { AppointmentStatusBadge } from "@/components/appointments/appointment-status-badge";
-import { APPOINTMENT_STATUS_LABELS } from "@/lib/appointment-status";
+import {
+  APPOINTMENT_STATUS_LABELS,
+  APPOINTMENT_STATUSES,
+  isPendingAppointment,
+} from "@/lib/appointment-status";
 import { NewAppointmentDialog } from "@/components/appointments/new-appointment-dialog";
 import {
   clinicDateInputValue,
@@ -31,7 +35,7 @@ import {
 import { parseDateKey } from "@/lib/calendar-grid";
 import { computeBookableRanges } from "@/lib/bookable-ranges";
 import type { PractitionerOption } from "@/lib/practitioners";
-import type { Schedule } from "@/lib/types";
+import type { AppointmentStatus, Schedule } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import {
   confirmDiscardUnsavedChanges,
@@ -43,7 +47,7 @@ export interface PeriodAppointment {
   patientName: string;
   scheduledAt: string;
   durationMinutes: number;
-  status: "scheduled" | "completed" | "cancelled" | "no_show";
+  status: AppointmentStatus;
   practitionerId: string | null;
   practitionerName: string | null;
   practitionerHonorific: "Dr." | "Dra." | null;
@@ -67,12 +71,14 @@ function formatTime(iso: string): string {
 
 const STATUS_CARD_STYLES = {
   scheduled: "border-blue-300 bg-blue-50 text-blue-950 hover:bg-blue-100",
+  confirmed:
+    "border-violet-400 bg-violet-100 text-violet-950 hover:bg-violet-200",
   completed:
     "border-emerald-300 bg-emerald-50 text-emerald-950 hover:bg-emerald-100",
   cancelled:
     "border-red-300 border-dashed bg-red-50/80 text-red-950 hover:bg-red-100",
   no_show: "border-slate-300 bg-slate-100 text-slate-950 hover:bg-slate-200",
-} as const;
+} satisfies Record<AppointmentStatus, string>;
 
 function weekdayIndex(dateKey: string): number {
   return (parseDateKey(dateKey).getDay() + 6) % 7;
@@ -177,7 +183,7 @@ function AppointmentEventCard({
         className={cn(
           "block h-full overflow-hidden rounded-md border px-2 text-xs leading-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           shortCard ? "flex items-center py-0" : "py-1",
-          !weekCard && appointment.status === "scheduled" && "pr-16",
+          !weekCard && isPendingAppointment(appointment.status) && "pr-16",
           STATUS_CARD_STYLES[appointment.status],
         )}
       >
@@ -546,7 +552,7 @@ export function AppointmentPeriodView({
               <>
                 <p className="mb-2 text-xs text-muted-foreground">
                   Selecciona un hueco para crear una cita. Usa Editar o arrastra
-                  una cita programada para cambiar su hora.
+                  una cita pendiente para cambiar su hora.
                 </p>
                 {notice && (
                   <p
@@ -560,9 +566,7 @@ export function AppointmentPeriodView({
                   className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"
                   aria-label="Estados de las citas"
                 >
-                  {(
-                    ["scheduled", "completed", "cancelled", "no_show"] as const
-                  ).map((status) => (
+                  {APPOINTMENT_STATUSES.map((status) => (
                     <span key={status} className="flex items-center gap-1.5">
                       <span
                         aria-hidden="true"
@@ -854,7 +858,7 @@ export function AppointmentPeriodView({
                                   }
                                   fill
                                 />
-                                {appointment.status === "scheduled" && (
+                                {isPendingAppointment(appointment.status) && (
                                   <div className="absolute bottom-1 right-2 top-0 flex items-center rounded bg-background/95 opacity-0 shadow-sm group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
                                     <span
                                       draggable={!pending}
@@ -907,6 +911,9 @@ export function AppointmentPeriodView({
                                         moved.appointment.scheduledAt,
                                       )}{" "}
                                       a {moved.newTime}.
+                                      {moved.appointment.status ===
+                                        "confirmed" &&
+                                        " Vuelve a estar Programada."}
                                     </div>
                                     {undoError && (
                                       <p
@@ -933,6 +940,7 @@ export function AppointmentPeriodView({
                                                   original.scheduledAt,
                                                 ),
                                                 original.durationMinutes,
+                                                original.status,
                                               );
                                             if (result.error) {
                                               setUndoError(
@@ -1006,9 +1014,7 @@ export function AppointmentPeriodView({
               className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"
               aria-label="Estados de las citas"
             >
-              {(
-                ["scheduled", "completed", "cancelled", "no_show"] as const
-              ).map((status) => (
+              {APPOINTMENT_STATUSES.map((status) => (
                 <span key={status} className="flex items-center gap-1.5">
                   <span
                     aria-hidden="true"

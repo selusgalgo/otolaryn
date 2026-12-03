@@ -143,7 +143,7 @@ export interface ClinicalEntryAttachment {
 }
 
 export type AppointmentStatus =
-  "scheduled" | "completed" | "cancelled" | "no_show";
+  "scheduled" | "confirmed" | "completed" | "cancelled" | "no_show";
 
 export interface Appointment {
   id: string;

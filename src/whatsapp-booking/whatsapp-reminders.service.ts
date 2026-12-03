@@ -7,6 +7,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { isUUID } from 'class-validator';
 import { DataSource, EntityManager } from 'typeorm';
+import { PENDING_APPOINTMENT_STATUSES } from '../appointments/entities/appointment.entity';
 import { withTenantSharedLock } from '../tenancy/tenant-operation-lock';
 import { WhatsappCredentialCrypto } from './whatsapp-credential-crypto';
 
@@ -144,7 +145,7 @@ export class WhatsappRemindersService implements OnModuleInit, OnModuleDestroy {
            FROM public.appointments a
            JOIN iam.whatsapp_booking_settings s ON s.tenant_id = a.tenant_id
            WHERE a.tenant_id = $1 AND s.platform_enabled AND s.clinic_enabled
-             AND a.deleted_at IS NULL AND a.status = 'scheduled' AND a.booking_source = 'whatsapp'
+             AND a.deleted_at IS NULL AND a.status = ANY($2::text[]) AND a.booking_source = 'whatsapp'
              AND a.whatsapp_reminder_phone ~ '^\\+[1-9][0-9]{7,14}$' AND a.scheduled_at > now()
              AND COALESCE((s.features->>'reminderHours')::integer, 0) > 0
              AND COALESCE(s.features->>'reminderTemplateName', '') ~ '^[a-z][a-z0-9_]{0,127}$'
@@ -162,7 +163,7 @@ export class WhatsappRemindersService implements OnModuleInit, OnModuleDestroy {
          SELECT due.id, due.scheduled_at AS "scheduledAt",
            due.scheduled_at::text AS "scheduledAtKey", due.phone
          FROM due JOIN claimed ON claimed.appointment_id = due.id`,
-            [tenantId],
+            [tenantId, PENDING_APPOINTMENT_STATUSES],
           ),
         );
         if (!reminder) return;

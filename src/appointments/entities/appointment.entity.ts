@@ -7,7 +7,14 @@ import {
 } from 'typeorm';
 
 export type AppointmentStatus =
-  'scheduled' | 'completed' | 'cancelled' | 'no_show';
+  'scheduled' | 'confirmed' | 'completed' | 'cancelled' | 'no_show';
+
+// Citas que siguen pendientes de acudir: es lo que WhatsApp trata como
+// "tu cita" para consultarla, cambiarla, cancelarla o recordarla.
+export const PENDING_APPOINTMENT_STATUSES: AppointmentStatus[] = [
+  'scheduled',
+  'confirmed',
+];
 
 @Entity({ name: 'appointments' })
 export class Appointment {

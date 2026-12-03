@@ -448,6 +448,9 @@ export async function rescheduleAppointmentAction(
   date: string,
   time: string,
   durationMinutes: number,
+  // Al deshacer un arrastre se devuelve el estado original: mover una cita
+  // confirmada la deja programada.
+  status?: AppointmentStatus,
 ): Promise<AppointmentFormState> {
   if (
     !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
@@ -461,7 +464,11 @@ export async function rescheduleAppointmentAction(
   try {
     const appointment = await apiFetch<Appointment>(`/appointments/${id}`, {
       method: "PATCH",
-      body: { scheduledAt: clinicLocalToUtcIso(date, time), durationMinutes },
+      body: {
+        scheduledAt: clinicLocalToUtcIso(date, time),
+        durationMinutes,
+        ...(status ? { status } : {}),
+      },
     });
     revalidatePath("/appointments");
     revalidatePath(`/appointments/${id}`);

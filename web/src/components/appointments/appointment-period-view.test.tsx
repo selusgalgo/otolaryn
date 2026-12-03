@@ -131,6 +131,63 @@ describe("Agenda con citas cortas", () => {
     ).toBeInTheDocument();
   });
 
+  it("una cita confirmada se puede arrastrar, se distingue y deshacer devuelve su estado", async () => {
+    reschedule.mockClear();
+    render(
+      <AppointmentPeriodView
+        {...props}
+        view="day"
+        appointments={[
+          { ...appointment("1", "09:00", "Médico A"), status: "confirmed" },
+        ]}
+      />,
+    );
+    const link = screen.getByRole("link", { name: /Ver cita de Paciente 1/ });
+    expect(link.getAttribute("aria-label")).toContain("Confirmada");
+    expect(link.className).toContain("violet");
+    expect(link.className).not.toContain("blue");
+    const legend = screen.getByLabelText("Estados de las citas");
+    expect(within(legend).getByText("Confirmada")).toBeInTheDocument();
+    const card = link.parentElement!;
+    const column = screen.getByRole("region", { name: "Médico A" });
+    const handle = within(card).getByTitle("Arrastrar para cambiar la hora");
+    const dataTransfer = {
+      effectAllowed: "",
+      dropEffect: "",
+      setData: vi.fn(),
+    };
+    const drag = (
+      element: HTMLElement,
+      type: "dragStart" | "dragOver" | "drop",
+      clientY: number,
+    ) => {
+      const event = createEvent[type](element, { dataTransfer });
+      Object.defineProperty(event, "clientY", { value: clientY });
+      fireEvent(element, event);
+    };
+    drag(handle, "dragStart", 2);
+    drag(column, "dragOver", 34);
+    drag(column, "drop", 34);
+    await waitFor(() =>
+      expect(reschedule).toHaveBeenCalledWith("1", "2026-11-18", "09:10", 10),
+    );
+    expect(
+      await screen.findByText(
+        "Cita movida de 09:00 a 09:10. Vuelve a estar Programada.",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Deshacer" }));
+    await waitFor(() =>
+      expect(reschedule).toHaveBeenLastCalledWith(
+        "1",
+        "2026-11-18",
+        "09:00",
+        10,
+        "confirmed",
+      ),
+    );
+  });
+
   it("ofrece espacio para leer citas cortas también en la vista semanal", () => {
     render(
       <AppointmentPeriodView

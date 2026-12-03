@@ -15,6 +15,7 @@ import {
   getDayFreeSlotsAction,
   getMonthAppointmentsAction,
   getNextFreeSlotsAction,
+  rescheduleAppointmentAction,
 } from "./appointments";
 
 function form(overrides: Record<string, string> = {}): FormData {
@@ -239,5 +240,33 @@ describe("getDayFreeSlotsAction", () => {
   ])("rechaza %s sin llamar a la API", async (_caso, dateKey, minutes) => {
     expect(await getDayFreeSlotsAction(dateKey, "doc", minutes)).toEqual([]);
     expect(apiFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("rescheduleAppointmentAction", () => {
+  beforeEach(() => {
+    apiFetch.mockReset();
+    apiFetch.mockResolvedValue({ patientId: "p1" });
+  });
+
+  it("no envía status al mover una cita", async () => {
+    await rescheduleAppointmentAction("a1", "2026-12-10", "10:00", 30);
+
+    const body = apiFetch.mock.calls[0][1].body as Record<string, unknown>;
+    expect(body).not.toHaveProperty("status");
+  });
+
+  it("envía el status original al deshacer un movimiento", async () => {
+    await rescheduleAppointmentAction(
+      "a1",
+      "2026-12-10",
+      "10:00",
+      30,
+      "confirmed",
+    );
+
+    expect(apiFetch.mock.calls[0][1].body).toMatchObject({
+      status: "confirmed",
+    });
   });
 });
