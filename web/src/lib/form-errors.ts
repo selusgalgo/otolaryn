@@ -27,13 +27,21 @@ export function mapFormError(
     .map((item) => item.trim())
     .filter(Boolean)) {
     const normalized = normalize(part);
-    const match = Object.entries(fields).find(([field, aliases]) => {
-      const names = [field, ...aliases].map(normalize);
-      return (
-        names.some((name) => normalized.includes(name)) ||
-        customMatchers[field]?.test(part) === true
-      );
-    });
+    // First pass: the field whose name or alias is the whole leading word(s) of the message.
+    // Second pass: the looser substring / custom matcher search.
+    const match =
+      Object.entries(fields).find(([field, aliases]) =>
+        [field, ...aliases].some((name) =>
+          normalized.startsWith(`${normalize(name)} `),
+        ),
+      ) ??
+      Object.entries(fields).find(([field, aliases]) => {
+        const names = [field, ...aliases].map(normalize);
+        return (
+          names.some((name) => normalized.includes(name)) ||
+          customMatchers[field]?.test(part) === true
+        );
+      });
 
     if (match) {
       const [field, aliases] = match;
