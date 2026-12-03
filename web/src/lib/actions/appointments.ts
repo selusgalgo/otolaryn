@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { apiFetch, ApiError } from "@/lib/api";
 import { toDateKey } from "@/lib/calendar-grid";
+import { fetchAllAppointments } from "@/lib/appointments-range";
 import { clinicDateInputValue, clinicLocalToUtcIso } from "@/lib/clinic-time";
 import { findNextFreeSlots } from "@/lib/occupancy";
 import { mapFormError } from "@/lib/form-errors";
@@ -11,8 +12,6 @@ import type {
   Appointment,
   AppointmentDefaults,
   AppointmentStatus,
-  Paginated,
-  Patient,
   Schedule,
 } from "@/lib/types";
 
@@ -135,34 +134,17 @@ export async function getMonthAppointmentsAction(
   end.setUTCSeconds(59, 999);
   const to = end.toISOString();
 
-  const result = await apiFetch<Paginated<Appointment>>(
-    `/appointments?from=${from}&to=${to}&pageSize=100${practitionerId ? `&practitionerId=${practitionerId}` : ""}`,
-  );
+  const appointments = await fetchAllAppointments(from, to, practitionerId);
 
-  // Same name-resolution pattern as the rest of Escritorio: the API only
-  // returns patientId, not a name.
-  const patientIds = Array.from(new Set(result.data.map((a) => a.patientId)));
-  const patients = await Promise.all(
-    patientIds.map((id) =>
-      apiFetch<Patient>(`/patients/${id}`).catch(() => null),
-    ),
-  );
-  const patientById = new Map(
-    patients.filter((p): p is Patient => p !== null).map((p) => [p.id, p]),
-  );
-
-  return result.data.map((a) => {
-    const patient = patientById.get(a.patientId);
-    return {
-      id: a.id,
-      scheduledAt: a.scheduledAt,
-      durationMinutes: a.durationMinutes,
-      status: a.status,
-      patientId: a.patientId,
-      patientName: patient ? `${patient.firstName} ${patient.lastName}` : "—",
-      practitionerId: a.practitionerId,
-    };
-  });
+  return appointments.map((a) => ({
+    id: a.id,
+    scheduledAt: a.scheduledAt,
+    durationMinutes: a.durationMinutes,
+    status: a.status,
+    patientId: a.patientId,
+    patientName: a.patientName ?? "—",
+    practitionerId: a.practitionerId,
+  }));
 }
 
 // Backs the "Próximos horarios libres" suggestions in AppointmentForm, for
@@ -197,19 +179,13 @@ export async function getNextFreeSlotsAction(
   const to = new Date(from);
   to.setDate(to.getDate() + daysAhead);
 
-  const [schedule, result] = await Promise.all([
+  const [schedule, appointments] = await Promise.all([
     apiFetch<Schedule>("/settings/schedule"),
-    apiFetch<Paginated<Appointment>>(
-      // 100 is the API's max pageSize (see ListAppointmentsQueryDto) — same
-      // cap and same "good enough at realistic volume" acceptance as
-      // getMonthAppointmentsAction above, just over 14 days instead of a
-      // whole month.
-      `/appointments?from=${from.toISOString()}&to=${to.toISOString()}&pageSize=100${practitionerId ? `&practitionerId=${practitionerId}` : ""}`,
-    ),
+    fetchAllAppointments(from.toISOString(), to.toISOString(), practitionerId),
   ]);
 
   const appointmentsByDay = new Map<string, Appointment[]>();
-  for (const appointment of result.data) {
+  for (const appointment of appointments) {
     const key = clinicDateInputValue(appointment.scheduledAt);
     const list = appointmentsByDay.get(key);
     if (list) {

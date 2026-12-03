@@ -21,6 +21,7 @@ import { AppointmentStatusBadge } from "@/components/appointments/appointment-st
 import { NewAppointmentDialog } from "@/components/appointments/new-appointment-dialog";
 import { OccupancyCalendar } from "@/components/appointments/occupancy-calendar";
 import { apiFetch } from "@/lib/api";
+import { fetchAllAppointments } from "@/lib/appointments-range";
 import { getMonthAppointmentsAction } from "@/lib/actions/appointments";
 import { getCurrentUser } from "@/lib/auth";
 import { parseDateKey, toDateKey } from "@/lib/calendar-grid";
@@ -41,7 +42,6 @@ import type {
 import { formatDocumentId, splitName } from "@/lib/utils";
 
 const PAGE_SIZE = 20;
-const PERIOD_PAGE_SIZE = 100;
 type AgendaView = "day" | "week" | "month";
 
 function isDateKey(value?: string): value is string {
@@ -236,94 +236,75 @@ export default async function AppointmentsPage({
   const { from, to } = period;
   const practitionerId = params.practitionerId;
   const page = Math.max(1, Math.floor(Number(params.page ?? "1") || 1));
-  const pageSize = view === "month" ? PAGE_SIZE : PERIOD_PAGE_SIZE;
 
   const query = new URLSearchParams();
   query.set("from", periodStartIso(from));
   query.set("to", periodEndIso(to));
   if (practitionerId) query.set("practitionerId", practitionerId);
-  query.set("page", String(view === "month" ? page : 1));
-  query.set("pageSize", String(pageSize));
+  query.set("page", String(page));
+  query.set("pageSize", String(PAGE_SIZE));
 
   const monthDate = parseDateKey(from);
-  const [firstResult, [schedule, practitioners], monthData] = await Promise.all(
-    [
-      apiFetch<Paginated<Appointment>>("/appointments?" + query.toString()),
-      Promise.all([
-        apiFetch<Schedule>("/settings/schedule"),
-        getPractitionerOptions(),
-      ]),
-      view === "month"
-        ? Promise.all([
-            apiFetch<AppointmentDefaults>("/settings/appointment-defaults"),
-            getMonthAppointmentsAction(
-              monthDate.getFullYear(),
-              monthDate.getMonth(),
-              practitionerId,
-            ),
-            getMonthAppointmentsAction(
-              monthDate.getFullYear(),
-              monthDate.getMonth(),
-            ),
-          ])
-        : Promise.resolve(null),
-    ],
-  );
-  let result = firstResult;
-
-  // Day and week views render every appointment in the period. Fetch the
-  // remaining API pages too, so a full clinic week does not silently stop at
-  // the first 100 rows.
-  if (view !== "month" && result.total > result.data.length) {
-    const pageCount = Math.ceil(result.total / result.pageSize);
-    const remainingPages = await Promise.all(
-      Array.from({ length: pageCount - 1 }, (_, index) => {
-        const pageQuery = new URLSearchParams(query);
-        pageQuery.set("page", String(index + 2));
-        return apiFetch<Paginated<Appointment>>(
-          "/appointments?" + pageQuery.toString(),
-        );
-      }),
-    );
-    result = {
-      ...result,
-      data: result.data.concat(
-        ...remainingPages.map((pageResult) => pageResult.data),
-      ),
-      page: 1,
-      pageSize: Math.max(1, result.total),
-    };
-  }
-
-  const patientIds = Array.from(
-    new Set(result.data.map((appointment) => appointment.patientId)),
-  );
-  const patientRecords = await Promise.all(
-    patientIds.map((id) =>
-      apiFetch<Patient>("/patients/" + id).catch(() => null),
-    ),
-  );
+  const [result, [schedule, practitioners], monthData] = await Promise.all([
+    // Month view's table is paginated; day and week render every cita in
+    // the period, so they fetch all pages.
+    view === "month"
+      ? apiFetch<Paginated<Appointment>>("/appointments?" + query.toString())
+      : fetchAllAppointments(
+          periodStartIso(from),
+          periodEndIso(to),
+          practitionerId,
+        ).then((data): Paginated<Appointment> => ({
+          data,
+          total: data.length,
+          page: 1,
+          pageSize: Math.max(1, data.length),
+        })),
+    Promise.all([
+      apiFetch<Schedule>("/settings/schedule"),
+      getPractitionerOptions(),
+    ]),
+    view === "month"
+      ? Promise.all([
+          apiFetch<AppointmentDefaults>("/settings/appointment-defaults"),
+          getMonthAppointmentsAction(
+            monthDate.getFullYear(),
+            monthDate.getMonth(),
+            practitionerId,
+          ),
+          getMonthAppointmentsAction(
+            monthDate.getFullYear(),
+            monthDate.getMonth(),
+          ),
+        ])
+      : Promise.resolve(null),
+  ]);
+  // Only the month table shows more than the patient's name (document id,
+  // link to the ficha), so only its page (PAGE_SIZE rows) needs the records.
+  const patientRecords =
+    view === "month"
+      ? await Promise.all(
+          Array.from(new Set(result.data.map((a) => a.patientId))).map((id) =>
+            apiFetch<Patient>("/patients/" + id).catch(() => null),
+          ),
+        )
+      : [];
   const patientById = new Map(
     patientRecords
       .filter((patient): patient is Patient => patient !== null)
       .map((patient) => [patient.id, patient]),
   );
   const periodAppointments: PeriodAppointment[] = result.data.map(
-    (appointment) => {
-      const patient = patientById.get(appointment.patientId);
-      return {
-        id: appointment.id,
-        patientName: patient
-          ? patient.firstName + " " + patient.lastName
-          : "Paciente",
-        scheduledAt: appointment.scheduledAt,
-        durationMinutes: appointment.durationMinutes,
-        status: appointment.status,
-        practitionerId: appointment.practitionerId,
-        practitionerName: appointment.practitionerName,
-        practitionerHonorific: appointment.practitionerHonorific,
-      };
-    },
+    (appointment) => ({
+      id: appointment.id,
+      patientName: appointment.patientName ?? "Paciente",
+      scheduledAt: appointment.scheduledAt,
+      durationMinutes: appointment.durationMinutes,
+      status: appointment.status,
+      practitionerId: appointment.practitionerId,
+      practitionerName: appointment.practitionerName,
+      practitionerHonorific: appointment.practitionerHonorific,
+    }),
   );
 
   const appointmentDefaults = monthData?.[0] ?? null;

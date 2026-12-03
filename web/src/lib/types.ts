@@ -156,6 +156,9 @@ export interface Appointment {
   practitionerName: string | null;
   // "Dr." o "Dra." del profesional, resuelto junto a practitionerName.
   practitionerHonorific: Honorific | null;
+  // Nombre del paciente, resuelto por el backend; null si el paciente está
+  // dado de baja. Only present on GET /appointments (list).
+  patientName: string | null;
   scheduledAt: string;
   durationMinutes: number;
   status: AppointmentStatus;
