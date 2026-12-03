@@ -10,8 +10,14 @@ vi.mock("@/lib/api", async (importOriginal) => ({
 }));
 
 import { ApiError } from "@/lib/api";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import {
+  cancelAppointmentAction,
+  cancelAppointmentInPlaceAction,
   createAppointmentFromAgendaAction,
+  deleteAppointmentAction,
+  deleteAppointmentInPlaceAction,
   getDayFreeSlotsAction,
   getMonthAppointmentsAction,
   getNextFreeSlotsAction,
@@ -239,5 +245,60 @@ describe("getDayFreeSlotsAction", () => {
   ])("rechaza %s sin llamar a la API", async (_caso, dateKey, minutes) => {
     expect(await getDayFreeSlotsAction(dateKey, "doc", minutes)).toEqual([]);
     expect(apiFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("cancelar y eliminar sin redirigir", () => {
+  it("cancela, refresca la agenda y no redirige", async () => {
+    apiFetch.mockResolvedValue({});
+    expect(await cancelAppointmentInPlaceAction("abc-123")).toEqual({
+      success: true,
+    });
+    expect(apiFetch).toHaveBeenCalledWith("/appointments/abc-123", {
+      method: "PATCH",
+      body: { status: "cancelled" },
+    });
+    expect(revalidatePath).toHaveBeenCalledWith("/appointments");
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("elimina, refresca la agenda y no redirige", async () => {
+    apiFetch.mockResolvedValue(undefined);
+    expect(await deleteAppointmentInPlaceAction("abc-123")).toEqual({
+      success: true,
+    });
+    expect(apiFetch).toHaveBeenCalledWith("/appointments/abc-123", {
+      method: "DELETE",
+    });
+    expect(revalidatePath).toHaveBeenCalledWith("/appointments");
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("devuelve el error de la API en lugar de lanzarlo", async () => {
+    apiFetch.mockRejectedValue(new ApiError(403, "No tienes permiso."));
+    expect(await deleteAppointmentInPlaceAction("abc-123")).toEqual({
+      error: "No tienes permiso.",
+    });
+    apiFetch.mockRejectedValue(new Error("caída"));
+    expect(await cancelAppointmentInPlaceAction("abc-123")).toEqual({
+      error: "No se pudo cancelar la cita.",
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("rechaza un id que no sea un identificador sin llamar a la API", async () => {
+    for (const id of ["../patients/x", "a/b", "", "a?b"]) {
+      expect(await cancelAppointmentInPlaceAction(id)).toHaveProperty("error");
+      expect(await deleteAppointmentInPlaceAction(id)).toHaveProperty("error");
+    }
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("las acciones de siempre siguen redirigiendo", async () => {
+    apiFetch.mockResolvedValue({});
+    await cancelAppointmentAction("abc-123");
+    expect(redirect).toHaveBeenCalledWith("/appointments/abc-123");
+    await deleteAppointmentAction("abc-123");
+    expect(redirect).toHaveBeenCalledWith("/appointments");
   });
 });

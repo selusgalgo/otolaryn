@@ -1,106 +1,27 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
-import { Button } from "@/components/ui/button";
-import { InitialsAvatar } from "@/components/ui/initials-avatar";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import {
   AppointmentPeriodView,
   type PeriodAppointment,
 } from "@/components/appointments/appointment-period-view";
-import { AppointmentRowActions } from "@/components/appointments/appointment-row-actions";
-import { AgendaViewSwitch } from "@/components/appointments/agenda-view-switch";
-import { AppointmentStatusBadge } from "@/components/appointments/appointment-status-badge";
-import { NewAppointmentDialog } from "@/components/appointments/new-appointment-dialog";
+import { AgendaToolbar } from "@/components/appointments/agenda-toolbar";
+import { MonthNewAppointmentButton } from "@/components/appointments/month-new-appointment-button";
 import { OccupancyCalendar } from "@/components/appointments/occupancy-calendar";
 import { apiFetch } from "@/lib/api";
-import { fetchAllAppointments } from "@/lib/appointments-range";
-import { getMonthAppointmentsAction } from "@/lib/actions/appointments";
-import { getCurrentUser } from "@/lib/auth";
-import { parseDateKey, toDateKey } from "@/lib/calendar-grid";
 import {
-  clinicDateInputValue,
-  clinicLocalToUtcIso,
-  formatInClinicTimeZone,
-} from "@/lib/clinic-time";
-import { withHonorific } from "@/lib/doctor-name";
+  addDays,
+  isDateKey,
+  rangeForView,
+  resolveAnchor,
+  startOfWeek,
+  type AgendaView,
+} from "@/lib/agenda-period";
+import { fetchAllAppointments } from "@/lib/appointments-range";
+import { getCurrentUser } from "@/lib/auth";
+import { parseDateKey } from "@/lib/calendar-grid";
+import { clinicDateInputValue, clinicLocalToUtcIso } from "@/lib/clinic-time";
 import { getPractitionerOptions } from "@/lib/practitioners";
-import type { Appointment, Paginated, Patient, Schedule } from "@/lib/types";
-import { formatDocumentId, splitName } from "@/lib/utils";
-
-const PAGE_SIZE = 20;
-type AgendaView = "day" | "week" | "month";
-
-function isDateKey(value?: string): value is string {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split("-").map(Number);
-  const date = new Date(year, month - 1, day);
-  return (
-    date.getFullYear() === year &&
-    date.getMonth() === month - 1 &&
-    date.getDate() === day
-  );
-}
-
-function addDays(dateKey: string, days: number): string {
-  const date = parseDateKey(dateKey);
-  date.setDate(date.getDate() + days);
-  return toDateKey(date);
-}
-
-function startOfWeek(dateKey: string): string {
-  const date = parseDateKey(dateKey);
-  date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
-  return toDateKey(date);
-}
-
-function rangeForView(
-  view: AgendaView,
-  anchor: string,
-): { from: string; to: string } {
-  if (view === "day") return { from: anchor, to: anchor };
-  if (view === "week") {
-    const from = startOfWeek(anchor);
-    return { from, to: addDays(from, 6) };
-  }
-  const date = parseDateKey(anchor);
-  return {
-    from: toDateKey(new Date(date.getFullYear(), date.getMonth(), 1)),
-    to: toDateKey(new Date(date.getFullYear(), date.getMonth() + 1, 0)),
-  };
-}
-
-function shiftAnchor(view: AgendaView, anchor: string, delta: number): string {
-  const date = parseDateKey(anchor);
-  if (view === "day") {
-    date.setDate(date.getDate() + delta);
-    return toDateKey(date);
-  }
-  if (view === "week") {
-    date.setDate(date.getDate() + delta * 7);
-    return toDateKey(date);
-  }
-  const targetMonth = new Date(date.getFullYear(), date.getMonth() + delta, 1);
-  const targetLastDay = new Date(
-    targetMonth.getFullYear(),
-    targetMonth.getMonth() + 1,
-    0,
-  ).getDate();
-  return toDateKey(
-    new Date(
-      targetMonth.getFullYear(),
-      targetMonth.getMonth(),
-      Math.min(date.getDate(), targetLastDay),
-    ),
-  );
-}
+import type { Schedule } from "@/lib/types";
 
 function formatPeriodLabel(view: AgendaView, from: string, to: string): string {
   if (view === "day") {
@@ -176,13 +97,6 @@ function periodEndIso(dateKey: string): string {
   return end.toISOString();
 }
 
-function formatDateTime(iso: string): string {
-  return formatInClinicTimeZone(iso, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-}
-
 export default async function AppointmentsPage({
   searchParams,
 }: {
@@ -191,7 +105,6 @@ export default async function AppointmentsPage({
     to?: string;
     date?: string;
     view?: string;
-    page?: string;
     practitionerId?: string;
   }>;
 }) {
@@ -212,7 +125,6 @@ export default async function AppointmentsPage({
   const todayKey = clinicDateInputValue(new Date().toISOString());
   const fromParam = isDateKey(params.from) ? params.from : undefined;
   const toParam = isDateKey(params.to) ? params.to : undefined;
-  const dateParam = isDateKey(params.date) ? params.date : undefined;
   const validView =
     params.view === "day" || params.view === "week" || params.view === "month"
       ? params.view
@@ -224,69 +136,31 @@ export default async function AppointmentsPage({
         ? "day"
         : "month"
       : (profile.agendaView ?? "month"));
-  const anchorKey = dateParam ?? fromParam ?? todayKey;
-  const period = rangeForView(view, anchorKey);
-  const { from, to } = period;
+  // En Mes es el día activo (nunca falta); en Día y Semana, el día o la
+  // semana que se ve.
+  const anchorKey = resolveAnchor(
+    view,
+    { date: params.date, from: params.from },
+    todayKey,
+  );
+  const { from, to } = rangeForView(view, anchorKey);
   const practitionerId = params.practitionerId;
-  const page = Math.max(1, Math.floor(Number(params.page ?? "1") || 1));
 
-  const query = new URLSearchParams();
-  query.set("from", periodStartIso(from));
-  query.set("to", periodEndIso(to));
-  if (practitionerId) query.set("practitionerId", practitionerId);
-  query.set("page", String(page));
-  query.set("pageSize", String(PAGE_SIZE));
-
-  const monthDate = parseDateKey(from);
-  const [result, [schedule, practitioners], monthData] = await Promise.all([
-    // Month view's table is paginated; day and week render every cita in
-    // the period, so they fetch all pages.
-    view === "month"
-      ? apiFetch<Paginated<Appointment>>("/appointments?" + query.toString())
-      : fetchAllAppointments(
-          periodStartIso(from),
-          periodEndIso(to),
-          practitionerId,
-        ).then((data): Paginated<Appointment> => ({
-          data,
-          total: data.length,
-          page: 1,
-          pageSize: Math.max(1, data.length),
-        })),
+  const [appointments, [schedule, practitioners]] = await Promise.all([
+    // Mes trae las citas de todos los profesionales (los puntos de
+    // disponibilidad de cada uno las necesitan) y filtra más abajo; Día y
+    // Semana piden ya las del filtro.
+    fetchAllAppointments(
+      periodStartIso(from),
+      periodEndIso(to),
+      view === "month" ? undefined : practitionerId,
+    ),
     Promise.all([
       apiFetch<Schedule>("/settings/schedule"),
       getPractitionerOptions(),
     ]),
-    view === "month"
-      ? Promise.all([
-          getMonthAppointmentsAction(
-            monthDate.getFullYear(),
-            monthDate.getMonth(),
-            practitionerId,
-          ),
-          getMonthAppointmentsAction(
-            monthDate.getFullYear(),
-            monthDate.getMonth(),
-          ),
-        ])
-      : Promise.resolve(null),
   ]);
-  // Only the month table shows more than the patient's name (document id,
-  // link to the ficha), so only its page (PAGE_SIZE rows) needs the records.
-  const patientRecords =
-    view === "month"
-      ? await Promise.all(
-          Array.from(new Set(result.data.map((a) => a.patientId))).map((id) =>
-            apiFetch<Patient>("/patients/" + id).catch(() => null),
-          ),
-        )
-      : [];
-  const patientById = new Map(
-    patientRecords
-      .filter((patient): patient is Patient => patient !== null)
-      .map((patient) => [patient.id, patient]),
-  );
-  const periodAppointments: PeriodAppointment[] = result.data.map(
+  const periodAppointments: PeriodAppointment[] = appointments.map(
     (appointment) => ({
       id: appointment.id,
       patientName: appointment.patientName ?? "Paciente",
@@ -299,30 +173,6 @@ export default async function AppointmentsPage({
     }),
   );
 
-  const appointments = monthData?.[0] ?? [];
-  const allAppointments = monthData?.[1] ?? [];
-
-  const selectedDateKey = from === to ? from : undefined;
-  const tabAnchorKey =
-    dateParam ?? selectedDateKey ?? (view === "month" ? todayKey : anchorKey);
-
-  function periodHref(
-    targetView: AgendaView,
-    targetDate: string,
-    targetPage = 1,
-  ): string {
-    const targetRange = rangeForView(targetView, targetDate);
-    const search = new URLSearchParams();
-    search.set("view", targetView);
-    search.set("date", targetDate);
-    search.set("from", targetRange.from);
-    search.set("to", targetRange.to);
-    if (practitionerId) search.set("practitionerId", practitionerId);
-    if (targetPage > 1) search.set("page", String(targetPage));
-    return "/appointments?" + search.toString();
-  }
-
-  const totalPages = Math.max(1, Math.ceil(result.total / result.pageSize));
   const weekStart = startOfWeek(anchorKey);
   const weekDateKeys = Array.from({ length: 7 }, (_, index) =>
     addDays(weekStart, index),
@@ -344,233 +194,36 @@ export default async function AppointmentsPage({
           )}
         </div>
         {view === "month" && (
-          <NewAppointmentDialog practitioners={practitioners} />
+          <MonthNewAppointmentButton
+            todayKey={todayKey}
+            schedule={schedule}
+            practitioners={practitioners}
+            practitionerId={practitionerId}
+          />
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-2">
-        <AgendaViewSwitch
-          view={view}
-          hrefs={{
-            day: periodHref("day", tabAnchorKey),
-            week: periodHref("week", tabAnchorKey),
-            month: periodHref("month", tabAnchorKey),
-          }}
-        />
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="icon-sm" asChild>
-            <Link
-              href={periodHref(view, shiftAnchor(view, anchorKey, -1))}
-              aria-label={
-                view === "day"
-                  ? "Día anterior"
-                  : view === "week"
-                    ? "Semana anterior"
-                    : "Mes anterior"
-              }
-            >
-              <ChevronLeftIcon />
-            </Link>
-          </Button>
-          <Button variant="outline" size="sm" asChild>
-            <Link href={periodHref(view, todayKey)}>Hoy</Link>
-          </Button>
-          <Button variant="outline" size="icon-sm" asChild>
-            <Link
-              href={periodHref(view, shiftAnchor(view, anchorKey, 1))}
-              aria-label={
-                view === "day"
-                  ? "Día siguiente"
-                  : view === "week"
-                    ? "Semana siguiente"
-                    : "Mes siguiente"
-              }
-            >
-              <ChevronRightIcon />
-            </Link>
-          </Button>
-
-          <form
-            action="/appointments"
-            method="get"
-            className="flex items-center gap-2"
-          >
-            <input type="hidden" name="view" value={view} />
-            {practitionerId && (
-              <input
-                type="hidden"
-                name="practitionerId"
-                value={practitionerId}
-              />
-            )}
-            <label htmlFor="agenda-date" className="sr-only">
-              Ir a la fecha
-            </label>
-            <input
-              id="agenda-date"
-              key={anchorKey}
-              type="date"
-              name="date"
-              defaultValue={anchorKey}
-              className="h-8 rounded-md border bg-background px-2 text-sm"
-            />
-            <Button type="submit" variant="outline" size="sm">
-              Ir
-            </Button>
-          </form>
-        </div>
-      </div>
+      <AgendaToolbar
+        view={view}
+        todayKey={todayKey}
+        practitionerId={practitionerId}
+      />
 
       {view === "month" ? (
-        <>
-          <OccupancyCalendar
-            year={parseDateKey(from).getFullYear()}
-            month={parseDateKey(from).getMonth()}
-            appointments={appointments}
-            allAppointments={allAppointments}
-            schedule={schedule}
-            selectedDateKey={selectedDateKey}
-            practitioners={practitioners}
-            from={from}
-            to={to}
-            practitionerId={practitionerId}
-          />
-
-          <div className="rounded-md border bg-background">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Paciente</TableHead>
-                  <TableHead>Fecha y hora</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead>Profesional</TableHead>
-                  <TableHead className="text-right">Acciones</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {result.data.length === 0 && (
-                  <TableRow>
-                    <TableCell
-                      colSpan={5}
-                      className="text-center text-muted-foreground"
-                    >
-                      No hay citas en este rango.
-                    </TableCell>
-                  </TableRow>
-                )}
-                {result.data.map((appointment) => {
-                  const patient = patientById.get(appointment.patientId);
-                  const practitionerName = appointment.practitionerName;
-                  return (
-                    <TableRow key={appointment.id}>
-                      <TableCell>
-                        {patient ? (
-                          <div className="flex items-center gap-3">
-                            <InitialsAvatar
-                              firstName={patient.firstName}
-                              lastName={patient.lastName}
-                              size="sm"
-                            />
-                            <div>
-                              <div className="font-medium">
-                                <Link
-                                  href={"/patients/" + patient.id}
-                                  className="hover:underline"
-                                >
-                                  {patient.firstName} {patient.lastName}
-                                </Link>
-                              </div>
-                              <div className="text-xs text-muted-foreground">
-                                {formatDocumentId(patient.documentId)}
-                              </div>
-                            </div>
-                          </div>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Link
-                          href={"/appointments/" + appointment.id}
-                          className="hover:underline"
-                        >
-                          {formatDateTime(appointment.scheduledAt)}
-                        </Link>
-                      </TableCell>
-                      <TableCell>
-                        <AppointmentStatusBadge status={appointment.status} />
-                      </TableCell>
-                      <TableCell>
-                        {practitionerName ? (
-                          <div className="flex items-center gap-3">
-                            <InitialsAvatar
-                              {...splitName(practitionerName)}
-                              size="sm"
-                              variant="doctor"
-                            />
-                            {withHonorific(
-                              practitionerName,
-                              appointment.practitionerHonorific,
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <AppointmentRowActions
-                          appointment={appointment}
-                          patientName={
-                            patient
-                              ? `${patient.firstName} ${patient.lastName}`
-                              : undefined
-                          }
-                          practitioners={practitioners}
-                          canDelete={
-                            me.role === "admin" || me.role === "recepcion"
-                          }
-                        />
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
-
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between text-sm text-muted-foreground">
-              <span>
-                Página {result.page} de {totalPages}
-              </span>
-              <div className="flex gap-2">
-                {page > 1 ? (
-                  <Button asChild variant="outline" size="sm">
-                    <Link href={periodHref("month", anchorKey, page - 1)}>
-                      Anterior
-                    </Link>
-                  </Button>
-                ) : (
-                  <Button variant="outline" size="sm" disabled>
-                    Anterior
-                  </Button>
-                )}
-                {page < totalPages ? (
-                  <Button asChild variant="outline" size="sm">
-                    <Link href={periodHref("month", anchorKey, page + 1)}>
-                      Siguiente
-                    </Link>
-                  </Button>
-                ) : (
-                  <Button variant="outline" size="sm" disabled>
-                    Siguiente
-                  </Button>
-                )}
-              </div>
-            </div>
-          )}
-        </>
+        <OccupancyCalendar
+          year={parseDateKey(from).getFullYear()}
+          month={parseDateKey(from).getMonth()}
+          appointments={
+            practitionerId
+              ? appointments.filter((a) => a.practitionerId === practitionerId)
+              : appointments
+          }
+          allAppointments={appointments}
+          schedule={schedule}
+          practitioners={practitioners}
+          practitionerId={practitionerId}
+          canDelete={me.role === "admin" || me.role === "recepcion"}
+        />
       ) : (
         <AppointmentPeriodView
           view={view}
