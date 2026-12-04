@@ -153,6 +153,8 @@ export class WhatsappRemindersService implements OnModuleInit, OnModuleDestroy {
            JOIN iam.whatsapp_booking_settings s ON s.tenant_id = a.tenant_id
            WHERE a.tenant_id = $1 AND s.platform_enabled AND s.clinic_enabled
              AND a.deleted_at IS NULL AND a.status = ANY($2::text[]) AND a.booking_source = 'whatsapp'
+             AND NOT EXISTS (SELECT 1 FROM public.patients p
+               WHERE p.tenant_id = a.tenant_id AND p.id = a.patient_id AND p.deleted_at IS NOT NULL)
              AND a.whatsapp_reminder_phone ~ '^\\+[1-9][0-9]{7,14}$' AND a.scheduled_at > now()
              AND COALESCE((s.features->>'reminderHours')::integer, 0) > 0
              AND COALESCE(s.features->>'reminderTemplateName', '') ~ '^[a-z][a-z0-9_]{0,127}$'

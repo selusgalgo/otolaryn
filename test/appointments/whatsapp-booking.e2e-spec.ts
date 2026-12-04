@@ -815,6 +815,7 @@ describe('WhatsApp booking isolation and booking', () => {
       );
 
       // Move only the isolated fixture into the reminder window.
+      const originalId = original.id as string;
       const client = await owner.connect();
       try {
         await client.query('BEGIN');
@@ -823,7 +824,7 @@ describe('WhatsApp booking isolation and booking', () => {
         ]);
         await client.query(
           "UPDATE public.appointments SET scheduled_at = now() + interval '59 minutes' WHERE id = $1",
-          [original.id],
+          [originalId],
         );
         await client.query('COMMIT');
       } finally {
@@ -871,6 +872,30 @@ describe('WhatsApp booking isolation and booking', () => {
         );
       try {
         const reminders = app.get(WhatsappRemindersService);
+        // Un paciente dado de baja no recibe el aviso.
+        const setArchived = async (archived: boolean) => {
+          const archiver = await owner.connect();
+          try {
+            await archiver.query('BEGIN');
+            await archiver.query(
+              "SELECT set_config('app.tenant_id', $1, true)",
+              [tenants[0].id],
+            );
+            const { rowCount } = await archiver.query(
+              `UPDATE public.patients SET deleted_at = ${archived ? 'now()' : 'NULL'}
+               WHERE id = (SELECT patient_id FROM public.appointments WHERE id = $1)`,
+              [originalId],
+            );
+            expect(rowCount).toBe(1);
+            await archiver.query('COMMIT');
+          } finally {
+            archiver.release();
+          }
+        };
+        await setArchived(true);
+        await reminders.sendDue();
+        expect(sender).not.toHaveBeenCalled();
+        await setArchived(false);
         await Promise.all([reminders.sendDue(), reminders.sendDue()]);
         expect(sender).toHaveBeenCalledTimes(1);
         const payload = JSON.parse(String(sender.mock.calls[0][1]?.body));
@@ -1271,7 +1296,7 @@ describe('WhatsApp booking isolation and booking', () => {
     );
   });
 
-  it('purges expired conversations and receipts only for the configured clinic', async () => {
+  it('purges expired conversations and receipts of every clinic', async () => {
     const client = await owner.connect();
     try {
       await client.query('BEGIN');
@@ -1295,7 +1320,7 @@ describe('WhatsApp booking isolation and booking', () => {
       await client.query('COMMIT');
       await app.get(WhatsappBookingPurgeService).purgeExpired();
       await client.query('BEGIN');
-      for (const [index, tenant] of tenants.entries()) {
+      for (const tenant of tenants) {
         await client.query("SELECT set_config('app.tenant_id', $1, true)", [
           tenant.id,
         ]);
@@ -1306,9 +1331,7 @@ describe('WhatsApp booking isolation and booking', () => {
           const rows = await client.query<{ value: string }>(
             `SELECT ${key} AS value FROM public.${table} WHERE ${key} LIKE 'purge-%' ORDER BY ${key}`,
           );
-          expect(rows.rows.map((row) => row.value)).toEqual(
-            index === 0 ? ['purge-fresh'] : ['purge-fresh', 'purge-old'],
-          );
+          expect(rows.rows.map((row) => row.value)).toEqual(['purge-fresh']);
         }
       }
       await client.query('ROLLBACK');
