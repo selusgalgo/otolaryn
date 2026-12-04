@@ -32,19 +32,19 @@ function deviceCredentialInvalid(): UnauthorizedException {
 // credential — or the admin flipping the toggle off — takes effect
 // immediately, the same live-recheck pattern already used for
 // user.active/agendaAccess). Only ever enforced for role 'profesional' —
-// admin and recepcion are never restricted by this, by design. Guards
-// against lockout explicitly: a tenant with deviceLockEnabled but no
-// deviceSecretHash yet (toggle flipped on, credential not generated) is
-// treated as not actually locked.
+// admin and recepcion are never restricted by this, by design — so there is
+// always someone able to generate a credential. Enabled without one (revoked,
+// or never generated) means no computer is authorized: revoking has to cut
+// access, not lift the restriction.
 export async function enforceDeviceLock(
   tenant: Pick<Tenant, 'deviceLockEnabled' | 'deviceSecretHash'>,
   role: string,
   deviceToken: string | undefined,
 ): Promise<void> {
   if (role !== 'profesional') return;
-  if (!tenant.deviceLockEnabled || !tenant.deviceSecretHash) return;
+  if (!tenant.deviceLockEnabled) return;
 
-  if (!deviceToken) {
+  if (!tenant.deviceSecretHash || !deviceToken) {
     throw deviceLocked();
   }
 

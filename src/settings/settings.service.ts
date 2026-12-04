@@ -321,7 +321,7 @@ export class SettingsService {
   }
 
   // Drops the stored credential without touching the enabled toggle — every
-  // installed device stops working (enforceDeviceLock short-circuits once
+  // installed device stops working (enforceDeviceLock rejects everyone while
   // deviceSecretHash is null), and the admin can generate a fresh one later.
   async revokeDeviceCredential(tenantId: string): Promise<DeviceLock> {
     return withTenantSharedLock(this.dataSource, tenantId, async (manager) => {

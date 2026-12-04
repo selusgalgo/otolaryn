@@ -80,9 +80,8 @@ export class Tenant {
   // this tenant's profesional-role users to computers that already carry
   // the device credential below. admin/recepcion are never affected,
   // regardless of this flag. Enforcement (AuthService.login,
-  // JwtStrategy.validate) only actually blocks when this is true AND
-  // deviceSecretHash is set, so flipping this on before generating a
-  // credential never locks the clinic's profesionales out.
+  // JwtStrategy.validate) blocks whenever this is true: without a
+  // deviceSecretHash no computer is authorized, until admin generates one.
   @Column({ name: 'device_lock_enabled', type: 'boolean', default: false })
   deviceLockEnabled: boolean;
 
