@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CancelAppointmentButton } from "@/components/appointments/cancel-appointment-button";
@@ -11,6 +10,7 @@ import { formatInClinicTimeZone } from "@/lib/clinic-time";
 import { fetchAppointmentDefaults } from "@/lib/appointment-defaults";
 import { getPractitionerOptions } from "@/lib/practitioners";
 import type { Appointment, Patient } from "@/lib/types";
+import { PageHeader } from "@/components/layout/page-header";
 
 function formatDateTime(iso: string): string {
   return formatInClinicTimeZone(iso, { dateStyle: "full", timeStyle: "short" });
@@ -46,50 +46,46 @@ export default async function AppointmentDetailPage({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <Link
-            href={`/patients/${patient.id}`}
-            className="text-sm text-muted-foreground hover:underline"
-          >
-            {patient.firstName} {patient.lastName}
-          </Link>
-          <h1 className="text-2xl font-bold">
-            {formatDateTime(appointment.scheduledAt)}
-          </h1>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <EditAppointmentDialog
-            appointment={appointment}
-            patientName={`${patient.firstName} ${patient.lastName}`}
-            practitioners={practitioners}
-            durationOptions={durationOptions}
-          />
-          {appointment.status !== "cancelled" && (
-            <CancelAppointmentButton id={appointment.id} />
-          )}
-          {(me.role === "admin" || me.role === "recepcion") && (
-            <DeleteAppointmentButton id={appointment.id} />
-          )}
-        </div>
-      </div>
+      <PageHeader
+        back={{
+          href: `/patients/${patient.id}`,
+          label: `${patient.firstName} ${patient.lastName}`,
+        }}
+        title={formatDateTime(appointment.scheduledAt)}
+        actions={
+          <>
+            <EditAppointmentDialog
+              appointment={appointment}
+              patientName={`${patient.firstName} ${patient.lastName}`}
+              practitioners={practitioners}
+              durationOptions={durationOptions}
+            />
+            {appointment.status !== "cancelled" && (
+              <CancelAppointmentButton id={appointment.id} />
+            )}
+            {(me.role === "admin" || me.role === "recepcion") && (
+              <DeleteAppointmentButton id={appointment.id} />
+            )}
+          </>
+        }
+      />
 
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Datos de la cita</CardTitle>
         </CardHeader>
-        <CardContent className="grid grid-cols-2 gap-4 text-sm">
-          <div>
+        <CardContent className="grid grid-cols-12 gap-4 text-sm">
+          <div className="col-span-6 min-w-0">
             <div className="text-muted-foreground">Duración</div>
             <div>{appointment.durationMinutes} minutos</div>
           </div>
-          <div>
+          <div className="col-span-6 min-w-0">
             <div className="text-muted-foreground">Estado</div>
             <div>
               <AppointmentStatusBadge status={appointment.status} />
             </div>
           </div>
-          <div className="col-span-2">
+          <div className="col-span-12 min-w-0">
             <div className="text-muted-foreground">Notas</div>
             <div>{appointment.notes ?? "—"}</div>
           </div>

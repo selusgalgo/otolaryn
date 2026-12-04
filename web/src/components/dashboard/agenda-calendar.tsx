@@ -163,8 +163,8 @@ export function AgendaCalendar({
       : `Programado para el ${parseDateKey(selectedDateKey).toLocaleDateString("es-ES", { day: "numeric", month: "long" })}`;
 
   return (
-    <div className="grid gap-4 md:grid-cols-[5fr_7fr]">
-      <Card>
+    <div className="grid gap-4 md:grid-cols-12">
+      <Card className="md:col-span-5">
         <CardContent className="px-3">
           <div className="mb-2 flex items-center justify-between">
             <button
@@ -222,7 +222,7 @@ export function AgendaCalendar({
                       : undefined
                   }
                   className={cn(
-                    "rounded-md py-1.5 text-sm transition-colors",
+                    "rounded-md py-2 text-sm transition-colors",
                     isPast && "cursor-not-allowed text-muted-foreground/30",
                     !isPast && !showOccupancy && "text-muted-foreground/40",
                     showOccupancy && OCCUPANCY_STYLES[occupancy],
@@ -239,7 +239,7 @@ export function AgendaCalendar({
           </div>
           <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
             {OCCUPANCY_LEGEND.map((item) => (
-              <span key={item.key} className="flex items-center gap-1.5">
+              <span key={item.key} className="flex items-center gap-2">
                 <span className={cn("size-2.5 rounded-full", item.swatch)} />
                 {item.label}
               </span>
@@ -248,7 +248,7 @@ export function AgendaCalendar({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="md:col-span-7">
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-base">{agendaLabel}</CardTitle>
           <NewAppointmentDialog

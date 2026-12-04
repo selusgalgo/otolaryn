@@ -71,11 +71,11 @@ export function MaintenanceBanner({
       aria-live="polite"
       className="mb-4 flex gap-3 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
     >
-      <ExclamationTriangleIcon className="mt-0.5 size-5 shrink-0" />
+      <ExclamationTriangleIcon className="h-lh w-5 shrink-0" />
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <strong>{notice.title}</strong>
-          <span className="rounded-full border border-amber-300 px-2 py-0.5 text-xs font-medium">
+          <span className="rounded-full border border-amber-300 px-2 py-1 text-xs font-medium">
             {MAINTENANCE_MODE_LABELS[notice.mode]}
           </span>
         </div>

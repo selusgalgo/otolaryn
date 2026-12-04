@@ -72,7 +72,7 @@ function NavLinks({ mobile = false }: { mobile?: boolean }) {
             aria-current={active ? "page" : undefined}
             className={cn(
               mobile
-                ? "flex flex-1 flex-col items-center gap-0.5 py-2 text-xs font-medium transition-colors"
+                ? "flex flex-1 flex-col items-center gap-0 py-2 text-xs font-medium transition-colors"
                 : "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
               active
                 ? mobile
@@ -86,7 +86,7 @@ function NavLinks({ mobile = false }: { mobile?: boolean }) {
             {mobile ? (
               <span
                 className={cn(
-                  "rounded-full px-3 py-0.5",
+                  "rounded-full px-3 py-1",
                   active && "bg-white/10",
                 )}
               >

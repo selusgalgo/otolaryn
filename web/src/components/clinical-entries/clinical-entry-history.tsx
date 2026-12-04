@@ -82,14 +82,14 @@ export function ClinicalEntryHistory({
                     <p className="text-sm font-medium">
                       {label(template, field)}
                     </p>
-                    <div className="grid gap-2 md:grid-cols-2">
-                      <div className="min-w-0 rounded-md bg-muted/50 p-2">
+                    <div className="grid gap-2 md:grid-cols-12">
+                      <div className="min-w-0 rounded-md bg-muted/50 p-2 md:col-span-6">
                         <p className="mb-1 text-xs text-muted-foreground">
                           Antes
                         </p>
                         <Value field={field} value={change.before} />
                       </div>
-                      <div className="min-w-0 rounded-md bg-muted/50 p-2">
+                      <div className="min-w-0 rounded-md bg-muted/50 p-2 md:col-span-6">
                         <p className="mb-1 text-xs text-muted-foreground">
                           Después
                         </p>

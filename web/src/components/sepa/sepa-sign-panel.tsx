@@ -73,13 +73,15 @@ function WebSignature({
       </div>
 
       <label className="flex items-start gap-3 text-sm">
-        <input
-          type="checkbox"
-          name="accept"
-          required
-          disabled={pending}
-          className="mt-0.5 size-4 shrink-0 accent-primary"
-        />
+        <span className="flex h-lh shrink-0 items-center">
+          <input
+            type="checkbox"
+            name="accept"
+            required
+            disabled={pending}
+            className="size-4 accent-primary"
+          />
+        </span>
         <span>
           He revisado la orden de domiciliación y autorizo a{" "}
           <span className="font-medium">{creditorName}</span> a enviar
@@ -169,7 +171,7 @@ export function SepaSignPanel({
       <div
         role="tablist"
         aria-label="Forma de firma"
-        className="grid gap-2 sm:grid-cols-2"
+        className="grid gap-2 sm:grid-cols-12"
       >
         {TABS.map((tab) => (
           <button
@@ -179,7 +181,7 @@ export function SepaSignPanel({
             aria-selected={method === tab.id}
             onClick={() => setMethod(tab.id)}
             className={cn(
-              "rounded-lg border p-3 text-left transition-colors",
+              "rounded-lg border p-3 text-left transition-colors sm:col-span-6",
               method === tab.id
                 ? "border-primary bg-primary-tint"
                 : "hover:bg-muted/50",

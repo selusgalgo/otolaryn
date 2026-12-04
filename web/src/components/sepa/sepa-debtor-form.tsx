@@ -32,7 +32,7 @@ export function SepaDebtorForm({
   return (
     <form
       onSubmit={keepValuesOnSubmit(formAction)}
-      className="grid gap-4 sm:grid-cols-6"
+      className="grid gap-4 sm:grid-cols-12"
     >
       <SepaFormField
         name="holderName"
@@ -41,7 +41,7 @@ export function SepaDebtorForm({
         required
         disabled={pending}
         autoComplete="organization"
-        className="sm:col-span-4"
+        className="sm:col-span-8"
       />
       <SepaFormField
         name="holderTaxId"
@@ -49,7 +49,7 @@ export function SepaDebtorForm({
         defaultValue={d.holderTaxId ?? ""}
         required
         disabled={pending}
-        className="sm:col-span-2"
+        className="sm:col-span-4"
       />
       <SepaFormField
         name="signerName"
@@ -59,7 +59,7 @@ export function SepaDebtorForm({
         disabled={pending}
         autoComplete="name"
         hint="Nombre y apellidos tal como los escribirás al firmar."
-        className="sm:col-span-4"
+        className="sm:col-span-8"
       />
       <SepaFormField
         name="signerPosition"
@@ -67,7 +67,7 @@ export function SepaDebtorForm({
         defaultValue={d.signerPosition ?? ""}
         disabled={pending}
         hint="Si el titular es una sociedad (p. ej. Administrador)."
-        className="sm:col-span-2"
+        className="sm:col-span-4"
       />
       <SepaFormField
         name="address"
@@ -76,7 +76,7 @@ export function SepaDebtorForm({
         required
         disabled={pending}
         autoComplete="street-address"
-        className="sm:col-span-6"
+        className="sm:col-span-12"
       />
       <SepaFormField
         name="postalCode"
@@ -87,7 +87,7 @@ export function SepaDebtorForm({
         inputMode="numeric"
         maxLength={5}
         autoComplete="postal-code"
-        className="sm:col-span-2"
+        className="sm:col-span-4"
       />
       <SepaFormField
         name="city"
@@ -95,7 +95,7 @@ export function SepaDebtorForm({
         defaultValue={d.city ?? ""}
         required
         disabled={pending}
-        className="sm:col-span-2"
+        className="sm:col-span-4"
       />
       <SepaFormField
         name="province"
@@ -103,7 +103,7 @@ export function SepaDebtorForm({
         defaultValue={d.province ?? ""}
         required
         disabled={pending}
-        className="sm:col-span-2"
+        className="sm:col-span-4"
       />
       <SepaFormField
         name="country"
@@ -111,7 +111,7 @@ export function SepaDebtorForm({
         defaultValue={d.country ?? "España"}
         required
         disabled={pending}
-        className="sm:col-span-2"
+        className="sm:col-span-4"
       />
       <SepaFormField
         name="email"
@@ -121,7 +121,7 @@ export function SepaDebtorForm({
         required
         disabled={pending}
         autoComplete="email"
-        className="sm:col-span-2"
+        className="sm:col-span-4"
       />
       <SepaFormField
         name="phone"
@@ -130,7 +130,7 @@ export function SepaDebtorForm({
         defaultValue={d.phone ?? ""}
         disabled={pending}
         autoComplete="tel"
-        className="sm:col-span-2"
+        className="sm:col-span-4"
       />
       <SepaFormField
         name="iban"
@@ -140,7 +140,7 @@ export function SepaDebtorForm({
         disabled={pending}
         placeholder="ES00 0000 0000 0000 0000 0000"
         autoComplete="off"
-        className="sm:col-span-4"
+        className="sm:col-span-8"
       />
       <SepaFormField
         name="bic"
@@ -149,10 +149,10 @@ export function SepaDebtorForm({
         disabled={pending}
         autoComplete="off"
         hint="Solo si tu banco te lo pide."
-        className="sm:col-span-2"
+        className="sm:col-span-4"
       />
 
-      <div className="flex flex-wrap items-center gap-3 sm:col-span-6">
+      <div className="flex flex-wrap items-center gap-3 sm:col-span-12">
         <Button type="submit" disabled={pending}>
           {pending
             ? "Guardando..."

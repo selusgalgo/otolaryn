@@ -161,39 +161,51 @@ export default async function PatientDetailPage({
             sitio), Consultas (visible para los tres roles, aunque
             recepción solo ve la fecha y el médico) y, cerrando,
             Historia clínica (texto libre). */}
-          <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
-            <PatientTextFieldCard
-              patientId={id}
-              field="drugAllergies"
-              title="Alergias medicamentosas"
-              value={patient.drugAllergies}
-              emptyText="Sin alergias registradas."
-              alert
-            />
-            <PatientTextFieldCard
-              patientId={id}
-              field="currentMedications"
-              title="Medicación actual"
-              value={patient.currentMedications}
-              emptyText="Sin medicación registrada."
-            />
+          <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-12">
+            <div className="min-w-0 md:col-span-6">
+              <PatientTextFieldCard
+                patientId={id}
+                field="drugAllergies"
+                title="Alergias medicamentosas"
+                value={patient.drugAllergies}
+                emptyText="Sin alergias registradas."
+                alert
+              />
+            </div>
+            <div className="min-w-0 md:col-span-6">
+              <PatientTextFieldCard
+                patientId={id}
+                field="currentMedications"
+                title="Medicación actual"
+                value={patient.currentMedications}
+                emptyText="Sin medicación registrada."
+              />
+            </div>
           </div>
           {antecedentes !== null && (
-            <div className="grid grid-cols-1 items-start gap-4 2xl:grid-cols-2">
-              <PatientAntecedentesCard
-                patientId={id}
-                category="personal"
-                title="Antecedentes personales"
-                types={antecedentes[0].filter((t) => t.category === "personal")}
-                initialMarked={antecedentes[1]}
-              />
-              <PatientAntecedentesCard
-                patientId={id}
-                category="familiar"
-                title="Antecedentes familiares"
-                types={antecedentes[0].filter((t) => t.category === "familiar")}
-                initialMarked={antecedentes[1]}
-              />
+            <div className="grid grid-cols-1 items-start gap-4 2xl:grid-cols-12">
+              <div className="min-w-0 2xl:col-span-6">
+                <PatientAntecedentesCard
+                  patientId={id}
+                  category="personal"
+                  title="Antecedentes personales"
+                  types={antecedentes[0].filter(
+                    (t) => t.category === "personal",
+                  )}
+                  initialMarked={antecedentes[1]}
+                />
+              </div>
+              <div className="min-w-0 2xl:col-span-6">
+                <PatientAntecedentesCard
+                  patientId={id}
+                  category="familiar"
+                  title="Antecedentes familiares"
+                  types={antecedentes[0].filter(
+                    (t) => t.category === "familiar",
+                  )}
+                  initialMarked={antecedentes[1]}
+                />
+              </div>
             </div>
           )}
 
@@ -329,52 +341,58 @@ export default async function PatientDetailPage({
                               : "—"}
                           </TableCell>
                           <TableCell className="align-top whitespace-nowrap">
-                            <div className="-mt-[3px] flex items-start justify-end">
-                              {isOwnDraft ? (
-                                <Button asChild size="sm" variant="outline">
-                                  <Link
-                                    href={`/patients/${id}/clinical-entries/${entry.id}`}
+                            <div className="py-1">
+                              <div className="flex h-lh items-center justify-end text-button">
+                                {isOwnDraft ? (
+                                  <Button asChild size="sm" variant="outline">
+                                    <Link
+                                      href={`/patients/${id}/clinical-entries/${entry.id}`}
+                                    >
+                                      Continuar
+                                    </Link>
+                                  </Button>
+                                ) : isDraft ? (
+                                  <Button
+                                    asChild
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label="Ver este borrador"
                                   >
-                                    Continuar
-                                  </Link>
-                                </Button>
-                              ) : isDraft ? (
-                                <Button
-                                  asChild
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  aria-label="Ver este borrador"
-                                >
-                                  <Link
-                                    href={`/patients/${id}/clinical-entries/${entry.id}`}
+                                    <Link
+                                      href={`/patients/${id}/clinical-entries/${entry.id}`}
+                                    >
+                                      <EyeIcon />
+                                    </Link>
+                                  </Button>
+                                ) : (
+                                  <Button
+                                    asChild
+                                    variant="ghost"
+                                    size="icon-sm"
                                   >
-                                    <EyeIcon />
-                                  </Link>
-                                </Button>
-                              ) : (
-                                <Button asChild variant="ghost" size="icon-sm">
-                                  <OpenConsultaLink
+                                    <OpenConsultaLink
+                                      patientId={id}
+                                      entryId={entry.id}
+                                      aria-label="Ver esta consulta"
+                                    >
+                                      <EyeIcon />
+                                    </OpenConsultaLink>
+                                  </Button>
+                                )}
+                                {/* Las consultas firmadas ya no se eliminan desde la
+                              lista; solo los borradores conservan "Descartar". */}
+                                {isDraft && (
+                                  <ClinicalEntryRowActions
                                     patientId={id}
                                     entryId={entry.id}
-                                    aria-label="Ver esta consulta"
-                                  >
-                                    <EyeIcon />
-                                  </OpenConsultaLink>
-                                </Button>
-                              )}
-                              {/* Las consultas firmadas ya no se eliminan desde la
-                              lista; solo los borradores conservan "Descartar". */}
-                              {isDraft && (
-                                <ClinicalEntryRowActions
-                                  patientId={id}
-                                  entryId={entry.id}
-                                  canDelete={false}
-                                  isDraft
-                                  canDiscard={
-                                    isOwnDraft || canDeleteClinicalEntries
-                                  }
-                                />
-                              )}
+                                    canDelete={false}
+                                    isDraft
+                                    canDiscard={
+                                      isOwnDraft || canDeleteClinicalEntries
+                                    }
+                                  />
+                                )}
+                              </div>
                             </div>
                           </TableCell>
                         </TableRow>

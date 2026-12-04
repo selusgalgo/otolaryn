@@ -34,7 +34,7 @@ function Notice({
         tone === "error" && "border-red-300 bg-red-50 text-red-900",
       )}
     >
-      <Icon className="mt-0.5 size-5 shrink-0" aria-hidden />
+      <Icon className="h-lh w-5 shrink-0" aria-hidden />
       <div className="space-y-1">{children}</div>
     </div>
   );

@@ -22,6 +22,7 @@ import { apiFetch, ApiError } from "@/lib/api";
 import { clientHeaders } from "@/lib/client-headers";
 import { formatCents } from "@/lib/sepa";
 import type { PublicSepaView } from "@/lib/types";
+import { PageHeader } from "@/components/layout/page-header";
 
 function formatDate(iso: string): string {
   // "2026-12-01" is a calendar date, not an instant: parse it as UTC noon so
@@ -44,7 +45,9 @@ function Unavailable({ message }: { message: string }) {
   return (
     <Card>
       <CardContent className="flex items-start gap-3 py-6">
-        <ExclamationTriangleIcon className="mt-0.5 size-6 shrink-0 text-muted-foreground" />
+        <span className="flex h-lh shrink-0 items-center text-lg">
+          <ExclamationTriangleIcon className="size-6 text-muted-foreground" />
+        </span>
         <div>
           <h1 className="text-lg font-semibold">
             No se puede abrir este enlace
@@ -106,12 +109,10 @@ export default async function SepaSigningPage({
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold">Orden de domiciliación SEPA</h1>
-        <p className="text-sm text-muted-foreground">
-          {view.clinicName} · Referencia {view.reference}
-        </p>
-      </div>
+      <PageHeader
+        title="Orden de domiciliación SEPA"
+        description={`${view.clinicName} · Referencia ${view.reference}`}
+      />
 
       <Card>
         <CardHeader>
@@ -122,18 +123,18 @@ export default async function SepaSigningPage({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <dl className="grid gap-3 text-sm sm:grid-cols-3">
-            <div>
+          <dl className="grid gap-3 text-sm sm:grid-cols-12">
+            <div className="sm:col-span-4">
               <dt className="text-muted-foreground">Plan</dt>
               <dd className="font-medium">{view.planName}</dd>
             </div>
-            <div>
+            <div className="sm:col-span-4">
               <dt className="text-muted-foreground">Periodicidad</dt>
               <dd className="font-medium">
                 Mensual, desde el {formatDate(view.firstChargeDate)}
               </dd>
             </div>
-            <div>
+            <div className="sm:col-span-4">
               <dt className="text-muted-foreground">Importe de cada adeudo</dt>
               <dd className="font-medium">{formatCents(amounts.totalCents)}</dd>
             </div>
@@ -157,7 +158,9 @@ export default async function SepaSigningPage({
         <Card>
           <CardContent className="space-y-4 py-6">
             <div className="flex items-start gap-3">
-              <CheckCircleIcon className="mt-0.5 size-7 shrink-0 text-success" />
+              <span className="flex h-lh shrink-0 items-center text-lg">
+                <CheckCircleIcon className="size-7 text-success" />
+              </span>
               <div>
                 <h2 className="text-lg font-semibold">Orden firmada</h2>
                 <p className="text-sm text-muted-foreground">

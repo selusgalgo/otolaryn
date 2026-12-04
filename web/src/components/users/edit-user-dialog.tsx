@@ -136,8 +136,8 @@ export function EditUserDialog({
               </select>
             </div>
           )}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
+          <div className="grid grid-cols-12 gap-4">
+            <div className="col-span-6 space-y-2">
               <Label htmlFor="editFirstName">Nombre</Label>
               <Input
                 id="editFirstName"
@@ -147,7 +147,7 @@ export function EditUserDialog({
                 disabled={dataPending}
               />
             </div>
-            <div className="space-y-2">
+            <div className="col-span-6 space-y-2">
               <Label htmlFor="editLastName">Apellidos</Label>
               <Input
                 id="editLastName"
@@ -246,8 +246,8 @@ export function EditUserDialog({
             action={passwordFormAction}
             className="grid gap-4"
           >
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
+            <div className="grid grid-cols-12 gap-4">
+              <div className="col-span-6 space-y-2">
                 <Label htmlFor="newPassword">Contraseña nueva</Label>
                 <Input
                   id="newPassword"
@@ -259,7 +259,7 @@ export function EditUserDialog({
                   disabled={passwordPending}
                 />
               </div>
-              <div className="space-y-2">
+              <div className="col-span-6 space-y-2">
                 <Label htmlFor="confirmPassword">Confirmar</Label>
                 <Input
                   id="confirmPassword"

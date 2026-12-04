@@ -4,6 +4,7 @@ import {
   BackupOperations,
   type BackupArtifact,
 } from "@/components/platform/backup-operations";
+import { PageHeader } from "@/components/layout/page-header";
 
 type Connection = {
   configured: boolean;
@@ -20,12 +21,10 @@ export default async function BackupsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Copias de seguridad</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Protección de las clínicas en Backblaze B2.
-        </p>
-      </div>
+      <PageHeader
+        title="Copias de seguridad"
+        description="Protección de las clínicas en Backblaze B2."
+      />
       {!connection.configured && (
         <div
           role="status"

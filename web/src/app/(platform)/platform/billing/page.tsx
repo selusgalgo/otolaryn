@@ -10,6 +10,7 @@ import { CreditorProfileForm } from "@/components/platform/creditor-profile-form
 import { updateCreditorProfileAction } from "@/lib/actions/platform";
 import { apiFetch } from "@/lib/api";
 import type { CreditorCertificateStatus, CreditorProfile } from "@/lib/types";
+import { PageHeader } from "@/components/layout/page-header";
 
 export default async function BillingPage() {
   const [creditor, certificate] = await Promise.all([
@@ -36,7 +37,7 @@ export default async function BillingPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Datos de facturación</h1>
+      <PageHeader title="Datos de facturación" />
       {!creditorComplete && (
         <div
           role="alert"

@@ -84,8 +84,8 @@ export function UpdateColumnMappingForm({
 
   return (
     <div className="space-y-4 rounded-lg border p-3">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1">
+      <div className="grid gap-3 sm:grid-cols-12">
+        <div className="min-w-0 space-y-1 sm:col-span-6">
           <Label htmlFor="mapping-legacyId">
             Nº de historia
             <span className="text-destructive"> *</span>
@@ -111,7 +111,7 @@ export function UpdateColumnMappingForm({
           </p>
         </div>
 
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1 sm:col-span-6">
           <Label htmlFor="mapping-firstConsultationOverride">
             Primera consulta
           </Label>
@@ -139,7 +139,7 @@ export function UpdateColumnMappingForm({
           </p>
         </div>
 
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1 sm:col-span-6">
           <Label htmlFor="mapping-notes">Historia clínica</Label>
           <select
             id="mapping-notes"
@@ -167,9 +167,9 @@ export function UpdateColumnMappingForm({
         <p className="text-sm font-medium">
           Datos del paciente — se sobrescribe el valor guardado (opcional)
         </p>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-12">
           {PATIENT_FIELDS.map(({ field, label }) => (
-            <div key={field} className="space-y-1">
+            <div key={field} className="min-w-0 space-y-1 sm:col-span-6">
               <Label htmlFor={`mapping-${field}`}>{label}</Label>
               <select
                 id={`mapping-${field}`}
@@ -200,11 +200,11 @@ export function UpdateColumnMappingForm({
           <p className="text-sm font-medium">
             Antecedentes — relaciona la columna de cada uno (opcional)
           </p>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-12">
             {antecedenteTypes.map((type) => {
               const selected = mapping.antecedentes?.[type.id] ?? "";
               return (
-                <div key={type.id} className="space-y-1">
+                <div key={type.id} className="min-w-0 space-y-1 sm:col-span-6">
                   <Label htmlFor={`mapping-antecedente-${type.id}`}>
                     {antecedenteLabel(type)}
                   </Label>

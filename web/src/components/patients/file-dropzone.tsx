@@ -99,7 +99,7 @@ export function FileDropzone({
   const hasFiles = fileNames.length > 0;
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <div
         role="button"
         tabIndex={disabled ? -1 : 0}
@@ -127,7 +127,7 @@ export function FileDropzone({
           if (!disabled) acceptFiles(Array.from(e.dataTransfer.files), true);
         }}
         className={cn(
-          "flex cursor-pointer flex-col items-center gap-1.5 rounded-lg border-2 border-dashed text-center text-sm transition-colors outline-none",
+          "flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed text-center text-sm transition-colors outline-none",
           compact ? "p-3" : "p-6",
           "focus-visible:ring-3 focus-visible:ring-ring/50",
           dragActive

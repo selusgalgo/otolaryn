@@ -156,7 +156,7 @@ export function SlotPicker({
         {practitioners != null && (
           <section className="space-y-2">
             <h2 className="text-sm font-semibold">Profesional</h2>
-            <div className="max-h-80 space-y-1.5 overflow-y-auto">
+            <div className="max-h-80 space-y-2 overflow-y-auto">
               <NavItem
                 to={navigate(activeKey)}
                 aria-current={practitionerId ? undefined : "true"}
@@ -183,7 +183,7 @@ export function SlotPicker({
                     to={navigate(activeKey, p.id)}
                     aria-current={selected ? "true" : undefined}
                     className={cn(
-                      "flex min-h-10 w-full items-center gap-2 rounded-lg border py-1 pr-3 pl-1.5 text-left text-sm transition-colors",
+                      "flex min-h-10 w-full items-center gap-2 rounded-lg border py-1 pr-3 pl-2 text-left text-sm transition-colors",
                       selected
                         ? "border-primary bg-primary/5 text-primary"
                         : "border-input bg-background hover:bg-muted",

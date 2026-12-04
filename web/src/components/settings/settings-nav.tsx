@@ -79,7 +79,7 @@ export function SettingsNav({
     // stretch the single mobile column past the viewport.
     <nav
       aria-label="Secciones de configuración"
-      className="sticky top-0 z-30 min-w-0 lg:top-6"
+      className="sticky top-0 z-30 min-w-0 lg:top-6 lg:col-span-4 xl:col-span-3"
     >
       {/* Mobile / tablet: row of pills */}
       <div className="-mx-4 bg-surface/95 px-4 py-2 backdrop-blur lg:hidden">
@@ -93,7 +93,7 @@ export function SettingsNav({
                   onClick={(e) => jumpTo(e, id)}
                   aria-current={active ? "location" : undefined}
                   className={cn(
-                    "flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium whitespace-nowrap transition-colors",
+                    "flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors",
                     active
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-border bg-card text-muted-foreground hover:text-foreground",
@@ -120,7 +120,7 @@ export function SettingsNav({
                 onClick={(e) => jumpTo(e, id)}
                 aria-current={active ? "location" : undefined}
                 className={cn(
-                  "relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors",
+                  "relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
                   active
                     ? "bg-primary-tint font-semibold text-primary before:absolute before:top-1/2 before:left-0 before:h-5 before:w-1 before:-translate-y-1/2 before:rounded-full before:bg-primary"
                     : "text-foreground hover:bg-muted/60",

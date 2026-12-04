@@ -171,8 +171,8 @@ export function MaintenanceForm({
         </div>
 
         {!normal && (
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2 md:col-span-2">
+          <div className="grid gap-4 md:grid-cols-12">
+            <div className="space-y-2 md:col-span-12">
               <Label htmlFor="maintenance-title">Título visible</Label>
               <Input
                 id="maintenance-title"
@@ -183,7 +183,7 @@ export function MaintenanceForm({
                 placeholder="Mantenimiento programado"
               />
             </div>
-            <div className="space-y-2 md:col-span-2">
+            <div className="space-y-2 md:col-span-12">
               <Label htmlFor="maintenance-message">Aviso a las clínicas</Label>
               <Textarea
                 id="maintenance-message"
@@ -195,7 +195,7 @@ export function MaintenanceForm({
                 placeholder="Explica qué pasa, qué pueden hacer y cuándo volverá todo a la normalidad."
               />
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2 md:col-span-6">
               <Label htmlFor="maintenance-next">
                 Próxima actualización del aviso
               </Label>
@@ -210,7 +210,7 @@ export function MaintenanceForm({
                 manual.
               </p>
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2 md:col-span-6">
               <Label htmlFor="maintenance-scope">Clínicas</Label>
               <select
                 id="maintenance-scope"
@@ -233,7 +233,7 @@ export function MaintenanceForm({
               )}
             </div>
             {scope === "selected" && clinics && (
-              <fieldset className="grid max-h-60 gap-2 overflow-y-auto rounded-md border p-3 md:col-span-2">
+              <fieldset className="grid max-h-60 gap-2 overflow-y-auto rounded-md border p-3 md:col-span-12">
                 <legend className="px-1 text-xs font-medium">
                   Clínicas afectadas
                 </legend>

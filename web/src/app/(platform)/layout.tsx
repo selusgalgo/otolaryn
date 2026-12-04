@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { PlatformSidebar } from "@/components/layout/platform-sidebar";
 import { SessionGuard } from "@/components/layout/session-guard";
 import { getCurrentUser } from "@/lib/auth";
+import { Container } from "@/components/layout/container";
 
 // Superadmin has its own navigation because it manages platform-wide clinics
 // and billing rather than tenant-scoped patient and agenda pages.
@@ -20,7 +21,9 @@ export default async function PlatformLayout({
     <div className="min-h-screen bg-surface">
       <PlatformSidebar me={me} />
       <main className="pb-16 md:pb-0 md:pl-60">
-        <div className="mx-auto max-w-[1080px] px-4 py-6">{children}</div>
+        <Container size="default" className="py-6">
+          {children}
+        </Container>
       </main>
       <SessionGuard />
     </div>

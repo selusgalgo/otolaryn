@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowDownTrayIcon, ArrowLeftIcon } from "@heroicons/react/24/outline";
+import { ArrowDownTrayIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -17,6 +17,7 @@ import {
 } from "@/lib/actions/platform";
 import { apiFetch } from "@/lib/api";
 import type { CreditorCertificateStatus, TenantSepaMandate } from "@/lib/types";
+import { PageHeader } from "@/components/layout/page-header";
 
 export default async function TenantSepaPage({
   params,
@@ -41,13 +42,28 @@ export default async function TenantSepaPage({
 
   return (
     <div className="space-y-4">
-      <Link
-        href={`/platform/${id}`}
-        className="flex w-fit items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeftIcon className="size-4" />
-        {data.tenantName}
-      </Link>
+      <PageHeader
+        back={{ href: `/platform/${id}`, label: data.tenantName }}
+        title="Domiciliación SEPA"
+        description={
+          data.mandate
+            ? `Referencia ${data.mandate.reference}`
+            : "Esta clínica aún no tiene orden SEPA."
+        }
+        actions={
+          data.mandate &&
+          data.mandate.status !== "firmada" && (
+            <Button asChild variant="outline">
+              {/* A Route Handler streaming the PDF, not a page — plain <a>
+                  so Next doesn't try to client-navigate to it. */}
+              <a href={`/platform/${id}/sepa/pdf`} download>
+                <ArrowDownTrayIcon data-icon="inline-start" />
+                Vista previa del PDF
+              </a>
+            </Button>
+          )
+        }
+      />
       {certificateProblem && (
         <div
           role="alert"
@@ -59,26 +75,6 @@ export default async function TenantSepaPage({
           </Link>
         </div>
       )}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Domiciliación SEPA</h1>
-          <p className="text-sm text-muted-foreground">
-            {data.mandate
-              ? `Referencia ${data.mandate.reference}`
-              : "Esta clínica aún no tiene orden SEPA."}
-          </p>
-        </div>
-        {data.mandate && data.mandate.status !== "firmada" && (
-          <Button asChild variant="outline">
-            {/* A Route Handler streaming the PDF, not a page — plain <a>
-                so Next doesn't try to client-navigate to it. */}
-            <a href={`/platform/${id}/sepa/pdf`} download>
-              <ArrowDownTrayIcon data-icon="inline-start" />
-              Vista previa del PDF
-            </a>
-          </Button>
-        )}
-      </div>
 
       {data.mandate && (
         <Card>

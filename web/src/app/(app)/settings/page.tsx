@@ -129,14 +129,20 @@ export default async function SettingsPage() {
       )}
 
       <SettingsSection id="antecedentes">
-        <div className="grid gap-4 md:grid-cols-2">
-          <AntecedenteCategoryCard title="Antecedentes personales">
+        <div className="grid gap-4 md:grid-cols-12">
+          <AntecedenteCategoryCard
+            title="Antecedentes personales"
+            className="md:col-span-6"
+          >
             <AntecedenteTypesForm
               category="personal"
               initialTypes={personalTypes}
             />
           </AntecedenteCategoryCard>
-          <AntecedenteCategoryCard title="Antecedentes familiares">
+          <AntecedenteCategoryCard
+            title="Antecedentes familiares"
+            className="md:col-span-6"
+          >
             <AntecedenteTypesForm
               category="familiar"
               initialTypes={familiarTypes}

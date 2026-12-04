@@ -175,7 +175,7 @@ export function HolderPicker({
                 <li key={p.id}>
                   <button
                     type="button"
-                    className="w-full px-2 py-1.5 text-left hover:bg-muted"
+                    className="w-full px-2 py-2 text-left hover:bg-muted"
                     onClick={() => {
                       setHolder({
                         id: p.id,

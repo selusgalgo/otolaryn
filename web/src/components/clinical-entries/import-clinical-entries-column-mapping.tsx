@@ -99,14 +99,14 @@ export function ImportClinicalEntriesColumnMapping({
         Campos de la plantilla de consulta de la clínica:{" "}
         {TEMPLATE_DEFINITIONS[template].name}.
       </p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-12">
         {plainFields(
           template,
           preview.fields ?? TEMPLATE_DEFINITIONS[template].fields,
         ).map(({ field, label, required }) => {
           const selected = mapping[field] ?? "";
           return (
-            <div key={field} className="space-y-1">
+            <div key={field} className="min-w-0 space-y-1 sm:col-span-6">
               <Label htmlFor={`ce-mapping-${field}`}>
                 {label}
                 {required && <span className="text-destructive"> *</span>}
@@ -138,7 +138,7 @@ export function ImportClinicalEntriesColumnMapping({
         {SPECIAL_FIELDS.map(({ field, label }) => {
           const selected = mapping[field] ?? "";
           return (
-            <div key={field} className="space-y-1">
+            <div key={field} className="min-w-0 space-y-1 sm:col-span-6">
               <Label htmlFor={`ce-mapping-${field}`}>{label}</Label>
               <select
                 id={`ce-mapping-${field}`}

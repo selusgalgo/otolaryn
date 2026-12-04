@@ -2,7 +2,6 @@ import Link from "next/link";
 import { formatInClinicTimeZone } from "@/lib/clinic-time";
 import {
   ArrowDownTrayIcon,
-  ArrowLeftIcon,
   BanknotesIcon,
   Cog6ToothIcon,
 } from "@heroicons/react/24/outline";
@@ -29,6 +28,7 @@ import {
 import { ROLE_LABELS, STAFF_FUNCTION_LABELS } from "@/lib/roles";
 import { computeSepaAmounts, formatCents } from "@/lib/sepa";
 import type { AppUser, Tenant, TenantSepaMandate } from "@/lib/types";
+import { PageHeader } from "@/components/layout/page-header";
 
 function formatDate(iso: string): string {
   return formatInClinicTimeZone(iso, { dateStyle: "medium" });
@@ -61,27 +61,19 @@ export default async function TenantOverviewPage({
 
   return (
     <div className="space-y-4">
-      <Link
-        href="/platform"
-        className="flex w-fit items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeftIcon className="size-4" />
-        Clínicas
-      </Link>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">{tenant.name}</h1>
-          <p className="text-sm text-muted-foreground">
-            Creada el {formatDate(tenant.createdAt)}
-          </p>
-        </div>
-        <Button asChild variant="outline" size="sm">
-          <Link href={`/platform/${id}/settings`}>
-            <Cog6ToothIcon data-icon="inline-start" />
-            Configuración
-          </Link>
-        </Button>
-      </div>
+      <PageHeader
+        back={{ href: "/platform", label: "Clínicas" }}
+        title={tenant.name}
+        description={`Creada el ${formatDate(tenant.createdAt)}`}
+        actions={
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/platform/${id}/settings`}>
+              <Cog6ToothIcon data-icon="inline-start" />
+              Configuración
+            </Link>
+          </Button>
+        }
+      />
 
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
@@ -110,22 +102,22 @@ export default async function TenantOverviewPage({
         </CardHeader>
         <CardContent>
           {mandate ? (
-            <dl className="grid gap-3 text-sm sm:grid-cols-4">
-              <div>
+            <dl className="grid gap-3 text-sm sm:grid-cols-12">
+              <div className="sm:col-span-3">
                 <dt className="text-muted-foreground">Referencia</dt>
                 <dd className="font-medium">{mandate.reference}</dd>
               </div>
-              <div>
+              <div className="sm:col-span-3">
                 <dt className="text-muted-foreground">Estado</dt>
                 <dd>
                   <SepaStatusBadge status={mandate.status} />
                 </dd>
               </div>
-              <div>
+              <div className="sm:col-span-3">
                 <dt className="text-muted-foreground">Plan</dt>
                 <dd className="font-medium">{mandate.planName}</dd>
               </div>
-              <div>
+              <div className="sm:col-span-3">
                 <dt className="text-muted-foreground">Cargo mensual</dt>
                 <dd className="font-medium">{monthlyDebit}</dd>
               </div>
@@ -139,8 +131,8 @@ export default async function TenantOverviewPage({
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Card>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
+        <Card className="md:col-span-6">
           <CardHeader>
             <CardTitle className="text-base">
               Pacientes{" "}
@@ -156,7 +148,7 @@ export default async function TenantOverviewPage({
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="md:col-span-6">
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-base">Usuarios</CardTitle>
             <CreateUserDialog action={createTenantUserAction.bind(null, id)} />

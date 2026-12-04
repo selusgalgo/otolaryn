@@ -17,12 +17,14 @@ import {
 export function AntecedenteCategoryCard({
   title,
   children,
+  className,
 }: {
   title: string;
   children: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <Card>
+    <Card className={className}>
       <Collapsible defaultOpen>
         <CardHeader>
           <CollapsibleTrigger className="group flex w-full items-center justify-between text-left">

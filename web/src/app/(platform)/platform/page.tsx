@@ -13,6 +13,7 @@ import {
 import { CreateTenantDialog } from "@/components/platform/create-tenant-dialog";
 import { apiFetch } from "@/lib/api";
 import type { Tenant } from "@/lib/types";
+import { PageHeader } from "@/components/layout/page-header";
 
 function formatDate(iso: string): string {
   return formatInClinicTimeZone(iso, { dateStyle: "medium" });
@@ -23,10 +24,7 @@ export default async function PlatformPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">Clínicas</h1>
-        <CreateTenantDialog />
-      </div>
+      <PageHeader title="Clínicas" actions={<CreateTenantDialog />} />
 
       <div className="rounded-md border bg-background">
         <Table>

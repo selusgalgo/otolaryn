@@ -92,8 +92,8 @@ export function AppointmentDefaultsForm({
           {options.map((minutes) => {
             const isDefault = minutes === defaultMinutes;
             return (
-              <li key={minutes} className="flex items-center gap-2 pr-1.5 pl-3">
-                <label className="flex min-h-10 flex-1 cursor-pointer items-center gap-2.5 text-sm">
+              <li key={minutes} className="flex items-center gap-2 pr-2 pl-3">
+                <label className="flex min-h-10 flex-1 cursor-pointer items-center gap-3 text-sm">
                   <input
                     type="radio"
                     name="defaultDurationMinutes"

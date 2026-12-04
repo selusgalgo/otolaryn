@@ -458,7 +458,7 @@ function ConsultaPanelBody({
               .map((field) => {
                 const printHref = PRINTABLE[field];
                 return (
-                  <section key={field} className="space-y-1.5">
+                  <section key={field} className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-sm font-semibold">
                         {fieldLabel(template, field)}

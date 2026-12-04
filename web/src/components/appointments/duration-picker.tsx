@@ -25,8 +25,8 @@ export function DurationPicker({
 
   return (
     // En el móvil, una sola fila que se desliza de lado, como las horas libres.
-    <div className="-mx-4 flex gap-2 overflow-x-auto overscroll-x-contain px-4 py-0.5 lg:mx-0 lg:block lg:space-y-2 lg:overflow-visible lg:p-0">
-      <div className="flex shrink-0 gap-2 lg:flex-wrap lg:gap-1.5">
+    <div className="-mx-4 flex gap-2 overflow-x-auto overscroll-x-contain px-4 py-1 lg:mx-0 lg:block lg:space-y-2 lg:overflow-visible lg:p-0">
+      <div className="flex shrink-0 gap-2 lg:flex-wrap">
         {options.map((minutes) => (
           <button
             key={minutes}
@@ -37,7 +37,7 @@ export function DurationPicker({
               onChange(minutes);
             }}
             className={cn(
-              "min-h-10 shrink-0 rounded-lg border px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-8 lg:px-2.5",
+              "min-h-10 shrink-0 rounded-lg border px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-8 lg:px-3",
               value === minutes
                 ? "border-primary bg-primary/5 text-primary"
                 : "border-input bg-background hover:bg-muted",

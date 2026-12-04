@@ -94,13 +94,14 @@ export function DeviceLockForm({ initialDeviceLock }: DeviceLockFormProps) {
 
   return (
     <div className="space-y-4">
-      <label className="flex items-start gap-2.5">
-        <Checkbox
-          checked={deviceLock.enabled}
-          onCheckedChange={(checked) => toggleEnabled(checked === true)}
-          disabled={pending}
-          className="mt-0.5"
-        />
+      <label className="flex items-start gap-3">
+        <span className="flex h-lh shrink-0 items-center">
+          <Checkbox
+            checked={deviceLock.enabled}
+            onCheckedChange={(checked) => toggleEnabled(checked === true)}
+            disabled={pending}
+          />
+        </span>
         <span>
           <span className="block font-medium">
             Restringir a dispositivos autorizados

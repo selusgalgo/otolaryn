@@ -24,6 +24,7 @@ import {
 } from "@/lib/types";
 import {
   calculateAge,
+  cn,
   formatDateOnly,
   formatDocumentId,
   formatLegacyId,
@@ -83,7 +84,7 @@ function InfoRow({ label, children }: { label: string; children?: ReactNode }) {
 // bloque continuo de quince filas iguales.
 function InfoGroup({ children }: { children: ReactNode }) {
   return (
-    <dl className="space-y-2.5 border-t pt-4 first:border-t-0 first:pt-0">
+    <dl className="space-y-3 border-t pt-4 first:border-t-0 first:pt-0">
       {children}
     </dl>
   );
@@ -95,15 +96,17 @@ function EditField({
   id,
   label,
   error,
+  className,
   children,
 }: {
   id: string;
   label: string;
   error?: string;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <div className="space-y-1">
+    <div className={cn("space-y-1", className)}>
       <Label htmlFor={id} className="text-xs text-muted-foreground">
         {label}
       </Label>
@@ -198,7 +201,7 @@ export function PatientProfileSection({
   return (
     <>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Link
             href="/patients"
             className="hover:text-foreground hover:underline"
@@ -235,7 +238,7 @@ export function PatientProfileSection({
         )}
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[19rem_minmax(0,1fr)] xl:grid-cols-[21rem_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
         {/* ── Columna izquierda ── */}
         {editing ? (
           <form
@@ -244,13 +247,14 @@ export function PatientProfileSection({
             onInputCapture={onInputCapture}
             onChangeCapture={onChangeCapture}
             onClickCapture={onClickCapture}
-            className="space-y-4"
+            className="min-w-0 space-y-4 lg:col-span-5 xl:col-span-4 2xl:col-span-3"
           >
             <Card>
               <CardContent className="flex flex-col items-center gap-4 py-2 text-center">
                 {avatar}
-                <div className="grid w-full grid-cols-2 gap-2 text-left">
+                <div className="grid w-full grid-cols-12 gap-2 text-left">
                   <EditField
+                    className="col-span-6 min-w-0"
                     id="firstName"
                     error={state.fieldErrors?.firstName}
                     label="Nombre"
@@ -265,6 +269,7 @@ export function PatientProfileSection({
                     />
                   </EditField>
                   <EditField
+                    className="col-span-6 min-w-0"
                     id="lastName"
                     error={state.fieldErrors?.lastName}
                     label="Apellidos"
@@ -288,8 +293,9 @@ export function PatientProfileSection({
               </CardHeader>
               {/* Una columna dentro de la columna estrecha (lg+); cuando
                   todo se apila en tablet hay sitio para dos. */}
-              <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
+              <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-12">
                 <EditField
+                  className="min-w-0 sm:col-span-6 lg:col-span-12"
                   id="documentId"
                   error={state.fieldErrors?.documentId}
                   label="Documento (DNI/NIE)"
@@ -304,6 +310,7 @@ export function PatientProfileSection({
                   />
                 </EditField>
                 <EditField
+                  className="min-w-0 sm:col-span-6 lg:col-span-12"
                   id="dateOfBirth"
                   error={state.fieldErrors?.dateOfBirth}
                   label="Fecha de nacimiento"
@@ -324,7 +331,11 @@ export function PatientProfileSection({
                     )}
                   />
                 </EditField>
-                <EditField id="gender" label="Género">
+                <EditField
+                  className="min-w-0 sm:col-span-6 lg:col-span-12"
+                  id="gender"
+                  label="Género"
+                >
                   <select
                     id="gender"
                     name="gender"
@@ -339,7 +350,11 @@ export function PatientProfileSection({
                     <option value="mujer">{PATIENT_GENDER_LABEL.mujer}</option>
                   </select>
                 </EditField>
-                <EditField id="profession" label="Profesión">
+                <EditField
+                  className="min-w-0 sm:col-span-6 lg:col-span-12"
+                  id="profession"
+                  label="Profesión"
+                >
                   <Input
                     id="profession"
                     name="profession"
@@ -348,6 +363,7 @@ export function PatientProfileSection({
                   />
                 </EditField>
                 <EditField
+                  className="min-w-0 sm:col-span-6 lg:col-span-12"
                   id="phone"
                   error={state.fieldErrors?.phone}
                   label="Teléfono"
@@ -361,7 +377,11 @@ export function PatientProfileSection({
                     {...errorProps("phone", state.fieldErrors?.phone)}
                   />
                 </EditField>
-                <EditField id="phone2" label="Teléfono 2">
+                <EditField
+                  className="min-w-0 sm:col-span-6 lg:col-span-12"
+                  id="phone2"
+                  label="Teléfono 2"
+                >
                   <Input
                     id="phone2"
                     name="phone2"
@@ -370,6 +390,7 @@ export function PatientProfileSection({
                   />
                 </EditField>
                 <EditField
+                  className="min-w-0 sm:col-span-6 lg:col-span-12"
                   id="email"
                   error={state.fieldErrors?.email}
                   label="Email"
@@ -383,7 +404,11 @@ export function PatientProfileSection({
                     {...errorProps("email", state.fieldErrors?.email)}
                   />
                 </EditField>
-                <EditField id="address" label="Dirección">
+                <EditField
+                  className="min-w-0 sm:col-span-6 lg:col-span-12"
+                  id="address"
+                  label="Dirección"
+                >
                   <Input
                     id="address"
                     name="address"
@@ -391,7 +416,11 @@ export function PatientProfileSection({
                     disabled={pending}
                   />
                 </EditField>
-                <EditField id="postalCode" label="C.P.">
+                <EditField
+                  className="min-w-0 sm:col-span-6 lg:col-span-12"
+                  id="postalCode"
+                  label="C.P."
+                >
                   <Input
                     id="postalCode"
                     name="postalCode"
@@ -400,7 +429,11 @@ export function PatientProfileSection({
                     disabled={pending}
                   />
                 </EditField>
-                <EditField id="city" label="Ciudad/Población">
+                <EditField
+                  className="min-w-0 sm:col-span-6 lg:col-span-12"
+                  id="city"
+                  label="Ciudad/Población"
+                >
                   <Input
                     id="city"
                     name="city"
@@ -408,7 +441,11 @@ export function PatientProfileSection({
                     disabled={pending}
                   />
                 </EditField>
-                <EditField id="province" label="Provincia">
+                <EditField
+                  className="min-w-0 sm:col-span-6 lg:col-span-12"
+                  id="province"
+                  label="Provincia"
+                >
                   <Input
                     id="province"
                     name="province"
@@ -416,7 +453,11 @@ export function PatientProfileSection({
                     disabled={pending}
                   />
                 </EditField>
-                <EditField id="insuranceEntityId" label="Aseguradora">
+                <EditField
+                  className="min-w-0 sm:col-span-6 lg:col-span-12"
+                  id="insuranceEntityId"
+                  label="Aseguradora"
+                >
                   <select
                     id="insuranceEntityId"
                     name="insuranceEntityId"
@@ -432,7 +473,11 @@ export function PatientProfileSection({
                     ))}
                   </select>
                 </EditField>
-                <EditField id="insuranceNumber" label="Nº de seguro privado">
+                <EditField
+                  className="min-w-0 sm:col-span-6 lg:col-span-12"
+                  id="insuranceNumber"
+                  label="Nº de seguro privado"
+                >
                   <Input
                     id="insuranceNumber"
                     name="insuranceNumber"
@@ -441,7 +486,7 @@ export function PatientProfileSection({
                     disabled={pending}
                   />
                 </EditField>
-                <div className="space-y-1">
+                <div className="min-w-0 space-y-1 sm:col-span-6 lg:col-span-12">
                   <Label
                     htmlFor="firstConsultationOverride"
                     className="text-xs text-muted-foreground"
@@ -465,7 +510,7 @@ export function PatientProfileSection({
                     clínica.
                   </p>
                 </div>
-                <div className="sm:col-span-2 lg:col-span-1">
+                <div className="min-w-0 sm:col-span-12">
                   <HolderPicker
                     patientId={patient.id}
                     initialHolder={patient.holder ?? null}
@@ -498,7 +543,7 @@ export function PatientProfileSection({
             </div>
           </form>
         ) : (
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4 lg:col-span-5 xl:col-span-4 2xl:col-span-3">
             <Card>
               <CardContent className="flex flex-col items-center gap-3 py-3 text-center">
                 {avatar}
@@ -636,7 +681,9 @@ export function PatientProfileSection({
         )}
 
         {/* ── Columna derecha ── */}
-        <div className="min-w-0 space-y-4">{children}</div>
+        <div className="min-w-0 space-y-4 lg:col-span-7 xl:col-span-8 2xl:col-span-9">
+          {children}
+        </div>
       </div>
     </>
   );
