@@ -206,7 +206,7 @@ describe("punto de disponibilidad", () => {
 
   it("no sale sin citas y es verde, naranja desde la mitad y rojo al completo", () => {
     // El horario es de 9 horas: la mitad son 270 minutos.
-    renderAgenda([ocupa("17", 265), ocupa("18", 270), ocupa("21", 540)]);
+    renderAgenda([ocupa("17", 265), ocupa("18", 270), ocupa("21", 570)]);
     expect(dot(16)).toBeUndefined();
     expect(dot(17)).toBe("free");
     expect(dot(18)).toBe("partial");
@@ -222,14 +222,58 @@ describe("punto de disponibilidad", () => {
       [
         ocupa("17", 270),
         ocupa("18", 540),
-        ocupa("21", 540),
-        ocupa("21", 540, "otro"),
+        ocupa("21", 570),
+        ocupa("21", 570, "otro"),
+        ocupa("22", 570),
+        ocupa("22", 540, "otro"),
       ],
       { practitioners },
     );
     expect(dot(17)).toBe("free");
     expect(dot(18)).toBe("partial");
     expect(dot(21)).toBe("full");
+    // A "otro" aún se le puede dar la hora de cierre.
+    expect(dot(22)).toBe("partial");
+  });
+
+  it("sigue en naranja mientras se pueda dar la hora de cierre", () => {
+    const cierre = cita("cierre", "18", {
+      scheduledAt: "2030-01-18T18:00:00+01:00",
+    });
+    renderAgenda([ocupa("17", 540), ocupa("18", 540), cierre]);
+    press(17);
+    expect(slotTimes()).toEqual(["18:00"]);
+    expect(dot(17)).toBe("partial");
+    press(18);
+    expect(slotTimes()).toEqual([]);
+    expect(dot(18)).toBe("full");
+  });
+
+  it("con mañana y tarde, es rojo cuando se han dado los dos cierres", () => {
+    const partido = {
+      days: [0, 1, 2, 3, 4].map((weekday) => ({
+        weekday,
+        slots: [
+          { startTime: "09:00", endTime: "13:00" },
+          { startTime: "16:00", endTime: "20:00" },
+        ],
+      })),
+    } as Schedule;
+    const tarde = (day: string, durationMinutes: number) =>
+      cita(`${day}-tarde`, day, {
+        durationMinutes,
+        scheduledAt: `2030-01-${day}T16:00:00+01:00`,
+      });
+    renderAgenda(
+      [ocupa("17", 240), tarde("17", 270), ocupa("18", 270), tarde("18", 270)],
+      { schedule: partido },
+    );
+    press(17);
+    expect(slotTimes()).toEqual(["13:00"]);
+    expect(dot(17)).toBe("partial");
+    press(18);
+    expect(slotTimes()).toEqual([]);
+    expect(dot(18)).toBe("full");
   });
 
   it("no cuenta las canceladas y es neutro en días pasados o cerrados", () => {
@@ -400,7 +444,7 @@ describe("lista de profesionales", () => {
     renderAgenda(
       [
         cita("1", "17", {
-          durationMinutes: 540,
+          durationMinutes: 570,
           scheduledAt: "2030-01-17T09:00:00+01:00",
         }),
       ],

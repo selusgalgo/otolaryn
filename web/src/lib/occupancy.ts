@@ -117,8 +117,11 @@ function groupByPractitioner(
 const PARTIAL_THRESHOLD = 0.5;
 
 // Verde mientras quede libre más de la mitad del horario, naranja desde que
-// se ocupa la mitad, rojo cuando está todo ocupado y gris cuando la clínica
-// no atiende ese día (sin tramos configurados). Con varios profesionales se
+// se ocupa la mitad, rojo cuando ya no se puede dar ninguna hora y gris
+// cuando la clínica no atiende ese día (sin tramos configurados). Con todo el
+// horario ocupado aún se puede dar cita justo a la hora de cierre de un tramo
+// (ver nextFreeStart): mientras alguien la tenga libre, sigue en naranja. Con
+// varios profesionales se
 // suma el horario de todos, así que la regla es la misma para uno que para
 // "Todos los profesionales". Se mide contra las horas *abiertas* de la
 // clínica, no un recuento de citas — una cita larga llena un tramo tanto como
@@ -153,7 +156,15 @@ export function computeDayOccupancy(
     }
   }
   const occupied = busyMinutes / (openMinutes * calendars.length);
-  if (occupied >= 1) return "full";
+  if (occupied >= 1) {
+    const closingTimeFree = calendars.some((busyRanges) =>
+      openRanges.some(
+        ({ end }) =>
+          !busyRanges.some((busy) => busy.start <= end && end < busy.end),
+      ),
+    );
+    return closingTimeFree ? "partial" : "full";
+  }
   return occupied >= PARTIAL_THRESHOLD ? "partial" : "free";
 }
 
