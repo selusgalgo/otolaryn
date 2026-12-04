@@ -7,8 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { searchPatientsAction } from "@/lib/actions/patients";
 import { PossibleDuplicateWarning } from "@/components/patients/possible-duplicate-warning";
-import { useAppointmentFieldErrors } from "@/components/appointments/appointment-form";
+import { usePatientFields } from "@/components/appointments/appointment-form";
 import { cn, formatDocumentId } from "@/lib/utils";
+import type { CreatedPatient } from "@/lib/actions/appointments";
 import type { Patient } from "@/lib/types";
 
 type Mode = "existing" | "new";
@@ -42,11 +43,11 @@ function newPatientFromQuery(query: string) {
 // collide with the appointment's own date/time/notes fields in the same
 // <form>; the parent server action reads them by name.
 export function PatientPicker() {
-  const fieldErrors = useAppointmentFieldErrors();
+  const { fieldErrors, createdPatient } = usePatientFields();
   const [mode, setMode] = useState<Mode>("existing");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Patient[]>([]);
-  const [selected, setSelected] = useState<Patient | null>(null);
+  const [selected, setSelected] = useState<CreatedPatient | null>(null);
   const [searching, setSearching] = useState(false);
   const [searchFailed, setSearchFailed] = useState(false);
   const [newIdentity, setNewIdentity] = useState({
@@ -63,6 +64,14 @@ export function PatientPicker() {
         ? `${selected.firstName} ${selected.lastName}`
         : ""
       : `${newIdentity.firstName} ${newIdentity.lastName}`.trim();
+
+  // El paciente ya se ha dado de alta, pero la cita no (la hora se acaba de
+  // ocupar, por ejemplo): queda elegido para no crearlo otra vez al reintentar.
+  useEffect(() => {
+    if (!createdPatient) return;
+    setSelected(createdPatient);
+    setMode("existing");
+  }, [createdPatient]);
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);

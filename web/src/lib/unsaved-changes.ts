@@ -251,21 +251,6 @@ export function useFormDirtyState(onDirtyChange?: (dirty: boolean) => void) {
     [scheduleRefresh, setDirty],
   );
 
-  const rebaseFields = useCallback(
-    (names: string[]) => {
-      const current = readFormValues(formRef.current);
-      if (!current) return;
-      const baseline = baselineRef.current ?? { ...current };
-      for (const name of names) {
-        if (current[name]) baseline[name] = current[name];
-        else delete baseline[name];
-      }
-      baselineRef.current = baseline;
-      refreshDirty();
-    },
-    [refreshDirty],
-  );
-
   useEffect(() => {
     captureBaseline();
     return () => {
@@ -281,7 +266,6 @@ export function useFormDirtyState(onDirtyChange?: (dirty: boolean) => void) {
     markDirty: () => setDirty(true),
     scheduleRefresh,
     captureBaseline,
-    rebaseFields,
     onInputCapture,
     onChangeCapture,
     onClickCapture,

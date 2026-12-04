@@ -1,21 +1,16 @@
 import { toDateKey } from "@/lib/calendar-grid";
-import {
-  clinicDateInputValue,
-  clinicLocalToUtcIso,
-  clinicMinutesOfDay,
-} from "@/lib/clinic-time";
+import { clinicDateInputValue, clinicMinutesOfDay } from "@/lib/clinic-time";
 import type { AppointmentStatus, Schedule } from "@/lib/types";
 
 export type DayOccupancy = "closed" | "free" | "partial" | "full";
 
-interface OccupancyAppointment {
+export interface OccupancyAppointment {
   scheduledAt: string;
   durationMinutes: number;
   status: AppointmentStatus;
   // Optional only so call sites that already scoped their data to one
-  // practitioner (e.g. findNextFreeSlots, always called with a single
-  // practitionerId already picked) don't have to carry it around for
-  // nothing — see groupByPractitioner below for what an absent value means.
+  // practitioner don't have to carry it around for nothing — see
+  // groupByPractitioner below for what an absent value means.
   practitionerId?: string | null;
 }
 
@@ -82,9 +77,8 @@ function busyRangesFor(appointments: OccupancyAppointment[]): MinuteRange[] {
 // practitioner has no reason to pass it) makes sure someone with zero
 // appointments that day still gets their own empty-and-therefore-fully-
 // free bucket below, instead of vanishing from the comparison entirely.
-// Without it (or with none of it caller-relevant, e.g. findNextFreeSlots'
-// single already-picked practitioner), every real appointment's own
-// practitionerId groups it correctly on its own regardless.
+// Without it, every real appointment's own practitionerId groups it
+// correctly on its own regardless.
 function groupByPractitioner(
   appointments: OccupancyAppointment[],
   practitionerIds?: string[],
@@ -167,7 +161,7 @@ export function computeDayOccupancy(
   return occupied >= PARTIAL_THRESHOLD ? "partial" : "free";
 }
 
-// The core of both "free slots" scanners below. Finds the earliest start
+// The core of computeDayFreeSlots below. Finds the earliest start
 // time >= cursor (and leaving room for `duration` minutes before tramoEnd)
 // at which *some* practitioner's calendar is free — jumping straight to
 // the moment a conflicting appointment ends instead of advancing by a
@@ -221,12 +215,9 @@ function minutesToTime(minutes: number): string {
 }
 
 // Every bookable "HH:MM" start time on one specific day — backs Agenda's
-// "Horas libres" column. Unlike
-// findNextFreeSlots (which scans forward across many days hunting for a
-// fixed count), this always returns the *whole* day's remaining slots, so
-// clicking today mid-afternoon shows only what's still actually bookable
-// and clicking a full day correctly shows none, rather than skipping ahead
-// to tomorrow.
+// "Horas libres" column. Always the *whole* day's remaining slots, so
+// clicking today mid-afternoon shows only what's still actually bookable and
+// clicking a full day correctly shows none.
 //
 // slotMinutes is the length of appointment this is hunting gaps for, not a
 // fixed display grid — callers should pass the Duración actually being
@@ -288,6 +279,36 @@ export function computeDayFreeSlots(
   return slots;
 }
 
+// Si una cita puede empezar a esa hora según el horario de la clínica: la de
+// cierre también vale (misma regla que nextFreeStart y que la API).
+export function isWithinOpenHours(
+  date: Date,
+  time: string,
+  schedule: Schedule,
+): boolean {
+  const start = timeToMinutes(time);
+  const day = schedule.days.find((d) => d.weekday === weekdayOf(date));
+  return (day?.slots ?? []).some(
+    (slot) =>
+      start >= timeToMinutes(slot.startTime) &&
+      start <= timeToMinutes(slot.endTime),
+  );
+}
+
+// Si una cita de esa duración no se solapa con ninguna de las dadas, que son
+// las de un solo profesional.
+export function isFreeAt(
+  time: string,
+  durationMinutes: number,
+  appointmentsThatDay: OccupancyAppointment[],
+): boolean {
+  const start = timeToMinutes(time);
+  const candidate = { start, end: start + durationMinutes };
+  return busyRangesFor(appointmentsThatDay).every(
+    (busy) => overlapMinutes(candidate, busy) === 0,
+  );
+}
+
 // Which of `practitionerIds` can take a cita of that length at that time —
 // for "Todos los profesionales", where a free hour only says that *someone*
 // is free.
@@ -297,12 +318,12 @@ export function practitionersFreeAt(
   appointmentsThatDay: OccupancyAppointment[],
   practitionerIds: string[],
 ): string[] {
-  const start = timeToMinutes(time);
-  const candidate = { start, end: start + durationMinutes };
   return practitionerIds.filter((id) =>
-    busyRangesFor(
+    isFreeAt(
+      time,
+      durationMinutes,
       appointmentsThatDay.filter((a) => a.practitionerId === id),
-    ).every((busy) => overlapMinutes(candidate, busy) === 0),
+    ),
   );
 }
 
@@ -335,86 +356,3 @@ export const OCCUPANCY_LEGEND: {
   { key: "full", label: "Completo", swatch: "bg-red-400" },
   { key: "closed", label: "Cerrado", swatch: "bg-gray-300" },
 ];
-
-export interface FreeSlotOptions {
-  slotMinutes?: number;
-  count?: number;
-  daysAhead?: number;
-}
-
-// Finds the next `count` free slots of `slotMinutes` length starting from
-// `from` (day and, on that first day only, time-of-day), scanning forward
-// day by day up to `daysAhead` days. A slot only counts as free if it falls
-// entirely within one of the clinic's open tramos for that weekday and
-// doesn't overlap any non-cancelled appointment. Backs the "Próximos
-// horarios libres" suggestions in AppointmentForm — unlike
-// computeDayOccupancy/computeDayFreeSlots above, this never needs the
-// per-practitioner union: AppointmentForm only ever calls it once a
-// specific practitioner is already picked (or is auto-scoped to a
-// profesional caller server-side), so `appointmentsByDay` here is always
-// already just that one practitioner's own appointments.
-//
-// slotMinutes should be the Duración the person is actually about to book
-// — AppointmentForm passes its own Duración field, kept in sync by its own
-// effect. A 10-minute cita searches for (and finds) genuinely 10-minute
-// gaps, landing suggestions on whatever minute the previous cita actually
-// ends at instead of only ever offering :00/:30.
-export function findNextFreeSlots(
-  from: Date,
-  appointmentsByDay: Map<string, OccupancyAppointment[]>,
-  schedule: Schedule,
-  { slotMinutes = 30, count = 5, daysAhead = 14 }: FreeSlotOptions = {},
-): Date[] {
-  const slots: Date[] = [];
-  // Both derived from the clinic's own calendar day/clock, not the
-  // executing process's — `from` can be "now" computed server-side during
-  // SSR on a server in UTC, where the wrong day/hour would shift every
-  // suggested slot by the clinic's UTC offset. searchStartDay itself stays
-  // a plain process-local Date used only for day-by-day arithmetic
-  // (.setDate/.getDate never touch its hour), so building it from the
-  // Madrid-derived key is enough to keep it correct end to end.
-  const searchStartKey = clinicDateInputValue(from.toISOString());
-  const searchStartDay = new Date(`${searchStartKey}T00:00:00`);
-  const nowMinutesOnStartDay = clinicMinutesOfDay(from.toISOString());
-
-  for (
-    let dayOffset = 0;
-    dayOffset <= daysAhead && slots.length < count;
-    dayOffset++
-  ) {
-    const day = new Date(searchStartDay);
-    day.setDate(day.getDate() + dayOffset);
-    const dayKey = toDateKey(day);
-    const daySchedule = schedule.days.find((d) => d.weekday === weekdayOf(day));
-    if (!daySchedule || daySchedule.slots.length === 0) continue;
-
-    const busyRanges = mergeRanges(
-      (appointmentsByDay.get(dayKey) ?? [])
-        .filter((a) => a.status !== "cancelled")
-        .map((a) => {
-          const startMinutes = clinicMinutesOfDay(a.scheduledAt);
-          return { start: startMinutes, end: startMinutes + a.durationMinutes };
-        }),
-    );
-
-    for (const openSlot of daySchedule.slots) {
-      const openEnd = timeToMinutes(openSlot.endTime);
-      let cursor = timeToMinutes(openSlot.startTime);
-      // Only the first scanned day needs clamping to "now" — every later
-      // day is entirely in the future, so its whole open tramo is fair game.
-      if (dayOffset === 0) {
-        const roundedNow =
-          Math.ceil(nowMinutesOnStartDay / slotMinutes) * slotMinutes;
-        cursor = Math.max(cursor, roundedNow);
-      }
-      while (slots.length < count) {
-        const start = nextFreeStart(cursor, slotMinutes, openEnd, [busyRanges]);
-        if (start === null) break;
-        slots.push(new Date(clinicLocalToUtcIso(dayKey, minutesToTime(start))));
-        cursor = start + slotMinutes;
-      }
-    }
-  }
-
-  return slots;
-}

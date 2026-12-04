@@ -1,0 +1,243 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { InitialsAvatar } from "@/components/ui/initials-avatar";
+import {
+  DayFreeSlots,
+  type FreeSlot,
+} from "@/components/appointments/day-free-slots";
+import { DurationPicker } from "@/components/appointments/duration-picker";
+import { NavItem, type NavTarget } from "@/components/appointments/nav-item";
+import { OccupancyCalendar } from "@/components/appointments/occupancy-calendar";
+import { groupByClinicDay, type Booking } from "@/lib/booking";
+import { parseDateKey } from "@/lib/calendar-grid";
+import {
+  OCCUPANCY_LEGEND,
+  computeDayFreeSlots,
+  computeDayOccupancy,
+  isFreeAt,
+  isWithinOpenHours,
+  practitionersFreeAt,
+  type OccupancyAppointment,
+} from "@/lib/occupancy";
+import type { PractitionerOption } from "@/lib/practitioners";
+import type { Schedule } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+interface SlotPickerProps {
+  year: number;
+  month: number; // 0-indexed, JS Date convention
+  // Las citas del mes de todos los profesionales, también con uno filtrado:
+  // los puntos de cada uno las necesitan.
+  appointments: OccupancyAppointment[];
+  schedule: Schedule;
+  // null: rol profesional, que solo ve su propia agenda.
+  practitioners?: PractitionerOption[] | null;
+  practitionerId?: string;
+  duration: number;
+  onDurationChange: (minutes: number) => void;
+  todayKey: string;
+  activeKey: string;
+  // Marca un día del mes visible.
+  onSelectDay: (dateKey: string) => void;
+  // A dónde llevan un profesional y un día de otro mes.
+  navigate: (dateKey: string, practitionerId?: string) => NavTarget;
+  onPick: (booking: Booking) => void;
+  // Sustituye a las horas libres mientras no se puedan calcular.
+  hoursStatus?: ReactNode;
+}
+
+// Con quién y cuánto dura (izquierda), qué día (centro) y a qué hora
+// (derecha). Lo comparten la Agenda y el modal de «Nueva cita», para que dar
+// una cita sea igual desde cualquier sitio.
+export function SlotPicker({
+  year,
+  month,
+  appointments: allAppointments,
+  schedule,
+  practitioners,
+  practitionerId,
+  duration,
+  onDurationChange,
+  todayKey,
+  activeKey,
+  onSelectDay,
+  navigate,
+  onPick,
+  hoursStatus,
+}: SlotPickerProps) {
+  const activeDate = parseDateKey(activeKey);
+  const appointmentsByDay = groupByClinicDay(
+    practitionerId
+      ? allAppointments.filter((a) => a.practitionerId === practitionerId)
+      : allAppointments,
+  );
+  const dayAppointments = appointmentsByDay.get(activeKey) ?? [];
+  const allDayAppointments = practitionerId
+    ? (groupByClinicDay(allAppointments).get(activeKey) ?? [])
+    : dayAppointments;
+  // Solo con "Todos": hay varias agendas en paralelo que sumar.
+  const rosterIds = practitionerId
+    ? undefined
+    : practitioners?.map((p) => p.id);
+  const nobodyToBook = rosterIds?.length === 0;
+
+  const isClosed = computeDayOccupancy(activeDate, [], schedule) === "closed";
+  const slots: FreeSlot[] = nobodyToBook
+    ? []
+    : computeDayFreeSlots(
+        activeDate,
+        dayAppointments,
+        schedule,
+        duration,
+        rosterIds,
+      ).map((time) => ({
+        time,
+        practitionerIds: rosterIds
+          ? practitionersFreeAt(time, duration, dayAppointments, rosterIds)
+          : null,
+      }));
+  const emptyMessage = isClosed
+    ? "La clínica no atiende este día."
+    : activeKey < todayKey
+      ? "Este día ya ha pasado."
+      : nobodyToBook
+        ? "No hay profesionales a los que dar cita."
+        : "No quedan huecos libres este día.";
+
+  // Una hora escrita a mano, con las mismas reglas que las de la lista; si no
+  // se puede dar, por qué.
+  function checkTime(time: string): FreeSlot | string {
+    if (!isWithinOpenHours(activeDate, time, schedule)) {
+      return "La clínica no atiende a esa hora.";
+    }
+    if (!rosterIds) {
+      return isFreeAt(time, duration, dayAppointments)
+        ? { time, practitionerIds: null }
+        : `Una cita de ${duration} min a esa hora se solapa con otra.`;
+    }
+    const free = practitionersFreeAt(
+      time,
+      duration,
+      dayAppointments,
+      rosterIds,
+    );
+    return free.length > 0
+      ? { time, practitionerIds: free }
+      : `Nadie tiene libres ${duration} min a esa hora.`;
+  }
+
+  // Con quién puede ser la cita: el filtrado o, con "Todos", los que están
+  // libres. Si solo hay uno, ya está elegido.
+  function pick(slot: FreeSlot) {
+    const bookable =
+      practitioners?.filter((p) =>
+        slot.practitionerIds
+          ? slot.practitionerIds.includes(p.id)
+          : p.id === practitionerId,
+      ) ?? null;
+    onPick({
+      dateKey: activeKey,
+      time: slot.time,
+      durationMinutes: duration,
+      practitioners: bookable,
+      practitionerId: bookable?.length === 1 ? bookable[0].id : undefined,
+    });
+  }
+
+  return (
+    <div className="divide-y lg:grid lg:grid-cols-[250px_minmax(0,1fr)_240px] lg:divide-x lg:divide-y-0">
+      <div className="space-y-5 p-4">
+        {/* Solo admin/recepción: un profesional no tiene a nadie más por
+            quien filtrar. El punto de cada uno dice cómo tiene el día
+            activo. */}
+        {practitioners != null && (
+          <section className="space-y-2">
+            <h2 className="text-sm font-semibold">Profesional</h2>
+            <div className="max-h-80 space-y-1.5 overflow-y-auto">
+              <NavItem
+                to={navigate(activeKey)}
+                aria-current={practitionerId ? undefined : "true"}
+                className={cn(
+                  "flex min-h-10 w-full items-center rounded-lg border px-3 text-left text-sm transition-colors",
+                  practitionerId
+                    ? "border-input bg-background hover:bg-muted"
+                    : "border-primary bg-primary/5 text-primary",
+                )}
+              >
+                Todos los profesionales
+              </NavItem>
+              {practitioners.map((p) => {
+                const selected = practitionerId === p.id;
+                const status = computeDayOccupancy(
+                  activeDate,
+                  allDayAppointments.filter((a) => a.practitionerId === p.id),
+                  schedule,
+                );
+                const dot = OCCUPANCY_LEGEND.find((l) => l.key === status);
+                return (
+                  <NavItem
+                    key={p.id}
+                    to={navigate(activeKey, p.id)}
+                    aria-current={selected ? "true" : undefined}
+                    className={cn(
+                      "flex min-h-10 w-full items-center gap-2 rounded-lg border py-1 pr-3 pl-1.5 text-left text-sm transition-colors",
+                      selected
+                        ? "border-primary bg-primary/5 text-primary"
+                        : "border-input bg-background hover:bg-muted",
+                    )}
+                  >
+                    <InitialsAvatar
+                      firstName={p.firstName}
+                      lastName={p.lastName}
+                      size="sm"
+                      variant="doctor"
+                    />
+                    <span className="min-w-0 flex-1 truncate">{p.label}</span>
+                    <span
+                      title={dot?.label}
+                      className={cn(
+                        "size-2.5 shrink-0 rounded-full",
+                        dot?.swatch,
+                      )}
+                    />
+                  </NavItem>
+                );
+              })}
+            </div>
+          </section>
+        )}
+        <section className="space-y-2">
+          <h2 className="text-sm font-semibold">Duración de la cita</h2>
+          <DurationPicker value={duration} onChange={onDurationChange} />
+        </section>
+      </div>
+
+      <div className="p-4">
+        <OccupancyCalendar
+          year={year}
+          month={month}
+          appointmentsByDay={appointmentsByDay}
+          schedule={schedule}
+          practitionerIds={rosterIds}
+          todayKey={todayKey}
+          activeKey={activeKey}
+          onSelectDay={onSelectDay}
+          dayTarget={(dateKey) => navigate(dateKey, practitionerId)}
+        />
+      </div>
+
+      <div className="p-4">
+        <DayFreeSlots
+          dateKey={activeKey}
+          slots={slots}
+          emptyMessage={emptyMessage}
+          durationMinutes={duration}
+          onPick={pick}
+          checkTime={isClosed || nobodyToBook ? undefined : checkTime}
+          status={hoursStatus}
+        />
+      </div>
+    </div>
+  );
+}

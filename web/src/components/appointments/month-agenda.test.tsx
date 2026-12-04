@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useSyncExternalStore } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MonthAgenda } from "./month-agenda";
+import type { Booking } from "@/lib/booking";
 import type { PractitionerOption } from "@/lib/practitioners";
 import type { Appointment, Schedule } from "@/lib/types";
 
@@ -20,24 +21,23 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-vi.mock("@/components/appointments/new-appointment-dialog", () => ({
-  NewAppointmentDialog: (props: {
-    practitioners?: PractitionerOption[] | null;
-    defaultDate?: string;
-    defaultTime?: string;
-    defaultDurationMinutes?: number;
-    defaultPractitionerId?: string;
-    onOpenChange?: (open: boolean) => void;
+vi.mock("@/components/appointments/book-slot-dialog", () => ({
+  BookSlotDialog: ({
+    booking,
+    onClose,
+  }: {
+    booking: Booking;
+    onClose: () => void;
   }) => (
     <div
       data-testid="nueva-cita"
-      data-date={props.defaultDate}
-      data-time={props.defaultTime}
-      data-duration={props.defaultDurationMinutes}
-      data-practitioner={props.defaultPractitionerId}
-      data-options={props.practitioners?.map((p) => p.id).join(",")}
+      data-date={booking.dateKey}
+      data-time={booking.time}
+      data-duration={booking.durationMinutes}
+      data-practitioner={booking.practitionerId}
+      data-options={booking.practitioners?.map((p) => p.id).join(",")}
     >
-      <button type="button" onClick={() => props.onOpenChange?.(false)}>
+      <button type="button" onClick={onClose}>
         cerrar
       </button>
     </div>
@@ -357,6 +357,44 @@ describe("horas libres", () => {
     press(17);
     expect(slotTimes()).toEqual([]);
     expect(dot(17)).toBe("full");
+  });
+
+  it("admite otra hora escrita a mano, con las mismas reglas", () => {
+    renderAgenda([cita("1", "17")], { practitioners, practitionerId: "doc" });
+    press(17);
+    const write = (time: string) => {
+      fireEvent.change(screen.getByLabelText("Otra hora"), {
+        target: { value: time },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Elegir" }));
+    };
+    fireEvent.click(screen.getByRole("button", { name: "Otra hora" }));
+    write("08:00");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "La clínica no atiende a esa hora.",
+    );
+    write("09:40");
+    expect(screen.getByRole("alert")).toHaveTextContent("se solapa con otra");
+    expect(screen.queryByTestId("nueva-cita")).not.toBeInTheDocument();
+    write("10:40");
+    expect(screen.getByTestId("nueva-cita")).toHaveAttribute(
+      "data-time",
+      "10:40",
+    );
+  });
+
+  it("con todos, otra hora solo ofrece a quien esté libre", () => {
+    renderAgenda([cita("1", "17")], { practitioners });
+    press(17);
+    fireEvent.click(screen.getByRole("button", { name: "Otra hora" }));
+    fireEvent.change(screen.getByLabelText("Otra hora"), {
+      target: { value: "10:10" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Elegir" }));
+    expect(screen.getByTestId("nueva-cita")).toHaveAttribute(
+      "data-practitioner",
+      "otro",
+    );
   });
 
   it("al pulsar una abre la cita con día, hora, duración y profesional", () => {

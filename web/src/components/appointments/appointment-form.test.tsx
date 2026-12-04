@@ -5,107 +5,47 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import { AppointmentForm } from "./appointment-form";
+import { PatientPicker } from "./patient-picker";
+import type { Booking } from "@/lib/booking";
 import type { Appointment } from "@/lib/types";
 
-const getDefaultDuration = vi.fn();
-const getNextFreeSlots = vi.fn();
-vi.mock("@/lib/actions/appointments", () => ({
-  getAppointmentDefaultDurationAction: (...args: unknown[]) =>
-    getDefaultDuration(...args),
-  getNextFreeSlotsAction: (...args: unknown[]) => getNextFreeSlots(...args),
+vi.mock("@/lib/actions/patients", () => ({
+  searchPatientsAction: async () => [],
 }));
 
 const practitioners = [
   { id: "doc", label: "Dr. Ruiz", firstName: "Ana", lastName: "Ruiz" },
 ];
+const doctors = [
+  ...practitioners,
+  { id: "otro", label: "Dra. Gil", firstName: "Eva", lastName: "Gil" },
+];
+const booking: Booking = {
+  dateKey: "2030-01-07",
+  time: "09:45",
+  durationMinutes: 30,
+  practitioners,
+  practitionerId: "doc",
+};
 
-function renderForm(
-  props: Partial<React.ComponentProps<typeof AppointmentForm>> = {},
-) {
-  return render(
-    <AppointmentForm
-      action={vi.fn()}
-      submitLabel="Crear cita"
-      practitioners={practitioners}
-      defaultDate="2030-01-07"
-      defaultPractitionerId="doc"
-      suggestSlots
-      {...props}
-    />,
-  );
-}
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  getDefaultDuration.mockResolvedValue(30);
-  getNextFreeSlots.mockResolvedValue([]);
-});
-
-describe("AppointmentForm con los próximos horarios libres", () => {
-  it("propone los 5 siguientes y rellena fecha y hora al elegir uno", async () => {
-    getNextFreeSlots.mockResolvedValue(["2030-01-08T08:00:00.000Z"]);
-    renderForm();
-
-    expect(screen.getByText("Próximos horarios libres")).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("button", { name: /09:00/ }));
-
-    expect(getNextFreeSlots).toHaveBeenCalledWith("2030-01-07", 5, "doc", 30);
-    expect(screen.getByLabelText("Fecha")).toHaveValue("2030-01-08");
-    expect(screen.getByLabelText("Hora")).toHaveValue("09:00");
-  });
-
-  it("vuelve a pedirlos con la duración de la clínica", async () => {
-    getDefaultDuration.mockResolvedValue(20);
-    renderForm();
-
-    await waitFor(() =>
-      expect(getNextFreeSlots).toHaveBeenLastCalledWith(
-        "2030-01-07",
-        5,
-        "doc",
-        20,
-      ),
-    );
-  });
-
-  it("pide elegir antes un profesional y no consulta nada hasta entonces", () => {
-    renderForm({ defaultPractitionerId: undefined });
-
-    expect(
-      screen.getByText(
-        "Selecciona un profesional para ver sus horarios libres.",
-      ),
-    ).toBeInTheDocument();
-    expect(getNextFreeSlots).not.toHaveBeenCalled();
-  });
-});
+type FormProps = React.ComponentProps<typeof AppointmentForm>;
+const form = (props: Partial<FormProps>) => (
+  <AppointmentForm action={vi.fn()} submitLabel="Crear cita" {...props} />
+);
+const submit = () =>
+  fireEvent.click(screen.getByRole("button", { name: "Crear cita" }));
 
 describe("AppointmentForm con la hora ya elegida", () => {
-  const doctors = [
-    ...practitioners,
-    { id: "otro", label: "Dra. Gil", firstName: "Eva", lastName: "Gil" },
-  ];
-  const summaryProps = {
-    layout: "summary",
-    suggestSlots: false,
-    defaultTime: "09:45",
-    defaultDurationMinutes: 30,
-  } as const;
-  const submit = () =>
-    fireEvent.click(screen.getByRole("button", { name: "Crear cita" }));
-
-  it("resume la cita y envía esos datos, sin cambiar la duración por la de la clínica", async () => {
-    getDefaultDuration.mockResolvedValue(15);
+  it("resume la cita y envía esos datos", async () => {
     const action = vi.fn().mockResolvedValue({});
-    renderForm({ ...summaryProps, action });
+    render(form({ action, booking }));
 
     expect(screen.getByText("09:45 – 10:15")).toBeInTheDocument();
     expect(screen.getByText("Dr. Ruiz")).toBeInTheDocument();
     expect(screen.queryByLabelText("Fecha")).not.toBeInTheDocument();
-    expect(getDefaultDuration).not.toHaveBeenCalled();
 
     submit();
     await waitFor(() => expect(action).toHaveBeenCalled());
@@ -120,12 +60,12 @@ describe("AppointmentForm con la hora ya elegida", () => {
 
   it("pide el profesional si hay varios libres", async () => {
     const action = vi.fn().mockResolvedValue({});
-    renderForm({
-      ...summaryProps,
-      action,
+    const several = {
+      ...booking,
       practitioners: doctors,
-      defaultPractitionerId: undefined,
-    });
+      practitionerId: undefined,
+    };
+    const { rerender } = render(form({ action, booking: several }));
     expect(screen.getByText("Por elegir")).toBeInTheDocument();
     submit();
     expect(
@@ -141,18 +81,74 @@ describe("AppointmentForm con la hora ya elegida", () => {
     expect((action.mock.calls[0][1] as FormData).get("practitionerId")).toBe(
       "otro",
     );
+
+    // Con otra hora en la que el elegido no está libre, hay que volver a elegir.
+    rerender(
+      form({
+        action,
+        booking: {
+          ...several,
+          time: "12:00",
+          practitioners: [
+            practitioners[0],
+            { ...doctors[1], id: "tercero", label: "Dr. Sanz" },
+          ],
+        },
+      }),
+    );
+    expect(screen.getByText("Por elegir")).toBeInTheDocument();
   });
 
-  it("enseña el error de un dato que no se edita", async () => {
+  it("enseña el error de la hora junto al resumen y lo quita al elegir otra, sin borrar lo escrito", async () => {
     const message = "Ese profesional ya tiene una cita que se solapa";
-    renderForm({
-      ...summaryProps,
-      action: vi
-        .fn()
-        .mockResolvedValue({ fieldErrors: { practitionerId: message } }),
+    const action = vi
+      .fn()
+      .mockResolvedValue({ fieldErrors: { practitionerId: message } });
+    const { rerender } = render(form({ action, booking }));
+    fireEvent.change(screen.getByLabelText("Notas"), {
+      target: { value: "Trae informe" },
     });
     submit();
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
+
+    rerender(form({ action, booking: { ...booking, time: "11:00" } }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByText("11:00 – 11:30")).toBeInTheDocument();
+    submit();
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(2));
+    expect(Object.fromEntries(action.mock.calls[1][1])).toMatchObject({
+      time: "11:00",
+      notes: "Trae informe",
+    });
+  });
+
+  it("si el paciente nuevo se creó pero la cita no, queda elegido para no repetirlo", async () => {
+    const action = vi.fn().mockResolvedValue({
+      error: "Esa hora se acaba de ocupar",
+      createdPatient: {
+        id: "p9",
+        firstName: "Marta",
+        lastName: "Gil",
+        documentId: null,
+        phone: "600111222",
+        phone2: null,
+      },
+    });
+    render(form({ action, booking, children: <PatientPicker /> }));
+    fireEvent.change(screen.getByLabelText(/Buscar paciente/), {
+      target: { value: "Marta Gil" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Crear paciente/ }));
+    submit();
+    expect(await screen.findByText("Marta Gil")).toBeInTheDocument();
+    expect((action.mock.calls[0][1] as FormData).get("mode")).toBe("new");
+
+    submit();
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(2));
+    expect(Object.fromEntries(action.mock.calls[1][1])).toMatchObject({
+      mode: "existing",
+      patientId: "p9",
+    });
   });
 });
 
@@ -174,16 +170,18 @@ describe("AppointmentForm al editar una cita confirmada", () => {
 
   async function save(changes: Record<string, string>) {
     const success = vi.spyOn(toast, "success").mockReturnValue("");
-    renderForm({
-      action: vi.fn().mockResolvedValue({ success: true }),
-      initialValues: confirmed,
-      showStatus: true,
-      suggestSlots: false,
-    });
+    render(
+      form({
+        action: vi.fn().mockResolvedValue({ success: true }),
+        initialValues: confirmed,
+        showStatus: true,
+        practitioners,
+      }),
+    );
     for (const [label, value] of Object.entries(changes)) {
       fireEvent.change(screen.getByLabelText(label), { target: { value } });
     }
-    fireEvent.click(screen.getByRole("button", { name: "Crear cita" }));
+    submit();
     await waitFor(() => expect(success).toHaveBeenCalled());
     const message = success.mock.calls[0][0] as string;
     success.mockRestore();

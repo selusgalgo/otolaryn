@@ -1,5 +1,8 @@
 "use client";
 
+import { useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { parseDateKey } from "@/lib/calendar-grid";
 
 export interface FreeSlot {
@@ -8,15 +11,84 @@ export interface FreeSlot {
   practitionerIds: string[] | null;
 }
 
-// Columna derecha de la Agenda: las horas a las que se puede dar una cita el
-// día activo. Pulsar una abre «Nueva cita» con todo decidido menos el
-// paciente.
+// Para una hora que no cae en la lista (las 10:10 con citas de 30 min).
+function OtherTime({
+  checkTime,
+  onPick,
+}: {
+  checkTime: (time: string) => FreeSlot | string;
+  onPick: (slot: FreeSlot) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
+
+  if (!open) {
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="w-full"
+        onClick={() => setOpen(true)}
+      >
+        Otra hora
+      </Button>
+    );
+  }
+
+  return (
+    <form
+      noValidate
+      className="space-y-1.5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const time = String(new FormData(event.currentTarget).get("otherTime"));
+        const result = time ? checkTime(time) : "Indica la hora.";
+        if (typeof result === "string") {
+          setError(result);
+        } else {
+          setError("");
+          onPick(result);
+        }
+      }}
+    >
+      <div className="flex gap-2">
+        <Input
+          autoFocus
+          type="time"
+          name="otherTime"
+          aria-label="Otra hora"
+          aria-invalid={!!error}
+          aria-describedby={error ? "otherTime-error" : undefined}
+          onChange={() => setError("")}
+        />
+        <Button type="submit" variant="outline">
+          Elegir
+        </Button>
+      </div>
+      {error && (
+        <p
+          id="otherTime-error"
+          role="alert"
+          className="text-xs text-destructive"
+        >
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+// Columna derecha de SlotPicker: las horas a las que se puede dar una cita el
+// día activo. Al pulsar una queda todo decidido menos el paciente.
 export function DayFreeSlots({
   dateKey,
   slots,
   emptyMessage,
   durationMinutes,
   onPick,
+  checkTime,
+  status,
 }: {
   dateKey: string;
   slots: FreeSlot[];
@@ -24,6 +96,10 @@ export function DayFreeSlots({
   emptyMessage: string;
   durationMinutes: number;
   onPick: (slot: FreeSlot) => void;
+  // Sin definir si ese día no se puede dar ninguna hora.
+  checkTime?: (time: string) => FreeSlot | string;
+  // En lugar de las horas: aún se están buscando, o no se ha podido.
+  status?: ReactNode;
 }) {
   const dayLabel = parseDateKey(dateKey).toLocaleDateString("es-ES", {
     weekday: "long",
@@ -39,7 +115,9 @@ export function DayFreeSlots({
           {dayLabel}
         </span>
       </h2>
-      {slots.length === 0 ? (
+      {status ? (
+        <div className="text-sm text-muted-foreground">{status}</div>
+      ) : slots.length === 0 ? (
         <p className="text-sm text-muted-foreground">{emptyMessage}</p>
       ) : (
         <div className="max-h-96 space-y-3 overflow-y-auto p-0.5 pr-1">
@@ -78,6 +156,9 @@ export function DayFreeSlots({
               ),
           )}
         </div>
+      )}
+      {!status && checkTime && (
+        <OtherTime key={dateKey} checkTime={checkTime} onPick={onPick} />
       )}
     </div>
   );

@@ -251,9 +251,6 @@ export function AgendaCalendar({
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-base">{agendaLabel}</CardTitle>
-          {/* Sin triggerLabel: se queda con el "Nueva cita" por defecto de
-              NewAppointmentDialog — "Crear" a secas no dejaba claro qué se
-              estaba creando. */}
           <NewAppointmentDialog
             practitioners={practitioners}
             defaultDate={selectedDateKey}
