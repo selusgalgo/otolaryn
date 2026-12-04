@@ -17,20 +17,18 @@ import type { PractitionerOption } from "@/lib/practitioners";
 import { cn } from "@/lib/utils";
 import { confirmDiscardUnsavedChanges } from "@/lib/unsaved-changes";
 
-// Agenda's "Nueva cita" button: a modal instead of a full navigation to
-// /appointments/new, since staying on the Agenda list — which just
-// revalidates in place once the cita is created — is a smaller jump than
-// leaving the screen entirely. /appointments/new itself stays as a real
-// page reachable directly by URL, but both Agenda's "Nueva cita" and
-// Escritorio's "Crear" (which arrives with a day already picked from its
-// calendar, via defaultDate) now go through this dialog instead.
+// A modal instead of a full navigation to /appointments/new, since staying
+// on the Agenda — which just revalidates in place once the cita is created —
+// is a smaller jump than leaving the screen entirely. /appointments/new
+// itself stays as a real page reachable directly by URL, but both Agenda's
+// free hours and Escritorio's "Nueva cita" (which arrives with a day already
+// picked from its calendar, via defaultDate) go through this dialog instead.
 export function NewAppointmentDialog({
   practitioners,
   defaultDate,
   defaultTime,
   defaultDurationMinutes,
   defaultPractitionerId,
-  listDayFreeSlots,
   triggerLabel = "Nueva cita",
   onCreated,
   open: openProp,
@@ -39,8 +37,7 @@ export function NewAppointmentDialog({
 }: {
   practitioners?: PractitionerOption[] | null;
   // Pre-fills the date field — Escritorio passes the day selected on its
-  // mini-calendar, Agenda the active day; a "Nueva cita" button without a day
-  // leaves this unset and lets the user pick.
+  // mini-calendar, Agenda the active day; without it the user picks one.
   defaultDate?: string;
   // With a day *and* an hour (a slot clicked in Agenda's "Horas libres")
   // there is nothing left to decide but the patient: the dialog shows those
@@ -51,10 +48,6 @@ export function NewAppointmentDialog({
   // Pre-selects the Profesional field — Agenda passes whichever profesional
   // its own filter is scoped to.
   defaultPractitionerId?: string;
-  // Agenda's header button: the day is chosen but not the hour, so the free-slots
-  // block lists that whole day instead of the next 5 slots. See
-  // AppointmentForm's listDayFreeSlots.
-  listDayFreeSlots?: boolean;
   triggerLabel?: string;
   // Called after a successful create, in addition to closing the dialog —
   // Escritorio's calendar uses this to re-fetch the visible month so the
@@ -125,7 +118,6 @@ export function NewAppointmentDialog({
           defaultDurationMinutes={defaultDurationMinutes}
           defaultPractitionerId={defaultPractitionerId}
           suggestSlots={!slotChosen}
-          listDayFreeSlots={listDayFreeSlots}
           onCancel={slotChosen ? () => setOpen(false) : undefined}
           onDirtyChange={(dirty) => {
             dirtyRef.current = dirty;

@@ -222,8 +222,7 @@ function minutesToTime(minutes: number): string {
 }
 
 // Every bookable "HH:MM" start time on one specific day — backs Agenda's
-// "Horas libres" column and getDayFreeSlotsAction, the free hours
-// AppointmentForm lists when it opens with a day but no hour. Unlike
+// "Horas libres" column. Unlike
 // findNextFreeSlots (which scans forward across many days hunting for a
 // fixed count), this always returns the *whole* day's remaining slots, so
 // clicking today mid-afternoon shows only what's still actually bookable

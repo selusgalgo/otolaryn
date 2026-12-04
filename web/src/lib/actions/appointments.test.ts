@@ -18,7 +18,6 @@ import {
   createAppointmentFromAgendaAction,
   deleteAppointmentAction,
   deleteAppointmentInPlaceAction,
-  getDayFreeSlotsAction,
   getMonthAppointmentsAction,
   getNextFreeSlotsAction,
 } from "./appointments";
@@ -186,65 +185,6 @@ describe("getNextFreeSlotsAction", () => {
     const slots = await getNextFreeSlotsAction(undefined, 1);
 
     expect(slots).toEqual(["2026-12-07T08:30:00.000Z"]);
-  });
-});
-
-describe("getDayFreeSlotsAction", () => {
-  // 2030-01-07 es lunes; en invierno Madrid va una hora por delante de UTC.
-  const monday = {
-    days: [{ weekday: 0, slots: [{ startTime: "09:00", endTime: "11:00" }] }],
-  };
-
-  it("devuelve todas las horas libres de ese día y solo de ese día", async () => {
-    mockApi(
-      [
-        // 10:00 en Madrid, ese lunes.
-        appointment(1, { scheduledAt: "2030-01-07T09:00:00.000Z" }),
-        // Mismo hueco, pero otro día: no debe ocuparlo.
-        appointment(2, { scheduledAt: "2030-01-08T08:00:00.000Z" }),
-      ],
-      monday,
-    );
-
-    const slots = await getDayFreeSlotsAction("2030-01-07", "doc", 30);
-
-    // Una cita puede empezar justo al cierre (11:00), como en el resto de la app.
-    expect(slots).toEqual(["09:00", "09:30", "10:30", "11:00"]);
-    const query = new URL(
-      apiFetch.mock.calls.find(([path]) =>
-        (path as string).startsWith("/appointments"),
-      )![0] as string,
-      "http://x",
-    ).searchParams;
-    expect(query.get("practitionerId")).toBe("doc");
-    expect(query.get("from")).toBe("2030-01-06T23:00:00.000Z");
-    expect(query.get("to")).toBe("2030-01-07T22:59:59.999Z");
-  });
-
-  it("usa la duración elegida para buscar los huecos", async () => {
-    mockApi(
-      [appointment(1, { scheduledAt: "2030-01-07T08:00:00.000Z" })],
-      monday,
-    );
-
-    expect(await getDayFreeSlotsAction("2030-01-07", "doc", 60)).toEqual([
-      "09:30",
-      "10:30",
-    ]);
-  });
-
-  it.each([
-    ["una fecha que no existe", "2030-02-31", 30],
-    ["una fecha mal formada", "07/01/2030", 30],
-    ["una fecha con basura detrás", "2030-01-07&x=1", 30],
-    ["una duración de cero", "2030-01-07", 0],
-    ["una duración por debajo del mínimo", "2030-01-07", 4],
-    ["una duración por encima del máximo", "2030-01-07", 481],
-    ["una duración con decimales", "2030-01-07", 7.5],
-    ["una duración que no es un número", "2030-01-07", Number.NaN],
-  ])("rechaza %s sin llamar a la API", async (_caso, dateKey, minutes) => {
-    expect(await getDayFreeSlotsAction(dateKey, "doc", minutes)).toEqual([]);
-    expect(apiFetch).not.toHaveBeenCalled();
   });
 });
 

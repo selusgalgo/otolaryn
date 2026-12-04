@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AgendaToolbar } from "@/components/appointments/agenda-toolbar";
 import { MonthAgenda } from "@/components/appointments/month-agenda";
-import { MonthNewAppointmentButton } from "@/components/appointments/month-new-appointment-button";
 import { getAppointmentDefaultDurationAction } from "@/lib/actions/appointments";
 import { apiFetch } from "@/lib/api";
 import { monthRange, resolveActiveDay } from "@/lib/agenda-period";
@@ -61,28 +59,17 @@ export default async function AppointmentsPage({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold">Agenda</h1>
-          {whatsapp && (
-            <Link
-              href="/appointments/whatsapp"
-              className="text-sm font-medium underline"
-            >
-              Actividad de WhatsApp
-              {whatsapp.count > 0 ? ` · ${whatsapp.count} sin leer` : ""}
-            </Link>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <AgendaToolbar todayKey={todayKey} practitionerId={practitionerId} />
-          <MonthNewAppointmentButton
-            todayKey={todayKey}
-            schedule={schedule}
-            practitioners={practitioners}
-            practitionerId={practitionerId}
-          />
-        </div>
+      <div className="space-y-1">
+        <h1 className="text-2xl font-bold">Agenda</h1>
+        {whatsapp && (
+          <Link
+            href="/appointments/whatsapp"
+            className="text-sm font-medium underline"
+          >
+            Actividad de WhatsApp
+            {whatsapp.count > 0 ? ` · ${whatsapp.count} sin leer` : ""}
+          </Link>
+        )}
       </div>
 
       <MonthAgenda
