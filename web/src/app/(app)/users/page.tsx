@@ -20,6 +20,8 @@ import {
   resetUserPasswordAction,
 } from "@/lib/actions/users";
 import { getCurrentUser } from "@/lib/auth";
+import { getSessionToken } from "@/lib/session";
+import { decodeJwtClaims } from "@/lib/jwt";
 import { STAFF_FUNCTION_LABELS } from "@/lib/roles";
 import type { AppUser } from "@/lib/types";
 
@@ -33,6 +35,9 @@ export default async function UsersPage() {
   }
 
   const users = await apiFetch<AppUser[]>("/users");
+  // Para no ofrecer en la propia fila acciones que la API rechaza siempre
+  // (desactivarse, eliminarse o quitarse el rol de administrador).
+  const meId = decodeJwtClaims(await getSessionToken())?.sub;
 
   return (
     <div className="space-y-4">
@@ -46,7 +51,7 @@ export default async function UsersPage() {
           <TableHeader>
             <TableRow>
               <TableHead>Nombre</TableHead>
-              <TableHead>Email</TableHead>
+              <TableHead className="hidden md:table-cell">Email</TableHead>
               <TableHead>Rol</TableHead>
               <TableHead className="text-right">Acciones</TableHead>
             </TableRow>
@@ -80,6 +85,11 @@ export default async function UsersPage() {
                       }
                     >
                       {userDisplayName(user)}
+                      {/* En móvil la columna Email se oculta para que Rol
+                          y Acciones quepan sin desplazar la tabla. */}
+                      <span className="block text-xs text-muted-foreground md:hidden">
+                        {user.email}
+                      </span>
                     </span>
                     {!user.active && (
                       <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
@@ -88,7 +98,9 @@ export default async function UsersPage() {
                     )}
                   </div>
                 </TableCell>
-                <TableCell>{user.email}</TableCell>
+                <TableCell className="hidden md:table-cell">
+                  {user.email}
+                </TableCell>
                 <TableCell>
                   <div className="flex items-center gap-2">
                     <RoleBadge role={user.role} />
@@ -102,6 +114,7 @@ export default async function UsersPage() {
                 <TableCell className="text-right">
                   <UserRowActions
                     user={user}
+                    isSelf={user.id === meId}
                     updateAction={updateUserAction.bind(null, user.id)}
                     resetPasswordAction={resetUserPasswordAction.bind(
                       null,

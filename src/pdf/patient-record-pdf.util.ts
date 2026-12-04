@@ -183,17 +183,28 @@ export const PATIENT_RECORD_SECTIONS = [
 ] as const;
 export type PatientRecordSection = (typeof PATIENT_RECORD_SECTIONS)[number];
 
-// Sin parámetro (o sin ninguno válido) se imprime todo, como antes.
+// Lo que recepción no ve en pantalla tampoco sale en su PDF.
+const CLINICAL_SECTIONS: readonly PatientRecordSection[] = [
+  'antecedentesPersonales',
+  'antecedentesFamiliares',
+  'consultas',
+];
+
+// Sin parámetro (o sin ninguno válido) se imprime todo lo que el rol puede ver.
 export function parsePatientRecordSections(
   raw: string | undefined,
+  role: string,
 ): Set<PatientRecordSection> {
+  const allowed = PATIENT_RECORD_SECTIONS.filter(
+    (s) => role !== 'recepcion' || !CLINICAL_SECTIONS.includes(s),
+  );
   const requested = (raw ?? '')
     .split(',')
     .map((s) => s.trim())
     .filter((s): s is PatientRecordSection =>
-      (PATIENT_RECORD_SECTIONS as readonly string[]).includes(s),
+      (allowed as readonly string[]).includes(s),
     );
-  return new Set(requested.length > 0 ? requested : PATIENT_RECORD_SECTIONS);
+  return new Set(requested.length > 0 ? requested : allowed);
 }
 
 function plainOrDash(label: string, value: string | null): Content {

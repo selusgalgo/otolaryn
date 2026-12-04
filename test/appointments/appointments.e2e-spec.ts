@@ -300,6 +300,78 @@ describe('Agenda (appointments)', () => {
     );
   });
 
+  describe('confirmed status', () => {
+    const create = async (isoStart: string) =>
+      (
+        await request(server)
+          .post(`/patients/${tenantA.patientId}/appointments`)
+          .set('Authorization', `Bearer ${tokenA}`)
+          .send(slot(isoStart, 30, practitionerA))
+          .expect(201)
+      ).body as AppointmentResponse;
+    const patch = async (id: string, body: object) =>
+      (
+        await request(server)
+          .patch(`/appointments/${id}`)
+          .set('Authorization', `Bearer ${tokenA}`)
+          .send(body)
+          .expect(200)
+      ).body as AppointmentResponse;
+
+    it('confirms an appointment and keeps it occupying the slot', async () => {
+      const created = await create('2029-06-01T09:00:00.000Z');
+      expect((await patch(created.id, { status: 'confirmed' })).status).toBe(
+        'confirmed',
+      );
+      const overlapping = await request(server)
+        .post(`/patients/${tenantA.patientId}/appointments`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send(slot('2029-06-01T09:15:00.000Z', 30, practitionerA));
+      expect(overlapping.status).toBe(409);
+    });
+
+    it('goes back to scheduled when moved, even if the form resends confirmed', async () => {
+      const created = await create('2029-06-02T09:00:00.000Z');
+      await patch(created.id, { status: 'confirmed' });
+      const moved = await patch(created.id, {
+        scheduledAt: '2029-06-02T10:00:00.000Z',
+        status: 'confirmed',
+      });
+      expect(moved.status).toBe('scheduled');
+    });
+
+    it('lets an explicit different status win over the move', async () => {
+      const created = await create('2029-06-03T09:00:00.000Z');
+      await patch(created.id, { status: 'confirmed' });
+      const moved = await patch(created.id, {
+        scheduledAt: '2029-06-03T10:00:00.000Z',
+        status: 'completed',
+      });
+      expect(moved.status).toBe('completed');
+    });
+
+    it('stays confirmed when only notes, duration or the same time change', async () => {
+      const created = await create('2029-06-04T09:00:00.000Z');
+      await patch(created.id, { status: 'confirmed' });
+      expect(
+        (
+          await patch(created.id, {
+            notes: 'Trae informe',
+            durationMinutes: 45,
+          })
+        ).status,
+      ).toBe('confirmed');
+      expect(
+        (
+          await patch(created.id, {
+            scheduledAt: '2029-06-04T09:00:00.000Z',
+            status: 'confirmed',
+          })
+        ).status,
+      ).toBe('confirmed');
+    });
+  });
+
   // Regression: durationMinutes carried a class-property default (`= 30`)
   // on CreateAppointmentDto. UpdateAppointmentDto extends that via
   // PartialType, so class-transformer filled durationMinutes back in with
@@ -351,6 +423,13 @@ describe('Agenda (appointments)', () => {
     expect(
       (list.body as PaginatedAppointments).data.map((a) => a.id),
     ).not.toContain(id);
+
+    // La hora que deja libre se puede volver a dar.
+    const rebooked = await request(server)
+      .post(`/patients/${tenantA.patientId}/appointments`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send(slot('2027-06-01T09:00:00.000Z', 30, practitionerA));
+    expect(rebooked.status).toBe(201);
   });
 
   it('hides an appointment from a different tenant on GET by id', async () => {

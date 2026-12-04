@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatInClinicTimeZone } from "@/lib/clinic-time";
 import {
   ArrowDownTrayIcon,
   ArrowLeftIcon,
@@ -20,7 +21,6 @@ import { SepaStatusBadge } from "@/components/platform/sepa-signing-panel";
 import { UserRowActions } from "@/components/users/user-row-actions";
 import { apiFetch } from "@/lib/api";
 import { userDisplayName } from "@/lib/doctor-name";
-import { formatDocumentId } from "@/lib/utils";
 import {
   createTenantUserAction,
   resetTenantUserPasswordAction,
@@ -28,16 +28,10 @@ import {
 } from "@/lib/actions/platform";
 import { ROLE_LABELS, STAFF_FUNCTION_LABELS } from "@/lib/roles";
 import { computeSepaAmounts, formatCents } from "@/lib/sepa";
-import type {
-  AppUser,
-  Paginated,
-  Patient,
-  Tenant,
-  TenantSepaMandate,
-} from "@/lib/types";
+import type { AppUser, Tenant, TenantSepaMandate } from "@/lib/types";
 
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("es-ES", { dateStyle: "medium" });
+  return formatInClinicTimeZone(iso, { dateStyle: "medium" });
 }
 
 export default async function TenantOverviewPage({
@@ -49,14 +43,8 @@ export default async function TenantOverviewPage({
 
   const [tenant, patients, users, sepa] = await Promise.all([
     apiFetch<Tenant>(`/platform/tenants/${id}`),
-    // Read-only here on purpose — superadmin can see a clinic's patients to
-    // help out, but editing them (and their clinical history/agenda) stays
-    // the clinic's own staff's job. pageSize 100 with no pager yet: fine
-    // for how large a single clinic's patient list realistically gets
-    // today, would need real pagination before that stops being true.
-    apiFetch<Paginated<Patient>>(
-      `/platform/tenants/${id}/patients?pageSize=100`,
-    ),
+    // Solo el número: Eiduo no necesita ver los datos de los pacientes.
+    apiFetch<{ total: number }>(`/platform/tenants/${id}/patients/count`),
     apiFetch<AppUser[]>(`/platform/tenants/${id}/users`),
     apiFetch<TenantSepaMandate>(`/platform/tenants/${id}/sepa-mandate`),
   ]);
@@ -154,39 +142,17 @@ export default async function TenantOverviewPage({
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Pacientes</CardTitle>
+            <CardTitle className="text-base">
+              Pacientes{" "}
+              <span className="text-sm font-normal text-muted-foreground">
+                ({patients.total})
+              </span>
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            {patients.data.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Sin pacientes todavía.
-              </p>
-            ) : (
-              <div className="rounded-md border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Nombre</TableHead>
-                      <TableHead>Documento</TableHead>
-                      <TableHead>Teléfono</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {patients.data.map((patient) => (
-                      <TableRow key={patient.id}>
-                        <TableCell>
-                          {patient.firstName} {patient.lastName}
-                        </TableCell>
-                        <TableCell>
-                          {formatDocumentId(patient.documentId)}
-                        </TableCell>
-                        <TableCell>{patient.phone}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
+            <p className="text-sm text-muted-foreground">
+              Los datos de los pacientes solo los ve el personal de la clínica.
+            </p>
           </CardContent>
         </Card>
 

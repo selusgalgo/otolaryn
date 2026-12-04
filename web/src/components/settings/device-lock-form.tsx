@@ -122,7 +122,7 @@ export function DeviceLockForm({ initialDeviceLock }: DeviceLockFormProps) {
       <div className="space-y-2 border-t pt-4">
         <p className="text-sm text-muted-foreground">
           {deviceLock.hasCredential
-            ? "Hay una credencial activa. Generar una nueva desautoriza al instante todos los ordenadores instalados con la anterior."
+            ? "Hay una credencial activa. Generar una nueva desautoriza al instante todos los ordenadores instalados con la anterior. Revocarla los desautoriza sin dar otra a cambio: con la restricción activada, ningún profesional podrá entrar hasta que generes una."
             : "Genera una credencial y abre el enlace de instalación una vez en cada ordenador de la clínica."}
         </p>
         <div className="flex gap-2">

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MonthAgenda } from "@/components/appointments/month-agenda";
-import { getAppointmentDefaultDurationAction } from "@/lib/actions/appointments";
+import { fetchAppointmentDefaults } from "@/lib/appointment-defaults";
 import { apiFetch } from "@/lib/api";
 import { monthRange, resolveActiveDay } from "@/lib/agenda-period";
 import { fetchAllAppointments } from "@/lib/appointments-range";
@@ -49,12 +49,12 @@ export default async function AppointmentsPage({
   // "" (un filtro vacío en la URL) es lo mismo que no filtrar.
   const practitionerId = params.practitionerId || undefined;
 
-  const [appointments, schedule, practitioners, defaultDurationMinutes] =
+  const [appointments, schedule, practitioners, appointmentDefaults] =
     await Promise.all([
       fetchAllAppointments(periodStartIso(from), periodEndIso(to)),
       apiFetch<Schedule>("/settings/schedule"),
       getPractitionerOptions(),
-      getAppointmentDefaultDurationAction(),
+      fetchAppointmentDefaults(),
     ]);
 
   return (
@@ -79,7 +79,8 @@ export default async function AppointmentsPage({
         schedule={schedule}
         practitioners={practitioners}
         practitionerId={practitionerId}
-        defaultDurationMinutes={defaultDurationMinutes}
+        defaultDurationMinutes={appointmentDefaults.defaultDurationMinutes}
+        durationOptions={appointmentDefaults.durationOptions}
         todayKey={todayKey}
         canDelete={me.role === "admin" || me.role === "recepcion"}
       />

@@ -57,7 +57,7 @@ describe('enforceDeviceLock', () => {
     expect(res).toMatchObject({ code: AuthErrorCode.DeviceCredentialInvalid });
   });
 
-  it('no afecta a otros roles ni al bloqueo desactivado o sin credencial', async () => {
+  it('no afecta a otros roles ni al bloqueo desactivado', async () => {
     await expect(
       enforceDeviceLock(tenant, 'admin', undefined),
     ).resolves.toBeUndefined();
@@ -71,12 +71,18 @@ describe('enforceDeviceLock', () => {
         undefined,
       ),
     ).resolves.toBeUndefined();
+  });
+
+  it('activado y sin credencial (revocada o sin generar) no entra ningún profesional', async () => {
+    const revoked = { ...tenant, deviceSecretHash: null };
+    for (const token of [undefined, 'token-vigente']) {
+      const res = await codeOf(
+        enforceDeviceLock(revoked, 'profesional', token),
+      );
+      expect(res).toMatchObject({ code: AuthErrorCode.DeviceLocked });
+    }
     await expect(
-      enforceDeviceLock(
-        { ...tenant, deviceSecretHash: null },
-        'profesional',
-        undefined,
-      ),
+      enforceDeviceLock(revoked, 'admin', undefined),
     ).resolves.toBeUndefined();
   });
 });

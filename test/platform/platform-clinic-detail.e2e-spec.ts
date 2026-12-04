@@ -25,23 +25,10 @@ interface UserResponse {
   [key: string]: unknown;
 }
 
-interface PatientResponse {
-  id: string;
-  firstName: string;
-  lastName: string;
-}
-
-interface PaginatedPatients {
-  data: PatientResponse[];
-  total: number;
-  page: number;
-  pageSize: number;
-}
-
 const PROFESIONAL_PASSWORD = 'ClinicDetail-Profesional1!';
 const SUPERADMIN_PASSWORD = 'ClinicDetail-Superadmin1!';
 
-describe('Platform — clinic detail (patients read-only, users management)', () => {
+describe('Platform — clinic detail (patient count, users management)', () => {
   let app: INestApplication;
   let server: Server;
   let owner: Pool;
@@ -106,28 +93,25 @@ describe('Platform — clinic detail (patients read-only, users management)', ()
     await owner.end();
   });
 
-  it("lets superadmin see a clinic's patients, isolated from other clinics", async () => {
+  it('shows superadmin only how many patients a clinic has, never their data', async () => {
     const resA = await request(server)
-      .get(`/platform/tenants/${tenantA.id}/patients`)
+      .get(`/platform/tenants/${tenantA.id}/patients/count`)
       .set('Authorization', `Bearer ${tokenSuperadmin}`);
     expect(resA.status).toBe(200);
-    const patientIdsA = (resA.body as PaginatedPatients).data.map((p) => p.id);
-    expect(patientIdsA).toContain(tenantA.patientId);
-    expect(patientIdsA).not.toContain(tenantB.patientId);
+    expect(resA.body).toEqual({ total: expect.any(Number) as number });
+    expect((resA.body as { total: number }).total).toBeGreaterThan(0);
 
-    const resB = await request(server)
-      .get(`/platform/tenants/${tenantB.id}/patients`)
+    // El listado con datos personales ya no existe.
+    const list = await request(server)
+      .get(`/platform/tenants/${tenantA.id}/patients`)
       .set('Authorization', `Bearer ${tokenSuperadmin}`);
-    expect(resB.status).toBe(200);
-    const patientIdsB = (resB.body as PaginatedPatients).data.map((p) => p.id);
-    expect(patientIdsB).toContain(tenantB.patientId);
-    expect(patientIdsB).not.toContain(tenantA.patientId);
+    expect(list.status).toBe(404);
   });
 
   it('blocks admin/profesional from the platform patients/users routes', async () => {
     for (const token of [tokenAdmin, tokenProfesional]) {
       const patients = await request(server)
-        .get(`/platform/tenants/${tenantA.id}/patients`)
+        .get(`/platform/tenants/${tenantA.id}/patients/count`)
         .set('Authorization', `Bearer ${token}`);
       expect(patients.status).toBe(403);
 

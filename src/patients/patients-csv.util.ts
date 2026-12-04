@@ -510,11 +510,27 @@ function splitAddress(text: string): {
   return { address: text };
 }
 
+function withAllowedAntecedentes<
+  T extends { antecedentes?: Record<string, string> },
+>(mapping: T, antecedenteTypes: AntecedenteTypeOption[]): T {
+  const allowed = new Set(antecedenteTypes.map((t) => t.id));
+  const antecedentes = Object.fromEntries(
+    Object.entries(mapping.antecedentes ?? {}).filter(([id]) =>
+      allowed.has(id),
+    ),
+  );
+  return { ...mapping, antecedentes };
+}
+
 // Step 2: the actual import, using the mapping the user confirmed in the
 // wizard (field -> the file's own header text). Falls back to
 // suggestMapping when no mapping is given at all, so a caller that skips
 // the wizard entirely (existing tests, a future non-UI integration) keeps
 // working the way plain auto-detection always did.
+//
+// antecedenteTypes is also the allow-list for the mapping: an antecedente the
+// caller wasn't offered (another clinic's, or any at all for recepcion) is
+// ignored even if the request names it.
 export async function parsePatientsFile(
   buffer: Buffer,
   filename: string,
@@ -522,7 +538,10 @@ export async function parsePatientsFile(
   antecedenteTypes: AntecedenteTypeOption[] = [],
 ): Promise<ParsePatientsFileResult> {
   const { headers, rows } = await readSheet(buffer, filename);
-  const effectiveMapping = mapping ?? suggestMapping(headers, antecedenteTypes);
+  const effectiveMapping = withAllowedAntecedentes(
+    mapping ?? suggestMapping(headers, antecedenteTypes),
+    antecedenteTypes,
+  );
 
   const missingColumns: string[] = [];
   for (const { field, label } of COLUMNS) {
@@ -828,8 +847,10 @@ export async function parsePatientsUpdateFile(
   antecedenteTypes: AntecedenteTypeOption[] = [],
 ): Promise<ParsePatientsUpdateFileResult> {
   const { headers, rows } = await readSheet(buffer, filename);
-  const effectiveMapping =
-    mapping ?? suggestUpdateMapping(headers, antecedenteTypes);
+  const effectiveMapping = withAllowedAntecedentes(
+    mapping ?? suggestUpdateMapping(headers, antecedenteTypes),
+    antecedenteTypes,
+  );
 
   if (!effectiveMapping.legacyId) {
     return { rows: [], missingColumns: [UPDATE_LEGACY_ID_LABEL] };

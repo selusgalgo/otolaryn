@@ -27,13 +27,14 @@ import { RolesGuard } from '../iam/roles.guard';
 import { TenantContextInterceptor } from '../tenancy/tenant-context.interceptor';
 import { ClinicalEntryAttachmentsService } from './clinical-entry-attachments.service';
 
-// Ver y descargar: todos los que ven la consulta (también recepción). Añadir y
-// quitar: administradores y profesionales — ver ClinicalEntryAttachmentsService
-// para las reglas de borradores.
+// Solo administradores y profesionales: los adjuntos son contenido clínico, y
+// recepción ve la lista de consultas pero no su contenido (ver
+// redactClinicalContentFor). Reglas de borradores en
+// ClinicalEntryAttachmentsService.
 @Controller()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @UseInterceptors(TenantContextInterceptor)
-@Roles('admin', 'profesional', 'recepcion')
+@Roles('admin', 'profesional')
 export class ClinicalEntryAttachmentsController {
   constructor(private readonly attachments: ClinicalEntryAttachmentsService) {}
 

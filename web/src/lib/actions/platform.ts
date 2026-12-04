@@ -9,6 +9,7 @@ import type {
   ScheduleFormState,
 } from "@/lib/actions/settings";
 import type { UserFormState } from "@/lib/actions/users";
+import { appointmentDefaultsFromFormData } from "@/lib/appointment-durations";
 import { scheduleFromFormData } from "@/lib/schedule";
 import type {
   AppUser,
@@ -130,18 +131,16 @@ export async function updateTenantAppointmentDefaultsAction(
   _prevState: AppointmentDefaultsFormState,
   formData: FormData,
 ): Promise<AppointmentDefaultsFormState> {
-  const defaultDurationMinutes = Number(formData.get("defaultDurationMinutes"));
-
   try {
     await apiFetch<TenantAppointmentDefaults>(
       `/platform/tenants/${tenantId}/appointment-defaults`,
-      { method: "PATCH", body: { defaultDurationMinutes } },
+      { method: "PATCH", body: appointmentDefaultsFromFormData(formData) },
     );
   } catch (err) {
     if (err instanceof ApiError) {
       return { error: err.message };
     }
-    return { error: "No se pudo guardar la duración por defecto." };
+    return { error: "No se pudieron guardar las duraciones." };
   }
 
   revalidatePath(`/platform/${tenantId}/settings`);

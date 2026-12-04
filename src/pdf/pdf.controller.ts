@@ -11,13 +11,13 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import type { Response } from 'express';
-import { Repository } from 'typeorm';
 import { AntecedentesService } from '../antecedentes/antecedentes.service';
 import { ClinicalEntriesService } from '../clinical-entries/clinical-entries.service';
 import { Tenant } from '../iam/entities/tenant.entity';
 import { User } from '../iam/entities/user.entity';
+import { CurrentUser } from '../iam/current-user.decorator';
+import type { CurrentUserPayload } from '../iam/current-user.decorator';
 import { JwtAuthGuard } from '../iam/jwt-auth.guard';
 import { Roles } from '../iam/roles.decorator';
 import { RolesGuard } from '../iam/roles.guard';
@@ -34,13 +34,10 @@ import { PdfService } from './pdf.service';
 import { buildReportPdf } from './report-pdf.util';
 import { buildTreatmentPdf } from './treatment-pdf.util';
 
-// recepcion included — it can now read Consultas too (see
-// ClinicalEntriesController), and printing the ficha completa or a
-// tratamiento for someone at the front desk is a normal ask (e.g. a
-// patient who lost their receta). antecedentes stays out of its reach
-// everywhere else, but it's embedded read-only in this same PDF — no
-// separate antecedentes endpoint is exposed to this role, so that
-// boundary doesn't move.
+// recepcion included: printing a tratamiento or an informe for someone at the
+// front desk is a normal ask (e.g. a patient who lost their receta). Its ficha
+// PDF leaves out Consultas and Antecedentes, the same content it can't read on
+// screen — see parsePatientRecordSections.
 @Controller()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @UseInterceptors(TenantContextInterceptor)
@@ -53,16 +50,14 @@ export class PdfController {
     private readonly clinicalEntries: ClinicalEntriesService,
     private readonly insurance: InsuranceService,
     private readonly tenancyContext: TenancyContext,
-    // iam.tenants carries no RLS (same as everywhere else it's read) — a
-    // direct repo, not TenancyContext, just for the clinic name header.
-    @InjectRepository(Tenant) private readonly tenants: Repository<Tenant>,
-    // iam.users carries no RLS either — always filtered by this request's
-    // tenant explicitly below.
-    @InjectRepository(User) private readonly users: Repository<User>,
   ) {}
 
+  // iam.tenants e iam.users no tienen RLS: se filtran siempre por la clínica
+  // de la petición. Van por la conexión que la petición ya retiene y no con
+  // @InjectRepository, que pediría otra.
+
   private async currentTenant(): Promise<Tenant> {
-    return this.tenants.findOneOrFail({
+    return this.tenancyContext.manager.findOneOrFail(Tenant, {
       where: { id: this.tenancyContext.tenantId },
     });
   }
@@ -79,13 +74,14 @@ export class PdfController {
 
   @Get('patients/:id/pdf')
   async patientRecordPdf(
+    @CurrentUser() user: CurrentUserPayload,
     @Param('id', ParseUUIDPipe) id: string,
     @Res({ passthrough: true }) res: Response,
     // Bloques elegidos en el diálogo de "Imprimir" (lista separada por
     // comas). Sin él, la ficha completa.
     @Query('sections') sectionsParam?: string,
   ): Promise<StreamableFile> {
-    const sections = parsePatientRecordSections(sectionsParam);
+    const sections = parsePatientRecordSections(sectionsParam, user.role);
     // No "own patients" narrowing — same access as ClinicalEntriesController/
     // AntecedentesController already give admin/profesional on this
     // patient's clinical content.
@@ -185,7 +181,7 @@ export class PdfController {
     const [patient, tenant, author, insuranceEntities] = await Promise.all([
       this.patients.findOne(entry.patientId),
       this.currentTenant(),
-      this.users.findOne({
+      this.tenancyContext.manager.findOne(User, {
         where: {
           id: entry.authorUserId,
           tenantId: this.tenancyContext.tenantId,

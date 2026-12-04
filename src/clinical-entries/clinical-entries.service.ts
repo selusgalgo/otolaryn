@@ -5,8 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, QueryFailedError, Repository } from 'typeorm';
+import { Brackets, QueryFailedError } from 'typeorm';
 import type {
   ImportJobProgress,
   RowOutcome,
@@ -35,6 +34,10 @@ import {
 import { CreateClinicalEntryDto } from './dto/create-clinical-entry.dto';
 import { UpdateClinicalEntryDto } from './dto/update-clinical-entry.dto';
 import { ClinicalEntry } from './entities/clinical-entry.entity';
+import {
+  ClinicalEntryRevision,
+  type ClinicalEntryChanges,
+} from './entities/clinical-entry-revision.entity';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -54,6 +57,37 @@ export function toVisitDate(visitDate: string): Date {
     : new Date(visitDate);
 }
 
+// Recepción ve que hubo una consulta (fecha y médico) y puede imprimir el
+// tratamiento o el informe para entregarlo, pero no lee el contenido clínico
+// en pantalla: estos campos le llegan vacíos.
+const CLINICAL_CONTENT_FIELDS = [
+  'chiefComplaint',
+  'examinationFindings',
+  'diagnosis',
+  'treatment',
+  'followUpNotes',
+  'evolution',
+  'report',
+  'referringDoctor',
+] as const;
+
+export function redactClinicalContentFor<T extends ClinicalEntry>(
+  entry: T,
+  viewer: { role: string },
+): T & { hasTreatment?: boolean; hasReport?: boolean } {
+  if (viewer.role !== 'recepcion') return entry;
+  // Sin el texto, recepción necesita saber al menos si hay algo que imprimir.
+  const redacted = {
+    ...entry,
+    hasTreatment: !!entry.treatment,
+    hasReport: !!entry.report,
+  };
+  for (const field of CLINICAL_CONTENT_FIELDS) {
+    (redacted as unknown as Record<string, unknown>)[field] = null;
+  }
+  return redacted;
+}
+
 @Injectable()
 export class ClinicalEntriesService {
   constructor(
@@ -61,17 +95,21 @@ export class ClinicalEntriesService {
     private readonly patients: PatientsService,
     private readonly insurance: InsuranceService,
     private readonly importJobs: ImportJobsService,
-    // iam.tenants carries no RLS (same as PdfController) — a direct repo,
-    // always filtered by this request's tenant explicitly.
-    @InjectRepository(Tenant) private readonly tenants: Repository<Tenant>,
   ) {}
+
+  // iam.tenants no tiene RLS: se filtra siempre por la clínica de la petición.
+  // Va por la conexión que la petición ya retiene y no con @InjectRepository,
+  // que pediría otra.
+  private currentTenant(): Promise<Tenant | null> {
+    return this.tenancyContext.manager.findOne(Tenant, {
+      where: { id: this.tenancyContext.tenantId },
+    });
+  }
 
   // Plantilla de consulta de la clínica de esta petición — el importador
   // de Consultas solo ofrece/importa los campos que esa plantilla usa.
   async getConsultationTemplate(): Promise<ConsultationTemplate> {
-    const tenant = await this.tenants.findOne({
-      where: { id: this.tenancyContext.tenantId },
-    });
+    const tenant = await this.currentTenant();
     const template = tenant?.consultationTemplate;
     return template && CONSULTATION_TEMPLATES.includes(template)
       ? template
@@ -85,9 +123,7 @@ export class ClinicalEntriesService {
     fields: ConsultationField[];
   }> {
     const template = await this.getConsultationTemplate();
-    const tenant = await this.tenants.findOne({
-      where: { id: this.tenancyContext.tenantId },
-    });
+    const tenant = await this.currentTenant();
     return {
       template,
       fields: resolveFields(template, tenant?.consultationFields),
@@ -186,10 +222,11 @@ export class ClinicalEntriesService {
     if (!ids.every((id) => typeof id === 'string' && uuid.test(id))) {
       throw new BadRequestException('El mapeo de médicos no es válido');
     }
-    const found: Array<{ id: string }> = await this.tenants.manager.query(
-      'SELECT id FROM iam.users WHERE tenant_id = $1 AND id = ANY($2::uuid[])',
-      [this.tenancyContext.tenantId, ids],
-    );
+    const found: Array<{ id: string }> =
+      await this.tenancyContext.manager.query(
+        'SELECT id FROM iam.users WHERE tenant_id = $1 AND id = ANY($2::uuid[])',
+        [this.tenancyContext.tenantId, ids],
+      );
     if (found.length !== ids.length) {
       throw new BadRequestException(
         'El mapeo de médicos incluye usuarios que no son de esta clínica',
@@ -430,7 +467,7 @@ export class ClinicalEntriesService {
 
     const { entities, raw } = await qb.getRawAndEntities();
     const data = entities.map((entry, i) => ({
-      ...withDraftExpiry(entry),
+      ...redactClinicalContentFor(withDraftExpiry(entry), viewer),
       authorName: (raw[i] as { authorName: string | null }).authorName,
       authorHonorific: (raw[i] as { authorHonorific: Honorific | null })
         .authorHonorific,
@@ -495,7 +532,7 @@ export class ClinicalEntriesService {
       ? `${author.firstName ?? ''} ${author.lastName ?? ''}`.trim() || null
       : null;
     return {
-      ...withDraftExpiry(entry),
+      ...redactClinicalContentFor(withDraftExpiry(entry), viewer),
       authorName,
       authorHonorific: author?.honorific ?? null,
     };
@@ -515,11 +552,17 @@ export class ClinicalEntriesService {
   async update(
     id: string,
     dto: UpdateClinicalEntryDto,
-    editor: { userId: string; role: string },
+    editor: {
+      userId: string;
+      role: string;
+      firstName: string;
+      lastName: string;
+    },
   ): Promise<ClinicalEntry> {
     const entry = await this.findOne(id);
     this.assertSigned(entry);
     assertCanEditSigned(entry, editor);
+    const before = snapshotForRevision(entry);
     if (dto.visitDate !== undefined)
       entry.visitDate = toVisitDate(dto.visitDate);
     if (dto.chiefComplaint !== undefined)
@@ -539,7 +582,41 @@ export class ClinicalEntriesService {
       entry.report = dto.report ? sanitizeRichText(dto.report) : null;
     if (dto.referringDoctor !== undefined)
       entry.referringDoctor = dto.referringDoctor || null;
-    return this.repo.save(entry);
+
+    // Historial de cambios: quién, cuándo y qué campos cambiaron. Guardar sin
+    // cambios reales no deja entrada.
+    const after = snapshotForRevision(entry);
+    const changes: ClinicalEntryChanges = {};
+    for (const field of Object.keys(after)) {
+      if (before[field] !== after[field]) {
+        changes[field] = { before: before[field], after: after[field] };
+      }
+    }
+    const saved = await this.repo.save(entry);
+    if (Object.keys(changes).length > 0) {
+      await this.tenancyContext.manager
+        .getRepository(ClinicalEntryRevision)
+        .insert({
+          tenantId: entry.tenantId,
+          clinicalEntryId: entry.id,
+          editedByUserId: editor.userId,
+          editedByName:
+            `${editor.firstName} ${editor.lastName}`.trim() || 'Desconocido',
+          changes,
+        });
+    }
+    return saved;
+  }
+
+  // Historial de cambios de una consulta, del más reciente al más antiguo.
+  async findRevisions(id: string): Promise<ClinicalEntryRevision[]> {
+    await this.findOne(id);
+    return this.tenancyContext.manager
+      .getRepository(ClinicalEntryRevision)
+      .find({
+        where: { clinicalEntryId: id },
+        order: { createdAt: 'DESC' },
+      });
   }
 
   // Admin-only override of the append-only rule (see entity comment) — a
@@ -565,4 +642,18 @@ export function assertCanEditSigned(
       'Solo el autor de la consulta o un administrador pueden modificarla',
     );
   }
+}
+
+const REVISION_FIELDS = ['visitDate', ...CLINICAL_CONTENT_FIELDS] as const;
+
+function snapshotForRevision(
+  entry: ClinicalEntry,
+): Record<string, string | null> {
+  const snapshot: Record<string, string | null> = {};
+  for (const field of REVISION_FIELDS) {
+    const value = entry[field];
+    snapshot[field] =
+      value instanceof Date ? value.toISOString() : (value ?? null);
+  }
+  return snapshot;
 }

@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
-import { agendaHref, shiftMonth } from "@/lib/agenda-period";
+import { NavItem, type NavTarget } from "@/components/appointments/nav-item";
+import { shiftMonth } from "@/lib/agenda-period";
 import {
   WEEKDAYS,
   buildGrid,
@@ -10,8 +10,12 @@ import {
   parseDateKey,
   toDateKey,
 } from "@/lib/calendar-grid";
-import { computeDayOccupancy, type DayOccupancy } from "@/lib/occupancy";
-import type { Appointment, Schedule } from "@/lib/types";
+import {
+  computeDayOccupancy,
+  type DayOccupancy,
+  type OccupancyAppointment,
+} from "@/lib/occupancy";
+import type { Schedule } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 // El color solo lo da el punto: verde, naranja o rojo según el hueco que
@@ -38,18 +42,19 @@ interface OccupancyCalendarProps {
   year: number;
   month: number; // 0-indexed, JS Date convention
   // Las citas del mes por día, ya acotadas al profesional filtrado.
-  appointmentsByDay: Map<string, Appointment[]>;
+  appointmentsByDay: Map<string, OccupancyAppointment[]>;
   schedule: Schedule;
   // Solo con "Todos": cada profesional cuenta como una agenda en paralelo
   // (ver occupancy.ts).
   practitionerIds?: string[];
-  practitionerId?: string;
   todayKey: string;
   activeKey: string;
   onSelectDay: (dateKey: string) => void;
+  // A dónde lleva un día de otro mes.
+  dayTarget: (dateKey: string) => NavTarget;
 }
 
-// Columna central de la Agenda. Cada día es un único botón que lo marca como
+// Columna central de SlotPicker. Cada día es un único botón que lo marca como
 // activo; los días de meses vecinos llevan a ese mes con ese día activo.
 export function OccupancyCalendar({
   year,
@@ -57,29 +62,29 @@ export function OccupancyCalendar({
   appointmentsByDay,
   schedule,
   practitionerIds,
-  practitionerId,
   todayKey,
   activeKey,
   onSelectDay,
+  dayTarget,
 }: OccupancyCalendarProps) {
   return (
     <div>
       <div className="mb-3 flex items-center justify-between">
-        <Link
-          href={agendaHref(shiftMonth(activeKey, -1), practitionerId)}
+        <NavItem
+          to={dayTarget(shiftMonth(activeKey, -1))}
           aria-label="Mes anterior"
           className="rounded-md p-2 text-muted-foreground hover:bg-muted"
         >
           <ChevronLeftIcon className="size-4" />
-        </Link>
+        </NavItem>
         <span className="font-semibold">{formatMonthLabel(year, month)}</span>
-        <Link
-          href={agendaHref(shiftMonth(activeKey, 1), practitionerId)}
+        <NavItem
+          to={dayTarget(shiftMonth(activeKey, 1))}
           aria-label="Mes siguiente"
           className="rounded-md p-2 text-muted-foreground hover:bg-muted"
         >
           <ChevronRightIcon className="size-4" />
-        </Link>
+        </NavItem>
       </div>
       <div className="grid grid-cols-7 gap-1.5 pb-1.5 text-center text-xs text-muted-foreground">
         {WEEKDAYS.map((w) => (
@@ -92,13 +97,13 @@ export function OccupancyCalendar({
 
           if (!cell.inMonth) {
             return (
-              <Link
+              <NavItem
                 key={key}
-                href={agendaHref(key, practitionerId)}
+                to={dayTarget(key)}
                 className="flex h-12 items-center justify-center rounded-lg text-sm text-muted-foreground/40 transition-colors hover:bg-muted"
               >
                 {cell.date.getDate()}
-              </Link>
+              </NavItem>
             );
           }
 

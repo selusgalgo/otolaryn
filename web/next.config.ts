@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Don't advertise the framework (X-Powered-By: Next.js).
   poweredByHeader: false,
+  // La app no usa next/image. Sin esto, /_next/image seguiría procesando con
+  // sharp, y sin iniciar sesión, las imágenes que le pida cualquiera.
+  images: { unoptimized: true },
   experimental: {
     // Server Actions default to a 1 MB request body, well under what a
     // real legacy .xls import needs — the OTOLARYN pacientes.xls dump

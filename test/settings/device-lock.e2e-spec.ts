@@ -120,7 +120,7 @@ describe('Device lock (Configuración → Seguridad)', () => {
     expect(write.status).toBe(403);
   });
 
-  it('enabling without a credential does not lock out profesional/recepcion', async () => {
+  it('enabling without a credential blocks profesional, never recepcion', async () => {
     const toggle = await request(server)
       .patch('/settings/device-lock')
       .set('Authorization', `Bearer ${tokenA}`)
@@ -135,7 +135,7 @@ describe('Device lock (Configuración → Seguridad)', () => {
       profesionalEmail,
       PROFESIONAL_PASSWORD,
     );
-    expect(loginProfesional.status).toBe(200);
+    expect(loginProfesional.status).toBe(401);
 
     const loginRecepcion = await loginAs(recepcionEmail, RECEPCION_PASSWORD);
     expect(loginRecepcion.status).toBe(200);
@@ -230,10 +230,19 @@ describe('Device lock (Configuración → Seguridad)', () => {
       hasCredential: false,
     });
 
-    // enabled but no credential — same lockout-guard as the "enabling
-    // without a credential" test above, reached this time via revoke.
     const login = await loginAs(profesionalEmail, PROFESIONAL_PASSWORD);
-    expect(login.status).toBe(200);
+    expect(login.status).toBe(401);
+
+    // Admin is never locked out, so it can always generate another one.
+    const generate = await request(server)
+      .post('/settings/device-lock/credential')
+      .set('Authorization', `Bearer ${tokenA}`);
+    const loginAgain = await loginAs(
+      profesionalEmail,
+      PROFESIONAL_PASSWORD,
+      (generate.body as GenerateCredentialResponse).token,
+    );
+    expect(loginAgain.status).toBe(200);
 
     await request(server)
       .patch('/settings/device-lock')

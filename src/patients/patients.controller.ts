@@ -22,6 +22,8 @@ import type { Response } from 'express';
 import { memoryStorage } from 'multer';
 import { AntecedenteType } from '../antecedentes/entities/antecedente-type.entity';
 import { MAX_IMPORT_FILE_BYTES } from '../shared/spreadsheet-import.util';
+import { CurrentUser } from '../iam/current-user.decorator';
+import type { CurrentUserPayload } from '../iam/current-user.decorator';
 import { JwtAuthGuard } from '../iam/jwt-auth.guard';
 import { Roles } from '../iam/roles.decorator';
 import { RolesGuard } from '../iam/roles.guard';
@@ -69,8 +71,12 @@ export class PatientsController {
   // a circular module dependency. Only active types are offered as import
   // targets, same as the patient-facing checklist (see
   // PatientAntecedentesCard) — a deactivated antecedente shouldn't be
-  // newly assigned via import either.
-  private async activeAntecedenteTypes(): Promise<AntecedenteTypeOption[]> {
+  // newly assigned via import either. None for recepcion: it can't read or
+  // write antecedentes anywhere else, so importing can't be the way in.
+  private async importableAntecedenteTypes(
+    user: CurrentUserPayload,
+  ): Promise<AntecedenteTypeOption[]> {
+    if (user.role === 'recepcion') return [];
     const types = await this.tenancyContext.manager
       .getRepository(AntecedenteType)
       .find({ where: { active: true } });
@@ -137,7 +143,10 @@ export class PatientsController {
       limits: { fileSize: MAX_IMPORT_FILE_BYTES },
     }),
   )
-  async preview(@UploadedFile() file?: Express.Multer.File) {
+  async preview(
+    @CurrentUser() user: CurrentUserPayload,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
     if (!file) {
       throw new BadRequestException('No se ha recibido ningún fichero');
     }
@@ -149,7 +158,7 @@ export class PatientsController {
     return await previewPatientsFile(
       file.buffer,
       file.originalname,
-      await this.activeAntecedenteTypes(),
+      await this.importableAntecedenteTypes(user),
     );
   }
 
@@ -162,6 +171,7 @@ export class PatientsController {
     }),
   )
   async import(
+    @CurrentUser() user: CurrentUserPayload,
     @UploadedFile() file?: Express.Multer.File,
     @Body('mapping') mappingJson?: string,
   ) {
@@ -193,7 +203,7 @@ export class PatientsController {
       file.buffer,
       file.originalname,
       mapping,
-      await this.activeAntecedenteTypes(),
+      await this.importableAntecedenteTypes(user),
     );
     if (missingColumns.length > 0) {
       throw new BadRequestException(
@@ -230,7 +240,10 @@ export class PatientsController {
       limits: { fileSize: MAX_IMPORT_FILE_BYTES },
     }),
   )
-  async previewUpdate(@UploadedFile() file?: Express.Multer.File) {
+  async previewUpdate(
+    @CurrentUser() user: CurrentUserPayload,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
     if (!file) {
       throw new BadRequestException('No se ha recibido ningún fichero');
     }
@@ -242,7 +255,7 @@ export class PatientsController {
     return await previewPatientsUpdateFile(
       file.buffer,
       file.originalname,
-      await this.activeAntecedenteTypes(),
+      await this.importableAntecedenteTypes(user),
     );
   }
 
@@ -255,6 +268,7 @@ export class PatientsController {
     }),
   )
   async importUpdate(
+    @CurrentUser() user: CurrentUserPayload,
     @UploadedFile() file?: Express.Multer.File,
     @Body('mapping') mappingJson?: string,
   ) {
@@ -282,7 +296,7 @@ export class PatientsController {
       file.buffer,
       file.originalname,
       mapping,
-      await this.activeAntecedenteTypes(),
+      await this.importableAntecedenteTypes(user),
     );
     if (missingColumns.length > 0) {
       throw new BadRequestException(

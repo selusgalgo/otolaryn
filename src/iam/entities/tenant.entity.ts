@@ -25,6 +25,17 @@ export class Tenant {
   @Column({ name: 'default_appointment_duration_minutes', type: 'smallint' })
   defaultAppointmentDurationMinutes: number;
 
+  // Las duraciones que la clínica ofrece al dar una cita, de menor a mayor.
+  // Son atajos: una cita puede durar otra cosa. La de por defecto siempre es
+  // una de ellas (ver settings/appointment-defaults.ts).
+  @Column({
+    name: 'appointment_duration_options',
+    type: 'smallint',
+    array: true,
+    default: () => "'{15,30,45,60}'",
+  })
+  appointmentDurationOptions: number[];
+
   // Qué campos ve la clínica en sus consultas — ver
   // clinical-entries/consultation-template.ts. Solo lo cambia superadmin
   // (PlatformController); el resto de roles lo leen (SettingsController).
@@ -69,9 +80,8 @@ export class Tenant {
   // this tenant's profesional-role users to computers that already carry
   // the device credential below. admin/recepcion are never affected,
   // regardless of this flag. Enforcement (AuthService.login,
-  // JwtStrategy.validate) only actually blocks when this is true AND
-  // deviceSecretHash is set, so flipping this on before generating a
-  // credential never locks the clinic's profesionales out.
+  // JwtStrategy.validate) blocks whenever this is true: without a
+  // deviceSecretHash no computer is authorized, until admin generates one.
   @Column({ name: 'device_lock_enabled', type: 'boolean', default: false })
   deviceLockEnabled: boolean;
 

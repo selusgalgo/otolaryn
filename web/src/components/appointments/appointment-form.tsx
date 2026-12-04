@@ -8,13 +8,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { ChevronDownIcon } from "@heroicons/react/24/outline";
+import { DurationPicker } from "@/components/appointments/duration-picker";
 import { Button } from "@/components/ui/button";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,11 +17,11 @@ import {
   APPOINTMENT_STATUSES,
   APPOINTMENT_STATUS_LABELS,
 } from "@/lib/appointment-status";
-import {
-  getAppointmentDefaultDurationAction,
-  getNextFreeSlotsAction,
+import type {
+  AppointmentFormState,
+  CreatedPatient,
 } from "@/lib/actions/appointments";
-import type { AppointmentFormState } from "@/lib/actions/appointments";
+import type { Booking } from "@/lib/booking";
 import { parseDateKey } from "@/lib/calendar-grid";
 import {
   clinicDateInputValue,
@@ -52,10 +47,6 @@ interface AppointmentFormProps {
   ) => Promise<AppointmentFormState>;
   initialValues?: Appointment;
   submitLabel: string;
-  // Pre-rendered JSX, not a component reference — this form can be used
-  // from a Server Component page (e.g. /appointments/new), and only plain
-  // React elements survive that server-to-client props boundary, not
-  // function/forwardRef values like a bare icon component.
   submitIcon?: React.ReactNode;
   // Status is only editable once an appointment exists — a new one always
   // starts as "scheduled" (the backend doesn't even accept status on create).
@@ -63,34 +54,19 @@ interface AppointmentFormProps {
   // null (or omitted): profesional role — the backend auto-assigns the
   // appointment to the caller, so there's nothing to pick and the field is
   // hidden. A non-null array (possibly empty): admin/recepcion, who must
-  // pick a profesional explicitly — see getPractitionerOptions().
+  // pick a profesional explicitly — see getPractitionerOptions(). Only when
+  // editing: a booking brings its own.
   practitioners?: PractitionerOption[] | null;
-  // Pre-fills the date field (YYYY-MM-DD) when there's no initialValues yet
-  // — Escritorio's calendar passes the day currently selected. Ignored once
-  // initialValues is set (editing always wins).
-  defaultDate?: string;
-  // Pre-fills the time field (HH:MM) — Agenda passes the free hour clicked.
-  // Same initialValues precedence as defaultDate.
-  defaultTime?: string;
-  // Pre-fills Duración instead of the clinic's configured default — Agenda
-  // passes the one its free hours were computed for.
-  defaultDurationMinutes?: number;
-  // Pre-selects the Profesional field — Agenda passes whichever profesional
-  // its own filter is scoped to, so an hour clicked there arrives with them
-  // already chosen.
-  defaultPractitionerId?: string;
-  // Shows a row of the next 5 free slots (see getNextFreeSlotsAction),
-  // clicking one fills in Fecha/Hora — only makes sense for a new
-  // appointment, never while editing (initialValues set) even if a caller
-  // passes true. For admin/recepcion (practitioners != null) these are
-  // specific to one profesional, so nothing is fetched until one is
-  // chosen — two different profesionales' free hours are two different
-  // answers, never a combined "anyone's free" list a person could safely
-  // click without then also picking who it's actually free for.
-  suggestSlots?: boolean;
-  // Rendered above the date/time fields — used by /appointments/new to
-  // embed <PatientPicker /> inside this same <form> so patient selection
-  // (or inline creation) and the appointment details submit together.
+  // Las duraciones de Configuración → Citas. Solo al editar, como el anterior.
+  durationOptions?: number[];
+  // Una cita nueva: el día, la hora y la duración ya están elegidos en
+  // SlotPicker, así que se enseñan como resumen (y viajan en campos ocultos)
+  // junto a los datos del paciente. Solo puede faltar el profesional, cuando
+  // hay varios libres. Puede cambiar con el formulario abierto, sin perder lo
+  // escrito. Sin booking, el formulario edita initialValues.
+  booking?: Booking;
+  // <PatientPicker />, dentro del mismo <form> para que el paciente y la cita
+  // se envíen juntos.
   children?: React.ReactNode;
   // Called after a successful submit — used by the dialog wrappers to
   // close themselves, since those actions revalidate instead of redirecting.
@@ -98,36 +74,24 @@ interface AppointmentFormProps {
   confirmationPatientName?: string;
   // Lets a dialog ask before closing after the person has changed a field.
   onDirtyChange?: (dirty: boolean) => void;
-  // "columns" is Agenda's "Nueva cita" modal — the one with both a patient
-  // picker and a profesional picker, wide enough to earn a two-column
-  // layout with its own scrolling middle (see the dialog wrapper, which
-  // pins the header/footer and only scrolls this form's own flex-1 area).
-  // Every other caller (editing, a patient's own "Nueva cita" with no
-  // picker to show, the plain /appointments/new page) keeps the original
-  // single-column stack, unchanged.
-  // "summary" is that same modal opened from a free hour: day, hour,
-  // duration and profesional are already decided, so they show as plain text
-  // on the left (and travel as hidden inputs) next to the patient's details.
-  // Only the profesional can still be missing, when several are free then.
-  layout?: "stacked" | "columns" | "summary";
-  // Renders a "Cancelar" button next to the submit one.
+  // Un segundo botón junto al de guardar.
   onCancel?: () => void;
+  cancelLabel?: string;
 }
 
 const initialState: AppointmentFormState = {};
 
-export const AppointmentFieldErrorsContext = createContext<
-  Record<string, string>
->({});
+const PatientFieldsContext = createContext<{
+  fieldErrors: Record<string, string>;
+  createdPatient?: CreatedPatient;
+}>({ fieldErrors: {} });
 
-export function useAppointmentFieldErrors(): Record<string, string> {
-  return useContext(AppointmentFieldErrorsContext);
+export function usePatientFields() {
+  return useContext(PatientFieldsContext);
 }
 
-// Only a last-resort starting value before the clinic's own configured
-// default (Configuración → Citas) loads — see the duration-fetch effect
-// below, which replaces it via setDuration once that resolves.
-const FALLBACK_DURATION_MINUTES = 30;
+// Los errores que dependen de la hora elegida: al elegir otra ya no valen.
+const SLOT_FIELDS = ["date", "time", "durationMinutes", "practitionerId"];
 
 // Clinic-timezone getters, not the viewer's/process's own — the create/
 // update actions parse "<date>T<time>" as clinic-local (Europe/Madrid)
@@ -137,45 +101,27 @@ const FALLBACK_DURATION_MINUTES = 30;
 const toDateInputValue = clinicDateInputValue;
 const toTimeInputValue = clinicTimeInputValue;
 
-function formatSlotLabel(iso: string): string {
-  const datePart = formatInClinicTimeZone(iso, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
-  const timePart = formatInClinicTimeZone(iso, {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  return `${datePart} · ${timePart}`;
-}
-
 export function AppointmentForm({
   action,
   initialValues,
   submitLabel,
   submitIcon,
   showStatus,
-  practitioners,
-  defaultDate,
-  defaultTime,
-  defaultDurationMinutes,
-  defaultPractitionerId,
-  suggestSlots,
+  practitioners: editPractitioners,
+  durationOptions = [],
+  booking,
   children,
   onSuccess,
   confirmationPatientName,
   onDirtyChange,
-  layout = "stacked",
   onCancel,
+  cancelLabel = "Cancelar",
 }: AppointmentFormProps) {
   const [state, formAction, pending] = useActionState(action, initialState);
   const {
     formRef,
     isDirty,
-    scheduleRefresh,
     captureBaseline,
-    rebaseFields,
     onInputCapture,
     onChangeCapture,
     onClickCapture,
@@ -183,7 +129,8 @@ export function AppointmentForm({
   useUnsavedChangesWarning(isDirty);
   const dateInputRef = useRef<HTMLInputElement>(null);
   const timeInputRef = useRef<HTMLInputElement>(null);
-  const durationBaselineNeedsRefresh = useRef(false);
+  // Se decide al enviar: al guardar, initialValues ya trae la cita cambiada.
+  const losesConfirmation = useRef(false);
   // The browser's own "completa este campo" bubble (from the fields'
   // native `required`) is easy to miss — it's silent/invisible unless you
   // happen to be looking right at that field, doesn't match the app's own
@@ -193,40 +140,40 @@ export function AppointmentForm({
   const [clientFieldErrors, setClientFieldErrors] = useState<
     Record<string, string>
   >({});
-  const fieldErrors = { ...(state.fieldErrors ?? {}), ...clientFieldErrors };
+  const [submittedBooking, setSubmittedBooking] = useState(booking);
+  const slotChanged = booking !== submittedBooking;
+  const fieldErrors = Object.fromEntries(
+    Object.entries({ ...state.fieldErrors, ...clientFieldErrors }).filter(
+      ([field]) => !slotChanged || !SLOT_FIELDS.includes(field),
+    ),
+  );
+  const formError = slotChanged ? undefined : state.error;
   const onSuccessRef = useRef(onSuccess);
   useEffect(() => {
     onSuccessRef.current = onSuccess;
   }, [onSuccess]);
 
-  // Controlled (not defaultValue/ref): the suggestions effect below needs
-  // to know the duration someone's actually about to book *right now* to
-  // search for gaps of that size, the same way practitionerId already does
-  // — see findNextFreeSlots/getNextFreeSlotsAction.
-  const [duration, setDuration] = useState(
-    initialValues?.durationMinutes ??
-      defaultDurationMinutes ??
-      FALLBACK_DURATION_MINUTES,
+  const [duration, setDuration] = useState(initialValues?.durationMinutes ?? 0);
+  const [chosenPractitionerId, setPractitionerId] = useState(
+    initialValues?.practitionerId ?? "",
   );
-
-  // Controlled (not defaultValue): admin/recepcion's suggestions below need
-  // to know which profesional is picked *right now* to fetch that specific
-  // person's free hours, not just whatever was there on mount.
-  const [practitionerId, setPractitionerId] = useState(
-    initialValues?.practitionerId ?? defaultPractitionerId ?? "",
-  );
-  // admin/recepcion see one profesional's schedule at a time here — a
-  // profesional (practitioners == null) has no picker at all and is
-  // already scoped to themselves server-side, so this gate never applies
-  // to them.
-  const needsPractitionerFirst = practitioners != null;
+  const practitioners = booking ? booking.practitioners : editPractitioners;
+  // Con otra hora pueden ser otros los que están libres: el elegido antes solo
+  // sigue si es uno de ellos.
+  const practitionerId = booking
+    ? (booking.practitionerId ??
+      (practitioners?.some((p) => p.id === chosenPractitionerId)
+        ? chosenPractitionerId
+        : ""))
+    : chosenPractitionerId;
 
   // Valida y, si todo está bien, envía sin que React vacíe el formulario si
   // la acción falla (ver keepValuesOnSubmit).
   const submitKeepingValues = keepValuesOnSubmit(formAction);
 
   function validateBeforeSubmit(e: React.FormEvent<HTMLFormElement>) {
-    if (needsPractitionerFirst && !practitionerId) {
+    setSubmittedBooking(booking);
+    if (practitioners != null && !practitionerId) {
       e.preventDefault();
       setClientFieldErrors({
         practitionerId: "Selecciona un profesional antes de guardar.",
@@ -251,13 +198,19 @@ export function AppointmentForm({
       return;
     }
     setClientFieldErrors({});
+    // El servidor devuelve a «Programada» una cita confirmada que cambia de
+    // hora, salvo que se elija otro estado a la vez.
+    losesConfirmation.current =
+      initialValues?.status === "confirmed" &&
+      new FormData(e.currentTarget).get("status") === "confirmed" &&
+      new Date(
+        clinicLocalToUtcIso(
+          dateInputRef.current.value,
+          timeInputRef.current.value,
+        ),
+      ).getTime() !== new Date(initialValues.scheduledAt).getTime();
     submitKeepingValues(e);
   }
-
-  const showSuggestions = suggestSlots && !initialValues;
-  const canFetchSuggestions =
-    showSuggestions && (!needsPractitionerFirst || practitionerId !== "");
-  const [suggestedSlots, setSuggestedSlots] = useState<string[] | null>(null);
 
   useEffect(() => {
     if (state.success) {
@@ -278,7 +231,7 @@ export function AppointmentForm({
           : "";
       const confirmation = initialValues ? "Cita actualizada" : "Cita creada";
       toast.success(
-        `${confirmation}${patientName ? ` para ${patientName}` : ""}${dateTime ? ` · ${dateTime}` : ""}.`,
+        `${confirmation}${patientName ? ` para ${patientName}` : ""}${dateTime ? ` · ${dateTime}` : ""}.${losesConfirmation.current ? " Vuelve a estar Programada." : ""}`,
       );
       onSuccessRef.current?.();
     }
@@ -291,64 +244,6 @@ export function AppointmentForm({
     });
   }, [state.fieldErrors, clientFieldErrors, formRef]);
 
-  useEffect(() => {
-    if (!canFetchSuggestions || !duration) return;
-    let cancelled = false;
-    setSuggestedSlots(null);
-    getNextFreeSlotsAction(
-      defaultDate,
-      5,
-      practitionerId || undefined,
-      duration,
-    ).then((slots) => {
-      if (!cancelled) setSuggestedSlots(slots);
-    });
-    return () => {
-      cancelled = true;
-    };
-    // defaultDate anchors the search (e.g. Escritorio's selected day),
-    // practitionerId scopes it, and duration sizes the gaps being searched
-    // for — re-fetch whenever any of them changes so the suggestions stay
-    // relevant to whichever day/profesional/duración is currently picked.
-  }, [canFetchSuggestions, defaultDate, practitionerId, duration]);
-
-  // Only for a brand-new appointment — editing always keeps whatever
-  // durationMinutes the appointment already has (set via initialValues'
-  // own initial state above), never the clinic's current default. Only
-  // overwrites it if it's still untouched (the static fallback), so a
-  // value the person already typed while this fetch was in flight isn't
-  // clobbered once it resolves.
-  useEffect(() => {
-    if (initialValues || defaultDurationMinutes) return;
-    getAppointmentDefaultDurationAction().then((minutes) => {
-      setDuration((current) => {
-        if (current !== FALLBACK_DURATION_MINUTES) return current;
-        if (current !== minutes) durationBaselineNeedsRefresh.current = true;
-        return minutes;
-      });
-    });
-  }, [initialValues, defaultDurationMinutes]);
-
-  useEffect(() => {
-    if (!durationBaselineNeedsRefresh.current) return;
-    durationBaselineNeedsRefresh.current = false;
-    rebaseFields(["durationMinutes"]);
-  }, [duration, rebaseFields]);
-
-  function applySlot(iso: string) {
-    if (dateInputRef.current)
-      dateInputRef.current.value = toDateInputValue(iso);
-    if (timeInputRef.current)
-      timeInputRef.current.value = toTimeInputValue(iso);
-    scheduleRefresh();
-  }
-
-  const columns = layout === "columns";
-  const summary = layout === "summary";
-
-  // Antes de las horas libres, no después: para admin/recepcion, qué horas
-  // están libres depende de qué profesional se elige — sin escogerlo
-  // primero no hay una respuesta única que ofrecer.
   const practitionerField = practitioners != null && (
     <div className="space-y-2">
       <Label htmlFor="practitionerId">Profesional</Label>
@@ -382,39 +277,6 @@ export function AppointmentForm({
     </div>
   );
 
-  const suggestionsField = showSuggestions && (
-    <div className="space-y-2">
-      <Label>Próximos horarios libres</Label>
-      {needsPractitionerFirst && practitionerId === "" ? (
-        <p className="text-sm text-muted-foreground">
-          Selecciona un profesional para ver sus horarios libres.
-        </p>
-      ) : suggestedSlots === null ? (
-        <p className="text-sm text-muted-foreground">
-          Buscando horarios libres…
-        </p>
-      ) : suggestedSlots.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No se encontraron horarios libres en las próximas dos semanas.
-        </p>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          {suggestedSlots.map((iso) => (
-            <button
-              key={iso}
-              type="button"
-              onClick={() => applySlot(iso)}
-              disabled={pending}
-              className="rounded-full border px-3 py-1 text-xs transition-colors hover:bg-muted disabled:opacity-50"
-            >
-              {formatSlotLabel(iso)}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-
   const dateTimeField = (
     <div className="grid grid-cols-2 gap-4">
       <div className="space-y-2">
@@ -427,7 +289,7 @@ export function AppointmentForm({
           defaultValue={
             initialValues
               ? toDateInputValue(initialValues.scheduledAt)
-              : defaultDate
+              : undefined
           }
           required
           disabled={pending}
@@ -450,7 +312,7 @@ export function AppointmentForm({
           defaultValue={
             initialValues
               ? toTimeInputValue(initialValues.scheduledAt)
-              : defaultTime
+              : undefined
           }
           required
           disabled={pending}
@@ -467,32 +329,20 @@ export function AppointmentForm({
   );
 
   const durationField = (
-    <div className="space-y-2">
-      <Label htmlFor="durationMinutes">Duración (minutos)</Label>
-      <Input
-        id="durationMinutes"
-        name="durationMinutes"
-        type="number"
-        min={5}
-        max={480}
-        step={5}
-        value={duration || ""}
-        onChange={(e) => {
-          const next = e.target.valueAsNumber;
-          setDuration(Number.isNaN(next) ? 0 : next);
-        }}
-        disabled={pending}
-        aria-invalid={!!fieldErrors.durationMinutes}
-        aria-describedby={
-          fieldErrors.durationMinutes ? "durationMinutes-error" : undefined
-        }
+    <fieldset disabled={pending} className="space-y-2">
+      <legend className="text-sm font-medium">Duración</legend>
+      <DurationPicker
+        options={durationOptions}
+        value={duration}
+        onChange={setDuration}
       />
+      <input type="hidden" name="durationMinutes" value={duration} />
       {fieldErrors.durationMinutes && (
-        <p id="durationMinutes-error" className="text-xs text-destructive">
+        <p role="alert" className="text-xs text-destructive">
           {fieldErrors.durationMinutes}
         </p>
       )}
-    </div>
+    </fieldset>
   );
 
   const statusField = showStatus && (
@@ -521,40 +371,7 @@ export function AppointmentForm({
     </div>
   );
 
-  // Plegado por defecto en el layout de dos columnas — la mayoría de citas
-  // no llevan notas, así que empezar replegado deja ver el resto del
-  // formulario sin desplazarse. Sigue siendo un <Textarea> normal por
-  // dentro: plegarlo es solo una cuestión de visibilidad, no cambia cómo
-  // se envía el valor.
-  const notesField = columns ? (
-    <Collapsible defaultOpen={Boolean(initialValues?.notes)}>
-      <CollapsibleTrigger
-        type="button"
-        data-ignore-dirty="true"
-        disabled={pending}
-        className="group flex w-full items-center justify-between text-sm font-medium disabled:opacity-50"
-      >
-        Notas
-        <ChevronDownIcon className="size-4 text-muted-foreground transition-transform group-data-open:rotate-180" />
-      </CollapsibleTrigger>
-      <CollapsibleContent className="pt-2">
-        <Textarea
-          id="notes"
-          name="notes"
-          defaultValue={initialValues?.notes ?? ""}
-          disabled={pending}
-          rows={2}
-          aria-invalid={!!fieldErrors.notes}
-          aria-describedby={fieldErrors.notes ? "notes-error" : undefined}
-        />
-        {fieldErrors.notes && (
-          <p id="notes-error" className="text-xs text-destructive">
-            {fieldErrors.notes}
-          </p>
-        )}
-      </CollapsibleContent>
-    </Collapsible>
-  ) : (
+  const notesField = (
     <div className="space-y-2">
       <Label htmlFor="notes">Notas</Label>
       <Textarea
@@ -578,15 +395,15 @@ export function AppointmentForm({
     <div
       className={cn(
         "flex items-center gap-4",
-        (columns || summary) && "justify-between border-t pt-4",
+        booking && "justify-between border-t pt-4",
       )}
     >
-      {state.error && (
+      {formError && (
         <p className="text-sm text-destructive" role="alert">
-          {state.error}
+          {formError}
         </p>
       )}
-      <div className={cn("flex gap-2", (columns || summary) && "ml-auto")}>
+      <div className={cn("flex gap-2", booking && "ml-auto")}>
         {onCancel && (
           <Button
             type="button"
@@ -594,7 +411,7 @@ export function AppointmentForm({
             disabled={pending}
             onClick={onCancel}
           >
-            Cancelar
+            {cancelLabel}
           </Button>
         )}
         <Button type="submit" disabled={pending} className="w-fit">
@@ -611,27 +428,31 @@ export function AppointmentForm({
     </div>
   );
 
-  if (summary && defaultDate && defaultTime) {
+  if (booking) {
     // Elegible solo si llegó sin decidir: varios están libres a esa hora.
-    const choosesPractitioner = practitioners != null && !defaultPractitionerId;
+    const choosesPractitioner =
+      practitioners != null && !booking.practitionerId;
     const practitionerLabel = practitioners?.find(
       (p) => p.id === practitionerId,
     )?.label;
-    const [hours, minutes] = defaultTime.split(":").map(Number);
-    const endMinutes = hours * 60 + minutes + duration;
+    const [hours, minutes] = booking.time.split(":").map(Number);
+    const endMinutes = hours * 60 + minutes + booking.durationMinutes;
     const endTime = `${String(Math.floor(endMinutes / 60) % 24).padStart(2, "0")}:${String(endMinutes % 60).padStart(2, "0")}`;
     const details: [string, string][] = [
+      ...(confirmationPatientName
+        ? [["Paciente", confirmationPatientName] as [string, string]]
+        : []),
       [
         "Día",
-        parseDateKey(defaultDate).toLocaleDateString("es-ES", {
+        parseDateKey(booking.dateKey).toLocaleDateString("es-ES", {
           weekday: "long",
           day: "numeric",
           month: "long",
           year: "numeric",
         }),
       ],
-      ["Hora", `${defaultTime} – ${endTime}`],
-      ["Duración", `${duration} min`],
+      ["Hora", `${booking.time} – ${endTime}`],
+      ["Duración", `${booking.durationMinutes} min`],
       ...(practitioners != null
         ? [
             ["Profesional", practitionerLabel ?? "Por elegir"] as [
@@ -666,15 +487,19 @@ export function AppointmentForm({
           ref={dateInputRef}
           type="hidden"
           name="date"
-          defaultValue={defaultDate}
+          value={booking.dateKey}
         />
         <input
           ref={timeInputRef}
           type="hidden"
           name="time"
-          defaultValue={defaultTime}
+          value={booking.time}
         />
-        <input type="hidden" name="durationMinutes" value={duration} />
+        <input
+          type="hidden"
+          name="durationMinutes"
+          value={booking.durationMinutes}
+        />
         {practitioners != null && !choosesPractitioner && (
           <input type="hidden" name="practitionerId" value={practitionerId} />
         )}
@@ -696,40 +521,11 @@ export function AppointmentForm({
           </div>
           <div className="space-y-4">
             {choosesPractitioner && practitionerField}
-            <AppointmentFieldErrorsContext.Provider value={fieldErrors}>
+            <PatientFieldsContext.Provider
+              value={{ fieldErrors, createdPatient: state.createdPatient }}
+            >
               {children}
-            </AppointmentFieldErrorsContext.Provider>
-            {notesField}
-          </div>
-        </div>
-        {footer}
-      </form>
-    );
-  }
-
-  if (columns) {
-    return (
-      <form
-        ref={formRef}
-        onSubmit={validateBeforeSubmit}
-        onInputCapture={onInputCapture}
-        onChangeCapture={onChangeCapture}
-        onClickCapture={onClickCapture}
-        noValidate
-        className="flex min-h-0 flex-1 flex-col"
-      >
-        <div className="grid flex-1 gap-x-6 gap-y-4 overflow-y-auto px-1 py-1 sm:grid-cols-2">
-          <div className="space-y-4">
-            <AppointmentFieldErrorsContext.Provider value={fieldErrors}>
-              {children}
-            </AppointmentFieldErrorsContext.Provider>
-            {practitionerField}
-          </div>
-          <div className="space-y-4">
-            {suggestionsField}
-            {dateTimeField}
-            {durationField}
-            {statusField}
+            </PatientFieldsContext.Provider>
             {notesField}
           </div>
         </div>
@@ -748,11 +544,7 @@ export function AppointmentForm({
       noValidate
       className="grid max-w-md gap-4"
     >
-      <AppointmentFieldErrorsContext.Provider value={fieldErrors}>
-        {children}
-      </AppointmentFieldErrorsContext.Provider>
       {practitionerField}
-      {suggestionsField}
       {dateTimeField}
       {durationField}
       {statusField}

@@ -16,23 +16,41 @@ import {
 
 // Mismos identificadores que PATIENT_RECORD_SECTIONS en
 // src/pdf/patient-record-pdf.util.ts (backend) — mantener ambos iguales.
+// `clinical`: los que recepción no ve en la ficha y la API no le imprime.
 const SECTIONS = [
-  { id: "datos", label: "Datos del paciente" },
-  { id: "alergias", label: "Alergias y medicación" },
-  { id: "antecedentesPersonales", label: "Antecedentes personales" },
-  { id: "antecedentesFamiliares", label: "Antecedentes familiares" },
-  { id: "historia", label: "Historia clínica" },
-  { id: "consultas", label: "Consultas" },
+  { id: "datos", label: "Datos del paciente", clinical: false },
+  { id: "alergias", label: "Alergias y medicación", clinical: false },
+  {
+    id: "antecedentesPersonales",
+    label: "Antecedentes personales",
+    clinical: true,
+  },
+  {
+    id: "antecedentesFamiliares",
+    label: "Antecedentes familiares",
+    clinical: true,
+  },
+  { id: "historia", label: "Historia clínica", clinical: false },
+  { id: "consultas", label: "Consultas", clinical: true },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["id"];
 
 // "Imprimir" de la ficha: antes de generar el PDF se eligen los bloques que
 // se quieren incluir (todos marcados de inicio). El PDF se abre en otra
 // pestaña, como hacía el enlace directo.
-export function PrintPatientRecordDialog({ patientId }: { patientId: string }) {
+export function PrintPatientRecordDialog({
+  patientId,
+  canViewClinicalContent,
+}: {
+  patientId: string;
+  canViewClinicalContent: boolean;
+}) {
+  const available = SECTIONS.filter(
+    (s) => canViewClinicalContent || !s.clinical,
+  );
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<Set<SectionId>>(
-    () => new Set(SECTIONS.map((s) => s.id)),
+    () => new Set(available.map((s) => s.id)),
   );
 
   function toggle(id: SectionId, checked: boolean) {
@@ -45,7 +63,7 @@ export function PrintPatientRecordDialog({ patientId }: { patientId: string }) {
   }
 
   // En el orden del PDF, no en el de los clics.
-  const sections = SECTIONS.filter((s) => selected.has(s.id)).map((s) => s.id);
+  const sections = available.filter((s) => selected.has(s.id)).map((s) => s.id);
   const href = `/patients/${patientId}/pdf?sections=${sections.join(",")}`;
 
   return (
@@ -53,7 +71,7 @@ export function PrintPatientRecordDialog({ patientId }: { patientId: string }) {
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (next) setSelected(new Set(SECTIONS.map((s) => s.id)));
+        if (next) setSelected(new Set(available.map((s) => s.id)));
       }}
     >
       <DialogTrigger asChild>
@@ -70,7 +88,7 @@ export function PrintPatientRecordDialog({ patientId }: { patientId: string }) {
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-2">
-          {SECTIONS.map((section) => (
+          {available.map((section) => (
             <div key={section.id} className="flex items-center gap-2">
               <Checkbox
                 id={`print-${section.id}`}

@@ -1085,6 +1085,72 @@ describe('Patients — export/import CSV/XLSX', () => {
     );
   });
 
+  // Recepción no lee ni escribe antecedentes en ningún otro sitio: importar
+  // no puede ser la forma de hacerlo, tampoco nombrando el tipo en el mapeo.
+  it('recepcion imports and updates patients, but never their antecedentes', async () => {
+    const email = `import-recepcion-${Date.now()}@rls-test.local`;
+    await owner.query(
+      `INSERT INTO iam.users (tenant_id, email, password_hash, role, first_name, last_name)
+       SELECT tenant_id, $2, password_hash, 'recepcion', 'Import', 'Recepcion'
+       FROM iam.users WHERE email = $1`,
+      [tenantA.userEmail, email],
+    );
+    const login = await request(server)
+      .post('/auth/login')
+      .send({ identifier: email, password: tenantA.userPassword });
+    const recepcion = (login.body as LoginResponse).accessToken;
+
+    const legacyId = `REC-${Date.now()}`;
+    const csv = Buffer.from(
+      `Nº de historia,Nombre,Apellidos,Profesión,Tabaco\n${legacyId},Nuria,Vega,Albañil,Sí\n`,
+    );
+    const mapping = {
+      legacyId: 'Nº de historia',
+      firstName: 'Nombre',
+      lastName: 'Apellidos',
+      antecedentes: { [tabacoTypeId]: 'Tabaco' },
+    };
+
+    for (const path of ['import', 'import-update']) {
+      const preview = await request(server)
+        .post(`/patients/${path}/preview`)
+        .set('Authorization', `Bearer ${recepcion}`)
+        .attach('file', csv, 'pacientes.csv');
+      expect(preview.status).toBe(201);
+      expect(
+        (preview.body as { suggestedMapping: Record<string, unknown> })
+          .suggestedMapping.antecedentes,
+      ).toBeUndefined();
+    }
+
+    const created = await runImport(
+      server,
+      recepcion,
+      csv,
+      'pacientes.csv',
+      mapping,
+    );
+    expect(created.body.created).toBe(1);
+    const updated = await runUpdateImport(
+      server,
+      recepcion,
+      csv,
+      'pacientes.csv',
+      { ...mapping, profession: 'Profesión' },
+    );
+    expect(updated.body.created).toBe(1);
+
+    const list = await request(server)
+      .get(`/patients?search=${legacyId}`)
+      .set('Authorization', `Bearer ${tokenA}`);
+    const patient = (list.body as PaginatedPatients).data[0];
+    expect(patient.profession).toBe('Albañil');
+    const antecedentes = await request(server)
+      .get(`/patients/${patient.id}/antecedentes`)
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(antecedentes.body).toEqual([]);
+  });
+
   it('skips a row on re-import once its Nº de historia already exists', async () => {
     const csv = [
       'Nombre,Apellidos,Documento,Fecha de nacimiento,Teléfono,Nº de historia',

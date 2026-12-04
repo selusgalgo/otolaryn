@@ -123,9 +123,7 @@ export default async function TenantSettingsPage({
         <CardContent>
           <AppointmentDefaultsForm
             action={appointmentDefaultsAction}
-            initialDefaultDurationMinutes={
-              appointmentDefaults.defaultDurationMinutes
-            }
+            initialDefaults={appointmentDefaults}
           />
         </CardContent>
       </Card>

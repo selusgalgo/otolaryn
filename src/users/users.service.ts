@@ -107,8 +107,42 @@ export class UsersService {
     return user;
   }
 
-  async update(userId: string, dto: UpdateUserDto): Promise<SafeUser> {
+  async update(
+    userId: string,
+    dto: UpdateUserDto,
+    currentUser: CurrentUserPayload,
+  ): Promise<SafeUser> {
     const user = await this.findInOwnTenant(userId);
+
+    // Mismas reglas que desactivar o eliminar (ver setActive/remove): antes
+    // un cambio de rol se las saltaba, y un administrador podía quitarse a sí
+    // mismo el rol (perdiendo al instante el acceso a Usuarios y
+    // Configuración) o dejar la clínica sin ningún administrador activo.
+    if (
+      user.role === 'admin' &&
+      dto.role !== undefined &&
+      dto.role !== 'admin'
+    ) {
+      if (userId === currentUser.userId) {
+        throw new BadRequestException(
+          'No puedes quitarte a ti mismo el rol de administrador',
+        );
+      }
+      if (user.active) {
+        const activeAdmins = await this.repo.count({
+          where: {
+            tenantId: this.tenancyContext.tenantId,
+            role: 'admin',
+            active: true,
+          },
+        });
+        if (activeAdmins <= 1) {
+          throw new ConflictException(
+            'No puedes quitar el rol al único administrador activo de la clínica',
+          );
+        }
+      }
+    }
     if (dto.email !== undefined) user.email = dto.email;
     if (dto.firstName !== undefined) user.firstName = dto.firstName;
     if (dto.lastName !== undefined) user.lastName = dto.lastName;

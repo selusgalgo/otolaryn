@@ -96,13 +96,24 @@ export interface WhatsappBookingSettings {
   practitionerIds: string[];
 }
 
+// Una edición de una consulta firmada: quién, cuándo y cada campo que
+// cambió con su valor anterior y el nuevo. Solo la ven los administradores.
+export interface ClinicalEntryRevision {
+  id: string;
+  clinicalEntryId: string;
+  editedByUserId: string | null;
+  editedByName: string;
+  changes: Record<string, { before: string | null; after: string | null }>;
+  createdAt: string;
+}
+
 export interface ClinicalEntry {
   id: string;
   tenantId: string;
   patientId: string;
   authorUserId: string;
   visitDate: string;
-  chiefComplaint: string;
+  chiefComplaint: string | null;
   examinationFindings: string | null;
   diagnosis: string | null;
   treatment: string | null;
@@ -111,6 +122,10 @@ export interface ClinicalEntry {
   evolution: string | null;
   report: string | null;
   referringDoctor: string | null;
+  // Solo para recepción, que recibe los campos clínicos vacíos: si hay
+  // tratamiento o informe que imprimir.
+  hasTreatment?: boolean;
+  hasReport?: boolean;
   // Resolved by the backend from authorUserId regardless of that user's
   // current active status — unlike the "bookable" practitioner list used
   // for picking who to book a new appointment with, a past consulta's
@@ -143,7 +158,7 @@ export interface ClinicalEntryAttachment {
 }
 
 export type AppointmentStatus =
-  "scheduled" | "completed" | "cancelled" | "no_show";
+  "scheduled" | "confirmed" | "completed" | "cancelled" | "no_show";
 
 export interface Appointment {
   id: string;
@@ -257,10 +272,11 @@ export interface TenantSchedule extends Schedule {
   tenantName: string;
 }
 
-// Pre-fills a new appointment's Duración field — see
-// AppointmentsService.create() and Configuración → Citas.
+// Configuración → Citas: las duraciones que se ofrecen al dar una cita y cuál
+// sale elegida, que siempre es una de ellas.
 export interface AppointmentDefaults {
   defaultDurationMinutes: number;
+  durationOptions: number[];
 }
 
 export interface TenantAppointmentDefaults extends AppointmentDefaults {

@@ -215,6 +215,49 @@ describe('Historia clinica (clinical entries)', () => {
     expect(body.treatment).toBe(sampleEntry().treatment);
   });
 
+  it('records a revision only when something changed, and hides it from another tenant', async () => {
+    const created = await request(server)
+      .post(`/patients/${tenantA.patientId}/clinical-entries`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send(sampleEntry());
+    const id = (created.body as ClinicalEntryResponse).id;
+
+    // Guardar sin cambios no deja rastro.
+    await request(server)
+      .patch(`/clinical-entries/${id}`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ diagnosis: sampleEntry().diagnosis })
+      .expect(200);
+    const empty = await request(server)
+      .get(`/clinical-entries/${id}/revisions`)
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(empty.status).toBe(200);
+    expect(empty.body).toEqual([]);
+
+    await request(server)
+      .patch(`/clinical-entries/${id}`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ treatment: 'Paracetamol 1g/8h' })
+      .expect(200);
+    const history = await request(server)
+      .get(`/clinical-entries/${id}/revisions`)
+      .set('Authorization', `Bearer ${tokenA}`);
+    const revisions = history.body as Array<{
+      changes: Record<string, { before: unknown; after: unknown }>;
+    }>;
+    expect(revisions).toHaveLength(1);
+    expect(Object.keys(revisions[0].changes)).toEqual(['treatment']);
+    expect(revisions[0].changes.treatment).toEqual({
+      before: sampleEntry().treatment,
+      after: 'Paracetamol 1g/8h',
+    });
+
+    const otherTenant = await request(server)
+      .get(`/clinical-entries/${id}/revisions`)
+      .set('Authorization', `Bearer ${tokenB}`);
+    expect(otherTenant.status).toBe(404);
+  });
+
   // DELETE itself is admin-only (role boundary covered in
   // roles.e2e-spec.ts) — tokenA here is tenantA's own admin, so this just
   // confirms the soft delete's actual effect: the entry disappears from

@@ -9,6 +9,7 @@ import {
   WhatsappFeaturesDto,
 } from '../settings/dto/whatsapp-features.dto';
 import { AppointmentsService } from '../appointments/appointments.service';
+import { PENDING_APPOINTMENT_STATUSES } from '../appointments/entities/appointment.entity';
 import type { CurrentUserPayload } from '../iam/current-user.decorator';
 import { User } from '../iam/entities/user.entity';
 import { Patient } from '../patients/entities/patient.entity';
@@ -140,7 +141,7 @@ export class WhatsappBookingService {
        FROM public.appointments a
        JOIN iam.users u ON u.id = a.practitioner_id AND u.tenant_id = a.tenant_id
        JOIN iam.whatsapp_booking_settings s ON s.tenant_id = a.tenant_id
-       WHERE a.tenant_id = $1 AND a.patient_id = $2 AND a.status = 'scheduled'
+       WHERE a.tenant_id = $1 AND a.patient_id = $2 AND a.status = ANY($4::text[])
          AND a.deleted_at IS NULL AND a.booking_source = 'whatsapp'
          AND s.platform_enabled AND CASE WHEN $3::boolean THEN
            s.clinic_enabled AND COALESCE((s.features->>'reschedule')::boolean, false)
@@ -148,7 +149,12 @@ export class WhatsappBookingService {
          AND a.scheduled_at > statement_timestamp()
          AND a.scheduled_at >= statement_timestamp() + make_interval(hours => s.cancellation_notice_hours)
        ORDER BY a.scheduled_at LIMIT 20`,
-      [this.context.tenantId, exact[0].id, reschedule],
+      [
+        this.context.tenantId,
+        exact[0].id,
+        reschedule,
+        PENDING_APPOINTMENT_STATUSES,
+      ],
     );
   }
 
@@ -184,7 +190,7 @@ export class WhatsappBookingService {
         UPDATE public.appointments a SET practitioner_id = $5, scheduled_at = $6, duration_minutes = $7
         FROM iam.whatsapp_booking_settings s
         WHERE a.tenant_id = $1 AND a.id = $2 AND a.patient_id = $3 AND a.scheduled_at = $4
-          AND a.status = 'scheduled' AND a.booking_source = 'whatsapp' AND a.deleted_at IS NULL
+          AND a.status = ANY($8::text[]) AND a.booking_source = 'whatsapp' AND a.deleted_at IS NULL
           AND a.scheduled_at > statement_timestamp()
           AND s.tenant_id = a.tenant_id AND s.platform_enabled AND s.clinic_enabled
           AND COALESCE((s.features->>'reschedule')::boolean, false)
@@ -199,6 +205,7 @@ export class WhatsappBookingService {
           input.practitionerId,
           candidate.scheduledAt,
           candidate.durationMinutes,
+          PENDING_APPOINTMENT_STATUSES,
         ],
       )
       .catch((error: unknown) => {
@@ -233,7 +240,7 @@ export class WhatsappBookingService {
        UPDATE public.appointments a SET status = 'cancelled'
        FROM iam.whatsapp_booking_settings s
        WHERE a.tenant_id = $1 AND a.id = $2 AND a.patient_id = $3
-         AND a.scheduled_at = $4 AND a.status = 'scheduled' AND a.deleted_at IS NULL
+         AND a.scheduled_at = $4 AND a.status = ANY($5::text[]) AND a.deleted_at IS NULL
          AND a.booking_source = 'whatsapp' AND a.scheduled_at > statement_timestamp()
          AND s.tenant_id = a.tenant_id AND s.platform_enabled AND s.cancellation_enabled
          AND a.scheduled_at >= statement_timestamp() + make_interval(hours => s.cancellation_notice_hours)
@@ -244,6 +251,7 @@ export class WhatsappBookingService {
         appointmentId,
         selected.patientId,
         selected.scheduledAt,
+        PENDING_APPOINTMENT_STATUSES,
       ],
     );
     if (rows.length) await this.recordActivity(appointmentId, 'cancelled');

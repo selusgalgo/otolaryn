@@ -4,14 +4,16 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { apiFetch, ApiError } from "@/lib/api";
 import { toDateKey } from "@/lib/calendar-grid";
+import { fetchAppointmentDefaults } from "@/lib/appointment-defaults";
 import { fetchAllAppointments } from "@/lib/appointments-range";
-import { clinicDateInputValue, clinicLocalToUtcIso } from "@/lib/clinic-time";
-import { findNextFreeSlots } from "@/lib/occupancy";
+import { clinicLocalToUtcIso } from "@/lib/clinic-time";
+import type { OccupancyAppointment } from "@/lib/occupancy";
 import { mapFormError } from "@/lib/form-errors";
 import type {
   Appointment,
   AppointmentDefaults,
   AppointmentStatus,
+  Patient,
   Schedule,
 } from "@/lib/types";
 
@@ -19,7 +21,14 @@ export interface AppointmentFormState {
   error?: string;
   fieldErrors?: Record<string, string>;
   success?: boolean;
+  // El paciente nuevo que sí se ha creado aunque la cita haya fallado.
+  createdPatient?: CreatedPatient;
 }
+
+export type CreatedPatient = Pick<
+  Patient,
+  "id" | "firstName" | "lastName" | "documentId" | "phone" | "phone2"
+>;
 
 function appointmentFormError(
   message: string,
@@ -147,76 +156,33 @@ export async function getMonthAppointmentsAction(
   }));
 }
 
-// Backs the "Próximos horarios libres" suggestions in AppointmentForm, for
-// every create flow (Escritorio's "Crear", Agenda's "Nueva cita", the
-// patient detail page's dialog, and the full /appointments/new page).
-// fromDateKey lets a day already selected on a calendar (Escritorio) anchor
-// the search there instead of "right now" — see findNextFreeSlots for how
-// that anchor is actually used (today's own time-of-day only matters on the
-// very first scanned day). Fetches a rolling two-week window starting at
-// the anchor, same date-range endpoint and role-scoping as
-// getMonthAppointmentsAction. practitionerId scopes "free" to that
-// profesional specifically — for admin/recepcion, AppointmentForm only
-// calls this once one is picked (see showSuggestions there); a profesional
-// caller is already scoped to themselves server-side regardless.
-// durationMinutes is the length of the cita actually being booked —
-// AppointmentForm re-calls this whenever its own Duración field changes,
-// so the suggested gaps are sized to match instead of always hunting for
-// 30-minute ones regardless of what's about to be created.
-export async function getNextFreeSlotsAction(
-  fromDateKey?: string,
-  count = 5,
-  practitionerId?: string,
-  durationMinutes = 30,
-): Promise<string[]> {
-  const now = new Date();
-  const anchorFromKey = fromDateKey
-    ? new Date(clinicLocalToUtcIso(fromDateKey, "00:00"))
-    : now;
-  const from = anchorFromKey > now ? anchorFromKey : now;
-
-  const daysAhead = 14;
-  const to = new Date(from);
-  to.setDate(to.getDate() + daysAhead);
-
-  const [schedule, appointments] = await Promise.all([
-    apiFetch<Schedule>("/settings/schedule"),
-    fetchAllAppointments(from.toISOString(), to.toISOString(), practitionerId),
-  ]);
-
-  const appointmentsByDay = new Map<string, Appointment[]>();
-  for (const appointment of appointments) {
-    const key = clinicDateInputValue(appointment.scheduledAt);
-    const list = appointmentsByDay.get(key);
-    if (list) {
-      list.push(appointment);
-    } else {
-      appointmentsByDay.set(key, [appointment]);
-    }
-  }
-
-  return findNextFreeSlots(from, appointmentsByDay, schedule, {
-    slotMinutes: durationMinutes,
-    count,
-    daysAhead,
-  }).map((d) => d.toISOString());
+export interface BookingMonth extends AppointmentDefaults {
+  appointments: OccupancyAppointment[];
+  schedule: Schedule;
 }
 
-// Backs AppointmentForm's Duración field for a brand-new appointment —
-// called imperatively from that Client Component (same pattern as
-// getNextFreeSlotsAction) rather than threaded as a prop through every
-// dialog that renders the form. 30 here is only a last-resort fallback for
-// if the fetch itself fails (network hiccup) — the real default always
-// comes from the clinic's own Configuración → Citas.
-export async function getAppointmentDefaultDurationAction(): Promise<number> {
-  try {
-    const defaults = await apiFetch<AppointmentDefaults>(
-      "/settings/appointment-defaults",
-    );
-    return defaults.defaultDurationMinutes;
-  } catch {
-    return 30;
-  }
+// Todo lo que el modal de «Nueva cita» necesita para ofrecer las horas de un
+// mes. En una sola acción porque Next ejecuta las de un mismo cliente de una
+// en una. De las citas solo sale lo que ocupa hueco, no de quién son.
+export async function getBookingMonthAction(
+  year: number,
+  month: number,
+): Promise<BookingMonth> {
+  const [appointments, schedule, defaults] = await Promise.all([
+    getMonthAppointmentsAction(year, month),
+    apiFetch<Schedule>("/settings/schedule"),
+    fetchAppointmentDefaults(),
+  ]);
+  return {
+    appointments: appointments.map((a) => ({
+      scheduledAt: a.scheduledAt,
+      durationMinutes: a.durationMinutes,
+      status: a.status,
+      practitionerId: a.practitionerId,
+    })),
+    schedule,
+    ...defaults,
+  };
 }
 
 function newAppointmentBody(formData: FormData): {
@@ -275,24 +241,23 @@ export async function createAppointmentAction(
   return { success: true };
 }
 
-// Shared by both "pick or create a patient, then create their appointment"
-// entry points below (the full /appointments/new page and Agenda's dialog)
-// — same form shape (a "mode" toggle between an existing PatientPicker
-// selection and inline new-patient fields), they only differ in what
-// happens once the appointment exists (redirect to it vs. close a dialog
-// and revalidate in place). If a new patient is being created, that POST
-// happens first and its id feeds the appointment POST right after — no
-// transaction spans both calls, so a failure on the appointment step after
-// the patient was created leaves an orphan (but valid, reusable) patient
-// record rather than silently losing the patient's details.
+// The patient is either an existing PatientPicker selection or a new one
+// ("mode"). If a new patient is being created, that POST happens first and its
+// id feeds the appointment POST right after — no transaction spans both calls,
+// so when only the appointment fails the patient is returned as
+// createdPatient: the form keeps them selected and a retry doesn't register
+// them twice.
 async function createPatientAndAppointment(
   formData: FormData,
-): Promise<
-  | { patientId: string; appointment: Appointment }
-  | { error?: string; fieldErrors?: Record<string, string> }
-> {
+): Promise<{ patientId: string } | AppointmentFormState> {
+  const body = newAppointmentBody(formData);
+  if (!body) {
+    return missingDateTimeError();
+  }
+
   const mode = String(formData.get("mode") ?? "existing");
   let patientId: string;
+  let createdPatient: CreatedPatient | undefined;
 
   if (mode === "new") {
     const missing = missingNewPatientFieldErrors(formData);
@@ -316,11 +281,19 @@ async function createPatientAndAppointment(
     };
 
     try {
-      const patient = await apiFetch<{ id: string }>("/patients", {
+      const patient = await apiFetch<Patient>("/patients", {
         method: "POST",
         body: patientBody,
       });
       patientId = patient.id;
+      createdPatient = {
+        id: patient.id,
+        firstName: patient.firstName,
+        lastName: patient.lastName,
+        documentId: patient.documentId,
+        phone: patient.phone,
+        phone2: patient.phone2,
+      };
     } catch (err) {
       if (err instanceof ApiError) {
         const mapped = appointmentFormError(err.message);
@@ -339,44 +312,20 @@ async function createPatientAndAppointment(
     }
   }
 
-  const body = newAppointmentBody(formData);
-  if (!body) {
-    return missingDateTimeError();
-  }
-
   try {
-    const appointment = await apiFetch<Appointment>(
-      `/patients/${patientId}/appointments`,
-      {
-        method: "POST",
-        body,
-      },
-    );
-    return { patientId, appointment };
+    await apiFetch<Appointment>(`/patients/${patientId}/appointments`, {
+      method: "POST",
+      body,
+    });
+    return { patientId };
   } catch (err) {
-    if (err instanceof ApiError) {
-      return appointmentFormError(err.message);
-    }
-    return { error: "No se pudo crear la cita." };
+    return {
+      ...(err instanceof ApiError
+        ? appointmentFormError(err.message)
+        : { error: "No se pudo crear la cita." }),
+      createdPatient,
+    };
   }
-}
-
-// Used by /appointments/new — the full-page version, still reachable
-// directly by URL even though both Escritorio's "Crear" and Agenda's
-// "Nueva cita" now go through the dialog (createAppointmentFromAgendaAction)
-// instead.
-export async function createAppointmentForPatientAction(
-  _prevState: AppointmentFormState,
-  formData: FormData,
-): Promise<AppointmentFormState> {
-  const result = await createPatientAndAppointment(formData);
-  if (!("patientId" in result)) {
-    return result;
-  }
-
-  revalidatePath(`/patients/${result.patientId}`);
-  revalidatePath("/appointments");
-  redirect(`/appointments/${result.appointment.id}`);
 }
 
 // Backs the "Nueva cita" dialog on Agenda — revalidates and reports success

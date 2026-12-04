@@ -1,57 +1,195 @@
 "use client";
 
-import { useActionState } from "react";
+import {
+  startTransition,
+  useActionState,
+  useState,
+  type FormEvent,
+} from "react";
+import { PlusIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { AppointmentDefaultsFormState } from "@/lib/actions/settings";
-import { keepValuesOnSubmit } from "@/lib/form-submit";
+import {
+  MAX_DURATION,
+  MAX_DURATION_OPTIONS,
+  MIN_DURATION,
+  isValidDuration,
+} from "@/lib/appointment-durations";
+import type { AppointmentDefaults } from "@/lib/types";
 
 interface AppointmentDefaultsFormProps {
   action: (
     prevState: AppointmentDefaultsFormState,
     formData: FormData,
   ) => Promise<AppointmentDefaultsFormState>;
-  initialDefaultDurationMinutes: number;
+  initialDefaults: AppointmentDefaults;
 }
 
 const initialState: AppointmentDefaultsFormState = {};
 
-// Same 5-480 bounds as the appointment form's own Duración field — this
-// only changes what a new cita starts out with, never what's allowed.
+// Las duraciones que se ofrecen como botones al dar una cita, y cuál sale
+// elegida. Nada se guarda hasta pulsar Guardar.
 export function AppointmentDefaultsForm({
   action,
-  initialDefaultDurationMinutes,
+  initialDefaults,
 }: AppointmentDefaultsFormProps) {
   const [state, formAction, pending] = useActionState(action, initialState);
+  const [options, setOptions] = useState(initialDefaults.durationOptions);
+  const [defaultMinutes, setDefaultMinutes] = useState(
+    initialDefaults.defaultDurationMinutes,
+  );
+  const [draft, setDraft] = useState("");
+  const [draftError, setDraftError] = useState<string | null>(null);
+  // Con cambios posteriores, el «Guardado.» de antes ya no es verdad.
+  const [edited, setEdited] = useState(false);
+
+  // La lista con la duración escrita, o null si no se puede añadir.
+  function addDraft(): number[] | null {
+    const minutes = Number(draft);
+    const error = !isValidDuration(minutes)
+      ? `Escribe un número entero entre ${MIN_DURATION} y ${MAX_DURATION}.`
+      : options.includes(minutes)
+        ? `${minutes} min ya está en la lista.`
+        : options.length >= MAX_DURATION_OPTIONS
+          ? `Como mucho puede haber ${MAX_DURATION_OPTIONS} duraciones.`
+          : null;
+    setDraftError(error);
+    if (error) return null;
+    const next = [...options, minutes].sort((a, b) => a - b);
+    setOptions(next);
+    setDraft("");
+    setEdited(true);
+    return next;
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    // Una duración escrita y sin añadir también se quería guardar.
+    const toSave = draft.trim() ? addDraft() : options;
+    if (!toSave) return;
+    const formData = new FormData();
+    formData.set("defaultDurationMinutes", String(defaultMinutes));
+    for (const minutes of toSave) {
+      formData.append("durationOptions", String(minutes));
+    }
+    setEdited(false);
+    startTransition(() => formAction(formData));
+  }
 
   return (
-    <form
-      onSubmit={keepValuesOnSubmit(formAction)}
-      className="grid max-w-xs gap-4"
-    >
-      <div className="space-y-2">
-        <Label htmlFor="defaultDurationMinutes">
-          Duración por defecto (minutos)
-        </Label>
-        <Input
-          id="defaultDurationMinutes"
-          name="defaultDurationMinutes"
-          type="number"
-          min={5}
-          max={480}
-          step={5}
-          defaultValue={initialDefaultDurationMinutes}
-          disabled={pending}
-          required
-        />
+    <form onSubmit={handleSubmit} noValidate className="grid max-w-sm gap-4">
+      <fieldset disabled={pending} className="space-y-2">
+        <legend className="text-sm font-medium">
+          Duraciones al dar una cita
+        </legend>
         <p className="text-xs text-muted-foreground">
-          Con la que se precarga una cita nueva — se puede cambiar en el momento
-          de crearla.
+          Salen como botones en la Agenda y en «Nueva cita». Marca la que
+          quieres que aparezca elegida; en cada cita se puede cambiar.
         </p>
+        <ul className="divide-y rounded-lg border">
+          {options.map((minutes) => {
+            const isDefault = minutes === defaultMinutes;
+            return (
+              <li key={minutes} className="flex items-center gap-2 pr-1.5 pl-3">
+                <label className="flex min-h-10 flex-1 cursor-pointer items-center gap-2.5 text-sm">
+                  <input
+                    type="radio"
+                    name="defaultDurationMinutes"
+                    value={minutes}
+                    checked={isDefault}
+                    onChange={() => {
+                      setDefaultMinutes(minutes);
+                      setEdited(true);
+                    }}
+                    className="size-4 accent-primary"
+                  />
+                  {minutes} min
+                  {isDefault && (
+                    <span className="text-xs text-muted-foreground">
+                      Por defecto
+                    </span>
+                  )}
+                </label>
+                {/* La de por defecto no se puede quitar: antes hay que marcar
+                    otra. */}
+                {!isDefault && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Quitar ${minutes} min`}
+                    onClick={() => {
+                      setOptions(options.filter((m) => m !== minutes));
+                      setDraftError(null);
+                      setEdited(true);
+                    }}
+                  >
+                    <XMarkIcon className="size-4" />
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </fieldset>
+
+      <div className="space-y-2">
+        <Label htmlFor="newDuration">Añadir duración (minutos)</Label>
+        <div className="flex gap-2">
+          <Input
+            id="newDuration"
+            type="number"
+            min={MIN_DURATION}
+            max={MAX_DURATION}
+            step={5}
+            className="w-28"
+            value={draft}
+            disabled={pending}
+            aria-invalid={draftError ? true : undefined}
+            aria-describedby={draftError ? "newDuration-error" : undefined}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              setDraftError(null);
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              addDraft();
+            }}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending}
+            onClick={addDraft}
+          >
+            <PlusIcon data-icon="inline-start" />
+            Añadir
+          </Button>
+        </div>
+        {draftError && (
+          <p
+            id="newDuration-error"
+            role="alert"
+            className="text-sm text-destructive"
+          >
+            {draftError}
+          </p>
+        )}
       </div>
-      {state.error && <p className="text-sm text-destructive">{state.error}</p>}
-      {state.success && <p className="text-sm text-success">Guardado.</p>}
+
+      {state.error && !edited && (
+        <p role="alert" className="text-sm text-destructive">
+          {state.error}
+        </p>
+      )}
+      {state.success && !edited && !pending && (
+        <p role="status" className="text-sm text-success">
+          Guardado.
+        </p>
+      )}
       <Button type="submit" disabled={pending} className="w-fit">
         {pending ? "Guardando..." : "Guardar"}
       </Button>

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const apiFetch = vi.fn();
 
@@ -18,8 +18,8 @@ import {
   createAppointmentFromAgendaAction,
   deleteAppointmentAction,
   deleteAppointmentInPlaceAction,
+  getBookingMonthAction,
   getMonthAppointmentsAction,
-  getNextFreeSlotsAction,
 } from "./appointments";
 
 function form(overrides: Record<string, string> = {}): FormData {
@@ -85,6 +85,23 @@ describe("createAppointmentFromAgendaAction con paciente nuevo", () => {
     expect(apiFetch.mock.calls[0][1]).toMatchObject({ method: "POST" });
     expect(apiFetch.mock.calls[1][0]).toBe("/patients/p1/appointments");
     expect(apiFetch.mock.calls[1][1]).toMatchObject({ method: "POST" });
+  });
+
+  it("si solo falla la cita, devuelve el paciente ya creado", async () => {
+    const patient = {
+      id: "p1",
+      firstName: "Ana",
+      lastName: "García",
+      documentId: null,
+      phone: "600123123",
+      phone2: null,
+    };
+    apiFetch
+      .mockResolvedValueOnce({ ...patient, notes: "no sale" })
+      .mockRejectedValueOnce(new ApiError(409, "Esa hora ya está ocupada"));
+    const result = await createAppointmentFromAgendaAction({}, form());
+    expect(result.success).toBeUndefined();
+    expect(result.createdPatient).toEqual(patient);
   });
 
   it("pinta en la fecha de nacimiento, no en la de la cita, el rechazo de la API", async () => {
@@ -154,37 +171,27 @@ describe("getMonthAppointmentsAction", () => {
   });
 });
 
-describe("getNextFreeSlotsAction", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("no propone un hueco ocupado por una cita de la segunda página", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-12-07T06:00:00.000Z"));
-    const schedule = {
-      days: Array.from({ length: 7 }, (_, weekday) => ({
-        weekday,
-        slots: [{ startTime: "09:00", endTime: "10:00" }],
-      })),
-    };
-    // 100 canceladas a las 08:00 y la 101 (página 2) ocupa las 09:00 de Madrid.
+describe("getBookingMonthAction", () => {
+  it("devuelve lo que ocupa hueco, también de la segunda página, sin decir de quién es", async () => {
+    const schedule = { days: [] };
     mockApi(
-      [
-        ...Array.from({ length: 100 }, (_, i) =>
-          appointment(i, {
-            status: "cancelled",
-            scheduledAt: "2026-12-07T07:00:00.000Z",
-          }),
-        ),
-        appointment(100, { scheduledAt: "2026-12-07T08:00:00.000Z" }),
-      ],
+      Array.from({ length: 101 }, (_, i) => appointment(i)),
       schedule,
     );
 
-    const slots = await getNextFreeSlotsAction(undefined, 1);
+    const result = await getBookingMonthAction(2026, 11);
 
-    expect(slots).toEqual(["2026-12-07T08:30:00.000Z"]);
+    expect(result.appointments).toHaveLength(101);
+    expect(result.appointments[100]).toEqual({
+      scheduledAt: "2026-12-07T08:00:00.000Z",
+      durationMinutes: 30,
+      status: "scheduled",
+      practitionerId: "doc",
+    });
+    expect(result.schedule).toEqual(schedule);
+    // Sin poder leer las de la clínica, las de una recién creada.
+    expect(result.defaultDurationMinutes).toBe(30);
+    expect(result.durationOptions).toEqual([15, 30, 45, 60]);
   });
 });
 

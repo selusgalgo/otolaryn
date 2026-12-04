@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InitialsAvatar } from "@/components/ui/initials-avatar";
-import { CreateAppointmentDialog } from "@/components/appointments/create-appointment-dialog";
+import { NewAppointmentDialog } from "@/components/appointments/new-appointment-dialog";
 import {
   updatePatientAction,
   type PatientFormState,
@@ -210,7 +210,10 @@ export function PatientProfileSection({
         </div>
         {!editing && (
           <div className="flex flex-wrap gap-2">
-            <PrintPatientRecordDialog patientId={patient.id} />
+            <PrintPatientRecordDialog
+              patientId={patient.id}
+              canViewClinicalContent={canCreateClinicalEntries}
+            />
             <Button variant="outline" onClick={() => setEditing(true)}>
               <PencilIcon data-icon="inline-start" />
               Editar
@@ -223,9 +226,8 @@ export function PatientProfileSection({
                 </Link>
               </Button>
             ) : (
-              <CreateAppointmentDialog
-                patientId={patient.id}
-                patientName={fullName}
+              <NewAppointmentDialog
+                patient={{ id: patient.id, name: fullName }}
                 practitioners={practitionerOptions}
               />
             )}

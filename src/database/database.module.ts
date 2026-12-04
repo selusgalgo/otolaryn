@@ -12,6 +12,7 @@ import { Appointment } from '../appointments/entities/appointment.entity';
 import { SigningCertificate } from '../pdf/entities/signing-certificate.entity';
 import { ClinicalEntry } from '../clinical-entries/entities/clinical-entry.entity';
 import { ClinicalEntryAttachment } from '../clinical-entries/entities/clinical-entry-attachment.entity';
+import { ClinicalEntryRevision } from '../clinical-entries/entities/clinical-entry-revision.entity';
 import { ImportJob } from '../import-jobs/entities/import-job.entity';
 import { CreditorProfile } from '../sepa/entities/creditor-profile.entity';
 import { SepaMandate } from '../sepa/entities/sepa-mandate.entity';
@@ -37,6 +38,7 @@ import { SepaMandate } from '../sepa/entities/sepa-mandate.entity';
           Appointment,
           ClinicalEntry,
           ClinicalEntryAttachment,
+          ClinicalEntryRevision,
           ClinicHour,
           InsuranceEntity,
           AntecedenteType,
@@ -50,6 +52,9 @@ import { SepaMandate } from '../sepa/entities/sepa-mandate.entity';
         migrationsRun: false,
         extra: {
           max: config.get<number>('DB_POOL_MAX', 10),
+          // Sin límite, una petición que no consigue conexión se queda
+          // esperando para siempre. Mejor un error que se puede reintentar.
+          connectionTimeoutMillis: 10_000,
         },
       }),
     }),

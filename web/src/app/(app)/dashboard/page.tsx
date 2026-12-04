@@ -138,7 +138,7 @@ export default async function DashboardPage() {
                         </span>
                         {" · "}
                         {truncateText(
-                          stripHtml(entry.chiefComplaint),
+                          stripHtml(entry.chiefComplaint ?? ""),
                           MOTIVO_MAX_CHARS,
                         )}
                       </span>

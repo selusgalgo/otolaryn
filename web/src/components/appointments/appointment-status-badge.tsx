@@ -6,6 +6,7 @@ import type { AppointmentStatus } from "@/lib/types";
 // format as RoleBadge, one hue per status.
 const STATUS_STYLES: Record<AppointmentStatus, string> = {
   scheduled: "bg-blue-100 text-blue-700",
+  confirmed: "bg-violet-100 text-violet-700",
   completed: "bg-emerald-100 text-emerald-700",
   cancelled: "bg-red-100 text-red-700",
   no_show: "bg-slate-100 text-slate-700",
