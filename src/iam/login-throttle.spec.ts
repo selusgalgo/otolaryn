@@ -1,10 +1,16 @@
 import { HttpException } from '@nestjs/common';
-import { FailureCounter, LoginThrottle, Semaphore } from './login-throttle';
+import {
+  FailureCounter,
+  LoginThrottle,
+  Semaphore,
+  addressKey,
+} from './login-throttle';
 
 describe('LoginThrottle', () => {
   const make = () =>
     new LoginThrottle(
       new FailureCounter(3, 60_000),
+      new FailureCounter(6, 60_000),
       new FailureCounter(5, 60_000),
       new Semaphore(2, 10),
     );
@@ -20,9 +26,45 @@ describe('LoginThrottle', () => {
     }
     const check = jest.fn(() => Promise.resolve(true));
     await expect(
-      throttle.attempt('ana@clinica.es', '2.2.2.2', check),
+      throttle.attempt('ana@clinica.es', '1.1.1.1', check),
     ).rejects.toBeInstanceOf(HttpException);
     expect(check).not.toHaveBeenCalled();
+  });
+
+  it("does not lock the owner out because of someone else's failures", async () => {
+    const throttle = make();
+    for (let i = 0; i < 3; i++) {
+      await throttle.attempt('ana', '6.6.6.6', () => Promise.resolve(false));
+    }
+    await expect(
+      throttle.attempt('ana', '1.1.1.1', () => Promise.resolve(true)),
+    ).resolves.toBe(true);
+    // The owner's success doesn't unblock the other address.
+    await expect(
+      throttle.attempt('ana', '6.6.6.6', () => Promise.resolve(true)),
+    ).rejects.toBeInstanceOf(HttpException);
+  });
+
+  it('blocks an account guessed from many addresses', async () => {
+    const throttle = make();
+    for (let i = 0; i < 6; i++) {
+      await throttle.attempt('ana', `10.0.0.${i}`, () =>
+        Promise.resolve(false),
+      );
+    }
+    await expect(
+      throttle.attempt('ana', '10.0.1.1', () => Promise.resolve(true)),
+    ).rejects.toBeInstanceOf(HttpException);
+  });
+
+  it('blocks an account with no address at the stricter limit', async () => {
+    const throttle = make();
+    for (let i = 0; i < 3; i++) {
+      await throttle.attempt('account:1', null, () => Promise.resolve(false));
+    }
+    await expect(
+      throttle.attempt('account:1', null, () => Promise.resolve(true)),
+    ).rejects.toBeInstanceOf(HttpException);
   });
 
   it('blocks an address that fails across many accounts', async () => {
@@ -62,6 +104,21 @@ describe('LoginThrottle', () => {
     await expect(
       throttle.attempt('account:new', null, () => Promise.resolve(true)),
     ).resolves.toBe(true);
+  });
+});
+
+describe('addressKey', () => {
+  it('groups IPv6 addresses by connection and leaves IPv4 alone', () => {
+    expect(addressKey('2001:db8:0:1::5')).toBe('2001:db8:0:1::/64');
+    expect(addressKey('2001:0db8:0000:0001:aaaa:bbbb:cccc:dddd')).toBe(
+      '2001:db8:0:1::/64',
+    );
+    expect(addressKey('2001:db8:0:2::5')).not.toBe(
+      addressKey('2001:db8:0:1::5'),
+    );
+    expect(addressKey('::1')).toBe('0:0:0:0::/64');
+    expect(addressKey('203.0.113.7')).toBe('203.0.113.7');
+    expect(addressKey('::ffff:203.0.113.7')).toBe('::ffff:203.0.113.7');
   });
 });
 

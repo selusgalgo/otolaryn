@@ -4,8 +4,6 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { isUUID } from 'class-validator';
 import { DataSource } from 'typeorm';
 import { acquireTenantSharedTransactionLock } from '../tenancy/tenant-operation-lock';
 
@@ -18,10 +16,7 @@ export class WhatsappBookingPurgeService
   private timer?: NodeJS.Timeout;
   private running = false;
 
-  constructor(
-    private readonly dataSource: DataSource,
-    private readonly config: ConfigService,
-  ) {}
+  constructor(private readonly dataSource: DataSource) {}
 
   onModuleInit(): void {
     if (process.env.NODE_ENV === 'test') return;
@@ -49,10 +44,24 @@ export class WhatsappBookingPurgeService
     clearInterval(this.timer);
   }
 
+  // Todas las clínicas, también las que ya no usan WhatsApp: lo que guardaron
+  // mientras lo usaban caduca igual.
   async purgeExpired(): Promise<void> {
-    const tenantId =
-      this.config.get<string>('WHATSAPP_BOOKING_TENANT_ID') ?? '';
-    if (!isUUID(tenantId)) return;
+    const tenants = await this.dataSource.query<{ id: string }[]>(
+      'SELECT id FROM iam.tenants',
+    );
+    for (const { id } of tenants) {
+      try {
+        await this.purgeExpiredForTenant(id);
+      } catch (error) {
+        this.logger.error(
+          `No se pudieron borrar las conversaciones caducadas de una clínica: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+  }
+
+  private async purgeExpiredForTenant(tenantId: string): Promise<void> {
     const runner = this.dataSource.createQueryRunner();
     try {
       await runner.connect();
