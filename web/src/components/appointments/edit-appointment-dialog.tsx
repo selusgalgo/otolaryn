@@ -20,10 +20,12 @@ export function EditAppointmentDialog({
   appointment,
   patientName,
   practitioners,
+  durationOptions,
 }: {
   appointment: Appointment;
   patientName?: string;
   practitioners?: PractitionerOption[] | null;
+  durationOptions: number[];
 }) {
   const [open, setOpen] = useState(false);
   const dirtyRef = useRef(false);
@@ -53,6 +55,7 @@ export function EditAppointmentDialog({
           submitLabel="Guardar cambios"
           showStatus
           practitioners={practitioners}
+          durationOptions={durationOptions}
           confirmationPatientName={patientName}
           onDirtyChange={(dirty) => {
             dirtyRef.current = dirty;

@@ -9,7 +9,7 @@ import {
 } from "@/lib/appointment-durations";
 import { cn } from "@/lib/utils";
 
-// Duración de la cita que se va a dar: las de Configuración → Citas en un
+// Duración de una cita: las de Configuración → Citas en un
 // clic, o escrita a mano. Solo avisa con valores válidos; mientras se escribe uno que no lo es,
 // las horas libres siguen con el anterior, y al salir del campo se restaura.
 export function DurationPicker({

@@ -101,6 +101,7 @@ export function MonthAgenda({
         onToggleWholeMonth={() => setWholeMonth((current) => !current)}
         practitioners={practitioners}
         practitionerId={practitionerId}
+        durationOptions={durationOptions}
         canDelete={canDelete}
       />
 

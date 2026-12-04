@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { DurationPicker } from "@/components/appointments/duration-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -56,6 +57,8 @@ interface AppointmentFormProps {
   // pick a profesional explicitly — see getPractitionerOptions(). Only when
   // editing: a booking brings its own.
   practitioners?: PractitionerOption[] | null;
+  // Las duraciones de Configuración → Citas. Solo al editar, como el anterior.
+  durationOptions?: number[];
   // Una cita nueva: el día, la hora y la duración ya están elegidos en
   // SlotPicker, así que se enseñan como resumen (y viajan en campos ocultos)
   // junto a los datos del paciente. Solo puede faltar el profesional, cuando
@@ -105,6 +108,7 @@ export function AppointmentForm({
   submitIcon,
   showStatus,
   practitioners: editPractitioners,
+  durationOptions = [],
   booking,
   children,
   onSuccess,
@@ -325,32 +329,20 @@ export function AppointmentForm({
   );
 
   const durationField = (
-    <div className="space-y-2">
-      <Label htmlFor="durationMinutes">Duración (minutos)</Label>
-      <Input
-        id="durationMinutes"
-        name="durationMinutes"
-        type="number"
-        min={5}
-        max={480}
-        step={5}
-        value={duration || ""}
-        onChange={(e) => {
-          const next = e.target.valueAsNumber;
-          setDuration(Number.isNaN(next) ? 0 : next);
-        }}
-        disabled={pending}
-        aria-invalid={!!fieldErrors.durationMinutes}
-        aria-describedby={
-          fieldErrors.durationMinutes ? "durationMinutes-error" : undefined
-        }
+    <fieldset disabled={pending} className="space-y-2">
+      <legend className="text-sm font-medium">Duración</legend>
+      <DurationPicker
+        options={durationOptions}
+        value={duration}
+        onChange={setDuration}
       />
+      <input type="hidden" name="durationMinutes" value={duration} />
       {fieldErrors.durationMinutes && (
-        <p id="durationMinutes-error" className="text-xs text-destructive">
+        <p role="alert" className="text-xs text-destructive">
           {fieldErrors.durationMinutes}
         </p>
       )}
-    </div>
+    </fieldset>
   );
 
   const statusField = showStatus && (

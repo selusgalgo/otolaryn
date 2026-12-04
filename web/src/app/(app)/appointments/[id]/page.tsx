@@ -8,6 +8,7 @@ import { EditAppointmentDialog } from "@/components/appointments/edit-appointmen
 import { ApiError, apiFetch } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
 import { formatInClinicTimeZone } from "@/lib/clinic-time";
+import { fetchAppointmentDefaults } from "@/lib/appointment-defaults";
 import { getPractitionerOptions } from "@/lib/practitioners";
 import type { Appointment, Patient } from "@/lib/types";
 
@@ -37,9 +38,10 @@ export default async function AppointmentDetailPage({
     throw err;
   }
 
-  const [patient, practitioners] = await Promise.all([
+  const [patient, practitioners, { durationOptions }] = await Promise.all([
     apiFetch<Patient>(`/patients/${appointment.patientId}`),
     getPractitionerOptions(),
+    fetchAppointmentDefaults(),
   ]);
 
   return (
@@ -61,6 +63,7 @@ export default async function AppointmentDetailPage({
             appointment={appointment}
             patientName={`${patient.firstName} ${patient.lastName}`}
             practitioners={practitioners}
+            durationOptions={durationOptions}
           />
           {appointment.status !== "cancelled" && (
             <CancelAppointmentButton id={appointment.id} />

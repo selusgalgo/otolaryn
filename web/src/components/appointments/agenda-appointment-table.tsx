@@ -32,6 +32,7 @@ export function AgendaAppointmentTable({
   onToggleWholeMonth,
   practitioners,
   practitionerId,
+  durationOptions,
   canDelete,
 }: {
   dateKey: string;
@@ -40,6 +41,7 @@ export function AgendaAppointmentTable({
   onToggleWholeMonth: () => void;
   practitioners?: PractitionerOption[] | null;
   practitionerId?: string;
+  durationOptions: number[];
   canDelete: boolean;
 }) {
   const date = parseDateKey(dateKey);
@@ -139,6 +141,7 @@ export function AgendaAppointmentTable({
                       appointment={appointment}
                       patientName={appointment.patientName ?? undefined}
                       practitioners={practitioners}
+                      durationOptions={durationOptions}
                       canDelete={canDelete}
                     />
                   </TableCell>

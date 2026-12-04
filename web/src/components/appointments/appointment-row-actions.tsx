@@ -31,6 +31,7 @@ interface AppointmentRowActionsProps {
   appointment: Appointment;
   patientName?: string;
   practitioners?: PractitionerOption[] | null;
+  durationOptions: number[];
   // admin/recepcion (el backend ya devuelve 403 a cualquier otro rol) —
   // ver AppointmentsController.remove.
   canDelete: boolean;
@@ -47,6 +48,7 @@ export function AppointmentRowActions({
   appointment,
   patientName,
   practitioners,
+  durationOptions,
   canDelete,
 }: AppointmentRowActionsProps) {
   const [editOpen, setEditOpen] = useState(false);
@@ -135,6 +137,7 @@ export function AppointmentRowActions({
             submitLabel="Guardar cambios"
             showStatus
             practitioners={practitioners}
+            durationOptions={durationOptions}
             confirmationPatientName={patientName}
             onDirtyChange={(dirty) => {
               editDirtyRef.current = dirty;

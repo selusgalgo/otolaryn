@@ -20,7 +20,13 @@ const appointment = {
 } as Appointment;
 
 function renderActions() {
-  return render(<AppointmentRowActions appointment={appointment} canDelete />);
+  return render(
+    <AppointmentRowActions
+      appointment={appointment}
+      durationOptions={[15, 30]}
+      canDelete
+    />,
+  );
 }
 
 beforeEach(() => {

@@ -192,6 +192,31 @@ describe("AppointmentForm al editar una cita confirmada", () => {
     expect(await save({ Hora: "11:00" })).toMatch(/Vuelve a estar Programada/);
   });
 
+  it("cambia la duración con los botones de la clínica", async () => {
+    const action = vi.fn().mockResolvedValue({});
+    const onDirtyChange = vi.fn();
+    render(
+      form({
+        action,
+        initialValues: confirmed,
+        practitioners,
+        durationOptions: [15, 30, 45],
+        onDirtyChange,
+      }),
+    );
+    expect(screen.getByRole("button", { name: "30 min" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "45 min" }));
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    submit();
+    await waitFor(() => expect(action).toHaveBeenCalled());
+    expect((action.mock.calls[0][1] as FormData).get("durationMinutes")).toBe(
+      "45",
+    );
+  });
+
   it("no avisa si la hora es la misma o se elige otro estado", async () => {
     expect(await save({ Notas: "Trae informe" })).not.toMatch(/Programada/);
     cleanup();
