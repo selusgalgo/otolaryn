@@ -329,7 +329,7 @@ export function AppointmentForm({
   );
 
   const durationField = (
-    <fieldset disabled={pending} className="space-y-2">
+    <fieldset disabled={pending} className="min-w-0 space-y-2">
       <legend className="text-sm font-medium">Duración</legend>
       <DurationPicker
         options={durationOptions}
