@@ -120,7 +120,9 @@ export function DayFreeSlots({
       ) : slots.length === 0 ? (
         <p className="text-sm text-muted-foreground">{emptyMessage}</p>
       ) : (
-        <div className="max-h-96 space-y-3 overflow-y-auto p-0.5 pr-1">
+        // En el móvil las columnas van una debajo de otra: cada tramo es una
+        // fila que se desliza de lado, para no bajar por una lista larga.
+        <div className="space-y-3 lg:max-h-96 lg:overflow-y-auto lg:p-0.5 lg:pr-1">
           {(
             [
               ["Mañana", slots.filter((slot) => slot.time < "14:00")],
@@ -129,17 +131,23 @@ export function DayFreeSlots({
           ).map(
             ([label, group]) =>
               group.length > 0 && (
-                <div key={label} role="group" aria-label={label}>
+                // Con el día en la clave, al cambiar de día la fila vuelve a la
+                // primera hora.
+                <div
+                  key={`${dateKey} ${label}`}
+                  role="group"
+                  aria-label={label}
+                >
                   <p className="mb-1.5 text-xs text-muted-foreground">
                     {label}
                   </p>
-                  <div className="space-y-1.5">
+                  <div className="-mx-4 flex gap-2 overflow-x-auto overscroll-x-contain px-4 py-0.5 lg:mx-0 lg:block lg:space-y-1.5 lg:overflow-visible lg:p-0">
                     {group.map((slot) => (
                       <button
                         key={slot.time}
                         type="button"
                         onClick={() => onPick(slot)}
-                        className="flex min-h-9 w-full items-center justify-between rounded-lg border border-input bg-background px-3 text-sm transition-colors hover:border-primary hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="flex min-h-12 min-w-20 shrink-0 flex-col items-center justify-center rounded-lg border border-input bg-background px-3 text-sm transition-colors hover:border-primary hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-9 lg:w-full lg:flex-row lg:justify-between"
                       >
                         <span className="font-medium tabular-nums">
                           {slot.time}
