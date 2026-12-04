@@ -92,6 +92,10 @@ function groupByPractitioner(
   const byPractitioner = new Map<string, OccupancyAppointment[]>();
   for (const appointment of appointments) {
     const key = appointment.practitionerId ?? "";
+    // With a roster, only its members count: an old cita of a deactivated
+    // profesional (or one with nobody assigned) must not add an extra,
+    // almost empty calendar that makes every hour look free.
+    if (practitionerIds && !practitionerIds.includes(key)) continue;
     const list = byPractitioner.get(key);
     if (list) {
       list.push(appointment);
@@ -109,16 +113,19 @@ function groupByPractitioner(
   return [...byPractitioner.values()].map(busyRangesFor);
 }
 
-// Verde en cuanto *ningún* profesional tiene el día completo, naranja en
-// cuanto *alguno* lo tiene completo pero no todos (p.ej. un médico lleno y
-// el otro con huecos), rojo solo cuando *todos* lo tienen completo, gris
-// cuando la clínica no atiende ese día (cerrado o vacaciones — sin tramos
-// configurados). Con un solo profesional en juego (ya filtrado a uno
-// concreto) "naranja" nunca puede darse — solo tiene sentido en la vista
-// agregada de "Todos los profesionales". Se mide contra las horas
-// *abiertas* de la clínica, no un recuento de citas — una cita larga llena
-// un tramo tanto como varias cortas. Las citas canceladas liberan su hueco
-// y no cuentan; el resto (scheduled, confirmed, completed, no_show) sigue contando
+// A partir de qué parte del horario ocupada un día pasa a "poco hueco".
+const PARTIAL_THRESHOLD = 0.5;
+
+// Verde mientras quede libre más de la mitad del horario, naranja desde que
+// se ocupa la mitad, rojo cuando ya no se puede dar ninguna hora y gris
+// cuando la clínica no atiende ese día (sin tramos configurados). Con todo el
+// horario ocupado aún se puede dar cita justo a la hora de cierre de un tramo
+// (ver nextFreeStart): mientras alguien la tenga libre, sigue en naranja. Con
+// varios profesionales se suma el horario de todos, así que la regla es la
+// misma para uno que para "Todos los profesionales". Se mide contra las horas
+// *abiertas* de la clínica, no un recuento de citas — una cita larga llena un
+// tramo tanto como varias cortas. Las citas canceladas liberan su hueco y no
+// cuentan; el resto (scheduled, confirmed, completed, no_show) sigue contando
 // como ocupado aunque ya haya pasado.
 export function computeDayOccupancy(
   date: Date,
@@ -138,26 +145,26 @@ export function computeDayOccupancy(
   }));
   const openMinutes = openRanges.reduce((sum, r) => sum + (r.end - r.start), 0);
 
-  let anyFull = false;
-  let anyFree = false;
-  for (const busyRanges of groupByPractitioner(
-    appointmentsThatDay,
-    practitionerIds,
-  )) {
-    let busyWithinOpenMinutes = 0;
+  const calendars = groupByPractitioner(appointmentsThatDay, practitionerIds);
+  let busyMinutes = 0;
+  for (const busyRanges of calendars) {
     for (const open of openRanges) {
       for (const busy of busyRanges) {
-        busyWithinOpenMinutes += overlapMinutes(open, busy);
+        busyMinutes += overlapMinutes(open, busy);
       }
     }
-    if (busyWithinOpenMinutes < openMinutes) {
-      anyFree = true;
-    } else {
-      anyFull = true;
-    }
   }
-  if (anyFull && anyFree) return "partial";
-  return anyFull ? "full" : "free";
+  const occupied = busyMinutes / (openMinutes * calendars.length);
+  if (occupied >= 1) {
+    const closingTimeFree = calendars.some((busyRanges) =>
+      openRanges.some(
+        ({ end }) =>
+          !busyRanges.some((busy) => busy.start <= end && end < busy.end),
+      ),
+    );
+    return closingTimeFree ? "partial" : "full";
+  }
+  return occupied >= PARTIAL_THRESHOLD ? "partial" : "free";
 }
 
 // The core of both "free slots" scanners below. Finds the earliest start
@@ -213,9 +220,8 @@ function minutesToTime(minutes: number): string {
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
-// Every bookable "HH:MM" start time on one specific day — backs
-// getDayFreeSlotsAction, the free hours AppointmentForm lists when it opens
-// from a day of Agenda's month grid. Unlike
+// Every bookable "HH:MM" start time on one specific day — backs Agenda's
+// "Horas libres" column. Unlike
 // findNextFreeSlots (which scans forward across many days hunting for a
 // fixed count), this always returns the *whole* day's remaining slots, so
 // clicking today mid-afternoon shows only what's still actually bookable
@@ -282,6 +288,24 @@ export function computeDayFreeSlots(
   return slots;
 }
 
+// Which of `practitionerIds` can take a cita of that length at that time —
+// for "Todos los profesionales", where a free hour only says that *someone*
+// is free.
+export function practitionersFreeAt(
+  time: string,
+  durationMinutes: number,
+  appointmentsThatDay: OccupancyAppointment[],
+  practitionerIds: string[],
+): string[] {
+  const start = timeToMinutes(time);
+  const candidate = { start, end: start + durationMinutes };
+  return practitionerIds.filter((id) =>
+    busyRangesFor(
+      appointmentsThatDay.filter((a) => a.practitionerId === id),
+    ).every((busy) => overlapMinutes(candidate, busy) === 0),
+  );
+}
+
 // Shared by both calendars that color days by occupancy (Agenda's
 // OccupancyCalendar and Escritorio's AgendaCalendar) — one source of truth
 // for the verde/rojo/gris palette and its legend labels, so the two
@@ -305,7 +329,7 @@ export const OCCUPANCY_LEGEND: {
   { key: "free", label: "Disponible", swatch: "bg-emerald-400" },
   {
     key: "partial",
-    label: "Algún profesional completo",
+    label: "Poco hueco",
     swatch: "bg-orange-400",
   },
   { key: "full", label: "Completo", swatch: "bg-red-400" },

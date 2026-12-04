@@ -15,8 +15,3 @@ export const APPOINTMENT_STATUSES: AppointmentStatus[] = [
   "cancelled",
   "no_show",
 ];
-
-// Citas que aún no han tenido lugar: se pueden mover arrastrándolas.
-export function isPendingAppointment(status: AppointmentStatus): boolean {
-  return status === "scheduled" || status === "confirmed";
-}

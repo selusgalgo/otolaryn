@@ -6,7 +6,7 @@ import { apiFetch, ApiError } from "@/lib/api";
 import { toDateKey } from "@/lib/calendar-grid";
 import { fetchAllAppointments } from "@/lib/appointments-range";
 import { clinicDateInputValue, clinicLocalToUtcIso } from "@/lib/clinic-time";
-import { computeDayFreeSlots, findNextFreeSlots } from "@/lib/occupancy";
+import { findNextFreeSlots } from "@/lib/occupancy";
 import { mapFormError } from "@/lib/form-errors";
 import type {
   Appointment,
@@ -202,49 +202,6 @@ export async function getNextFreeSlotsAction(
   }).map((d) => d.toISOString());
 }
 
-// Backs the "horas libres" list AppointmentForm shows when the dialog opens
-// from a day of Agenda's month grid: every start time still free that day
-// for one profesional and one duración, not just the next few. Every export
-// of a "use server" file is a public endpoint, so the arguments are checked
-// here instead of trusting the form that calls this.
-export async function getDayFreeSlotsAction(
-  dateKey: string,
-  practitionerId?: string,
-  durationMinutes = 30,
-): Promise<string[]> {
-  const day = /^\d{4}-\d{2}-\d{2}$/.test(dateKey)
-    ? new Date(`${dateKey}T00:00:00`)
-    : null;
-  if (
-    !day ||
-    Number.isNaN(day.getTime()) ||
-    toDateKey(day) !== dateKey ||
-    !Number.isInteger(durationMinutes) ||
-    durationMinutes < 5 ||
-    durationMinutes > 480
-  ) {
-    return [];
-  }
-
-  const end = new Date(clinicLocalToUtcIso(dateKey, "23:59"));
-  end.setUTCSeconds(59, 999);
-  const [schedule, appointments] = await Promise.all([
-    apiFetch<Schedule>("/settings/schedule"),
-    fetchAllAppointments(
-      clinicLocalToUtcIso(dateKey, "00:00"),
-      end.toISOString(),
-      practitionerId,
-    ),
-  ]);
-
-  return computeDayFreeSlots(
-    day,
-    appointments.filter((a) => clinicDateInputValue(a.scheduledAt) === dateKey),
-    schedule,
-    durationMinutes,
-  );
-}
-
 // Backs AppointmentForm's Duración field for a brand-new appointment —
 // called imperatively from that Client Component (same pattern as
 // getNextFreeSlotsAction) rather than threaded as a prop through every
@@ -378,7 +335,7 @@ async function createPatientAndAppointment(
   } else {
     patientId = String(formData.get("patientId") ?? "").trim();
     if (!patientId) {
-      return { error: 'Selecciona un paciente o cambia a "Paciente nuevo".' };
+      return { error: "Busca un paciente o crea uno nuevo." };
     }
   }
 
@@ -443,47 +400,6 @@ export async function createAppointmentFromAgendaAction(
 // Backs the "Editar" modal on the appointment detail page — revalidates
 // and reports success instead of redirecting, so the dialog just closes
 // and the page underneath refreshes in place.
-export async function rescheduleAppointmentAction(
-  id: string,
-  date: string,
-  time: string,
-  durationMinutes: number,
-  // Al deshacer un arrastre se devuelve el estado original: mover una cita
-  // confirmada la deja programada.
-  status?: AppointmentStatus,
-): Promise<AppointmentFormState> {
-  if (
-    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-    !/^([01]\d|2[0-3]):[0-5]\d$/.test(time) ||
-    !Number.isInteger(durationMinutes) ||
-    durationMinutes < 5 ||
-    durationMinutes > 480
-  ) {
-    return { error: "Indica una fecha, hora y duración válidas." };
-  }
-  try {
-    const appointment = await apiFetch<Appointment>(`/appointments/${id}`, {
-      method: "PATCH",
-      body: {
-        scheduledAt: clinicLocalToUtcIso(date, time),
-        durationMinutes,
-        ...(status ? { status } : {}),
-      },
-    });
-    revalidatePath("/appointments");
-    revalidatePath(`/appointments/${id}`);
-    revalidatePath(`/patients/${appointment.patientId}`);
-    return { success: true };
-  } catch (err) {
-    return {
-      error:
-        err instanceof ApiError
-          ? err.message
-          : "No se pudo actualizar la cita.",
-    };
-  }
-}
-
 export async function updateAppointmentAction(
   id: string,
   _prevState: AppointmentFormState,
