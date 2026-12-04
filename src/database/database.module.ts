@@ -50,6 +50,9 @@ import { SepaMandate } from '../sepa/entities/sepa-mandate.entity';
         migrationsRun: false,
         extra: {
           max: config.get<number>('DB_POOL_MAX', 10),
+          // Sin límite, una petición que no consigue conexión se queda
+          // esperando para siempre. Mejor un error que se puede reintentar.
+          connectionTimeoutMillis: 10_000,
         },
       }),
     }),

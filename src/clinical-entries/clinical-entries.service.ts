@@ -5,8 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, QueryFailedError, Repository } from 'typeorm';
+import { Brackets, QueryFailedError } from 'typeorm';
 import type {
   ImportJobProgress,
   RowOutcome,
@@ -61,17 +60,21 @@ export class ClinicalEntriesService {
     private readonly patients: PatientsService,
     private readonly insurance: InsuranceService,
     private readonly importJobs: ImportJobsService,
-    // iam.tenants carries no RLS (same as PdfController) — a direct repo,
-    // always filtered by this request's tenant explicitly.
-    @InjectRepository(Tenant) private readonly tenants: Repository<Tenant>,
   ) {}
+
+  // iam.tenants no tiene RLS: se filtra siempre por la clínica de la petición.
+  // Va por la conexión que la petición ya retiene y no con @InjectRepository,
+  // que pediría otra.
+  private currentTenant(): Promise<Tenant | null> {
+    return this.tenancyContext.manager.findOne(Tenant, {
+      where: { id: this.tenancyContext.tenantId },
+    });
+  }
 
   // Plantilla de consulta de la clínica de esta petición — el importador
   // de Consultas solo ofrece/importa los campos que esa plantilla usa.
   async getConsultationTemplate(): Promise<ConsultationTemplate> {
-    const tenant = await this.tenants.findOne({
-      where: { id: this.tenancyContext.tenantId },
-    });
+    const tenant = await this.currentTenant();
     const template = tenant?.consultationTemplate;
     return template && CONSULTATION_TEMPLATES.includes(template)
       ? template
@@ -85,9 +88,7 @@ export class ClinicalEntriesService {
     fields: ConsultationField[];
   }> {
     const template = await this.getConsultationTemplate();
-    const tenant = await this.tenants.findOne({
-      where: { id: this.tenancyContext.tenantId },
-    });
+    const tenant = await this.currentTenant();
     return {
       template,
       fields: resolveFields(template, tenant?.consultationFields),
@@ -186,10 +187,11 @@ export class ClinicalEntriesService {
     if (!ids.every((id) => typeof id === 'string' && uuid.test(id))) {
       throw new BadRequestException('El mapeo de médicos no es válido');
     }
-    const found: Array<{ id: string }> = await this.tenants.manager.query(
-      'SELECT id FROM iam.users WHERE tenant_id = $1 AND id = ANY($2::uuid[])',
-      [this.tenancyContext.tenantId, ids],
-    );
+    const found: Array<{ id: string }> =
+      await this.tenancyContext.manager.query(
+        'SELECT id FROM iam.users WHERE tenant_id = $1 AND id = ANY($2::uuid[])',
+        [this.tenancyContext.tenantId, ids],
+      );
     if (found.length !== ids.length) {
       throw new BadRequestException(
         'El mapeo de médicos incluye usuarios que no son de esta clínica',

@@ -59,10 +59,11 @@ export class WhatsappRemindersService implements OnModuleInit, OnModuleDestroy {
   }
 
   private withinTenant<T>(
+    connection: EntityManager,
     tenantId: string,
     run: (manager: EntityManager) => Promise<T>,
   ) {
-    return this.dataSource.transaction(async (manager) => {
+    return connection.transaction(async (manager) => {
       await manager.query("SELECT set_config('app.tenant_id', $1, true)", [
         tenantId,
       ]);
@@ -102,10 +103,13 @@ export class WhatsappRemindersService implements OnModuleInit, OnModuleDestroy {
   ) {
     // Hold one shared tenant lock across claim, provider call, and result write.
     // Inner transactions set the RLS tenant context without acquiring the lock again.
-    await withTenantSharedLock(this.dataSource, tenantId, async () => {
-      const [connection] = await this.withinTenant(tenantId, (manager) =>
-        manager.query<ReminderConnection[]>(
-          `SELECT c.phone_number_id AS "phoneNumberId",
+    await withTenantSharedLock(this.dataSource, tenantId, async (locked) => {
+      const [connection] = await this.withinTenant(
+        locked,
+        tenantId,
+        (manager) =>
+          manager.query<ReminderConnection[]>(
+            `SELECT c.phone_number_id AS "phoneNumberId",
                   c.encrypted_access_token AS "encryptedAccessToken",
                   s.features->>'reminderTemplateName' AS "templateName",
                   s.features->>'reminderTemplateLanguage' AS language
@@ -116,8 +120,8 @@ export class WhatsappRemindersService implements OnModuleInit, OnModuleDestroy {
              AND COALESCE((s.features->>'reminderHours')::integer, 0) > 0
              AND COALESCE(s.features->>'reminderTemplateName', '') ~ '^[a-z][a-z0-9_]{0,127}$'
              AND COALESCE(s.features->>'reminderTemplateLanguage', '') ~ '^[a-z]{2,3}(_[A-Z]{2})?$'`,
-          [tenantId],
-        ),
+            [tenantId],
+          ),
       );
       if (
         !connection ||
@@ -138,9 +142,12 @@ export class WhatsappRemindersService implements OnModuleInit, OnModuleDestroy {
       }
 
       for (let i = 0; i < 5; i++) {
-        const [reminder] = await this.withinTenant(tenantId, (manager) =>
-          manager.query<Reminder[]>(
-            `WITH due AS (
+        const [reminder] = await this.withinTenant(
+          locked,
+          tenantId,
+          (manager) =>
+            manager.query<Reminder[]>(
+              `WITH due AS (
            SELECT a.id, a.scheduled_at, a.whatsapp_reminder_phone AS phone
            FROM public.appointments a
            JOIN iam.whatsapp_booking_settings s ON s.tenant_id = a.tenant_id
@@ -163,8 +170,8 @@ export class WhatsappRemindersService implements OnModuleInit, OnModuleDestroy {
          SELECT due.id, due.scheduled_at AS "scheduledAt",
            due.scheduled_at::text AS "scheduledAtKey", due.phone
          FROM due JOIN claimed ON claimed.appointment_id = due.id`,
-            [tenantId, PENDING_APPOINTMENT_STATUSES],
-          ),
+              [tenantId, PENDING_APPOINTMENT_STATUSES],
+            ),
         );
         if (!reminder) return;
 
@@ -211,7 +218,7 @@ export class WhatsappRemindersService implements OnModuleInit, OnModuleDestroy {
         } catch {
           // An uncertain send is left for review to avoid duplicates.
         }
-        await this.withinTenant(tenantId, (manager) =>
+        await this.withinTenant(locked, tenantId, (manager) =>
           manager.query(
             `UPDATE public.whatsapp_booking_reminders SET status = $4
          WHERE tenant_id = $1 AND appointment_id = $2 AND scheduled_at = $3`,

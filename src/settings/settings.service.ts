@@ -79,16 +79,14 @@ export interface UpdateClinicProfileInput {
 @Injectable()
 export class SettingsService {
   constructor(
-    @InjectRepository(ClinicHour)
-    private readonly clinicHours: Repository<ClinicHour>,
     @InjectRepository(Tenant)
     private readonly tenants: Repository<Tenant>,
     private readonly dataSource: DataSource,
   ) {}
 
-  async getWhatsappSettings(tenantId: string) {
-    await this.findTenant(tenantId);
-    const rows = await this.tenants.manager.query(
+  async getWhatsappSettings(tenantId: string, manager = this.tenants.manager) {
+    await this.findTenant(tenantId, manager);
+    const rows = await manager.query(
       `SELECT platform_enabled AS "platformEnabled", clinic_enabled AS "clinicEnabled",
               ask_reason AS "askReason", horizon_days AS "horizonDays", lead_minutes AS "leadMinutes",
               practitioner_ids AS "practitionerIds", cancellation_enabled AS "cancellationEnabled",
@@ -116,9 +114,9 @@ export class SettingsService {
     tenantId: string,
     dto: UpdateWhatsappSettingsDto,
   ) {
-    return withTenantSharedLock(this.dataSource, tenantId, async () => {
-      await this.findTenant(tenantId);
-      const rows = await this.tenants.manager.query(
+    return withTenantSharedLock(this.dataSource, tenantId, async (manager) => {
+      await this.findTenant(tenantId, manager);
+      const rows = await manager.query(
         `SELECT id FROM iam.users WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND active = true AND (role = 'profesional' OR (role = 'admin' AND staff_function = 'profesional'))`,
         [tenantId, dto.practitionerIds],
       );
@@ -170,7 +168,7 @@ export class SettingsService {
             'Indica la plantilla y el idioma de Meta para activar los recordatorios',
           );
       }
-      await this.tenants.manager.query(
+      await manager.query(
         `INSERT INTO iam.whatsapp_booking_settings AS current_settings
          (tenant_id, clinic_enabled, ask_reason, horizon_days, lead_minutes, practitioner_ids,
           cancellation_enabled, cancellation_notice_hours, features)
@@ -194,23 +192,26 @@ export class SettingsService {
           dto.features ? JSON.stringify(dto.features) : null,
         ],
       );
-      return this.getWhatsappSettings(tenantId);
+      return this.getWhatsappSettings(tenantId, manager);
     });
   }
 
   async updateWhatsappPlatform(tenantId: string, enabled: boolean) {
-    return withTenantSharedLock(this.dataSource, tenantId, async () => {
-      await this.findTenant(tenantId);
-      await this.tenants.manager.query(
+    return withTenantSharedLock(this.dataSource, tenantId, async (manager) => {
+      await this.findTenant(tenantId, manager);
+      await manager.query(
         `INSERT INTO iam.whatsapp_booking_settings (tenant_id, platform_enabled) VALUES ($1, $2) ON CONFLICT (tenant_id) DO UPDATE SET platform_enabled = EXCLUDED.platform_enabled`,
         [tenantId, enabled],
       );
-      return this.getWhatsappSettings(tenantId);
+      return this.getWhatsappSettings(tenantId, manager);
     });
   }
 
-  async getSchedule(tenantId: string): Promise<Schedule> {
-    const rows = await this.clinicHours.find({ where: { tenantId } });
+  async getSchedule(
+    tenantId: string,
+    manager = this.tenants.manager,
+  ): Promise<Schedule> {
+    const rows = await manager.find(ClinicHour, { where: { tenantId } });
     return { days: groupByWeekday(rows) };
   }
 
@@ -218,25 +219,28 @@ export class SettingsService {
     tenantId: string,
     dto: UpdateScheduleDto,
   ): Promise<Schedule> {
-    return withTenantSharedLock(this.dataSource, tenantId, async () => {
+    return withTenantSharedLock(this.dataSource, tenantId, async (manager) => {
       assertNoOverlap(dto.days);
 
       // Full replace, not a diff of adds/removes — simpler and correct for
       // a form that submits the whole week at once.
-      await this.clinicHours.manager.transaction(async (manager) => {
-        await manager.delete(ClinicHour, { tenantId });
+      await manager.transaction(async (transaction) => {
+        await transaction.delete(ClinicHour, { tenantId });
         const rows = toRows(tenantId, dto.days);
         if (rows.length > 0) {
-          await manager.insert(ClinicHour, rows);
+          await transaction.insert(ClinicHour, rows);
         }
       });
 
-      return this.getSchedule(tenantId);
+      return this.getSchedule(tenantId, manager);
     });
   }
 
-  private async findTenant(tenantId: string): Promise<Tenant> {
-    const tenant = await this.tenants.findOne({ where: { id: tenantId } });
+  private async findTenant(
+    tenantId: string,
+    manager = this.tenants.manager,
+  ): Promise<Tenant> {
+    const tenant = await manager.findOne(Tenant, { where: { id: tenantId } });
     if (!tenant) {
       throw new NotFoundException('Tenant not found');
     }
@@ -264,10 +268,10 @@ export class SettingsService {
     tenantId: string,
     dto: UpdateAppointmentDefaultsDto,
   ): Promise<AppointmentDefaults> {
-    return withTenantSharedLock(this.dataSource, tenantId, async () => {
-      const tenant = await this.findTenant(tenantId);
+    return withTenantSharedLock(this.dataSource, tenantId, async (manager) => {
+      const tenant = await this.findTenant(tenantId, manager);
       applyAppointmentDefaults(tenant, dto);
-      await this.tenants.save(tenant);
+      await manager.save(tenant);
       return appointmentDefaultsOf(tenant);
     });
   }
@@ -284,10 +288,10 @@ export class SettingsService {
     tenantId: string,
     dto: UpdateDeviceLockDto,
   ): Promise<DeviceLock> {
-    return withTenantSharedLock(this.dataSource, tenantId, async () => {
-      const tenant = await this.findTenant(tenantId);
+    return withTenantSharedLock(this.dataSource, tenantId, async (manager) => {
+      const tenant = await this.findTenant(tenantId, manager);
       tenant.deviceLockEnabled = dto.enabled;
-      await this.tenants.save(tenant);
+      await manager.save(tenant);
       return {
         enabled: tenant.deviceLockEnabled,
         hasCredential: tenant.deviceSecretHash !== null,
@@ -303,11 +307,11 @@ export class SettingsService {
   async generateDeviceCredential(
     tenantId: string,
   ): Promise<{ token: string } & DeviceLock> {
-    return withTenantSharedLock(this.dataSource, tenantId, async () => {
-      const tenant = await this.findTenant(tenantId);
+    return withTenantSharedLock(this.dataSource, tenantId, async (manager) => {
+      const tenant = await this.findTenant(tenantId, manager);
       const token = randomBytes(32).toString('base64url');
       tenant.deviceSecretHash = await argon2.hash(token);
-      await this.tenants.save(tenant);
+      await manager.save(tenant);
       return {
         token,
         enabled: tenant.deviceLockEnabled,
@@ -320,10 +324,10 @@ export class SettingsService {
   // installed device stops working (enforceDeviceLock short-circuits once
   // deviceSecretHash is null), and the admin can generate a fresh one later.
   async revokeDeviceCredential(tenantId: string): Promise<DeviceLock> {
-    return withTenantSharedLock(this.dataSource, tenantId, async () => {
-      const tenant = await this.findTenant(tenantId);
+    return withTenantSharedLock(this.dataSource, tenantId, async (manager) => {
+      const tenant = await this.findTenant(tenantId, manager);
       tenant.deviceSecretHash = null;
-      await this.tenants.save(tenant);
+      await manager.save(tenant);
       return { enabled: tenant.deviceLockEnabled, hasCredential: false };
     });
   }
@@ -343,8 +347,8 @@ export class SettingsService {
     tenantId: string,
     input: UpdateClinicProfileInput,
   ): Promise<ClinicProfile> {
-    return withTenantSharedLock(this.dataSource, tenantId, async () => {
-      const tenant = await this.findTenant(tenantId);
+    return withTenantSharedLock(this.dataSource, tenantId, async (manager) => {
+      const tenant = await this.findTenant(tenantId, manager);
       tenant.name = input.name;
       tenant.tagline = input.tagline;
       tenant.address = input.address;
@@ -352,7 +356,7 @@ export class SettingsService {
       if (input.logo !== undefined) {
         tenant.logo = input.logo;
       }
-      await this.tenants.save(tenant);
+      await manager.save(tenant);
       return {
         name: tenant.name,
         tagline: tenant.tagline,

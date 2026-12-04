@@ -6,8 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import { InjectRepository } from '@nestjs/typeorm';
-import { QueryFailedError, Repository } from 'typeorm';
+import { QueryFailedError } from 'typeorm';
 import { ClinicHour } from '../iam/entities/clinic-hour.entity';
 import { Tenant } from '../iam/entities/tenant.entity';
 import { type Honorific, User } from '../iam/entities/user.entity';
@@ -73,14 +72,6 @@ export class AppointmentsService {
   constructor(
     private readonly tenancyContext: TenancyContext,
     private readonly patients: PatientsService,
-    // iam.clinic_hours/iam.tenants carry no RLS (same as iam.users) — a
-    // direct repo, not TenancyContext, same reasoning as SettingsService.
-    @InjectRepository(ClinicHour)
-    private readonly clinicHours: Repository<ClinicHour>,
-    @InjectRepository(Tenant)
-    private readonly tenants: Repository<Tenant>,
-    @InjectRepository(User)
-    private readonly users: Repository<User>,
   ) {}
 
   // appointments.practitioner_id is a plain FK to iam.users(id), which has
@@ -90,7 +81,7 @@ export class AppointmentsService {
   private async assertPractitionerInTenant(
     practitionerId: string,
   ): Promise<void> {
-    const exists = await this.users.exists({
+    const exists = await this.iam.exists(User, {
       where: {
         id: practitionerId,
         tenantId: this.tenancyContext.tenantId,
@@ -102,6 +93,13 @@ export class AppointmentsService {
         'El profesional seleccionado no existe en esta clínica',
       );
     }
+  }
+
+  // iam.clinic_hours, iam.tenants e iam.users no tienen RLS: cada consulta
+  // filtra por la clínica de la petición. Se leen por la conexión que la
+  // petición ya retiene y no con @InjectRepository, que pediría otra.
+  private get iam() {
+    return this.tenancyContext.manager;
   }
 
   private get repo() {
@@ -116,7 +114,7 @@ export class AppointmentsService {
   // these times, but nothing stopped a manually typed date/time from
   // landing outside them until now.
   private async assertWithinClinicHours(scheduledAt: Date): Promise<void> {
-    const rows = await this.clinicHours.find({
+    const rows = await this.iam.find(ClinicHour, {
       where: { tenantId: this.tenancyContext.tenantId },
     });
     const days = groupByWeekday(rows);
@@ -147,7 +145,7 @@ export class AppointmentsService {
   // is truly absent from the payload, and a stale cached value would
   // silently ignore an admin's just-saved change.
   private async defaultDurationMinutes(): Promise<number> {
-    const tenant = await this.tenants.findOneOrFail({
+    const tenant = await this.iam.findOneOrFail(Tenant, {
       where: { id: this.tenancyContext.tenantId },
     });
     return tenant.defaultAppointmentDurationMinutes;

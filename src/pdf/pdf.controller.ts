@@ -11,9 +11,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import type { Response } from 'express';
-import { Repository } from 'typeorm';
 import { AntecedentesService } from '../antecedentes/antecedentes.service';
 import { ClinicalEntriesService } from '../clinical-entries/clinical-entries.service';
 import { Tenant } from '../iam/entities/tenant.entity';
@@ -53,16 +51,14 @@ export class PdfController {
     private readonly clinicalEntries: ClinicalEntriesService,
     private readonly insurance: InsuranceService,
     private readonly tenancyContext: TenancyContext,
-    // iam.tenants carries no RLS (same as everywhere else it's read) — a
-    // direct repo, not TenancyContext, just for the clinic name header.
-    @InjectRepository(Tenant) private readonly tenants: Repository<Tenant>,
-    // iam.users carries no RLS either — always filtered by this request's
-    // tenant explicitly below.
-    @InjectRepository(User) private readonly users: Repository<User>,
   ) {}
 
+  // iam.tenants e iam.users no tienen RLS: se filtran siempre por la clínica
+  // de la petición. Van por la conexión que la petición ya retiene y no con
+  // @InjectRepository, que pediría otra.
+
   private async currentTenant(): Promise<Tenant> {
-    return this.tenants.findOneOrFail({
+    return this.tenancyContext.manager.findOneOrFail(Tenant, {
       where: { id: this.tenancyContext.tenantId },
     });
   }
@@ -185,7 +181,7 @@ export class PdfController {
     const [patient, tenant, author, insuranceEntities] = await Promise.all([
       this.patients.findOne(entry.patientId),
       this.currentTenant(),
-      this.users.findOne({
+      this.tenancyContext.manager.findOne(User, {
         where: {
           id: entry.authorUserId,
           tenantId: this.tenancyContext.tenantId,

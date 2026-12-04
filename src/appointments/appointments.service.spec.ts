@@ -29,10 +29,10 @@ function setup(status: Appointment['status']) {
     ),
   };
   const service = new AppointmentsService(
-    { tenantId: 't1', manager: { getRepository: () => repo } } as never,
-    {} as never,
-    clinicHours as never,
-    {} as never,
+    {
+      tenantId: 't1',
+      manager: { getRepository: () => repo, find: clinicHours.find },
+    } as never,
     {} as never,
   );
   return { service, appointment };

@@ -5,7 +5,12 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as argon2 from 'argon2';
-import { DataSource, QueryFailedError, Repository } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  QueryFailedError,
+  Repository,
+} from 'typeorm';
 import { AntecedenteType } from '../antecedentes/entities/antecedente-type.entity';
 import { defaultAntecedenteTypeRows } from '../antecedentes/default-antecedente-types';
 import { ClinicHour } from '../iam/entities/clinic-hour.entity';
@@ -147,8 +152,11 @@ export class PlatformService {
     });
   }
 
-  private async findTenant(id: string): Promise<Tenant> {
-    const tenant = await this.tenants.findOne({ where: { id } });
+  private async findTenant(
+    id: string,
+    manager = this.tenants.manager,
+  ): Promise<Tenant> {
+    const tenant = await manager.findOne(Tenant, { where: { id } });
     if (!tenant) {
       throw new NotFoundException('Clínica no encontrada');
     }
@@ -173,19 +181,19 @@ export class PlatformService {
     id: string,
     dto: UpdateScheduleDto,
   ): Promise<TenantSchedule> {
-    return withTenantSharedLock(this.dataSource, id, async () => {
-      const tenant = await this.findTenant(id);
+    return withTenantSharedLock(this.dataSource, id, async (manager) => {
+      const tenant = await this.findTenant(id, manager);
       assertNoOverlap(dto.days);
 
-      await this.clinicHours.manager.transaction(async (manager) => {
-        await manager.delete(ClinicHour, { tenantId: id });
+      await manager.transaction(async (transaction) => {
+        await transaction.delete(ClinicHour, { tenantId: id });
         const rows = toRows(id, dto.days);
         if (rows.length > 0) {
-          await manager.insert(ClinicHour, rows);
+          await transaction.insert(ClinicHour, rows);
         }
       });
 
-      const rows = await this.clinicHours.find({ where: { tenantId: id } });
+      const rows = await manager.find(ClinicHour, { where: { tenantId: id } });
       return { tenantName: tenant.name, days: groupByWeekday(rows) };
     });
   }
@@ -199,10 +207,10 @@ export class PlatformService {
     id: string,
     dto: UpdateAppointmentDefaultsDto,
   ): Promise<TenantAppointmentDefaults> {
-    return withTenantSharedLock(this.dataSource, id, async () => {
-      const tenant = await this.findTenant(id);
+    return withTenantSharedLock(this.dataSource, id, async (manager) => {
+      const tenant = await this.findTenant(id, manager);
       applyAppointmentDefaults(tenant, dto);
-      await this.tenants.save(tenant);
+      await manager.save(tenant);
       return { tenantName: tenant.name, ...appointmentDefaultsOf(tenant) };
     });
   }
@@ -231,12 +239,12 @@ export class PlatformService {
   ): Promise<ConsultationTemplateSetting> {
     // Same shared tenant lock as the other writes here, so it never runs
     // in the middle of a backup restore of this clinic.
-    return withTenantSharedLock(this.dataSource, id, async () => {
-      const tenant = await this.findTenant(id);
+    return withTenantSharedLock(this.dataSource, id, async (manager) => {
+      const tenant = await this.findTenant(id, manager);
       tenant.consultationTemplate = template;
       // Sin lista, la clínica vuelve a usar los campos de su plantilla.
       tenant.consultationFields = fields ?? null;
-      await this.tenants.save(tenant);
+      await manager.save(tenant);
       return {
         template: tenant.consultationTemplate,
         fields: resolveFields(template, tenant.consultationFields),
@@ -259,8 +267,8 @@ export class PlatformService {
     id: string,
     input: UpdateClinicProfileInput,
   ): Promise<ClinicProfile> {
-    return withTenantSharedLock(this.dataSource, id, async () => {
-      const tenant = await this.findTenant(id);
+    return withTenantSharedLock(this.dataSource, id, async (manager) => {
+      const tenant = await this.findTenant(id, manager);
       tenant.name = input.name;
       tenant.tagline = input.tagline;
       tenant.address = input.address;
@@ -268,7 +276,7 @@ export class PlatformService {
       if (input.logo !== undefined) {
         tenant.logo = input.logo;
       }
-      await this.tenants.save(tenant);
+      await manager.save(tenant);
       return {
         name: tenant.name,
         tagline: tenant.tagline,
@@ -294,12 +302,12 @@ export class PlatformService {
   }
 
   async createUser(tenantId: string, dto: CreateUserDto): Promise<SafeUser> {
-    return withTenantSharedLock(this.dataSource, tenantId, async () => {
-      await this.findTenant(tenantId);
+    return withTenantSharedLock(this.dataSource, tenantId, async (manager) => {
+      await this.findTenant(tenantId, manager);
       const passwordHash = await argon2.hash(dto.password, {
         type: argon2.argon2id,
       });
-      const user = this.users.create({
+      const user = manager.create(User, {
         tenantId,
         email: dto.email,
         firstName: dto.firstName,
@@ -310,7 +318,7 @@ export class PlatformService {
       });
 
       try {
-        const saved = await this.users.save(user);
+        const saved = await manager.save(user);
         return stripPasswordHash(saved);
       } catch (err) {
         if (
@@ -327,8 +335,9 @@ export class PlatformService {
   private async findUserInTenant(
     tenantId: string,
     userId: string,
+    manager: EntityManager,
   ): Promise<User> {
-    const user = await this.users.findOne({
+    const user = await manager.findOne(User, {
       where: { id: userId, tenantId },
     });
     if (!user) {
@@ -342,8 +351,8 @@ export class PlatformService {
     userId: string,
     dto: UpdateUserDto,
   ): Promise<SafeUser> {
-    return withTenantSharedLock(this.dataSource, tenantId, async () => {
-      const user = await this.findUserInTenant(tenantId, userId);
+    return withTenantSharedLock(this.dataSource, tenantId, async (manager) => {
+      const user = await this.findUserInTenant(tenantId, userId, manager);
       if (dto.firstName !== undefined) user.firstName = dto.firstName;
       if (dto.lastName !== undefined) user.lastName = dto.lastName;
       if (dto.username !== undefined) user.username = dto.username || null;
@@ -353,7 +362,7 @@ export class PlatformService {
       if (user.role !== 'admin') user.staffFunction = null;
 
       try {
-        const saved = await this.users.save(user);
+        const saved = await manager.save(user);
         return stripPasswordHash(saved);
       } catch (err) {
         if (
@@ -374,14 +383,14 @@ export class PlatformService {
     userId: string,
     dto: ResetPasswordDto,
   ): Promise<void> {
-    return withTenantSharedLock(this.dataSource, tenantId, async () => {
-      const user = await this.findUserInTenant(tenantId, userId);
+    return withTenantSharedLock(this.dataSource, tenantId, async (manager) => {
+      const user = await this.findUserInTenant(tenantId, userId, manager);
       user.passwordHash = await argon2.hash(dto.newPassword, {
         type: argon2.argon2id,
       });
       // Cierra las sesiones abiertas con la contraseña anterior.
       user.tokenVersion = (user.tokenVersion ?? 0) + 1;
-      await this.users.save(user);
+      await manager.save(user);
     });
   }
 }

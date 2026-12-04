@@ -1,4 +1,4 @@
-import { DataSource, QueryRunner } from 'typeorm';
+import { DataSource, EntityManager, QueryRunner } from 'typeorm';
 
 const LOCK_SQL =
   "SELECT pg_advisory_lock_shared(hashtextextended('mederi-tenant-operation:' || $1::text, 0))";
@@ -28,10 +28,14 @@ export async function releaseTenantSharedLock(
   await runner.query(UNLOCK_SQL, [tenantId]);
 }
 
+// La operación recibe el manager de la conexión que guarda el bloqueo y tiene
+// que hacer con él todas sus consultas: pedir otra conexión al pool mientras
+// se retiene esta deja la API parada en cuanto coinciden tantas operaciones
+// como conexiones.
 export async function withTenantSharedLock<T>(
   dataSource: DataSource,
   tenantId: string,
-  operation: () => Promise<T>,
+  operation: (manager: EntityManager) => Promise<T>,
 ): Promise<T> {
   const runner = dataSource.createQueryRunner();
   let locked = false;
@@ -39,7 +43,7 @@ export async function withTenantSharedLock<T>(
     await runner.connect();
     await acquireTenantSharedLock(runner, tenantId);
     locked = true;
-    return await operation();
+    return await operation(runner.manager);
   } finally {
     if (locked)
       await releaseTenantSharedLock(runner, tenantId).catch(() => undefined);
