@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ChevronLeftIcon, PlusIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { searchPatientsAction } from "@/lib/actions/patients";
 import { PossibleDuplicateWarning } from "@/components/patients/possible-duplicate-warning";
 import { useAppointmentFieldErrors } from "@/components/appointments/appointment-form";
-import { formatDocumentId } from "@/lib/utils";
+import { cn, formatDocumentId } from "@/lib/utils";
 import type { Patient } from "@/lib/types";
 
 type Mode = "existing" | "new";
@@ -23,10 +24,20 @@ function patientContactLine(
     .join(" · ");
 }
 
-// Embedded inside the "Nueva cita" form on /appointments/new: a toggle
-// between picking an already-registered patient (search-as-you-type) and
-// filling in a brand new one inline — for people calling to book their
-// very first appointment, who obviously aren't in the system yet. Field
+// Lo escrito en el buscador, llevado al campo que le toca de la ficha nueva:
+// un teléfono, un documento o, si no, nombre y apellidos.
+function newPatientFromQuery(query: string) {
+  const text = query.trim();
+  if (/^\+?[\d\s().-]{6,}$/.test(text)) return { phone: text };
+  if (/\d/.test(text)) return { documentId: text.slice(0, 20) };
+  const [firstName, ...rest] = text.split(/\s+/);
+  return { firstName, lastName: rest.join(" ") };
+}
+
+// Embedded inside the "Nueva cita" form: always starts by searching, so an
+// existing patient isn't registered twice; when the person isn't there (a
+// first call), "Crear paciente nuevo" opens the new-patient fields inline,
+// with whatever was typed in the search already filled in. Field
 // names for the "new" branch are prefixed with "patient" so they don't
 // collide with the appointment's own date/time/notes fields in the same
 // <form>; the parent server action reads them by name.
@@ -37,11 +48,13 @@ export function PatientPicker() {
   const [results, setResults] = useState<Patient[]>([]);
   const [selected, setSelected] = useState<Patient | null>(null);
   const [searching, setSearching] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
   const [newIdentity, setNewIdentity] = useState({
     firstName: "",
     lastName: "",
     dateOfBirth: "",
     documentId: "",
+    phone: "",
   });
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const patientDisplayName =
@@ -57,13 +70,25 @@ export function PatientPicker() {
       setResults([]);
       return;
     }
+    let cancelled = false;
     setSearching(true);
+    setSearchFailed(false);
     debounceRef.current = setTimeout(() => {
       searchPatientsAction(query)
-        .then((found) => setResults(found))
-        .finally(() => setSearching(false));
+        .then((found) => {
+          if (!cancelled) setResults(found);
+        })
+        .catch(() => {
+          if (cancelled) return;
+          setResults([]);
+          setSearchFailed(true);
+        })
+        .finally(() => {
+          if (!cancelled) setSearching(false);
+        });
     }, 300);
     return () => {
+      cancelled = true;
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
   }, [query, selected]);
@@ -76,25 +101,6 @@ export function PatientPicker() {
         name="patientDisplayName"
         value={patientDisplayName}
       />
-      <div className="flex gap-2">
-        <Button
-          type="button"
-          variant={mode === "existing" ? "default" : "outline"}
-          size="sm"
-          onClick={() => setMode("existing")}
-        >
-          Paciente existente
-        </Button>
-        <Button
-          type="button"
-          variant={mode === "new" ? "default" : "outline"}
-          size="sm"
-          onClick={() => setMode("new")}
-        >
-          Paciente nuevo
-        </Button>
-      </div>
-
       {mode === "existing" ? (
         <div className="space-y-2">
           <input type="hidden" name="patientId" value={selected?.id ?? ""} />
@@ -159,13 +165,54 @@ export function PatientPicker() {
                 </ul>
               )}
               {!searching && query.trim() && results.length === 0 && (
-                <p className="text-xs text-muted-foreground">Sin resultados.</p>
+                <p
+                  role="status"
+                  className={cn(
+                    "text-sm",
+                    searchFailed ? "text-destructive" : "text-muted-foreground",
+                  )}
+                >
+                  {searchFailed
+                    ? "No se ha podido buscar. Inténtalo de nuevo."
+                    : "No hay ningún paciente con esos datos."}
+                </p>
+              )}
+              {query.trim() && (
+                <Button
+                  type="button"
+                  variant={
+                    !searching && !searchFailed && results.length === 0
+                      ? "default"
+                      : "outline"
+                  }
+                  className="w-full"
+                  onClick={() => {
+                    setNewIdentity((current) => ({
+                      ...current,
+                      ...newPatientFromQuery(query),
+                    }));
+                    setMode("new");
+                  }}
+                >
+                  <PlusIcon data-icon="inline-start" />
+                  Crear paciente nuevo
+                </Button>
               )}
             </>
           )}
         </div>
       ) : (
         <div className="grid gap-4 rounded-md border p-4">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="w-fit"
+            onClick={() => setMode("existing")}
+          >
+            <ChevronLeftIcon data-icon="inline-start" />
+            Volver a buscar
+          </Button>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="patientFirstName">Nombre</Label>
@@ -296,6 +343,13 @@ export function PatientPicker() {
               id="patientPhone"
               name="patientPhone"
               required
+              value={newIdentity.phone}
+              onChange={(event) =>
+                setNewIdentity((current) => ({
+                  ...current,
+                  phone: event.target.value,
+                }))
+              }
               aria-invalid={!!fieldErrors.patientPhone}
               aria-describedby={
                 fieldErrors.patientPhone ? "patientPhone-error" : undefined

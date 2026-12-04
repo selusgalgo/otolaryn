@@ -1,0 +1,483 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { useSyncExternalStore } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MonthAgenda } from "./month-agenda";
+import type { PractitionerOption } from "@/lib/practitioners";
+import type { Appointment, Schedule } from "@/lib/types";
+
+// Next sincroniza history.replaceState con useSearchParams; aquí se imita.
+const urlListeners = vi.hoisted(() => new Set<() => void>());
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => {
+    useSyncExternalStore(
+      (listener) => {
+        urlListeners.add(listener);
+        return () => urlListeners.delete(listener);
+      },
+      () => window.location.search,
+    );
+    return new URLSearchParams(window.location.search);
+  },
+}));
+
+vi.mock("@/components/appointments/new-appointment-dialog", () => ({
+  NewAppointmentDialog: (props: {
+    practitioners?: PractitionerOption[] | null;
+    defaultDate?: string;
+    defaultTime?: string;
+    defaultDurationMinutes?: number;
+    defaultPractitionerId?: string;
+    onOpenChange?: (open: boolean) => void;
+  }) => (
+    <div
+      data-testid="nueva-cita"
+      data-date={props.defaultDate}
+      data-time={props.defaultTime}
+      data-duration={props.defaultDurationMinutes}
+      data-practitioner={props.defaultPractitionerId}
+      data-options={props.practitioners?.map((p) => p.id).join(",")}
+    >
+      <button type="button" onClick={() => props.onOpenChange?.(false)}>
+        cerrar
+      </button>
+    </div>
+  ),
+}));
+
+vi.mock("@/components/appointments/appointment-row-actions", () => ({
+  AppointmentRowActions: (props: {
+    appointment: Appointment;
+    canDelete: boolean;
+  }) => (
+    <span
+      data-testid={`acciones-${props.appointment.id}`}
+      data-can-delete={String(props.canDelete)}
+    />
+  ),
+}));
+
+// Enero de 2030: hoy es martes 15; sábados y domingos cerrado.
+const schedule = {
+  days: [0, 1, 2, 3, 4].map((weekday) => ({
+    weekday,
+    slots: [{ startTime: "09:00", endTime: "18:00" }],
+  })),
+} as Schedule;
+
+const practitioners: PractitionerOption[] = [
+  { id: "doc", label: "Dra. Ana Pérez", firstName: "Ana", lastName: "Pérez" },
+  { id: "otro", label: "Dr. Luis Gil", firstName: "Luis", lastName: "Gil" },
+];
+
+function cita(
+  id: string,
+  day: string,
+  overrides: Partial<Appointment> = {},
+): Appointment {
+  return {
+    id,
+    tenantId: "t",
+    patientId: `p${id}`,
+    practitionerId: "doc",
+    practitionerName: "Ana Pérez",
+    practitionerHonorific: "Dra.",
+    patientName: `Paciente ${id}`,
+    scheduledAt: `2030-01-${day}T10:00:00+01:00`,
+    durationMinutes: 30,
+    status: "scheduled",
+    notes: null,
+    createdAt: "2030-01-01T00:00:00Z",
+    ...overrides,
+  };
+}
+
+function renderAgenda(
+  appointments: Appointment[] = [],
+  extra: Partial<React.ComponentProps<typeof MonthAgenda>> = {},
+) {
+  return render(
+    <MonthAgenda
+      year={2030}
+      month={0}
+      appointments={appointments}
+      schedule={schedule}
+      defaultDurationMinutes={30}
+      todayKey="2030-01-15"
+      canDelete
+      {...extra}
+    />,
+  );
+}
+
+const dayButton = (day: number) =>
+  screen.getByRole("button", { name: new RegExp(`${day} de enero de 2030`) });
+const press = (day: number) => fireEvent.click(dayButton(day));
+const dot = (day: number) =>
+  dayButton(day).querySelector("[data-dot]")?.getAttribute("data-dot");
+const slotTimes = () =>
+  ["Mañana", "Tarde"].flatMap((name) => {
+    const group = screen.queryByRole("group", { name });
+    return group
+      ? within(group)
+          .getAllByRole("button")
+          .map((b) => b.textContent!.slice(0, 5))
+      : [];
+  });
+const slot = (time: string) =>
+  screen.getByRole("button", { name: new RegExp(`^${time}`) });
+const tableTitle = () => screen.getByRole("heading", { name: /^Citas de/ });
+const rows = () => screen.getAllByRole("row").slice(1);
+const urlDate = () => new URLSearchParams(window.location.search).get("date");
+
+const originalReplaceState = window.history.replaceState.bind(window.history);
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2030-01-15T10:00:00+01:00"));
+  originalReplaceState(null, "", "/appointments");
+  window.history.replaceState = (data, unused, url) => {
+    originalReplaceState(data, unused, url);
+    act(() => urlListeners.forEach((listener) => listener()));
+  };
+});
+afterEach(() => {
+  window.history.replaceState = originalReplaceState;
+  vi.useRealTimers();
+});
+
+describe("día activo", () => {
+  it("es hoy al entrar, o el de ?date=", () => {
+    const { unmount } = renderAgenda();
+    expect(dayButton(15)).toHaveAttribute("aria-pressed", "true");
+    expect(dayButton(15)).toHaveAttribute("aria-current", "date");
+    unmount();
+
+    originalReplaceState(null, "", "/appointments?date=2030-01-22");
+    renderAgenda();
+    expect(dayButton(22)).toHaveAttribute("aria-pressed", "true");
+    expect(dayButton(15)).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("al pulsar otro cambian las horas, las citas y la URL, que conserva el resto", () => {
+    originalReplaceState(null, "", "/appointments?practitionerId=doc");
+    renderAgenda([cita("1", "17"), cita("2", "18")]);
+    press(17);
+    expect(dayButton(17)).toHaveAttribute("aria-pressed", "true");
+    expect(urlDate()).toBe("2030-01-17");
+    expect(window.location.search).toContain("practitionerId=doc");
+    expect(tableTitle()).toHaveTextContent(
+      /^Citas del jueves,? 17 de enero \(1\)$/,
+    );
+    expect(screen.getByText("Paciente 1")).toBeInTheDocument();
+    expect(screen.queryByText("Paciente 2")).not.toBeInTheDocument();
+    expect(slotTimes()).toContain("09:30");
+    expect(slotTimes()).not.toContain("10:00");
+  });
+
+  it("los días de meses vecinos y las flechas llevan a otro mes", () => {
+    renderAgenda([], { practitioners, practitionerId: "doc" });
+    press(17);
+    const hrefs = within(screen.getByTestId("dias"))
+      .getAllByRole("link")
+      .map((l) => l.getAttribute("href"));
+    expect(hrefs).toContain("/appointments?date=2030-02-01&practitionerId=doc");
+    expect(screen.getByRole("link", { name: "Mes siguiente" })).toHaveAttribute(
+      "href",
+      "/appointments?date=2030-02-17&practitionerId=doc",
+    );
+    expect(screen.getByRole("link", { name: "Mes anterior" })).toHaveAttribute(
+      "href",
+      "/appointments?date=2029-12-17&practitionerId=doc",
+    );
+  });
+});
+
+describe("punto de disponibilidad", () => {
+  const ocupa = (
+    day: string,
+    durationMinutes: number,
+    practitionerId = "doc",
+  ) =>
+    cita(`${day}-${practitionerId}`, day, {
+      practitionerId,
+      durationMinutes,
+      scheduledAt: `2030-01-${day}T09:00:00+01:00`,
+    });
+
+  it("no sale sin citas y es verde, naranja desde la mitad y rojo al completo", () => {
+    // El horario es de 9 horas: la mitad son 270 minutos.
+    renderAgenda([ocupa("17", 265), ocupa("18", 270), ocupa("21", 570)]);
+    expect(dot(16)).toBeUndefined();
+    expect(dot(17)).toBe("free");
+    expect(dot(18)).toBe("partial");
+    expect(dot(21)).toBe("full");
+    expect(dayButton(21).getAttribute("aria-label")).toMatch(
+      /\. 1 cita\. Completo$/,
+    );
+    expect(dayButton(16).getAttribute("aria-label")).toMatch(/\. Sin citas$/);
+  });
+
+  it("con todos los profesionales suma el horario de cada uno", () => {
+    renderAgenda(
+      [
+        ocupa("17", 270),
+        ocupa("18", 540),
+        ocupa("21", 570),
+        ocupa("21", 570, "otro"),
+        ocupa("22", 570),
+        ocupa("22", 540, "otro"),
+      ],
+      { practitioners },
+    );
+    expect(dot(17)).toBe("free");
+    expect(dot(18)).toBe("partial");
+    expect(dot(21)).toBe("full");
+    // A "otro" aún se le puede dar la hora de cierre.
+    expect(dot(22)).toBe("partial");
+  });
+
+  it("sigue en naranja mientras se pueda dar la hora de cierre", () => {
+    const cierre = cita("cierre", "18", {
+      scheduledAt: "2030-01-18T18:00:00+01:00",
+    });
+    renderAgenda([ocupa("17", 540), ocupa("18", 540), cierre]);
+    press(17);
+    expect(slotTimes()).toEqual(["18:00"]);
+    expect(dot(17)).toBe("partial");
+    press(18);
+    expect(slotTimes()).toEqual([]);
+    expect(dot(18)).toBe("full");
+  });
+
+  it("con mañana y tarde, es rojo cuando se han dado los dos cierres", () => {
+    const partido = {
+      days: [0, 1, 2, 3, 4].map((weekday) => ({
+        weekday,
+        slots: [
+          { startTime: "09:00", endTime: "13:00" },
+          { startTime: "16:00", endTime: "20:00" },
+        ],
+      })),
+    } as Schedule;
+    const tarde = (day: string, durationMinutes: number) =>
+      cita(`${day}-tarde`, day, {
+        durationMinutes,
+        scheduledAt: `2030-01-${day}T16:00:00+01:00`,
+      });
+    renderAgenda(
+      [ocupa("17", 240), tarde("17", 270), ocupa("18", 270), tarde("18", 270)],
+      { schedule: partido },
+    );
+    press(17);
+    expect(slotTimes()).toEqual(["13:00"]);
+    expect(dot(17)).toBe("partial");
+    press(18);
+    expect(slotTimes()).toEqual([]);
+    expect(dot(18)).toBe("full");
+  });
+
+  it("no cuenta las canceladas y es neutro en días pasados o cerrados", () => {
+    renderAgenda([
+      cita("1", "17", { status: "cancelled" }),
+      cita("2", "10"),
+      cita("3", "19"),
+    ]);
+    expect(dot(17)).toBeUndefined();
+    expect(dot(10)).toBe("none");
+    expect(dot(19)).toBe("none");
+  });
+});
+
+describe("horas libres", () => {
+  it("cambian con la duración elegida", () => {
+    renderAgenda([cita("1", "17")]);
+    press(17);
+    expect(slotTimes().slice(0, 3)).toEqual(["09:00", "09:30", "10:30"]);
+    fireEvent.click(screen.getByRole("button", { name: "60 min" }));
+    expect(slotTimes().slice(0, 3)).toEqual(["09:00", "10:30", "11:30"]);
+    const input = screen.getByLabelText("Duración en minutos");
+    fireEvent.change(input, { target: { value: "20" } });
+    expect(slotTimes().slice(0, 3)).toEqual(["09:00", "09:20", "09:40"]);
+  });
+
+  it("una duración no válida mantiene la anterior", () => {
+    renderAgenda();
+    press(17);
+    const input = screen.getByLabelText("Duración en minutos");
+    fireEvent.change(input, { target: { value: "2" } });
+    expect(slotTimes().slice(0, 2)).toEqual(["09:00", "09:30"]);
+    fireEvent.blur(input);
+    expect(input).toHaveValue(30);
+  });
+
+  it("explica por qué no hay", () => {
+    renderAgenda();
+    press(19);
+    expect(
+      screen.getByText("La clínica no atiende este día."),
+    ).toBeInTheDocument();
+    press(10);
+    expect(screen.getByText("Este día ya ha pasado.")).toBeInTheDocument();
+  });
+
+  it("con todos, dice cuántos hay libres y solo ofrece esos", () => {
+    renderAgenda([cita("1", "17")], { practitioners });
+    press(17);
+    expect(slot("09:00")).toHaveTextContent("2 libres");
+    expect(slot("10:00")).toHaveTextContent("1 libre");
+
+    fireEvent.click(slot("09:00"));
+    let dialog = screen.getByTestId("nueva-cita");
+    expect(dialog).toHaveAttribute("data-options", "doc,otro");
+    expect(dialog).not.toHaveAttribute("data-practitioner");
+    fireEvent.click(screen.getByText("cerrar"));
+    expect(screen.queryByTestId("nueva-cita")).not.toBeInTheDocument();
+
+    fireEvent.click(slot("10:00"));
+    dialog = screen.getByTestId("nueva-cita");
+    expect(dialog).toHaveAttribute("data-options", "otro");
+    expect(dialog).toHaveAttribute("data-practitioner", "otro");
+  });
+
+  it("las citas de un profesional que ya no atiende no abren huecos", () => {
+    const llena = (id: string) =>
+      cita(id, "17", {
+        practitionerId: id,
+        durationMinutes: 600,
+        scheduledAt: "2030-01-17T09:00:00+01:00",
+      });
+    renderAgenda(
+      [
+        llena("doc"),
+        llena("otro"),
+        cita("x", "17", { practitionerId: "baja" }),
+      ],
+      { practitioners },
+    );
+    press(17);
+    expect(slotTimes()).toEqual([]);
+    expect(dot(17)).toBe("full");
+  });
+
+  it("al pulsar una abre la cita con día, hora, duración y profesional", () => {
+    renderAgenda([cita("1", "17", { practitionerId: "otro" })], {
+      practitioners,
+      practitionerId: "doc",
+    });
+    press(17);
+    fireEvent.click(screen.getByRole("button", { name: "45 min" }));
+    // La cita de las 10:00 es de otro profesional: no quita hueco a este.
+    expect(slotTimes().slice(0, 3)).toEqual(["09:00", "09:45", "10:30"]);
+    fireEvent.click(slot("09:45"));
+    const dialog = screen.getByTestId("nueva-cita");
+    expect(dialog).toHaveAttribute("data-date", "2030-01-17");
+    expect(dialog).toHaveAttribute("data-time", "09:45");
+    expect(dialog).toHaveAttribute("data-duration", "45");
+    expect(dialog).toHaveAttribute("data-practitioner", "doc");
+  });
+});
+
+describe("citas guardadas", () => {
+  it("ordena por hora, atenúa las canceladas y no las cuenta", () => {
+    renderAgenda([
+      cita("tarde", "15", { scheduledAt: "2030-01-15T16:00:00+01:00" }),
+      cita("mañana", "15", { scheduledAt: "2030-01-15T09:30:00+01:00" }),
+      cita("baja", "15", {
+        status: "cancelled",
+        scheduledAt: "2030-01-15T12:00:00+01:00",
+      }),
+    ]);
+    expect(rows().map((r) => r.textContent!.slice(0, 5))).toEqual([
+      "09:30",
+      "12:00",
+      "16:00",
+    ]);
+    expect(rows()[1]).toHaveClass("opacity-60");
+    expect(tableTitle()).toHaveTextContent("(2)");
+  });
+
+  it("enlaza a la cita y a la ficha, con sus acciones", () => {
+    renderAgenda([cita("7", "15")], { canDelete: false });
+    const [row] = rows();
+    expect(within(row).getByRole("link", { name: "10:00" })).toHaveAttribute(
+      "href",
+      "/appointments/7",
+    );
+    expect(
+      within(row).getByRole("link", { name: "Paciente 7" }),
+    ).toHaveAttribute("href", "/patients/p7");
+    expect(within(row).getByText("Programada")).toBeInTheDocument();
+    expect(screen.getByTestId("acciones-7")).toHaveAttribute(
+      "data-can-delete",
+      "false",
+    );
+  });
+
+  it("enseña todo el mes si se pide y vuelve al día al marcar otro", () => {
+    renderAgenda([cita("1", "15"), cita("2", "18")]);
+    fireEvent.click(screen.getByRole("button", { name: "Ver todo el mes" }));
+    expect(tableTitle()).toHaveTextContent("Citas de enero (2)");
+    expect(rows()).toHaveLength(2);
+    press(18);
+    expect(rows()).toHaveLength(1);
+    expect(screen.getByText("Paciente 2")).toBeInTheDocument();
+  });
+
+  it("solo con 'Todos' enseña el profesional", () => {
+    const { unmount } = renderAgenda([cita("1", "15")], { practitioners });
+    expect(within(rows()[0]).getByText("Dra. Ana Pérez")).toBeInTheDocument();
+    unmount();
+    renderAgenda(
+      [cita("1", "15"), cita("2", "15", { practitionerId: "otro" })],
+      {
+        practitioners,
+        practitionerId: "doc",
+      },
+    );
+    expect(rows()).toHaveLength(1);
+    expect(within(rows()[0]).queryByText("Dra. Ana Pérez")).toBeNull();
+  });
+});
+
+describe("lista de profesionales", () => {
+  it("sus puntos reflejan el día activo, también con otro filtrado", () => {
+    renderAgenda(
+      [
+        cita("1", "17", {
+          durationMinutes: 570,
+          scheduledAt: "2030-01-17T09:00:00+01:00",
+        }),
+      ],
+      { practitioners, practitionerId: "otro" },
+    );
+    const status = (name: RegExp) =>
+      screen
+        .getByRole("link", { name })
+        .querySelector("span[title]")
+        ?.getAttribute("title");
+    expect(status(/Ana Pérez/)).toBe("Disponible");
+    press(17);
+    expect(status(/Ana Pérez/)).toBe("Completo");
+    expect(status(/Luis Gil/)).toBe("Disponible");
+  });
+
+  it("sus enlaces conservan el día activo", () => {
+    renderAgenda([], { practitioners });
+    press(17);
+    expect(screen.getByRole("link", { name: /Luis Gil/ })).toHaveAttribute(
+      "href",
+      "/appointments?date=2030-01-17&practitionerId=otro",
+    );
+    expect(
+      screen.getByRole("link", { name: "Todos los profesionales" }),
+    ).toHaveAttribute("href", "/appointments?date=2030-01-17");
+  });
+
+  it("no se enseña al usuario profesional", () => {
+    renderAgenda([], { practitioners: null });
+    expect(
+      screen.queryByRole("link", { name: "Todos los profesionales" }),
+    ).not.toBeInTheDocument();
+    expect(slot("10:00")).toHaveTextContent("30 min");
+  });
+});

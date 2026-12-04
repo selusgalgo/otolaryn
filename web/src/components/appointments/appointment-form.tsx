@@ -24,7 +24,6 @@ import {
 } from "@/lib/appointment-status";
 import {
   getAppointmentDefaultDurationAction,
-  getDayFreeSlotsAction,
   getNextFreeSlotsAction,
 } from "@/lib/actions/appointments";
 import type { AppointmentFormState } from "@/lib/actions/appointments";
@@ -70,11 +69,14 @@ interface AppointmentFormProps {
   // — Escritorio's calendar passes the day currently selected. Ignored once
   // initialValues is set (editing always wins).
   defaultDate?: string;
-  // Pre-fills the time field (HH:MM) — Agenda's day/week views pass the
-  // exact gap clicked. Same initialValues precedence as defaultDate.
+  // Pre-fills the time field (HH:MM) — Agenda passes the free hour clicked.
+  // Same initialValues precedence as defaultDate.
   defaultTime?: string;
+  // Pre-fills Duración instead of the clinic's configured default — Agenda
+  // passes the one its free hours were computed for.
+  defaultDurationMinutes?: number;
   // Pre-selects the Profesional field — Agenda passes whichever profesional
-  // its own filter is scoped to, so a gap clicked there arrives with them
+  // its own filter is scoped to, so an hour clicked there arrives with them
   // already chosen.
   defaultPractitionerId?: string;
   // Shows a row of the next 5 free slots (see getNextFreeSlotsAction),
@@ -86,13 +88,6 @@ interface AppointmentFormProps {
   // answers, never a combined "anyone's free" list a person could safely
   // click without then also picking who it's actually free for.
   suggestSlots?: boolean;
-  // With suggestSlots and a defaultDate: instead of the next 5 free slots,
-  // lists every free hour of that one day (see getDayFreeSlotsAction),
-  // split into Mañana/Tarde — Agenda's month grid opens the dialog on a
-  // day, so the day is already decided and only the hour is left to pick.
-  // Picking one fills in Hora and also Fecha, in case the date was changed
-  // by hand: the hour is free on the listed day, not on whatever was typed.
-  listDayFreeSlots?: boolean;
   // Rendered above the date/time fields — used by /appointments/new to
   // embed <PatientPicker /> inside this same <form> so patient selection
   // (or inline creation) and the appointment details submit together.
@@ -110,7 +105,13 @@ interface AppointmentFormProps {
   // Every other caller (editing, a patient's own "Nueva cita" with no
   // picker to show, the plain /appointments/new page) keeps the original
   // single-column stack, unchanged.
-  layout?: "stacked" | "columns";
+  // "summary" is that same modal opened from a free hour: day, hour,
+  // duration and profesional are already decided, so they show as plain text
+  // on the left (and travel as hidden inputs) next to the patient's details.
+  // Only the profesional can still be missing, when several are free then.
+  layout?: "stacked" | "columns" | "summary";
+  // Renders a "Cancelar" button next to the submit one.
+  onCancel?: () => void;
 }
 
 const initialState: AppointmentFormState = {};
@@ -158,14 +159,15 @@ export function AppointmentForm({
   practitioners,
   defaultDate,
   defaultTime,
+  defaultDurationMinutes,
   defaultPractitionerId,
   suggestSlots,
-  listDayFreeSlots,
   children,
   onSuccess,
   confirmationPatientName,
   onDirtyChange,
   layout = "stacked",
+  onCancel,
 }: AppointmentFormProps) {
   const [state, formAction, pending] = useActionState(action, initialState);
   const {
@@ -202,7 +204,9 @@ export function AppointmentForm({
   // search for gaps of that size, the same way practitionerId already does
   // — see findNextFreeSlots/getNextFreeSlotsAction.
   const [duration, setDuration] = useState(
-    initialValues?.durationMinutes ?? FALLBACK_DURATION_MINUTES,
+    initialValues?.durationMinutes ??
+      defaultDurationMinutes ??
+      FALLBACK_DURATION_MINUTES,
   );
 
   // Controlled (not defaultValue): admin/recepcion's suggestions below need
@@ -253,8 +257,6 @@ export function AppointmentForm({
   const showSuggestions = suggestSlots && !initialValues;
   const canFetchSuggestions =
     showSuggestions && (!needsPractitionerFirst || practitionerId !== "");
-  const dayDate = listDayFreeSlots ? defaultDate : undefined;
-  // ISO instants for the next-5 list, plain "HH:MM" times for a day's list.
   const [suggestedSlots, setSuggestedSlots] = useState<string[] | null>(null);
 
   useEffect(() => {
@@ -293,14 +295,11 @@ export function AppointmentForm({
     if (!canFetchSuggestions || !duration) return;
     let cancelled = false;
     setSuggestedSlots(null);
-    (dayDate
-      ? getDayFreeSlotsAction(dayDate, practitionerId || undefined, duration)
-      : getNextFreeSlotsAction(
-          defaultDate,
-          5,
-          practitionerId || undefined,
-          duration,
-        )
+    getNextFreeSlotsAction(
+      defaultDate,
+      5,
+      practitionerId || undefined,
+      duration,
     ).then((slots) => {
       if (!cancelled) setSuggestedSlots(slots);
     });
@@ -311,7 +310,7 @@ export function AppointmentForm({
     // practitionerId scopes it, and duration sizes the gaps being searched
     // for — re-fetch whenever any of them changes so the suggestions stay
     // relevant to whichever day/profesional/duración is currently picked.
-  }, [canFetchSuggestions, defaultDate, dayDate, practitionerId, duration]);
+  }, [canFetchSuggestions, defaultDate, practitionerId, duration]);
 
   // Only for a brand-new appointment — editing always keeps whatever
   // durationMinutes the appointment already has (set via initialValues'
@@ -320,7 +319,7 @@ export function AppointmentForm({
   // value the person already typed while this fetch was in flight isn't
   // clobbered once it resolves.
   useEffect(() => {
-    if (initialValues) return;
+    if (initialValues || defaultDurationMinutes) return;
     getAppointmentDefaultDurationAction().then((minutes) => {
       setDuration((current) => {
         if (current !== FALLBACK_DURATION_MINUTES) return current;
@@ -328,7 +327,7 @@ export function AppointmentForm({
         return minutes;
       });
     });
-  }, [initialValues]);
+  }, [initialValues, defaultDurationMinutes]);
 
   useEffect(() => {
     if (!durationBaselineNeedsRefresh.current) return;
@@ -344,13 +343,8 @@ export function AppointmentForm({
     scheduleRefresh();
   }
 
-  function applyTime(time: string) {
-    if (dateInputRef.current && dayDate) dateInputRef.current.value = dayDate;
-    if (timeInputRef.current) timeInputRef.current.value = time;
-    scheduleRefresh();
-  }
-
   const columns = layout === "columns";
+  const summary = layout === "summary";
 
   // Antes de las horas libres, no después: para admin/recepcion, qué horas
   // están libres depende de qué profesional se elige — sin escogerlo
@@ -390,14 +384,7 @@ export function AppointmentForm({
 
   const suggestionsField = showSuggestions && (
     <div className="space-y-2">
-      <Label>
-        {dayDate
-          ? `Horarios libres del ${parseDateKey(dayDate).toLocaleDateString(
-              "es-ES",
-              { weekday: "long", day: "numeric", month: "long" },
-            )}`
-          : "Próximos horarios libres"}
-      </Label>
+      <Label>Próximos horarios libres</Label>
       {needsPractitionerFirst && practitionerId === "" ? (
         <p className="text-sm text-muted-foreground">
           Selecciona un profesional para ver sus horarios libres.
@@ -408,39 +395,8 @@ export function AppointmentForm({
         </p>
       ) : suggestedSlots.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          {dayDate
-            ? "No quedan huecos libres este día."
-            : "No se encontraron horarios libres en las próximas dos semanas."}
+          No se encontraron horarios libres en las próximas dos semanas.
         </p>
-      ) : dayDate ? (
-        <div className="max-h-40 space-y-2 overflow-y-auto">
-          {(
-            [
-              ["Mañana", suggestedSlots.filter((time) => time < "14:00")],
-              ["Tarde", suggestedSlots.filter((time) => time >= "14:00")],
-            ] as const
-          ).map(
-            ([label, times]) =>
-              times.length > 0 && (
-                <div key={label} role="group" aria-label={label}>
-                  <p className="mb-1 text-xs text-muted-foreground">{label}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {times.map((time) => (
-                      <button
-                        key={time}
-                        type="button"
-                        onClick={() => applyTime(time)}
-                        disabled={pending}
-                        className="rounded-full border px-3 py-1 text-xs transition-colors hover:bg-muted disabled:opacity-50"
-                      >
-                        {time}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ),
-          )}
-        </div>
       ) : (
         <div className="flex flex-wrap gap-2">
           {suggestedSlots.map((iso) => (
@@ -622,7 +578,7 @@ export function AppointmentForm({
     <div
       className={cn(
         "flex items-center gap-4",
-        columns && "justify-between border-t pt-4",
+        (columns || summary) && "justify-between border-t pt-4",
       )}
     >
       {state.error && (
@@ -630,22 +586,126 @@ export function AppointmentForm({
           {state.error}
         </p>
       )}
-      <Button
-        type="submit"
-        disabled={pending}
-        className={cn("w-fit", columns && "ml-auto")}
-      >
-        {pending ? (
-          "Guardando..."
-        ) : (
-          <>
-            {submitIcon}
-            {submitLabel}
-          </>
+      <div className={cn("flex gap-2", (columns || summary) && "ml-auto")}>
+        {onCancel && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending}
+            onClick={onCancel}
+          >
+            Cancelar
+          </Button>
         )}
-      </Button>
+        <Button type="submit" disabled={pending} className="w-fit">
+          {pending ? (
+            "Guardando..."
+          ) : (
+            <>
+              {submitIcon}
+              {submitLabel}
+            </>
+          )}
+        </Button>
+      </div>
     </div>
   );
+
+  if (summary && defaultDate && defaultTime) {
+    // Elegible solo si llegó sin decidir: varios están libres a esa hora.
+    const choosesPractitioner = practitioners != null && !defaultPractitionerId;
+    const practitionerLabel = practitioners?.find(
+      (p) => p.id === practitionerId,
+    )?.label;
+    const [hours, minutes] = defaultTime.split(":").map(Number);
+    const endMinutes = hours * 60 + minutes + duration;
+    const endTime = `${String(Math.floor(endMinutes / 60) % 24).padStart(2, "0")}:${String(endMinutes % 60).padStart(2, "0")}`;
+    const details: [string, string][] = [
+      [
+        "Día",
+        parseDateKey(defaultDate).toLocaleDateString("es-ES", {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        }),
+      ],
+      ["Hora", `${defaultTime} – ${endTime}`],
+      ["Duración", `${duration} min`],
+      ...(practitioners != null
+        ? [
+            ["Profesional", practitionerLabel ?? "Por elegir"] as [
+              string,
+              string,
+            ],
+          ]
+        : []),
+    ];
+    // Estos campos no se ven, así que su error (la hora se acaba de ocupar,
+    // por ejemplo) se enseña junto al resumen.
+    const slotErrors = new Set(
+      [
+        fieldErrors.date,
+        fieldErrors.time,
+        fieldErrors.durationMinutes,
+        choosesPractitioner ? undefined : fieldErrors.practitionerId,
+      ].filter(Boolean),
+    );
+
+    return (
+      <form
+        ref={formRef}
+        onSubmit={validateBeforeSubmit}
+        onInputCapture={onInputCapture}
+        onChangeCapture={onChangeCapture}
+        onClickCapture={onClickCapture}
+        noValidate
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        <input
+          ref={dateInputRef}
+          type="hidden"
+          name="date"
+          defaultValue={defaultDate}
+        />
+        <input
+          ref={timeInputRef}
+          type="hidden"
+          name="time"
+          defaultValue={defaultTime}
+        />
+        <input type="hidden" name="durationMinutes" value={duration} />
+        {practitioners != null && !choosesPractitioner && (
+          <input type="hidden" name="practitionerId" value={practitionerId} />
+        )}
+        <div className="grid flex-1 gap-5 overflow-y-auto px-1 pt-1 pb-4 sm:grid-cols-[200px_minmax(0,1fr)]">
+          <div className="h-fit space-y-3 rounded-lg bg-muted p-4 text-sm">
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-1">
+              {details.map(([term, value]) => (
+                <div key={term}>
+                  <dt className="text-xs text-muted-foreground">{term}</dt>
+                  <dd className="font-medium">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {[...slotErrors].map((message) => (
+              <p key={message} role="alert" className="text-destructive">
+                {message}
+              </p>
+            ))}
+          </div>
+          <div className="space-y-4">
+            {choosesPractitioner && practitionerField}
+            <AppointmentFieldErrorsContext.Provider value={fieldErrors}>
+              {children}
+            </AppointmentFieldErrorsContext.Provider>
+            {notesField}
+          </div>
+        </div>
+        {footer}
+      </form>
+    );
+  }
 
   if (columns) {
     return (
