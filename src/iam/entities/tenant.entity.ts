@@ -25,6 +25,17 @@ export class Tenant {
   @Column({ name: 'default_appointment_duration_minutes', type: 'smallint' })
   defaultAppointmentDurationMinutes: number;
 
+  // Las duraciones que la clínica ofrece al dar una cita, de menor a mayor.
+  // Son atajos: una cita puede durar otra cosa. La de por defecto siempre es
+  // una de ellas (ver settings/appointment-defaults.ts).
+  @Column({
+    name: 'appointment_duration_options',
+    type: 'smallint',
+    array: true,
+    default: () => "'{15,30,45,60}'",
+  })
+  appointmentDurationOptions: number[];
+
   // Qué campos ve la clínica en sus consultas — ver
   // clinical-entries/consultation-template.ts. Solo lo cambia superadmin
   // (PlatformController); el resto de roles lo leen (SettingsController).

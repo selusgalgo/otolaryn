@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { apiFetch, apiFetchMultipart, ApiError } from "@/lib/api";
+import { appointmentDefaultsFromFormData } from "@/lib/appointment-durations";
 import { scheduleFromFormData } from "@/lib/schedule";
 import type {
   AntecedenteCategory,
@@ -188,18 +189,16 @@ export async function updateAppointmentDefaultsAction(
   _prevState: AppointmentDefaultsFormState,
   formData: FormData,
 ): Promise<AppointmentDefaultsFormState> {
-  const defaultDurationMinutes = Number(formData.get("defaultDurationMinutes"));
-
   try {
     await apiFetch<AppointmentDefaults>("/settings/appointment-defaults", {
       method: "PATCH",
-      body: { defaultDurationMinutes },
+      body: appointmentDefaultsFromFormData(formData),
     });
   } catch (err) {
     if (err instanceof ApiError) {
       return { error: err.message };
     }
-    return { error: "No se pudo guardar la duración por defecto." };
+    return { error: "No se pudieron guardar las duraciones." };
   }
 
   revalidatePath("/settings");

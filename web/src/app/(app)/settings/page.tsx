@@ -105,9 +105,7 @@ export default async function SettingsPage() {
           <CardContent>
             <AppointmentDefaultsForm
               action={updateAppointmentDefaultsAction}
-              initialDefaultDurationMinutes={
-                appointmentDefaults.defaultDurationMinutes
-              }
+              initialDefaults={appointmentDefaults}
             />
           </CardContent>
         </Card>

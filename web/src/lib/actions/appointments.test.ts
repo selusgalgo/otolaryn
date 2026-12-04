@@ -189,8 +189,9 @@ describe("getBookingMonthAction", () => {
       practitionerId: "doc",
     });
     expect(result.schedule).toEqual(schedule);
-    // Sin poder leer la configurada, 30.
+    // Sin poder leer las de la clínica, las de una recién creada.
     expect(result.defaultDurationMinutes).toBe(30);
+    expect(result.durationOptions).toEqual([15, 30, 45, 60]);
   });
 });
 

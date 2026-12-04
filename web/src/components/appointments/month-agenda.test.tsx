@@ -102,6 +102,7 @@ function renderAgenda(
       appointments={appointments}
       schedule={schedule}
       defaultDurationMinutes={30}
+      durationOptions={[15, 30, 45, 60]}
       todayKey="2030-01-15"
       canDelete
       {...extra}

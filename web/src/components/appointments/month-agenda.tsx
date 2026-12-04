@@ -22,8 +22,9 @@ interface MonthAgendaProps {
   // null: rol profesional, que solo ve su propia agenda.
   practitioners?: PractitionerOption[] | null;
   practitionerId?: string;
-  // La configurada en Configuración → Citas.
+  // Las de Configuración → Citas.
   defaultDurationMinutes: number;
+  durationOptions: number[];
   todayKey: string;
   canDelete: boolean;
 }
@@ -50,6 +51,7 @@ export function MonthAgenda({
   practitioners,
   practitionerId,
   defaultDurationMinutes,
+  durationOptions,
   todayKey,
   canDelete,
 }: MonthAgendaProps) {
@@ -74,6 +76,7 @@ export function MonthAgenda({
           practitionerId={practitionerId}
           duration={duration}
           onDurationChange={setDuration}
+          durationOptions={durationOptions}
           todayKey={todayKey}
           activeKey={activeKey}
           onSelectDay={(dateKey) => {

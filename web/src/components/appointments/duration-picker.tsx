@@ -2,20 +2,22 @@
 
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
+import {
+  MAX_DURATION,
+  MIN_DURATION,
+  isValidDuration,
+} from "@/lib/appointment-durations";
 import { cn } from "@/lib/utils";
 
-const PRESETS = [15, 30, 45, 60];
-// Los mismos límites que valida la API (CreateAppointmentDto).
-const MIN_MINUTES = 5;
-const MAX_MINUTES = 480;
-
-// Duración de la cita que se va a dar: las habituales en un clic, o escrita a
-// mano. Solo avisa con valores válidos; mientras se escribe uno que no lo es,
+// Duración de la cita que se va a dar: las de Configuración → Citas en un
+// clic, o escrita a mano. Solo avisa con valores válidos; mientras se escribe uno que no lo es,
 // las horas libres siguen con el anterior, y al salir del campo se restaura.
 export function DurationPicker({
+  options,
   value,
   onChange,
 }: {
+  options: number[];
   value: number;
   onChange: (minutes: number) => void;
 }) {
@@ -24,7 +26,7 @@ export function DurationPicker({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-1.5">
-        {PRESETS.map((minutes) => (
+        {options.map((minutes) => (
           <button
             key={minutes}
             type="button"
@@ -46,8 +48,8 @@ export function DurationPicker({
       </div>
       <Input
         type="number"
-        min={MIN_MINUTES}
-        max={MAX_MINUTES}
+        min={MIN_DURATION}
+        max={MAX_DURATION}
         step={5}
         aria-label="Duración en minutos"
         className="w-24"
@@ -55,13 +57,7 @@ export function DurationPicker({
         onChange={(event) => {
           setDraft(event.target.value);
           const minutes = event.target.valueAsNumber;
-          if (
-            Number.isInteger(minutes) &&
-            minutes >= MIN_MINUTES &&
-            minutes <= MAX_MINUTES
-          ) {
-            onChange(minutes);
-          }
+          if (isValidDuration(minutes)) onChange(minutes);
         }}
         onBlur={() => setDraft(null)}
       />

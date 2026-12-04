@@ -257,10 +257,11 @@ export interface TenantSchedule extends Schedule {
   tenantName: string;
 }
 
-// Pre-fills a new appointment's Duración field — see
-// AppointmentsService.create() and Configuración → Citas.
+// Configuración → Citas: las duraciones que se ofrecen al dar una cita y cuál
+// sale elegida, que siempre es una de ellas.
 export interface AppointmentDefaults {
   defaultDurationMinutes: number;
+  durationOptions: number[];
 }
 
 export interface TenantAppointmentDefaults extends AppointmentDefaults {

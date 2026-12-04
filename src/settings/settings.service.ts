@@ -14,6 +14,11 @@ import {
 } from '../clinical-entries/consultation-template';
 import { ClinicHour } from '../iam/entities/clinic-hour.entity';
 import { Tenant } from '../iam/entities/tenant.entity';
+import {
+  appointmentDefaultsOf,
+  applyAppointmentDefaults,
+  type AppointmentDefaults,
+} from './appointment-defaults';
 import { UpdateAppointmentDefaultsDto } from './dto/update-appointment-defaults.dto';
 import { UpdateDeviceLockDto } from './dto/update-device-lock.dto';
 import { UpdateScheduleDto } from './dto/update-schedule.dto';
@@ -29,10 +34,6 @@ import {
 
 export interface Schedule {
   days: DaySchedule[];
-}
-
-export interface AppointmentDefaults {
-  defaultDurationMinutes: number;
 }
 
 export interface DeviceLock {
@@ -256,10 +257,7 @@ export class SettingsService {
   }
 
   async getAppointmentDefaults(tenantId: string): Promise<AppointmentDefaults> {
-    const tenant = await this.findTenant(tenantId);
-    return {
-      defaultDurationMinutes: tenant.defaultAppointmentDurationMinutes,
-    };
+    return appointmentDefaultsOf(await this.findTenant(tenantId));
   }
 
   async updateAppointmentDefaults(
@@ -268,11 +266,9 @@ export class SettingsService {
   ): Promise<AppointmentDefaults> {
     return withTenantSharedLock(this.dataSource, tenantId, async () => {
       const tenant = await this.findTenant(tenantId);
-      tenant.defaultAppointmentDurationMinutes = dto.defaultDurationMinutes;
+      applyAppointmentDefaults(tenant, dto);
       await this.tenants.save(tenant);
-      return {
-        defaultDurationMinutes: tenant.defaultAppointmentDurationMinutes,
-      };
+      return appointmentDefaultsOf(tenant);
     });
   }
 

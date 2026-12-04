@@ -168,6 +168,7 @@ function Steps({
             practitionerId={practitionerId}
             duration={duration ?? data.defaultDurationMinutes}
             onDurationChange={setDuration}
+            durationOptions={data.durationOptions}
             todayKey={todayKey}
             activeKey={activeKey}
             onSelectDay={setActiveKey}
@@ -217,7 +218,7 @@ function Steps({
 }
 
 // Las citas del mes visible. Mientras llegan las de otro mes se conserva lo
-// demás (horario y duración), pero `ready` es false: sin ellas todas las horas
+// demás (horario y duraciones), pero `ready` es false: sin ellas todas las horas
 // parecerían libres.
 function useBookingMonth(monthKey: string) {
   const [loaded, setLoaded] = useState<{

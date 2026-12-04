@@ -37,6 +37,7 @@ const month = {
     })),
   },
   defaultDurationMinutes: 20,
+  durationOptions: [20, 40],
 };
 
 function open(
@@ -65,6 +66,15 @@ describe("«Nueva cita» en dos pasos", () => {
     expect(screen.getByText(/^Paso 1 de 2/)).toBeInTheDocument();
     expect(await hour("09:20")).toHaveTextContent("2 libres");
     expect(await hour("10:00")).toHaveTextContent("1 libre");
+    expect(
+      screen
+        .getAllByRole("button", { name: /^\d+ min$/ })
+        .map((b) => b.textContent),
+    ).toEqual(["20 min", "40 min"]);
+    expect(screen.getByRole("button", { name: "20 min" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(getMonth).toHaveBeenCalledWith(2030, 0);
     expect(screen.queryByLabelText(/Buscar paciente/)).not.toBeInTheDocument();
 

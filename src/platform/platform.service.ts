@@ -11,6 +11,11 @@ import { defaultAntecedenteTypeRows } from '../antecedentes/default-antecedente-
 import { ClinicHour } from '../iam/entities/clinic-hour.entity';
 import { Tenant } from '../iam/entities/tenant.entity';
 import { User } from '../iam/entities/user.entity';
+import {
+  appointmentDefaultsOf,
+  applyAppointmentDefaults,
+  type AppointmentDefaults,
+} from '../settings/appointment-defaults';
 import { UpdateAppointmentDefaultsDto } from '../settings/dto/update-appointment-defaults.dto';
 import { UpdateScheduleDto } from '../settings/dto/update-schedule.dto';
 import {
@@ -43,9 +48,8 @@ export interface TenantSchedule {
   days: DaySchedule[];
 }
 
-export interface TenantAppointmentDefaults {
+export interface TenantAppointmentDefaults extends AppointmentDefaults {
   tenantName: string;
-  defaultDurationMinutes: number;
 }
 
 function stripPasswordHash(user: User): SafeUser {
@@ -188,10 +192,7 @@ export class PlatformService {
 
   async getAppointmentDefaults(id: string): Promise<TenantAppointmentDefaults> {
     const tenant = await this.findTenant(id);
-    return {
-      tenantName: tenant.name,
-      defaultDurationMinutes: tenant.defaultAppointmentDurationMinutes,
-    };
+    return { tenantName: tenant.name, ...appointmentDefaultsOf(tenant) };
   }
 
   async updateAppointmentDefaults(
@@ -200,12 +201,9 @@ export class PlatformService {
   ): Promise<TenantAppointmentDefaults> {
     return withTenantSharedLock(this.dataSource, id, async () => {
       const tenant = await this.findTenant(id);
-      tenant.defaultAppointmentDurationMinutes = dto.defaultDurationMinutes;
+      applyAppointmentDefaults(tenant, dto);
       await this.tenants.save(tenant);
-      return {
-        tenantName: tenant.name,
-        defaultDurationMinutes: tenant.defaultAppointmentDurationMinutes,
-      };
+      return { tenantName: tenant.name, ...appointmentDefaultsOf(tenant) };
     });
   }
 

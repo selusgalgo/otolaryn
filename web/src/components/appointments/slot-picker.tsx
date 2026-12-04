@@ -36,6 +36,7 @@ interface SlotPickerProps {
   practitionerId?: string;
   duration: number;
   onDurationChange: (minutes: number) => void;
+  durationOptions: number[];
   todayKey: string;
   activeKey: string;
   // Marca un día del mes visible.
@@ -59,6 +60,7 @@ export function SlotPicker({
   practitionerId,
   duration,
   onDurationChange,
+  durationOptions,
   todayKey,
   activeKey,
   onSelectDay,
@@ -209,7 +211,11 @@ export function SlotPicker({
         )}
         <section className="space-y-2">
           <h2 className="text-sm font-semibold">Duración de la cita</h2>
-          <DurationPicker value={duration} onChange={onDurationChange} />
+          <DurationPicker
+            options={durationOptions}
+            value={duration}
+            onChange={onDurationChange}
+          />
         </section>
       </div>
 

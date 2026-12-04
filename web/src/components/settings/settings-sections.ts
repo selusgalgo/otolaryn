@@ -35,7 +35,7 @@ export const SETTINGS_SECTIONS: {
   {
     id: "appointments",
     title: "Citas",
-    description: "Duración con la que se precarga una cita nueva.",
+    description: "Las duraciones que puedes elegir al dar una cita.",
     icon: CalendarDaysIcon,
   },
   {

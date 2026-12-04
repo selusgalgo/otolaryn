@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { apiFetch, ApiError } from "@/lib/api";
 import { toDateKey } from "@/lib/calendar-grid";
+import { fetchAppointmentDefaults } from "@/lib/appointment-defaults";
 import { fetchAllAppointments } from "@/lib/appointments-range";
 import { clinicLocalToUtcIso } from "@/lib/clinic-time";
 import type { OccupancyAppointment } from "@/lib/occupancy";
@@ -155,10 +156,9 @@ export async function getMonthAppointmentsAction(
   }));
 }
 
-export interface BookingMonth {
+export interface BookingMonth extends AppointmentDefaults {
   appointments: OccupancyAppointment[];
   schedule: Schedule;
-  defaultDurationMinutes: number;
 }
 
 // Todo lo que el modal de «Nueva cita» necesita para ofrecer las horas de un
@@ -168,10 +168,10 @@ export async function getBookingMonthAction(
   year: number,
   month: number,
 ): Promise<BookingMonth> {
-  const [appointments, schedule, defaultDurationMinutes] = await Promise.all([
+  const [appointments, schedule, defaults] = await Promise.all([
     getMonthAppointmentsAction(year, month),
     apiFetch<Schedule>("/settings/schedule"),
-    getAppointmentDefaultDurationAction(),
+    fetchAppointmentDefaults(),
   ]);
   return {
     appointments: appointments.map((a) => ({
@@ -181,22 +181,8 @@ export async function getBookingMonthAction(
       practitionerId: a.practitionerId,
     })),
     schedule,
-    defaultDurationMinutes,
+    ...defaults,
   };
-}
-
-// La duración con la que empieza una cita nueva. 30 here is only a
-// last-resort fallback for if the fetch itself fails (network hiccup) — the
-// real default always comes from the clinic's own Configuración → Citas.
-export async function getAppointmentDefaultDurationAction(): Promise<number> {
-  try {
-    const defaults = await apiFetch<AppointmentDefaults>(
-      "/settings/appointment-defaults",
-    );
-    return defaults.defaultDurationMinutes;
-  } catch {
-    return 30;
-  }
 }
 
 function newAppointmentBody(formData: FormData): {
