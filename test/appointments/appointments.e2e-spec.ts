@@ -423,6 +423,13 @@ describe('Agenda (appointments)', () => {
     expect(
       (list.body as PaginatedAppointments).data.map((a) => a.id),
     ).not.toContain(id);
+
+    // La hora que deja libre se puede volver a dar.
+    const rebooked = await request(server)
+      .post(`/patients/${tenantA.patientId}/appointments`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send(slot('2027-06-01T09:00:00.000Z', 30, practitionerA));
+    expect(rebooked.status).toBe(201);
   });
 
   it('hides an appointment from a different tenant on GET by id', async () => {
