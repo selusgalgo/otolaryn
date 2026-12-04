@@ -378,7 +378,7 @@ async function createPatientAndAppointment(
   } else {
     patientId = String(formData.get("patientId") ?? "").trim();
     if (!patientId) {
-      return { error: 'Selecciona un paciente o cambia a "Paciente nuevo".' };
+      return { error: "Busca un paciente o crea uno nuevo." };
     }
   }
 
@@ -443,40 +443,6 @@ export async function createAppointmentFromAgendaAction(
 // Backs the "Editar" modal on the appointment detail page — revalidates
 // and reports success instead of redirecting, so the dialog just closes
 // and the page underneath refreshes in place.
-export async function rescheduleAppointmentAction(
-  id: string,
-  date: string,
-  time: string,
-  durationMinutes: number,
-): Promise<AppointmentFormState> {
-  if (
-    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-    !/^([01]\d|2[0-3]):[0-5]\d$/.test(time) ||
-    !Number.isInteger(durationMinutes) ||
-    durationMinutes < 5 ||
-    durationMinutes > 480
-  ) {
-    return { error: "Indica una fecha, hora y duración válidas." };
-  }
-  try {
-    const appointment = await apiFetch<Appointment>(`/appointments/${id}`, {
-      method: "PATCH",
-      body: { scheduledAt: clinicLocalToUtcIso(date, time), durationMinutes },
-    });
-    revalidatePath("/appointments");
-    revalidatePath(`/appointments/${id}`);
-    revalidatePath(`/patients/${appointment.patientId}`);
-    return { success: true };
-  } catch (err) {
-    return {
-      error:
-        err instanceof ApiError
-          ? err.message
-          : "No se pudo actualizar la cita.",
-    };
-  }
-}
-
 export async function updateAppointmentAction(
   id: string,
   _prevState: AppointmentFormState,

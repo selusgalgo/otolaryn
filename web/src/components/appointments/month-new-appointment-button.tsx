@@ -7,8 +7,9 @@ import { computeDayOccupancy } from "@/lib/occupancy";
 import type { PractitionerOption } from "@/lib/practitioners";
 import type { Schedule } from "@/lib/types";
 
-// «Nueva cita» de la cabecera de la Agenda en Mes: parte del día activo y
-// lista sus horas libres. En un día cerrado se abre sin fecha.
+// «Nueva cita» de la cabecera de la Agenda: para dar una cita a una hora que
+// no está en «Horas libres» (o en otro día) escribiéndola a mano. Parte del
+// día activo; en un día cerrado se abre sin fecha.
 export function MonthNewAppointmentButton({
   todayKey,
   schedule,
@@ -20,7 +21,7 @@ export function MonthNewAppointmentButton({
   practitioners?: PractitionerOption[] | null;
   practitionerId?: string;
 }) {
-  const activeKey = useAgendaAnchor("month", todayKey);
+  const activeKey = useAgendaAnchor(todayKey);
   const isClosed =
     computeDayOccupancy(parseDateKey(activeKey), [], schedule) === "closed";
 

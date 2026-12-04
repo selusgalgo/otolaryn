@@ -87,4 +87,52 @@ describe("PatientPicker", () => {
     await typeAndWait("ana");
     expect(screen.getByText("- · Tel. 600000000")).toBeInTheDocument();
   });
+
+  it("si no existe, lleva lo escrito a la ficha nueva y permite volver", async () => {
+    search.mockResolvedValue([]);
+    render(<PatientPicker />);
+    expect(
+      screen.queryByRole("button", { name: "Crear paciente nuevo" }),
+    ).not.toBeInTheDocument();
+    await typeAndWait("Pepe López Ruiz");
+    expect(
+      screen.getByText("No hay ningún paciente con esos datos."),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Crear paciente nuevo" }),
+    );
+    expect(screen.getByLabelText("Nombre")).toHaveValue("Pepe");
+    expect(screen.getByLabelText("Apellidos")).toHaveValue("López Ruiz");
+    expect(
+      document.querySelector<HTMLInputElement>('input[name="mode"]')?.value,
+    ).toBe("new");
+
+    fireEvent.click(screen.getByRole("button", { name: "Volver a buscar" }));
+    expect(screen.getByLabelText(/Buscar paciente/)).toHaveValue(
+      "Pepe López Ruiz",
+    );
+  });
+
+  it.each([
+    ["+34 600 111 222", "Teléfono"],
+    ["12345678Z", "Documento (DNI/NIE/pasaporte)"],
+  ])("lleva %s al campo %s", async (text, label) => {
+    search.mockResolvedValue([]);
+    render(<PatientPicker />);
+    await typeAndWait(text);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Crear paciente nuevo" }),
+    );
+    expect(screen.getByLabelText(label)).toHaveValue(text);
+    expect(screen.getByLabelText("Nombre")).toHaveValue("");
+  });
+
+  it("si la búsqueda falla no dice que el paciente no existe", async () => {
+    search.mockRejectedValue(new Error("sin red"));
+    render(<PatientPicker />);
+    await typeAndWait("ana");
+    expect(screen.getByText(/No se ha podido buscar/)).toBeInTheDocument();
+    expect(screen.queryByText(/No hay ningún paciente/)).toBeNull();
+  });
 });

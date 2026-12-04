@@ -7,9 +7,7 @@ import type { Schedule } from "@/lib/types";
 let search = "";
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(search),
-  useRouter: () => ({ push: vi.fn() }),
 }));
-vi.mock("@/lib/actions/agenda-view", () => ({ saveAgendaView: vi.fn() }));
 vi.mock("@/components/appointments/new-appointment-dialog", () => ({
   NewAppointmentDialog: (props: {
     defaultDate?: string;
@@ -34,33 +32,28 @@ const schedule = {
   })),
 } as Schedule;
 
-describe("cabecera de la Agenda en Mes", () => {
-  it("las flechas y el selector de vista parten del día activo de la URL", () => {
-    search = "view=month&date=2030-01-22&practitionerId=doc";
-    render(
-      <AgendaToolbar view="month" todayKey={todayKey} practitionerId="doc" />,
+describe("cabecera de la Agenda", () => {
+  it("«Hoy» conserva el profesional y la fecha es el día activo de la URL", () => {
+    search = "date=2030-01-22&practitionerId=doc";
+    render(<AgendaToolbar todayKey={todayKey} practitionerId="doc" />);
+    expect(screen.getByRole("link", { name: "Hoy" })).toHaveAttribute(
+      "href",
+      "/appointments?date=2030-01-15&practitionerId=doc",
     );
-    const next = screen
-      .getByRole("link", { name: "Mes siguiente" })
-      .getAttribute("href")!;
-    expect(next).toContain("date=2030-02-22");
-    expect(next).toContain("practitionerId=doc");
-    expect(
-      screen.getByRole("link", { name: "Hoy" }).getAttribute("href"),
-    ).toContain("date=2030-01-15");
     expect(screen.getByLabelText("Ir a la fecha")).toHaveValue("2030-01-22");
   });
 
-  it("sin ?date= usa hoy en el mes actual", () => {
-    search = "view=month";
-    render(<AgendaToolbar view="month" todayKey={todayKey} />);
+  it("no ofrece cambiar a Día o Semana", () => {
+    search = "";
+    render(<AgendaToolbar todayKey={todayKey} />);
+    expect(screen.queryByText("Semana")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Ir a la fecha")).toHaveValue("2030-01-15");
   });
 });
 
-describe("«Nueva cita» de la cabecera en Mes", () => {
+describe("«Nueva cita» de la cabecera", () => {
   it("usa el día activo y sus horas libres", () => {
-    search = "view=month&date=2030-01-22";
+    search = "date=2030-01-22";
     render(
       <MonthNewAppointmentButton
         todayKey={todayKey}
@@ -75,7 +68,7 @@ describe("«Nueva cita» de la cabecera en Mes", () => {
   });
 
   it("en un día cerrado se abre sin fecha", () => {
-    search = "view=month&date=2030-01-19";
+    search = "date=2030-01-19";
     render(
       <MonthNewAppointmentButton todayKey={todayKey} schedule={schedule} />,
     );
