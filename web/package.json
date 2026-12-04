@@ -22,7 +22,7 @@
     "@tiptap/starter-kit": "^3.31.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "next": "15.3.9",
+    "next": "15.5.29",
     "next-themes": "^0.4.6",
     "radix-ui": "^1.6.7",
     "react": "^19.0.0",
@@ -43,7 +43,7 @@
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^4.7.0",
     "eslint": "^9",
-    "eslint-config-next": "15.3.9",
+    "eslint-config-next": "15.5.29",
     "eslint-config-prettier": "^10.1.8",
     "jsdom": "^26.1.0",
     "prettier": "^3.9.6",
@@ -52,7 +52,6 @@
     "vitest": "^3.2.7"
   },
   "allowScripts": {
-    "sharp@0.34.5": true,
     "unrs-resolver@1.12.2": true
   }
 }

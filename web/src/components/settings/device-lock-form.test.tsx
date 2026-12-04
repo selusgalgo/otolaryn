@@ -70,9 +70,12 @@ describe("DeviceLockForm", () => {
       expect(screen.getByText(/t=PRIMERO/)).toBeInTheDocument(),
     );
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Generar nueva credencial" }),
-    );
+    // El enlace aparece un instante antes de que el botón se reactive.
+    const again = screen.getByRole("button", {
+      name: "Generar nueva credencial",
+    });
+    await waitFor(() => expect(again).toBeEnabled());
+    fireEvent.click(again);
     await waitFor(() =>
       expect(screen.getByText(/t=SEGUNDO/)).toBeInTheDocument(),
     );
