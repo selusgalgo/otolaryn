@@ -119,11 +119,16 @@ const ENTRIES = [
   entry("e3", { visitDate: "2026-08-01T09:00:00.000Z" }),
 ];
 
-function renderWorkspace({ canEdit = true, canDelete = false } = {}) {
+function renderWorkspace({
+  canViewContent = true,
+  canEdit = true,
+  canDelete = false,
+  entries = ENTRIES,
+} = {}) {
   return render(
     <ConsultaWorkspace
       patientId="p1"
-      entries={ENTRIES}
+      entries={entries}
       template="orl"
       enabledFields={[
         "chiefComplaint",
@@ -132,6 +137,7 @@ function renderWorkspace({ canEdit = true, canDelete = false } = {}) {
         "treatment",
         "followUpNotes",
       ]}
+      canViewContent={canViewContent}
       canEdit={canEdit}
       canDelete={canDelete}
     >
@@ -289,6 +295,34 @@ describe("ConsultaWorkspace", () => {
     ).not.toBeInTheDocument();
     // Sin acciones no queda un pie vacío.
     expect(panel().querySelector("footer")).toBeNull();
+  });
+
+  it("recepción ve la fecha, el médico y lo imprimible, no el contenido", () => {
+    window.history.replaceState(null, "", "/patients/p1?consulta=e1");
+    renderWorkspace({
+      canViewContent: false,
+      canEdit: false,
+      // Así la manda la API a recepción.
+      entries: [
+        entry("e1", {
+          chiefComplaint: null,
+          diagnosis: null,
+          hasTreatment: true,
+          hasReport: false,
+        }),
+      ],
+    });
+    expect(within(panel()).getByText("Dra. Ana Pérez")).toBeInTheDocument();
+    expect(
+      within(panel()).getByText(/solo lo ven los médicos/),
+    ).toBeInTheDocument();
+    expect(within(panel()).queryByText("Motivo")).not.toBeInTheDocument();
+    expect(
+      within(panel()).getByRole("link", { name: "Imprimir tratamiento" }),
+    ).toHaveAttribute("href", "/patients/p1/clinical-entries/e1/treatment-pdf");
+    expect(
+      within(panel()).queryByRole("link", { name: "Imprimir informe" }),
+    ).not.toBeInTheDocument();
   });
 
   it("cerrar con cambios sin guardar pide confirmación y, si se cancela, no cierra", () => {

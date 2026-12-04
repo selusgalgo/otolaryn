@@ -56,8 +56,9 @@ function parseJsonBody<T>(
 // ClinicalEntriesService.update. DELETE is narrower, admin-only — see
 // ClinicalEntriesService.softDelete.
 //
-// recepcion can read (list/view a patient's consultas, print their PDFs)
-// but never create, import, edit or delete — those stay admin/profesional
+// recepcion can list a patient's consultas (date and doctor, without their
+// clinical content — see redactClinicalContentFor) and print their PDFs, but
+// never create, import, edit or delete — those stay admin/profesional
 // (delete admin-only) — same clinical-authorship boundary as before, just
 // no longer a blanket "no access at all" for this role.
 @Controller()
@@ -245,6 +246,13 @@ export class ClinicalEntriesController {
     @Body() dto: UpdateClinicalEntryDto,
   ) {
     return this.clinicalEntries.update(id, dto, user);
+  }
+
+  // Quién editó la consulta, cuándo y qué cambió. Solo administradores.
+  @Get('clinical-entries/:id/revisions')
+  @Roles('admin')
+  findRevisions(@Param('id', ParseUUIDPipe) id: string) {
+    return this.clinicalEntries.findRevisions(id);
   }
 
   // Admin only — ver ClinicalEntriesService.softDelete. No está pensado

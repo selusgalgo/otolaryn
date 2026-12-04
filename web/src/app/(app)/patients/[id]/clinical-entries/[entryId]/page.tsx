@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatInClinicTimeZone } from "@/lib/clinic-time";
 import { notFound } from "next/navigation";
 import { ArrowDownTrayIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
@@ -6,10 +7,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RichTextContent } from "@/components/ui/rich-text-content";
 import { AttachmentsPanel } from "@/components/clinical-entries/attachments-panel";
 import { ClinicalEntryForm } from "@/components/clinical-entries/clinical-entry-form";
+import { ClinicalEntryHistory } from "@/components/clinical-entries/clinical-entry-history";
 import { DeleteClinicalEntryButton } from "@/components/clinical-entries/delete-clinical-entry-button";
 import { DiscardDraftButton } from "@/components/clinical-entries/discard-draft-button";
 import { DraftBadge } from "@/components/clinical-entries/draft-badge";
 import { EditClinicalEntryDialog } from "@/components/clinical-entries/edit-clinical-entry-dialog";
+import { RestrictedConsulta } from "@/components/clinical-entries/restricted-consulta";
 import {
   finalizeClinicalEntryDraftAction,
   getReferringDoctorSuggestions,
@@ -26,7 +29,7 @@ import { ApiError, apiFetch } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
 import { decodeJwtClaims } from "@/lib/jwt";
 import { getSessionToken } from "@/lib/session";
-import type { ClinicalEntry } from "@/lib/types";
+import type { ClinicalEntry, ClinicalEntryRevision } from "@/lib/types";
 
 // Campos con su propio PDF imprimible (ruta hermana de esta página).
 const PRINTABLE: Partial<Record<ConsultationField, string>> = {
@@ -34,8 +37,11 @@ const PRINTABLE: Partial<Record<ConsultationField, string>> = {
   report: "report-pdf",
 };
 
+// En la zona horaria de la clínica, no en la del proceso que pinta la
+// página (el servidor): con el servidor en UTC una consulta de las 18:30
+// salía a las 17:30, y una de madrugada, con el día anterior.
 function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString("es-ES", {
+  return formatInClinicTimeZone(iso, {
     dateStyle: "medium",
     timeStyle: "short",
   });
@@ -122,6 +128,15 @@ export default async function ClinicalEntryDetailPage({
     );
   }
 
+  // Quién ha editado la consulta ya firmada, cuándo y qué había antes. Solo
+  // para administradores (la API responde 403 al resto).
+  const revisions =
+    me.role === "admin" && !isDraft
+      ? await apiFetch<ClinicalEntryRevision[]>(
+          `/clinical-entries/${encodeURIComponent(entryId)}/revisions`,
+        )
+      : null;
+
   return (
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-4">
@@ -171,53 +186,77 @@ export default async function ClinicalEntryDetailPage({
         </div>
       </div>
 
+      {me.role === "recepcion" && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              Contenido de la consulta
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <RestrictedConsulta
+              entry={entry}
+              pageHref={`/patients/${id}/clinical-entries/${entryId}`}
+            />
+          </CardContent>
+        </Card>
+      )}
+
       {/* Campos según la plantilla de la clínica, en su orden. El primero
           (Motivo / Enfermedad actual) sale siempre; el resto solo si tiene
           texto. Tratamiento e Informe se pueden imprimir. */}
-      {visibleFields(template, entry, enabledFields)
-        .filter((field) => field === "chiefComplaint" || !!entry[field])
-        .map((field) => {
-          const printHref = isDraft ? null : PRINTABLE[field];
-          return (
-            <Card key={field}>
-              <CardHeader
-                className={
-                  printHref
-                    ? "flex flex-row items-center justify-between"
-                    : undefined
-                }
-              >
-                <CardTitle className="text-base">
-                  {fieldLabel(template, field)}
-                </CardTitle>
-                {printHref && (
-                  <Button asChild size="sm" variant="outline">
-                    <a
-                      href={`/patients/${id}/clinical-entries/${entryId}/${printHref}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <ArrowDownTrayIcon data-icon="inline-start" />
-                      Imprimir
-                    </a>
-                  </Button>
+      {me.role !== "recepcion" &&
+        visibleFields(template, entry, enabledFields)
+          .filter((field) => field === "chiefComplaint" || !!entry[field])
+          .map((field) => {
+            const printHref = isDraft ? null : PRINTABLE[field];
+            return (
+              <Card key={field}>
+                <CardHeader
+                  className={
+                    printHref
+                      ? "flex flex-row items-center justify-between"
+                      : undefined
+                  }
+                >
+                  <CardTitle className="text-base">
+                    {fieldLabel(template, field)}
+                  </CardTitle>
+                  {printHref && (
+                    <Button asChild size="sm" variant="outline">
+                      <a
+                        href={`/patients/${id}/clinical-entries/${entryId}/${printHref}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <ArrowDownTrayIcon data-icon="inline-start" />
+                        Imprimir
+                      </a>
+                    </Button>
+                  )}
+                </CardHeader>
+                {FIELD_KIND[field] === "rich" ? (
+                  <CardContent>
+                    <RichTextContent html={entry[field] ?? ""} />
+                  </CardContent>
+                ) : (
+                  <CardContent className="whitespace-pre-wrap text-sm">
+                    {entry[field]}
+                  </CardContent>
                 )}
-              </CardHeader>
-              {FIELD_KIND[field] === "rich" ? (
-                <CardContent>
-                  <RichTextContent html={entry[field] ?? ""} />
-                </CardContent>
-              ) : (
-                <CardContent className="whitespace-pre-wrap text-sm">
-                  {entry[field]}
-                </CardContent>
-              )}
-            </Card>
-          );
-        })}
+              </Card>
+            );
+          })}
 
-      {/* Lo ve quien ve la consulta; se añaden y quitan desde «Editar». */}
-      <AttachmentsPanel patientId={id} entryId={entryId} canManage={false} />
+      {/* Médicos y administradores; se añaden y quitan desde «Editar».
+          Recepción no ve los adjuntos (son contenido clínico). */}
+      {me.role !== "recepcion" && (
+        <AttachmentsPanel patientId={id} entryId={entryId} canManage={false} />
+      )}
+
+      {revisions && (
+        <ClinicalEntryHistory revisions={revisions} template={template} />
+      )}
     </div>
   );
 }

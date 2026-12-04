@@ -35,6 +35,9 @@ interface UserRowActionsProps {
   // Same reasoning/omission as deleteAction — deactivating is that clinic's
   // own admin's call too.
   setActiveAction?: (active: boolean) => Promise<{ error?: string }>;
+  // La fila del propio administrador: sin Desactivar ni Eliminar y con el rol
+  // bloqueado, porque la API rechaza siempre esas tres cosas sobre uno mismo.
+  isSelf?: boolean;
 }
 
 // Same "dialogs live outside DropdownMenuContent, as siblings" pattern as
@@ -45,9 +48,12 @@ export function UserRowActions({
   user,
   updateAction,
   resetPasswordAction,
-  deleteAction,
-  setActiveAction,
+  deleteAction: deleteActionProp,
+  setActiveAction: setActiveActionProp,
+  isSelf = false,
 }: UserRowActionsProps) {
+  const setActiveAction = isSelf ? undefined : setActiveActionProp;
+  const deleteAction = isSelf ? undefined : deleteActionProp;
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deactivateOpen, setDeactivateOpen] = useState(false);
@@ -103,6 +109,7 @@ export function UserRowActions({
         user={user}
         updateAction={updateAction}
         resetPasswordAction={resetPasswordAction}
+        lockRole={isSelf}
         open={editOpen}
         onOpenChange={setEditOpen}
       />

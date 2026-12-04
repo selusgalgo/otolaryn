@@ -34,6 +34,10 @@ import {
 import { CreateClinicalEntryDto } from './dto/create-clinical-entry.dto';
 import { UpdateClinicalEntryDto } from './dto/update-clinical-entry.dto';
 import { ClinicalEntry } from './entities/clinical-entry.entity';
+import {
+  ClinicalEntryRevision,
+  type ClinicalEntryChanges,
+} from './entities/clinical-entry-revision.entity';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -51,6 +55,37 @@ export function toVisitDate(visitDate: string): Date {
   return /^\d{4}-\d{2}-\d{2}$/.test(visitDate)
     ? new Date(`${visitDate}T10:00:00`)
     : new Date(visitDate);
+}
+
+// Recepción ve que hubo una consulta (fecha y médico) y puede imprimir el
+// tratamiento o el informe para entregarlo, pero no lee el contenido clínico
+// en pantalla: estos campos le llegan vacíos.
+const CLINICAL_CONTENT_FIELDS = [
+  'chiefComplaint',
+  'examinationFindings',
+  'diagnosis',
+  'treatment',
+  'followUpNotes',
+  'evolution',
+  'report',
+  'referringDoctor',
+] as const;
+
+export function redactClinicalContentFor<T extends ClinicalEntry>(
+  entry: T,
+  viewer: { role: string },
+): T & { hasTreatment?: boolean; hasReport?: boolean } {
+  if (viewer.role !== 'recepcion') return entry;
+  // Sin el texto, recepción necesita saber al menos si hay algo que imprimir.
+  const redacted = {
+    ...entry,
+    hasTreatment: !!entry.treatment,
+    hasReport: !!entry.report,
+  };
+  for (const field of CLINICAL_CONTENT_FIELDS) {
+    (redacted as unknown as Record<string, unknown>)[field] = null;
+  }
+  return redacted;
 }
 
 @Injectable()
@@ -432,7 +467,7 @@ export class ClinicalEntriesService {
 
     const { entities, raw } = await qb.getRawAndEntities();
     const data = entities.map((entry, i) => ({
-      ...withDraftExpiry(entry),
+      ...redactClinicalContentFor(withDraftExpiry(entry), viewer),
       authorName: (raw[i] as { authorName: string | null }).authorName,
       authorHonorific: (raw[i] as { authorHonorific: Honorific | null })
         .authorHonorific,
@@ -497,7 +532,7 @@ export class ClinicalEntriesService {
       ? `${author.firstName ?? ''} ${author.lastName ?? ''}`.trim() || null
       : null;
     return {
-      ...withDraftExpiry(entry),
+      ...redactClinicalContentFor(withDraftExpiry(entry), viewer),
       authorName,
       authorHonorific: author?.honorific ?? null,
     };
@@ -517,11 +552,17 @@ export class ClinicalEntriesService {
   async update(
     id: string,
     dto: UpdateClinicalEntryDto,
-    editor: { userId: string; role: string },
+    editor: {
+      userId: string;
+      role: string;
+      firstName: string;
+      lastName: string;
+    },
   ): Promise<ClinicalEntry> {
     const entry = await this.findOne(id);
     this.assertSigned(entry);
     assertCanEditSigned(entry, editor);
+    const before = snapshotForRevision(entry);
     if (dto.visitDate !== undefined)
       entry.visitDate = toVisitDate(dto.visitDate);
     if (dto.chiefComplaint !== undefined)
@@ -541,7 +582,41 @@ export class ClinicalEntriesService {
       entry.report = dto.report ? sanitizeRichText(dto.report) : null;
     if (dto.referringDoctor !== undefined)
       entry.referringDoctor = dto.referringDoctor || null;
-    return this.repo.save(entry);
+
+    // Historial de cambios: quién, cuándo y qué campos cambiaron. Guardar sin
+    // cambios reales no deja entrada.
+    const after = snapshotForRevision(entry);
+    const changes: ClinicalEntryChanges = {};
+    for (const field of Object.keys(after)) {
+      if (before[field] !== after[field]) {
+        changes[field] = { before: before[field], after: after[field] };
+      }
+    }
+    const saved = await this.repo.save(entry);
+    if (Object.keys(changes).length > 0) {
+      await this.tenancyContext.manager
+        .getRepository(ClinicalEntryRevision)
+        .insert({
+          tenantId: entry.tenantId,
+          clinicalEntryId: entry.id,
+          editedByUserId: editor.userId,
+          editedByName:
+            `${editor.firstName} ${editor.lastName}`.trim() || 'Desconocido',
+          changes,
+        });
+    }
+    return saved;
+  }
+
+  // Historial de cambios de una consulta, del más reciente al más antiguo.
+  async findRevisions(id: string): Promise<ClinicalEntryRevision[]> {
+    await this.findOne(id);
+    return this.tenancyContext.manager
+      .getRepository(ClinicalEntryRevision)
+      .find({
+        where: { clinicalEntryId: id },
+        order: { createdAt: 'DESC' },
+      });
   }
 
   // Admin-only override of the append-only rule (see entity comment) — a
@@ -567,4 +642,18 @@ export function assertCanEditSigned(
       'Solo el autor de la consulta o un administrador pueden modificarla',
     );
   }
+}
+
+const REVISION_FIELDS = ['visitDate', ...CLINICAL_CONTENT_FIELDS] as const;
+
+function snapshotForRevision(
+  entry: ClinicalEntry,
+): Record<string, string | null> {
+  const snapshot: Record<string, string | null> = {};
+  for (const field of REVISION_FIELDS) {
+    const value = entry[field];
+    snapshot[field] =
+      value instanceof Date ? value.toISOString() : (value ?? null);
+  }
+  return snapshot;
 }

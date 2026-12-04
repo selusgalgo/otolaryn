@@ -34,8 +34,13 @@ export class DashboardService {
     user: CurrentUserPayload,
     date: string,
   ): Promise<TodayDashboard> {
-    const dayStart = new Date(`${date}T00:00:00.000Z`);
-    const dayEnd = new Date(`${date}T23:59:59.999Z`);
+    // El día de la clínica (Europe/Madrid), no el día UTC: antes iba de
+    // 00:00Z a 23:59Z, es decir, de la 1:00 (2:00 en verano) de ese día a la
+    // misma hora del siguiente.
+    const dayStart =
+      "CAST(:date AS date)::timestamp AT TIME ZONE 'Europe/Madrid'";
+    const nextDay =
+      "(CAST(:date AS date) + 1)::timestamp AT TIME ZONE 'Europe/Madrid'";
 
     const hasAgendaAccess = user.role !== 'profesional' || user.agendaAccess;
     let appointments: Appointment[] | null = null;
@@ -44,9 +49,8 @@ export class DashboardService {
       const appointmentsQb = this.tenancyContext.manager
         .getRepository(Appointment)
         .createQueryBuilder('a')
-        .where('a.scheduledAt >= :dayStart AND a.scheduledAt <= :dayEnd', {
-          dayStart,
-          dayEnd,
+        .where(`a.scheduledAt >= ${dayStart} AND a.scheduledAt < ${nextDay}`, {
+          date,
         })
         .orderBy('a.scheduledAt', 'ASC');
 
@@ -71,9 +75,8 @@ export class DashboardService {
     const clinicalEntriesQb = this.tenancyContext.manager
       .getRepository(ClinicalEntry)
       .createQueryBuilder('c')
-      .where('c.visitDate >= :dayStart AND c.visitDate <= :dayEnd', {
-        dayStart,
-        dayEnd,
+      .where(`c.visitDate >= ${dayStart} AND c.visitDate < ${nextDay}`, {
+        date,
       })
       // Los borradores no son consultas del día: van aparte, en `drafts`.
       .andWhere("c.status = 'firmada'")

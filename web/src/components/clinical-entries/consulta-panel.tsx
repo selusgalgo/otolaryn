@@ -26,10 +26,12 @@ import { RichTextContent } from "@/components/ui/rich-text-content";
 import { AttachmentsPanel } from "@/components/clinical-entries/attachments-panel";
 import { ClinicalEntryForm } from "@/components/clinical-entries/clinical-entry-form";
 import { DeleteClinicalEntryButton } from "@/components/clinical-entries/delete-clinical-entry-button";
+import { RestrictedConsulta } from "@/components/clinical-entries/restricted-consulta";
 import {
   getReferringDoctorSuggestions,
   updateClinicalEntryAction,
 } from "@/lib/actions/clinical-entries";
+import { formatInClinicTimeZone } from "@/lib/clinic-time";
 import {
   FIELD_KIND,
   fieldLabel,
@@ -80,7 +82,7 @@ function urlWithConsulta(entryId: string | null): string {
 }
 
 function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString("es-ES", {
+  return formatInClinicTimeZone(iso, {
     dateStyle: "long",
     timeStyle: "short",
   });
@@ -93,6 +95,8 @@ interface ConsultaWorkspaceProps {
   entries: ClinicalEntry[];
   template: ConsultationTemplate;
   enabledFields: ConsultationField[];
+  // Recepción no: ve la fecha, el médico y lo que puede imprimir.
+  canViewContent: boolean;
   canEdit: boolean;
   canDelete: boolean;
   // La ficha completa: queda detrás del panel, oscurecida.
@@ -104,6 +108,7 @@ export function ConsultaWorkspace({
   entries,
   template,
   enabledFields,
+  canViewContent,
   canEdit,
   canDelete,
   children,
@@ -166,6 +171,7 @@ export function ConsultaWorkspace({
                 entry={entry}
                 template={template}
                 enabledFields={enabledFields}
+                canViewContent={canViewContent}
                 canEdit={canEdit}
                 canDelete={canDelete}
                 newer={index > 0 ? signed[index - 1] : null}
@@ -274,6 +280,7 @@ function ConsultaPanelBody({
   entry,
   template,
   enabledFields,
+  canViewContent,
   canEdit,
   canDelete,
   newer,
@@ -286,6 +293,7 @@ function ConsultaPanelBody({
   entry: ClinicalEntry;
   template: ConsultationTemplate;
   enabledFields: ConsultationField[];
+  canViewContent: boolean;
   canEdit: boolean;
   canDelete: boolean;
   newer: ClinicalEntry | null;
@@ -438,6 +446,8 @@ function ConsultaPanelBody({
               actionsContainer={footer}
             />
           </div>
+        ) : !canViewContent ? (
+          <RestrictedConsulta entry={entry} pageHref={pageHref} />
         ) : (
           <div className="space-y-5">
             {/* Mismos campos que la página de la consulta: los de la plantilla

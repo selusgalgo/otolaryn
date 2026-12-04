@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatInClinicTimeZone } from "@/lib/clinic-time";
 import { notFound } from "next/navigation";
 import {
   ChevronLeftIcon,
@@ -41,19 +42,23 @@ import type {
   Patient,
   PatientAntecedente,
 } from "@/lib/types";
-import { stripHtml, truncateText } from "@/lib/utils";
+import { cn, stripHtml, truncateText } from "@/lib/utils";
 
 // Topes de caracteres para que Fecha | Motivo | Doctor | Acciones quepan
 // las cuatro sin que la fila crezca de alto — Motivo es rich text ya
 // pasado por stripHtml, Doctor es "Dr. "/"Dra. " + el nombre completo.
 const MOTIVO_MAX_CHARS = 60;
-const DOCTOR_NAME_MAX_CHARS = 12;
+// 12 cortaba ya nombres normales ("Marcos Ibane…") aunque sobrara sitio.
+const DOCTOR_NAME_MAX_CHARS = 24;
 const CLINICAL_ENTRIES_PAGE_SIZE = 50;
 const DATE_PILL_CLASS =
   "inline-flex items-center rounded-full bg-sky-100 px-3 py-1 font-button text-button font-medium text-sky-700 hover:bg-sky-200";
 
+// En la zona horaria de la clínica, no en la del proceso que pinta la
+// página (el servidor): con el servidor en UTC una consulta de las 18:30
+// salía a las 17:30, y una de madrugada, con el día anterior.
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("es-ES", { dateStyle: "medium" });
+  return formatInClinicTimeZone(iso, { dateStyle: "medium" });
 }
 
 export default async function PatientDetailPage({
@@ -79,9 +84,10 @@ export default async function PatientDetailPage({
   }
 
   const me = await getCurrentUser();
-  // recepcion can now read Consultas (list + print the ficha/tratamiento
-  // PDFs) but never create one — see ClinicalEntriesController. Antecedentes
-  // stays clinical-only, excluded for that role same as before.
+  // recepcion can list Consultas (date and doctor, no clinical content) and
+  // print their tratamiento/informe, but never create one — see
+  // ClinicalEntriesController. Antecedentes stays clinical-only, excluded for
+  // that role same as before.
   const [
     entries,
     practitioners,
@@ -107,6 +113,8 @@ export default async function PatientDetailPage({
   // Mismo criterio que la página de la consulta (el backend ya 403 a recepción).
   const canEditClinicalEntries =
     me.role === "admin" || me.role === "profesional";
+  // Recepción ve qué consultas hay (fecha y médico) pero no su contenido.
+  const canViewClinicalContent = me.role !== "recepcion";
   const canDeleteClinicalEntries = me.role === "admin";
   const totalEntryPages = Math.max(
     1,
@@ -133,6 +141,7 @@ export default async function PatientDetailPage({
       entries={entries.data}
       template={template}
       enabledFields={consultationConfig.fields}
+      canViewContent={canViewClinicalContent}
       canEdit={canEditClinicalEntries}
       canDelete={canDeleteClinicalEntries}
     >
@@ -149,8 +158,8 @@ export default async function PatientDetailPage({
             familiares (solo admin/profesional, que tienen acceso clínico)
             uno al lado del otro solo en pantallas muy anchas (2xl: por
             debajo, el campo de detalle del modo edición se queda sin
-            sitio), Consultas (visible para los tres roles desde que
-            recepción puede leerlas, aunque no crearlas) y, cerrando,
+            sitio), Consultas (visible para los tres roles, aunque
+            recepción solo ve la fecha y el médico) y, cerrando,
             Historia clínica (texto libre). */}
           <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
             <PatientTextFieldCard
@@ -204,12 +213,20 @@ export default async function PatientDetailPage({
                       <TableHead>Fecha</TableHead>
                       {/* "Motivo" (corto, como siempre) en ORL; en otra
                         plantilla, su propio nombre ("Enfermedad actual"). */}
-                      <TableHead>
-                        {template === "orl"
-                          ? "Motivo"
-                          : fieldLabel(template, "chiefComplaint")}
-                      </TableHead>
-                      <TableHead className="hidden md:table-cell">
+                      {canViewClinicalContent && (
+                        <TableHead>
+                          {template === "orl"
+                            ? "Motivo"
+                            : fieldLabel(template, "chiefComplaint")}
+                        </TableHead>
+                      )}
+                      <TableHead
+                        className={
+                          canViewClinicalContent
+                            ? "hidden md:table-cell"
+                            : undefined
+                        }
+                      >
                         Doctor
                       </TableHead>
                       <TableHead className="text-right">Acciones</TableHead>
@@ -248,51 +265,65 @@ export default async function PatientDetailPage({
                               </OpenConsultaLink>
                             )}
                           </TableCell>
-                          <TableCell className="align-top">
-                            {isDraft && (
-                              <div className="mb-1">
-                                <DraftBadge expiresAt={entry.draftExpiresAt} />
+                          {/* whitespace-normal: las celdas no parten línea por
+                              defecto y en móvil el motivo empujaba el ojo de
+                              Acciones fuera de la tarjeta. */}
+                          {canViewClinicalContent && (
+                            <TableCell className="align-top whitespace-normal">
+                              {isDraft && (
+                                <div className="mb-1">
+                                  <DraftBadge
+                                    expiresAt={entry.draftExpiresAt}
+                                  />
+                                </div>
+                              )}
+                              <div>
+                                {entry.chiefComplaint
+                                  ? truncateText(
+                                      stripHtml(entry.chiefComplaint),
+                                      MOTIVO_MAX_CHARS,
+                                    )
+                                  : isDraft && (
+                                      <span className="text-muted-foreground">
+                                        Sin motivo todavía
+                                      </span>
+                                    )}
                               </div>
-                            )}
-                            <div>
-                              {entry.chiefComplaint
-                                ? truncateText(
-                                    stripHtml(entry.chiefComplaint),
-                                    MOTIVO_MAX_CHARS,
-                                  )
-                                : isDraft && (
-                                    <span className="text-muted-foreground">
-                                      Sin motivo todavía
-                                    </span>
-                                  )}
-                            </div>
-                            {(entry.attachmentCount ?? 0) > 0 && (
-                              <div
-                                className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"
-                                title={`${entry.attachmentCount} archivo(s) adjunto(s)`}
-                              >
-                                <PaperClipIcon
-                                  className="size-3.5"
-                                  aria-hidden
-                                />
-                                {entry.attachmentCount}
-                              </div>
-                            )}
-                            {/* En escritorio el doctor vive en su propia
+                              {(entry.attachmentCount ?? 0) > 0 && (
+                                <div
+                                  className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"
+                                  title={`${entry.attachmentCount} archivo(s) adjunto(s)`}
+                                >
+                                  <PaperClipIcon
+                                    className="size-3.5"
+                                    aria-hidden
+                                  />
+                                  {entry.attachmentCount}
+                                </div>
+                              )}
+                              {/* En escritorio el doctor vive en su propia
                               columna — en móvil, donde esa columna se
                               oculta, se muestra aquí debajo para no
                               perder el dato. */}
-                            {authorName && (
-                              <div className="text-left text-xs font-bold text-muted-foreground md:hidden">
-                                {authorHonorific}{" "}
-                                {truncateText(
-                                  authorName,
-                                  DOCTOR_NAME_MAX_CHARS,
-                                )}
-                              </div>
+                              {authorName && (
+                                <div className="text-left text-xs font-bold text-muted-foreground md:hidden">
+                                  {authorHonorific}{" "}
+                                  {truncateText(
+                                    authorName,
+                                    DOCTOR_NAME_MAX_CHARS,
+                                  )}
+                                </div>
+                              )}
+                            </TableCell>
+                          )}
+                          <TableCell
+                            className={cn(
+                              "align-top font-bold",
+                              canViewClinicalContent
+                                ? "hidden md:table-cell"
+                                : "whitespace-normal",
                             )}
-                          </TableCell>
-                          <TableCell className="align-top hidden font-bold md:table-cell">
+                          >
                             {authorName
                               ? `${authorHonorific} ${truncateText(authorName, DOCTOR_NAME_MAX_CHARS)}`
                               : "—"}

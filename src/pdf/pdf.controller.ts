@@ -16,6 +16,8 @@ import { AntecedentesService } from '../antecedentes/antecedentes.service';
 import { ClinicalEntriesService } from '../clinical-entries/clinical-entries.service';
 import { Tenant } from '../iam/entities/tenant.entity';
 import { User } from '../iam/entities/user.entity';
+import { CurrentUser } from '../iam/current-user.decorator';
+import type { CurrentUserPayload } from '../iam/current-user.decorator';
 import { JwtAuthGuard } from '../iam/jwt-auth.guard';
 import { Roles } from '../iam/roles.decorator';
 import { RolesGuard } from '../iam/roles.guard';
@@ -32,13 +34,10 @@ import { PdfService } from './pdf.service';
 import { buildReportPdf } from './report-pdf.util';
 import { buildTreatmentPdf } from './treatment-pdf.util';
 
-// recepcion included — it can now read Consultas too (see
-// ClinicalEntriesController), and printing the ficha completa or a
-// tratamiento for someone at the front desk is a normal ask (e.g. a
-// patient who lost their receta). antecedentes stays out of its reach
-// everywhere else, but it's embedded read-only in this same PDF — no
-// separate antecedentes endpoint is exposed to this role, so that
-// boundary doesn't move.
+// recepcion included: printing a tratamiento or an informe for someone at the
+// front desk is a normal ask (e.g. a patient who lost their receta). Its ficha
+// PDF leaves out Consultas and Antecedentes, the same content it can't read on
+// screen — see parsePatientRecordSections.
 @Controller()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @UseInterceptors(TenantContextInterceptor)
@@ -75,13 +74,14 @@ export class PdfController {
 
   @Get('patients/:id/pdf')
   async patientRecordPdf(
+    @CurrentUser() user: CurrentUserPayload,
     @Param('id', ParseUUIDPipe) id: string,
     @Res({ passthrough: true }) res: Response,
     // Bloques elegidos en el diálogo de "Imprimir" (lista separada por
     // comas). Sin él, la ficha completa.
     @Query('sections') sectionsParam?: string,
   ): Promise<StreamableFile> {
-    const sections = parsePatientRecordSections(sectionsParam);
+    const sections = parsePatientRecordSections(sectionsParam, user.role);
     // No "own patients" narrowing — same access as ClinicalEntriesController/
     // AntecedentesController already give admin/profesional on this
     // patient's clinical content.

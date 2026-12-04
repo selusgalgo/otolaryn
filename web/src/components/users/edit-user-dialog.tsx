@@ -40,6 +40,8 @@ interface EditUserDialogProps {
   // close from.
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  // Editándose a sí mismo: el rol se muestra pero no se puede cambiar.
+  lockRole?: boolean;
 }
 
 // Two independent forms in one dialog — editing a user's data and
@@ -55,6 +57,7 @@ export function EditUserDialog({
   resetPasswordAction,
   open,
   onOpenChange,
+  lockRole = false,
 }: EditUserDialogProps) {
   const [role, setRole] = useState<string>(user.role);
   const [staffFunction, setStaffFunction] = useState<string>(
@@ -172,7 +175,7 @@ export function EditUserDialog({
               name="role"
               value={role}
               onChange={(e) => setRole(e.target.value)}
-              disabled={dataPending}
+              disabled={dataPending || lockRole}
               className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
             >
               {ASSIGNABLE_ROLES.map((value) => (
@@ -181,6 +184,13 @@ export function EditUserDialog({
                 </option>
               ))}
             </select>
+            {/* Un select deshabilitado no se envía: se manda el rol actual. */}
+            {lockRole && <input type="hidden" name="role" value={role} />}
+            {lockRole && (
+              <p className="text-xs text-muted-foreground">
+                No puedes cambiar tu propio rol. Pídeselo a otro administrador.
+              </p>
+            )}
           </div>
           {role === "profesional" && (
             <div className="flex items-center gap-2">

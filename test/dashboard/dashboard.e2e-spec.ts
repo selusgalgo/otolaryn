@@ -43,8 +43,13 @@ function decodeSub(token: string): string {
   return payload.sub;
 }
 
+// El "hoy" de la clínica, igual que lo calcula la web: el servicio filtra por
+// el día de Europe/Madrid, así que con la fecha UTC el test fallaría entre
+// las 0:00 y la 1:00 (2:00 en verano) hora de Madrid.
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(
+    new Date(),
+  );
 }
 
 describe('Dashboard (Escritorio) — Hoy', () => {

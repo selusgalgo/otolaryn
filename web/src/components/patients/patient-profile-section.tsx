@@ -210,7 +210,10 @@ export function PatientProfileSection({
         </div>
         {!editing && (
           <div className="flex flex-wrap gap-2">
-            <PrintPatientRecordDialog patientId={patient.id} />
+            <PrintPatientRecordDialog
+              patientId={patient.id}
+              canViewClinicalContent={canCreateClinicalEntries}
+            />
             <Button variant="outline" onClick={() => setEditing(true)}>
               <PencilIcon data-icon="inline-start" />
               Editar

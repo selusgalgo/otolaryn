@@ -12,7 +12,7 @@ export async function GET(
   const deviceToken = await getDeviceToken();
 
   const upstream = await fetch(
-    `${API_URL}/clinical-entries/${entryId}/report-pdf`,
+    `${API_URL}/clinical-entries/${encodeURIComponent(entryId)}/report-pdf`,
     {
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),

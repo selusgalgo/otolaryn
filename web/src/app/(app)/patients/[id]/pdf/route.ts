@@ -16,15 +16,18 @@ export async function GET(
   // la API ignora los desconocidos y sin ninguno imprime la ficha completa.
   const sections = new URL(request.url).searchParams.get("sections");
   const query = sections ? `?sections=${encodeURIComponent(sections)}` : "";
-  const upstream = await fetch(`${API_URL}/patients/${id}/pdf${query}`, {
-    headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      // Sin esto, en una clínica con bloqueo de dispositivo la API rechaza
-      // la descarga (401) aunque la sesión sea válida — igual que apiFetch.
-      ...(deviceToken ? { "X-Device-Token": deviceToken } : {}),
+  const upstream = await fetch(
+    `${API_URL}/patients/${encodeURIComponent(id)}/pdf${query}`,
+    {
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        // Sin esto, en una clínica con bloqueo de dispositivo la API rechaza
+        // la descarga (401) aunque la sesión sea válida — igual que apiFetch.
+        ...(deviceToken ? { "X-Device-Token": deviceToken } : {}),
+      },
+      cache: "no-store",
     },
-    cache: "no-store",
-  });
+  );
 
   if (!upstream.ok || !upstream.body) {
     return new Response("No se pudo generar el PDF de la ficha.", {

@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ClinicalEntryForm } from "@/components/clinical-entries/clinical-entry-form";
 import { ApiError, apiFetch } from "@/lib/api";
 import {
@@ -9,6 +9,7 @@ import {
 } from "@/lib/actions/clinical-entries";
 import { getClinicConsultationConfig } from "@/lib/clinic-consultation-template";
 import { visibleFields } from "@/lib/consultation-template";
+import { getCurrentUser } from "@/lib/auth";
 import type { Patient } from "@/lib/types";
 
 export default async function NewClinicalEntryPage({
@@ -17,6 +18,14 @@ export default async function NewClinicalEntryPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+
+  // Recepción no crea consultas (la API le devuelve 403), pero entrando por
+  // la URL veía el formulario entero y el autoguardado del borrador fallaba
+  // sin explicación. Se la devuelve a la ficha.
+  const me = await getCurrentUser();
+  if (me.role === "recepcion") {
+    redirect(`/patients/${id}`);
+  }
 
   let patient: Patient;
   try {

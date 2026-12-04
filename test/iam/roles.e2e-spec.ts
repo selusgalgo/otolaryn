@@ -197,7 +197,7 @@ describe('Roles — RolesGuard + scoping matrix', () => {
     expect((loginNewAdmin.body as LoginResponse).accessToken).toBeDefined();
   });
 
-  it('lets recepcion read clinical entries and print their PDFs, but never create or import them', async () => {
+  it('lets recepcion list clinical entries (no clinical content) and print their PDFs, but never create or import them', async () => {
     const created = await request(server)
       .post(`/patients/${tenantA.patientId}/clinical-entries`)
       .set('Authorization', `Bearer ${tokenAdmin}`)
@@ -223,11 +223,27 @@ describe('Roles — RolesGuard + scoping matrix', () => {
       .get(`/patients/${tenantA.patientId}/clinical-entries`)
       .set('Authorization', `Bearer ${tokenRecepcion}`);
     expect(list.status).toBe(200);
+    const listed = (
+      list.body as { data: { id: string; [k: string]: unknown }[] }
+    ).data.find((e) => e.id === entryId);
+    expect(listed).toBeDefined();
+    expect(listed?.chiefComplaint).toBeNull();
+    expect(listed?.treatment).toBeNull();
+    expect(listed?.visitDate).toBeDefined();
 
     const one = await request(server)
       .get(`/clinical-entries/${entryId}`)
       .set('Authorization', `Bearer ${tokenRecepcion}`);
     expect(one.status).toBe(200);
+    expect((one.body as { chiefComplaint: unknown }).chiefComplaint).toBeNull();
+
+    // El autor y el admin siguen viendo el contenido.
+    const asAdmin = await request(server)
+      .get(`/clinical-entries/${entryId}`)
+      .set('Authorization', `Bearer ${tokenAdmin}`);
+    expect((asAdmin.body as { chiefComplaint: unknown }).chiefComplaint).toBe(
+      'Dolor de garganta',
+    );
 
     const fichaPdf = await request(server)
       .get(`/patients/${tenantA.patientId}/pdf`)
@@ -303,8 +319,9 @@ describe('Roles — RolesGuard + scoping matrix', () => {
       .set('Authorization', `Bearer ${tokenProfesional}`)
       .send({ chiefComplaint: 'Entrada del profesional' });
     expect(own.status).toBe(201);
+    const ownId = (own.body as UserResponse).id;
     const editedByProfesional = await request(server)
-      .patch(`/clinical-entries/${(own.body as UserResponse).id}`)
+      .patch(`/clinical-entries/${ownId}`)
       .set('Authorization', `Bearer ${tokenProfesional}`)
       .send({ diagnosis: 'Editado por profesional' });
     expect(editedByProfesional.status).toBe(200);
@@ -313,13 +330,40 @@ describe('Roles — RolesGuard + scoping matrix', () => {
     );
 
     const editedByAdmin = await request(server)
-      .patch(`/clinical-entries/${entryId}`)
+      .patch(`/clinical-entries/${ownId}`)
       .set('Authorization', `Bearer ${tokenAdmin}`)
       .send({ diagnosis: 'Editado por admin' });
     expect(editedByAdmin.status).toBe(200);
     expect((editedByAdmin.body as UserResponse).diagnosis).toBe(
       'Editado por admin',
     );
+
+    // Historial de cambios: solo admin lo ve, y guarda quién editó y qué.
+    for (const token of [tokenProfesional, tokenRecepcion]) {
+      const blocked = await request(server)
+        .get(`/clinical-entries/${ownId}/revisions`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(blocked.status).toBe(403);
+    }
+    const history = await request(server)
+      .get(`/clinical-entries/${ownId}/revisions`)
+      .set('Authorization', `Bearer ${tokenAdmin}`);
+    expect(history.status).toBe(200);
+    const revisions = history.body as Array<{
+      editedByName: string;
+      changes: Record<string, { before: unknown; after: unknown }>;
+    }>;
+    expect(revisions).toHaveLength(2);
+    // Más reciente primero.
+    expect(revisions[0].changes.diagnosis).toEqual({
+      before: 'Editado por profesional',
+      after: 'Editado por admin',
+    });
+    expect(revisions[1].editedByName).toBe('Roles Profesional');
+    expect(revisions[1].changes.diagnosis).toEqual({
+      before: null,
+      after: 'Editado por profesional',
+    });
   });
 
   it('lets admin and recepcion delete an appointment, but not profesional', async () => {
@@ -935,6 +979,19 @@ describe('Roles — RolesGuard + scoping matrix', () => {
       .set('Authorization', `Bearer ${tokenAdmin}`)
       .send({ active: false });
     expect(res.status).toBe(400);
+  });
+
+  it('blocks an admin from removing their own admin role', async () => {
+    const res = await request(server)
+      .patch(`/users/${decodeSub(tokenAdmin)}`)
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .send({ role: 'profesional' });
+    expect(res.status).toBe(400);
+
+    const me = await request(server)
+      .get('/auth/me')
+      .set('Authorization', `Bearer ${tokenAdmin}`);
+    expect((me.body as { role: string }).role).toBe('admin');
   });
 
   it('lets a profesional see any patient in the tenant, not only patients they already have an appointment or entry with', async () => {

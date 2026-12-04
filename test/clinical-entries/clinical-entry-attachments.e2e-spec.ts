@@ -254,7 +254,7 @@ describe('Clinical entry attachments — PDF e imágenes en las consultas', () =
     ).toBe(409);
   });
 
-  it('recepción ve y descarga los adjuntos de una consulta firmada, pero no añade ni quita', async () => {
+  it('recepción no ve, descarga, añade ni quita adjuntos (son contenido clínico)', async () => {
     const entryId = await signedEntry();
     const att = (await upload(entryId, tokenDoctora, PDF))
       .body as AttachmentResponse;
@@ -265,14 +265,14 @@ describe('Clinical entry attachments — PDF e imágenes en las consultas', () =
           .get(`/clinical-entries/${entryId}/attachments`)
           .set(as(tokenRecepcion))
       ).status,
-    ).toBe(200);
+    ).toBe(403);
     expect(
       (
         await request(server)
           .get(`/clinical-entry-attachments/${att.id}/file`)
           .set(as(tokenRecepcion))
       ).status,
-    ).toBe(200);
+    ).toBe(403);
     expect((await upload(entryId, tokenRecepcion, PDF)).status).toBe(403);
     expect(
       (
@@ -388,7 +388,7 @@ describe('Clinical entry attachments — PDF e imágenes en las consultas', () =
       ).status,
     ).toBe(403);
 
-    for (const token of [tokenOtro, tokenRecepcion]) {
+    for (const token of [tokenOtro]) {
       expect(
         (
           await request(server)
@@ -419,7 +419,7 @@ describe('Clinical entry attachments — PDF e imágenes en las consultas', () =
       .expect(200);
     const list = await request(server)
       .get(`/clinical-entries/${draftId}/attachments`)
-      .set(as(tokenRecepcion));
+      .set(as(tokenOtro));
     expect(list.status).toBe(200);
     expect(
       (list.body as AttachmentResponse[]).map((a) => a.originalName),

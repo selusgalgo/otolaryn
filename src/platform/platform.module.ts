@@ -12,7 +12,7 @@ import { PlatformService } from './platform.service';
 @Module({
   imports: [
     TypeOrmModule.forFeature([Tenant, User, ClinicHour]),
-    // PatientsService, reused as-is for GET /platform/tenants/:id/patients
+    // PatientsService, reused for GET /platform/tenants/:id/patients/count
     // (read-only) — see the route's RouteTenantContextInterceptor for how
     // it gets pointed at the chosen clinic instead of the caller's own.
     PatientsModule,

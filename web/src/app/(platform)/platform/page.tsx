@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatInClinicTimeZone } from "@/lib/clinic-time";
 import { Cog6ToothIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,7 +15,7 @@ import { apiFetch } from "@/lib/api";
 import type { Tenant } from "@/lib/types";
 
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("es-ES", { dateStyle: "medium" });
+  return formatInClinicTimeZone(iso, { dateStyle: "medium" });
 }
 
 export default async function PlatformPage() {
