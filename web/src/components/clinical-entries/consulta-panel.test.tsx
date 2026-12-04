@@ -41,13 +41,11 @@ vi.mock("@/components/clinical-entries/clinical-entry-form", () => ({
     initialValues,
     onSuccess,
     onCancel,
-    fullWidth,
     actionsContainer,
   }: {
     initialValues: ClinicalEntry;
     onSuccess: () => void;
     onCancel: () => void;
-    fullWidth?: boolean;
     actionsContainer?: HTMLElement | null;
   }) => {
     const actions = (
@@ -61,10 +59,7 @@ vi.mock("@/components/clinical-entries/clinical-entry-form", () => ({
       </>
     );
     return (
-      <form
-        aria-label="Formulario de consulta"
-        data-full-width={fullWidth ? "true" : "false"}
-      >
+      <form aria-label="Formulario de consulta">
         <input
           aria-label="Diagnóstico"
           defaultValue={initialValues.diagnosis ?? ""}
@@ -258,7 +253,7 @@ describe("ConsultaWorkspace", () => {
     expect(consultaParam()).toBe("e2");
   });
 
-  it("Editar (en el pie fijo) muestra el formulario a ancho completo, con guardar en el pie, y al guardar vuelve a la vista", () => {
+  it("Editar (en el pie fijo) muestra el formulario, con guardar en el pie, y al guardar vuelve a la vista", () => {
     window.history.replaceState(null, "", "/patients/p1?consulta=e1");
     renderWorkspace();
 
@@ -268,10 +263,9 @@ describe("ConsultaWorkspace", () => {
       .closest("footer")!;
     expect(footer).not.toBeNull();
     fireEvent.click(within(panel()).getByRole("button", { name: "Editar" }));
-    const form = within(panel()).getByRole("form", {
-      name: "Formulario de consulta",
-    });
-    expect(form).toHaveAttribute("data-full-width", "true");
+    expect(
+      within(panel()).getByRole("form", { name: "Formulario de consulta" }),
+    ).toBeInTheDocument();
     // Y al editar, ese mismo pie recibe Guardar cambios/Cancelar.
     expect(footer).toContainElement(
       within(panel()).getByRole("button", { name: "Guardar cambios" }),

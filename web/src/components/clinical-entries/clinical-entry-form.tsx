@@ -93,9 +93,6 @@ interface ClinicalEntryFormProps {
       formData: FormData,
     ) => Promise<ClinicalEntryFormState>;
   };
-  // Ocupa todo el ancho disponible (panel lateral de la ficha) en vez del
-  // máximo de lectura cómoda que usa en página y en diálogo.
-  fullWidth?: boolean;
   // Con él aparece "Cancelar" junto a guardar (panel lateral de la ficha).
   onCancel?: () => void;
   // Dónde pintar los botones (guardar/cancelar) en vez de al final del
@@ -195,7 +192,6 @@ export function ClinicalEntryForm({
   draftKey,
   attachmentsPatientId,
   serverDraft,
-  fullWidth = false,
   onCancel,
   actionsContainer,
 }: ClinicalEntryFormProps) {
@@ -533,11 +529,7 @@ export function ClinicalEntryForm({
   );
 
   return (
-    <form
-      id={formId}
-      onSubmit={handleSubmit}
-      className={fullWidth ? "grid gap-4" : "grid max-w-2xl gap-4"}
-    >
+    <form id={formId} onSubmit={handleSubmit} className="grid gap-4">
       {autoAppliedDraft && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm">
           <span>

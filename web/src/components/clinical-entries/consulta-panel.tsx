@@ -442,7 +442,6 @@ function ConsultaPanelBody({
               onCancel={cancelEditing}
               draftKey={`clinical-entry-draft:edit:${entry.id}`}
               attachmentsPatientId={patientId}
-              fullWidth
               actionsContainer={footer}
             />
           </div>
