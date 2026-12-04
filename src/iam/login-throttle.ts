@@ -1,4 +1,5 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
+import { isIPv6 } from 'node:net';
 import { evictOldest } from '../sepa/sepa-signing.util';
 
 // Brute-force protection for password checks (login and "change my
@@ -93,17 +94,40 @@ export class Semaphore {
   }
 }
 
+// One IPv6 connection owns a whole /64, so counting single addresses would
+// let it start over at will: the first four groups identify it.
+export function addressKey(ip: string): string {
+  if (!isIPv6(ip) || ip.includes('.')) return ip;
+  const [head, tail] = ip.split('%')[0].split('::');
+  const groups = head ? head.split(':') : [];
+  if (tail !== undefined) {
+    const end = tail ? tail.split(':') : [];
+    while (groups.length + end.length < 8) groups.push('0');
+    groups.push(...end);
+  }
+  return `${groups
+    .slice(0, 4)
+    .map((group) => parseInt(group, 16).toString(16))
+    .join(':')}::/64`;
+}
+
 const WINDOW_MS = 15 * 60 * 1000;
 
-// 10 wrong passwords per account and 50 per client address every 15 minutes.
-// The per-address cap is higher because a whole clinic usually shares one
-// public IP.
-const byIdentifier = new FailureCounter(10, WINDOW_MS);
+// Wrong passwords allowed every 15 minutes:
+// - 10 per account from one address. Counted per address so that someone who
+//   only knows a colleague's email can't lock them out from elsewhere.
+// - 100 per account from everywhere, against guessing spread over many
+//   addresses.
+// - 50 per address across accounts; higher than 10 because a whole clinic
+//   usually shares one public IP.
+const byIdentifierAndIp = new FailureCounter(10, WINDOW_MS);
+const byIdentifier = new FailureCounter(100, WINDOW_MS);
 const byIp = new FailureCounter(50, WINDOW_MS);
 const passwordHashing = new Semaphore(4, 50);
 
 export class LoginThrottle {
   constructor(
+    private readonly identifiersByIp: FailureCounter = byIdentifierAndIp,
     private readonly identifiers: FailureCounter = byIdentifier,
     private readonly ips: FailureCounter = byIp,
     private readonly hashing: Semaphore = passwordHashing,
@@ -122,9 +146,11 @@ export class LoginThrottle {
   ): Promise<boolean> {
     const idKey = identifier.trim().toLowerCase();
     // No address (e.g. "change my password", keyed by account only): only
-    // the per-account counter applies.
-    const ipKey = ip;
+    // the per-account counters apply.
+    const ipKey = ip === null ? null : addressKey(ip);
+    const pairKey = JSON.stringify([idKey, ipKey]);
     if (
+      this.identifiersByIp.isBlocked(pairKey) ||
       this.identifiers.isBlocked(idKey) ||
       (ipKey !== null && this.ips.isBlocked(ipKey))
     ) {
@@ -132,8 +158,11 @@ export class LoginThrottle {
     }
     const ok = await this.hashing.run(check);
     if (ok) {
-      this.identifiers.reset(idKey);
+      // Only this address: the owner signing in must not give a fresh start
+      // to whoever is guessing from elsewhere.
+      this.identifiersByIp.reset(pairKey);
     } else {
+      this.identifiersByIp.recordFailure(pairKey);
       this.identifiers.recordFailure(idKey);
       if (ipKey !== null) this.ips.recordFailure(ipKey);
     }
