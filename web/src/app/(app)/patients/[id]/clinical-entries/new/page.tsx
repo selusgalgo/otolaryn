@@ -3,6 +3,7 @@ import { ClinicalEntryForm } from "@/components/clinical-entries/clinical-entry-
 import { ApiError, apiFetch } from "@/lib/api";
 import {
   createClinicalEntryAction,
+  discardClinicalEntryDraftAction,
   finalizeClinicalEntryDraftAction,
   getReferringDoctorSuggestions,
   saveClinicalEntryDraftAction,
@@ -66,9 +67,11 @@ export default async function NewClinicalEntryPage({
         action={boundAction}
         draftKey={`clinical-entry-draft:new:${id}`}
         attachmentsPatientId={id}
+        cancelHref={`/patients/${id}`}
         serverDraft={{
           save: saveClinicalEntryDraftAction.bind(null, id),
           finalize: finalizeClinicalEntryDraftAction.bind(null, id),
+          discard: discardClinicalEntryDraftAction.bind(null, id),
         }}
       />
     </div>

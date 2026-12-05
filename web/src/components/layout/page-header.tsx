@@ -2,15 +2,12 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 
-import { cn } from "@/lib/utils";
-
 type PageHeaderProps = {
   title: ReactNode;
   meta?: ReactNode;
   description?: ReactNode;
   back?: { href: string; label: string };
   actions?: ReactNode;
-  className?: string;
 };
 
 export function PageHeader({
@@ -19,10 +16,9 @@ export function PageHeader({
   description,
   back,
   actions,
-  className,
 }: PageHeaderProps) {
   return (
-    <div className={cn("space-y-2", className)}>
+    <div className="space-y-2">
       {back && (
         <Link
           href={back.href}

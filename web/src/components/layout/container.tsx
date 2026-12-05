@@ -19,7 +19,7 @@ const containerVariants = cva("mx-auto w-full px-4", {
 
 function Container({
   className,
-  size = "full",
+  size,
   asChild = false,
   ...props
 }: React.ComponentProps<"div"> &
@@ -37,4 +37,4 @@ function Container({
   );
 }
 
-export { Container, containerVariants };
+export { Container };

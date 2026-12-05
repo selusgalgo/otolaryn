@@ -1,6 +1,7 @@
 "use client";
 
 import { AttachmentsPanel } from "@/components/clinical-entries/attachments-panel";
+import { CancelConsultaDialog } from "@/components/clinical-entries/cancel-consulta-dialog";
 import {
   startTransition,
   useActionState,
@@ -92,7 +93,14 @@ interface ClinicalEntryFormProps {
       prevState: ClinicalEntryFormState,
       formData: FormData,
     ) => Promise<ClinicalEntryFormState>;
+    // Borra el borrador (y sus adjuntos) del servidor. Lo usa «Cancelar» en el
+    // alta (ver cancelHref).
+    discard?: (draftId: string) => Promise<{ error?: string }>;
   };
+  // Solo en el alta: con él aparece «Cancelar», que vuelve aquí descartando
+  // el borrador del servidor y la copia local (pide confirmar si hay algo que
+  // perder). Si hay onCancel, manda onCancel.
+  cancelHref?: string;
   // Con él aparece "Cancelar" junto a guardar (panel lateral de la ficha).
   onCancel?: () => void;
   // Dónde pintar los botones (guardar/cancelar) en vez de al final del
@@ -192,6 +200,7 @@ export function ClinicalEntryForm({
   draftKey,
   attachmentsPatientId,
   serverDraft,
+  cancelHref,
   onCancel,
   actionsContainer,
 }: ClinicalEntryFormProps) {
@@ -280,6 +289,12 @@ export function ClinicalEntryForm({
   const lastSyncedRef = useRef<string | null>(null);
   const syncRef = useRef<Promise<void> | null>(null);
   const submittingRef = useRef(false);
+  // Creación de borrador en curso por ensureDraftId (un adjunto lo pide antes
+  // de que haya borrador): compartida para que dos llamadas no creen dos.
+  const ensureRef = useRef<Promise<string | null> | null>(null);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
   const saveDraftNow = useCallback(() => {
     if (!storageKey || settledRef.current || pendingDraftRef.current) return;
@@ -296,6 +311,13 @@ export function ClinicalEntryForm({
     if (!sd || settledRef.current || pendingDraftRef.current)
       return Promise.resolve();
     if (syncRef.current) return syncRef.current;
+    // No crear un segundo borrador mientras otro se está creando.
+    // Si falla, ya lo avisa el panel de adjuntos, que es quien lo pidió.
+    if (ensureRef.current)
+      return ensureRef.current.then(
+        () => undefined,
+        () => undefined,
+      );
     const values = valuesRef.current;
     const snap = snapshot(values);
     if (snap === lastSyncedRef.current) return Promise.resolve();
@@ -337,18 +359,70 @@ export function ClinicalEntryForm({
   // Un archivo necesita una consulta a la que colgarse: en un alta sin borrador
   // todavía se crea ahora (aunque no haya nada escrito) y queda como el borrador
   // que luego firma "Guardar entrada".
-  const ensureDraftId = useCallback(async (): Promise<string | null> => {
-    if (draftIdRef.current) return draftIdRef.current;
-    const sd = serverDraftRef.current;
-    if (!sd) return null;
-    if (syncRef.current) await syncRef.current;
-    if (draftIdRef.current) return draftIdRef.current;
-    const res = await sd.save(null, { ...valuesRef.current });
-    if (!res.id) return null;
-    draftIdRef.current = res.id;
-    setServerSavedAt(res.savedAt ?? new Date().toISOString());
-    return res.id;
+  const ensureDraftId = useCallback((): Promise<string | null> => {
+    if (draftIdRef.current) return Promise.resolve(draftIdRef.current);
+    if (!serverDraftRef.current) return Promise.resolve(null);
+    if (ensureRef.current) return ensureRef.current;
+    const run = (async () => {
+      if (syncRef.current) await syncRef.current;
+      if (draftIdRef.current) return draftIdRef.current;
+      // «Cancelar» ya está descartando: no crear nada nuevo.
+      const sd = serverDraftRef.current;
+      if (!sd || settledRef.current) return null;
+      const res = await sd.save(null, { ...valuesRef.current });
+      if (!res.id) return null;
+      draftIdRef.current = res.id;
+      setServerSavedAt(res.savedAt ?? new Date().toISOString());
+      return res.id;
+    })().finally(() => {
+      ensureRef.current = null;
+    });
+    ensureRef.current = run;
+    return run;
   }, []);
+
+  function handleCancelClick() {
+    if (submittingRef.current || !cancelHref) return;
+    // Sin nada que perder: salir sin más. No se toca la copia local, que
+    // puede ser una que se está ofreciendo recuperar.
+    if (
+      isPristine(valuesRef.current, initialRef.current) &&
+      !draftIdRef.current &&
+      !syncRef.current &&
+      !ensureRef.current
+    ) {
+      router.push(cancelHref);
+      return;
+    }
+    setCancelError(null);
+    setCancelOpen(true);
+  }
+
+  async function discardAndLeave() {
+    if (!cancelHref) return;
+    setDiscarding(true);
+    setCancelError(null);
+    // Antes de esperar nada: desde aquí ni el intervalo ni la limpieza al
+    // desmontar pueden volver a crear el borrador, en el servidor o en local.
+    settledRef.current = true;
+    let error: string | undefined;
+    try {
+      if (syncRef.current) await syncRef.current;
+      if (ensureRef.current) await ensureRef.current;
+      const id = draftIdRef.current;
+      if (id) error = (await serverDraftRef.current?.discard?.(id))?.error;
+    } catch {
+      error = "No se pudo descartar el borrador.";
+    }
+    if (error) {
+      settledRef.current = false;
+      setCancelError(error);
+      setDiscarding(false);
+      return;
+    }
+    if (!pendingDraftRef.current) removeDraft(storageKey);
+    router.push(cancelHref);
+  }
 
   function applyDraft(draft: ClinicalEntryDraft) {
     setValues((v) => ({ ...v, ...draft.fields }));
@@ -515,12 +589,12 @@ export function ClinicalEntryForm({
           {savingDraft ? "Guardando borrador..." : "Guardar borrador"}
         </Button>
       )}
-      {onCancel && (
+      {(onCancel || cancelHref) && (
         <Button
           type="button"
           variant="outline"
           disabled={pending}
-          onClick={onCancel}
+          onClick={onCancel ?? handleCancelClick}
         >
           Cancelar
         </Button>
@@ -707,6 +781,15 @@ export function ClinicalEntryForm({
       {actionsContainer === undefined
         ? actionsBar
         : actionsContainer && createPortal(actionsBar, actionsContainer)}
+      {cancelHref && !onCancel && (
+        <CancelConsultaDialog
+          open={cancelOpen}
+          onOpenChange={setCancelOpen}
+          discarding={discarding}
+          error={cancelError}
+          onConfirm={discardAndLeave}
+        />
+      )}
     </form>
   );
 }

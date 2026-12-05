@@ -126,7 +126,7 @@ function MobileBottomNav({ me }: { me: Me }) {
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex min-w-0 flex-1 flex-col items-center gap-0 py-2 text-[11px] font-medium transition-colors min-[400px]:text-xs",
+              "flex min-w-0 flex-1 flex-col items-center py-2 text-[11px] font-medium transition-colors min-[400px]:text-xs",
               active ? "text-nav-foreground" : "text-nav-foreground/70",
             )}
           >
