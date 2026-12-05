@@ -7,6 +7,7 @@ import {
   type MaintenanceHistoryEntry,
   type MaintenanceState,
 } from "@/lib/maintenance";
+import { PageHeader } from "@/components/layout/page-header";
 
 type MaintenanceData = {
   state: MaintenanceState;
@@ -51,13 +52,10 @@ export default async function MaintenancePage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Mantenimiento</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Avisa a las clínicas o limita el acceso durante una incidencia o una
-          intervención en el servidor.
-        </p>
-      </div>
+      <PageHeader
+        title="Mantenimiento"
+        description="Avisa a las clínicas o limita el acceso durante una incidencia o una intervención en el servidor."
+      />
 
       {state.revision === -1 && (
         <div
@@ -89,7 +87,7 @@ export default async function MaintenancePage() {
                 className="flex flex-col gap-1 py-3 text-sm sm:flex-row sm:items-start sm:gap-4"
               >
                 <span
-                  className={`inline-flex w-fit shrink-0 items-center rounded-full border px-2.5 py-1 text-xs font-medium ${HEALTH_STYLES[check.status].className}`}
+                  className={`inline-flex w-fit shrink-0 items-center rounded-full border px-3 py-1 text-xs font-medium ${HEALTH_STYLES[check.status].className}`}
                 >
                   {HEALTH_STYLES[check.status].label}
                 </span>

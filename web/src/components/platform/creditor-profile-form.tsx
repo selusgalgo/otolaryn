@@ -27,7 +27,7 @@ export function CreditorProfileForm({
   return (
     <form
       onSubmit={keepValuesOnSubmit(formAction)}
-      className="grid gap-4 sm:grid-cols-6"
+      className="grid gap-4 sm:grid-cols-12"
     >
       <SepaFormField
         name="name"
@@ -35,7 +35,7 @@ export function CreditorProfileForm({
         defaultValue={p.name}
         required
         disabled={pending}
-        className="sm:col-span-4"
+        className="sm:col-span-8"
       />
       <SepaFormField
         name="taxId"
@@ -43,7 +43,7 @@ export function CreditorProfileForm({
         defaultValue={p.taxId}
         required
         disabled={pending}
-        className="sm:col-span-2"
+        className="sm:col-span-4"
       />
       <SepaFormField
         name="sepaCreditorId"
@@ -52,7 +52,7 @@ export function CreditorProfileForm({
         required
         disabled={pending}
         hint="Lo asigna tu banco al dar de alta las remesas (p. ej. ES12ZZZ12345678Z)."
-        className="sm:col-span-6"
+        className="sm:col-span-12"
       />
       <SepaFormField
         name="address"
@@ -60,7 +60,7 @@ export function CreditorProfileForm({
         defaultValue={p.address}
         required
         disabled={pending}
-        className="sm:col-span-6"
+        className="sm:col-span-12"
       />
       <SepaFormField
         name="postalCode"
@@ -70,7 +70,7 @@ export function CreditorProfileForm({
         disabled={pending}
         inputMode="numeric"
         maxLength={5}
-        className="sm:col-span-2"
+        className="sm:col-span-4"
       />
       <SepaFormField
         name="city"
@@ -78,7 +78,7 @@ export function CreditorProfileForm({
         defaultValue={p.city}
         required
         disabled={pending}
-        className="sm:col-span-2"
+        className="sm:col-span-4"
       />
       <SepaFormField
         name="province"
@@ -86,7 +86,7 @@ export function CreditorProfileForm({
         defaultValue={p.province}
         required
         disabled={pending}
-        className="sm:col-span-2"
+        className="sm:col-span-4"
       />
       <SepaFormField
         name="country"
@@ -94,7 +94,7 @@ export function CreditorProfileForm({
         defaultValue={p.country}
         required
         disabled={pending}
-        className="sm:col-span-2"
+        className="sm:col-span-4"
       />
       <SepaFormField
         name="email"
@@ -104,7 +104,7 @@ export function CreditorProfileForm({
         required
         disabled={pending}
         hint="Las clínicas enviarán aquí la orden firmada."
-        className="sm:col-span-4"
+        className="sm:col-span-8"
       />
       <SepaFormField
         name="phone"
@@ -113,17 +113,17 @@ export function CreditorProfileForm({
         defaultValue={p.phone}
         required
         disabled={pending}
-        className="sm:col-span-3"
+        className="sm:col-span-6"
       />
       <SepaFormField
         name="website"
         label="Web"
         defaultValue={p.website ?? ""}
         disabled={pending}
-        className="sm:col-span-3"
+        className="sm:col-span-6"
       />
 
-      <div className="flex items-center gap-3 sm:col-span-6">
+      <div className="flex items-center gap-3 sm:col-span-12">
         <Button type="submit" disabled={pending}>
           {pending ? "Guardando..." : "Guardar"}
         </Button>

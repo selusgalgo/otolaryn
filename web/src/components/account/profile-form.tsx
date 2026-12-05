@@ -24,8 +24,8 @@ export function ProfileForm({ profile }: { profile: AccountProfile }) {
       onSubmit={keepValuesOnSubmit(formAction)}
       className="grid max-w-sm gap-4"
     >
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
+      <div className="grid grid-cols-12 gap-4">
+        <div className="col-span-6 space-y-2">
           <Label htmlFor="firstName">Nombre</Label>
           <Input
             id="firstName"
@@ -35,7 +35,7 @@ export function ProfileForm({ profile }: { profile: AccountProfile }) {
             disabled={pending}
           />
         </div>
-        <div className="space-y-2">
+        <div className="col-span-6 space-y-2">
           <Label htmlFor="lastName">Apellidos</Label>
           <Input
             id="lastName"

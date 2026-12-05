@@ -39,7 +39,7 @@ function OtherTime({
   return (
     <form
       noValidate
-      className="space-y-1.5"
+      className="space-y-2"
       onSubmit={(event) => {
         event.preventDefault();
         const time = String(new FormData(event.currentTarget).get("otherTime"));
@@ -122,7 +122,7 @@ export function DayFreeSlots({
       ) : (
         // En el móvil las columnas van una debajo de otra: cada tramo es una
         // fila que se desliza de lado, para no bajar por una lista larga.
-        <div className="space-y-3 lg:max-h-96 lg:overflow-y-auto lg:p-0.5 lg:pr-1">
+        <div className="space-y-3 lg:max-h-96 lg:overflow-y-auto lg:p-1">
           {(
             [
               ["Mañana", slots.filter((slot) => slot.time < "14:00")],
@@ -138,10 +138,8 @@ export function DayFreeSlots({
                   role="group"
                   aria-label={label}
                 >
-                  <p className="mb-1.5 text-xs text-muted-foreground">
-                    {label}
-                  </p>
-                  <div className="-mx-4 flex gap-2 overflow-x-auto overscroll-x-contain px-4 py-0.5 lg:mx-0 lg:block lg:space-y-1.5 lg:overflow-visible lg:p-0">
+                  <p className="mb-2 text-xs text-muted-foreground">{label}</p>
+                  <div className="-mx-4 flex gap-2 overflow-x-auto overscroll-x-contain px-4 py-1 lg:mx-0 lg:block lg:space-y-2 lg:overflow-visible lg:p-0">
                     {group.map((slot) => (
                       <button
                         key={slot.time}

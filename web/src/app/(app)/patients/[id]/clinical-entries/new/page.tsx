@@ -3,6 +3,7 @@ import { ClinicalEntryForm } from "@/components/clinical-entries/clinical-entry-
 import { ApiError, apiFetch } from "@/lib/api";
 import {
   createClinicalEntryAction,
+  discardClinicalEntryDraftAction,
   finalizeClinicalEntryDraftAction,
   getReferringDoctorSuggestions,
   saveClinicalEntryDraftAction,
@@ -11,6 +12,7 @@ import { getClinicConsultationConfig } from "@/lib/clinic-consultation-template"
 import { visibleFields } from "@/lib/consultation-template";
 import { getCurrentUser } from "@/lib/auth";
 import type { Patient } from "@/lib/types";
+import { PageHeader } from "@/components/layout/page-header";
 
 export default async function NewClinicalEntryPage({
   params,
@@ -50,14 +52,10 @@ export default async function NewClinicalEntryPage({
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold">
-          Nueva entrada de historia clínica
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {patient.firstName} {patient.lastName}
-        </p>
-      </div>
+      <PageHeader
+        title="Nueva entrada de historia clínica"
+        description={`${patient.firstName} ${patient.lastName}`}
+      />
       {/* Mientras se escribe, el alta se guarda como borrador en el servidor:
           aparece en la ficha del paciente con la etiqueta "Borrador" para
           seguir desde cualquier ordenador. Al firmarlo se convierte en la
@@ -69,9 +67,11 @@ export default async function NewClinicalEntryPage({
         action={boundAction}
         draftKey={`clinical-entry-draft:new:${id}`}
         attachmentsPatientId={id}
+        cancelHref={`/patients/${id}`}
         serverDraft={{
           save: saveClinicalEntryDraftAction.bind(null, id),
           finalize: finalizeClinicalEntryDraftAction.bind(null, id),
+          discard: discardClinicalEntryDraftAction.bind(null, id),
         }}
       />
     </div>

@@ -39,6 +39,7 @@ type Save = (
   draftId: string | null,
   values: DraftValues,
 ) => Promise<DraftSaveResult>;
+type Discard = (draftId: string) => Promise<{ error?: string }>;
 type Finalize = (
   draftId: string,
   prev: ClinicalEntryFormState,
@@ -54,6 +55,8 @@ function renderForm(opts: {
   ) => Promise<ClinicalEntryFormState>;
   draftId?: string;
   initialValues?: Partial<ClinicalEntry>;
+  discard?: Discard;
+  cancelHref?: string;
 }) {
   return render(
     <DraftScopeProvider scope={SCOPE}>
@@ -61,10 +64,12 @@ function renderForm(opts: {
         action={opts.action ?? vi.fn().mockResolvedValue({})}
         draftKey="new:p1"
         initialValues={opts.initialValues as ClinicalEntry | undefined}
+        cancelHref={opts.cancelHref}
         serverDraft={{
           draftId: opts.draftId,
           save: opts.save,
           finalize: opts.finalize,
+          discard: opts.discard,
         }}
       />
     </DraftScopeProvider>,
@@ -221,5 +226,159 @@ describe("ClinicalEntryForm — borrador en el servidor (solo altas)", () => {
     });
     expect(save).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/Borrador guardado a las/)).toBeInTheDocument();
+  });
+});
+
+describe("ClinicalEntryForm — «Cancelar» en el alta", () => {
+  const cancelButton = () => screen.getByRole("button", { name: "Cancelar" });
+  const confirm = () =>
+    screen.getByRole("button", { name: "Descartar y salir" });
+  const click = (el: HTMLElement) => act(async () => fireEvent.click(el));
+  const renderCancel = (opts: Parameters<typeof renderForm>[0]) =>
+    renderForm({ cancelHref: "/patients/p1", ...opts });
+
+  it("sin escribir, navega sin diálogo y no llama a save ni a discard", async () => {
+    const save = vi.fn<Save>();
+    const discard = vi.fn<Discard>();
+    renderCancel({ save, discard });
+
+    await click(cancelButton());
+
+    expect(push).toHaveBeenCalledWith("/patients/p1");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
+    expect(discard).not.toHaveBeenCalled();
+  });
+
+  it("tras un autoguardado, confirmar descarta el borrador y al desmontar no queda nada", async () => {
+    const save = vi.fn<Save>().mockResolvedValue({ id: "d1" });
+    const discard = vi.fn<Discard>().mockResolvedValue({});
+    const { unmount } = renderCancel({ save, discard });
+    write("Diagnóstico", "Otitis");
+    await tick();
+    // Escrito después del autoguardado: sin settledRef, desmontar lo
+    // volvería a guardar.
+    write("Diagnóstico", "Otitis media");
+
+    await click(cancelButton());
+    expect(screen.getByText("¿Cancelar esta consulta?")).toBeInTheDocument();
+    await click(confirm());
+
+    expect(discard).toHaveBeenCalledWith("d1");
+    expect(push).toHaveBeenCalledWith("/patients/p1");
+    unmount();
+    await tick();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("escrito pero sin borrador en el servidor: no llama a discard y no deja copia", async () => {
+    const save = vi.fn<Save>().mockResolvedValue({ error: "Sin red" });
+    const discard = vi.fn<Discard>();
+    const { unmount } = renderCancel({ save, discard });
+    write("Diagnóstico", "Rinitis");
+    await tick();
+    expect(localStorage.getItem(KEY)).not.toBeNull();
+
+    await click(cancelButton());
+    await click(confirm());
+
+    expect(discard).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledWith("/patients/p1");
+    unmount();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("con un guardado en vuelo espera a que termine y descarta el id que devuelve", async () => {
+    let resolveSave!: (r: DraftSaveResult) => void;
+    const save = vi.fn<Save>().mockReturnValue(
+      new Promise<DraftSaveResult>((resolve) => {
+        resolveSave = resolve;
+      }),
+    );
+    const discard = vi.fn<Discard>().mockResolvedValue({});
+    renderCancel({ save, discard });
+    write("Diagnóstico", "Sinusitis");
+    await tick();
+    expect(save).toHaveBeenCalledTimes(1);
+
+    await click(cancelButton());
+    await click(confirm());
+    expect(discard).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+
+    await act(async () => resolveSave({ id: "d2" }));
+
+    expect(discard).toHaveBeenCalledWith("d2");
+    expect(push).toHaveBeenCalledWith("/patients/p1");
+  });
+
+  it("si descartar falla, lo dice, no navega, conserva el texto y el autoguardado sigue", async () => {
+    const save = vi.fn<Save>().mockResolvedValue({ id: "d1" });
+    const discard = vi
+      .fn<Discard>()
+      .mockResolvedValue({ error: "No se pudo descartar." });
+    renderCancel({ save, discard });
+    write("Diagnóstico", "Otitis");
+    await tick();
+
+    await click(cancelButton());
+    await click(confirm());
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "No se pudo descartar.",
+    );
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Diagnóstico")).toHaveValue("Otitis");
+
+    await click(screen.getByRole("button", { name: "Seguir escribiendo" }));
+    write("Diagnóstico", "Otitis media");
+    await tick();
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save.mock.calls[1][0]).toBe("d1");
+  });
+
+  it("«Seguir escribiendo» no borra ni navega", async () => {
+    const save = vi.fn<Save>().mockResolvedValue({ id: "d1" });
+    const discard = vi.fn<Discard>();
+    renderCancel({ save, discard });
+    write("Diagnóstico", "Otitis");
+    await tick();
+
+    await click(cancelButton());
+    await click(screen.getByRole("button", { name: "Seguir escribiendo" }));
+
+    expect(discard).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Diagnóstico")).toHaveValue("Otitis");
+  });
+
+  it("una copia local antigua que se ofrece recuperar sobrevive a cancelar sin escribir", async () => {
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        savedAt: Date.now() - 60 * 60 * 1000,
+        fields: { diagnosis: "Antigua" },
+      }),
+    );
+    const save = vi.fn<Save>();
+    const { unmount } = renderCancel({ save, discard: vi.fn<Discard>() });
+    expect(
+      screen.getByText(/Hay un borrador autoguardado/),
+    ).toBeInTheDocument();
+
+    await click(cancelButton());
+
+    expect(push).toHaveBeenCalledWith("/patients/p1");
+    unmount();
+    expect(localStorage.getItem(KEY)).not.toBeNull();
+  });
+
+  it("sin cancelHref ni onCancel no hay botón Cancelar", () => {
+    renderForm({ save: vi.fn<Save>() });
+    expect(
+      screen.queryByRole("button", { name: "Cancelar" }),
+    ).not.toBeInTheDocument();
   });
 });

@@ -107,7 +107,7 @@ function StatusChip({ status }: { status: BackupStatus }) {
   const item = STATUS_LABELS[status];
   return (
     <span
-      className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-1 text-xs font-medium ${item.className}`}
+      className={`inline-flex shrink-0 items-center rounded-full border px-3 py-1 text-xs font-medium ${item.className}`}
     >
       {item.label}
     </span>
@@ -116,7 +116,7 @@ function StatusChip({ status }: { status: BackupStatus }) {
 
 function ModeChip({ mode }: { mode: BackupArtifact["mode"] }) {
   return (
-    <span className="inline-flex items-center rounded-full border border-border bg-muted/40 px-2.5 py-1 text-xs font-medium text-muted-foreground">
+    <span className="inline-flex items-center rounded-full border border-border bg-muted/40 px-3 py-1 text-xs font-medium text-muted-foreground">
       {modeLabel(mode)}
     </span>
   );
@@ -355,14 +355,14 @@ export function BackupOperations({
               de cada restauración se guarda el estado actual.
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border bg-background px-3 py-1.5 text-xs font-medium text-muted-foreground">
+          <span className="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-2 text-xs font-medium text-muted-foreground">
             <ClockIcon aria-hidden className="size-4" />
             Retención: 30 días
           </span>
         </header>
 
-        <dl className="grid grid-cols-2 gap-4 rounded-md border-y bg-muted/20 py-4 sm:grid-cols-4">
-          <div className="px-4">
+        <dl className="grid grid-cols-12 gap-4 rounded-md border-y bg-muted/20 py-4">
+          <div className="col-span-6 px-4 sm:col-span-3">
             <dt className="text-xs font-medium text-muted-foreground">
               Clínicas protegidas
             </dt>
@@ -370,7 +370,7 @@ export function BackupOperations({
               {protectedClinics}
             </dd>
           </div>
-          <div className="px-4">
+          <div className="col-span-6 px-4 sm:col-span-3">
             <dt className="text-xs font-medium text-muted-foreground">
               Copias disponibles
             </dt>
@@ -378,7 +378,7 @@ export function BackupOperations({
               {completedArtifacts.length}
             </dd>
           </div>
-          <div className="px-4">
+          <div className="col-span-6 px-4 sm:col-span-3">
             <dt className="text-xs font-medium text-muted-foreground">
               Espacio guardado
             </dt>
@@ -386,7 +386,7 @@ export function BackupOperations({
               {bytes(totalBytes(completedArtifacts))}
             </dd>
           </div>
-          <div className="px-4">
+          <div className="col-span-6 px-4 sm:col-span-3">
             <dt className="text-xs font-medium text-muted-foreground">
               Última ejecución completa
             </dt>
@@ -507,11 +507,11 @@ export function BackupOperations({
                             {run.artifacts.length} clínicas de esta ejecución.
                           </p>
                         )}
-                      <div className="grid gap-x-8 sm:grid-cols-2">
+                      <div className="grid gap-x-8 sm:grid-cols-12">
                         {run.visibleArtifacts.map((artifact) => (
                           <div
                             key={artifact.id}
-                            className="flex min-w-0 items-center justify-between gap-3 border-b py-3.5 last:border-b-0"
+                            className="flex min-w-0 items-center justify-between gap-3 border-b py-4 last:border-b-0 sm:col-span-6"
                           >
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-sm font-medium">

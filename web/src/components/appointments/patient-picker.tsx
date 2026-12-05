@@ -222,8 +222,8 @@ export function PatientPicker() {
             <ChevronLeftIcon data-icon="inline-start" />
             Volver a buscar
           </Button>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
+          <div className="grid grid-cols-12 gap-4">
+            <div className="col-span-6 min-w-0 space-y-2">
               <Label htmlFor="patientFirstName">Nombre</Label>
               <Input
                 id="patientFirstName"
@@ -252,7 +252,7 @@ export function PatientPicker() {
                 </p>
               )}
             </div>
-            <div className="space-y-2">
+            <div className="col-span-6 min-w-0 space-y-2">
               <Label htmlFor="patientLastName">Apellidos</Label>
               <Input
                 id="patientLastName"
@@ -282,8 +282,8 @@ export function PatientPicker() {
               )}
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
+          <div className="grid grid-cols-12 gap-4">
+            <div className="col-span-6 min-w-0 space-y-2">
               <Label htmlFor="patientDocumentId">
                 Documento (DNI/NIE/pasaporte)
               </Label>
@@ -314,7 +314,7 @@ export function PatientPicker() {
                 </p>
               )}
             </div>
-            <div className="space-y-2">
+            <div className="col-span-6 min-w-0 space-y-2">
               <Label htmlFor="patientDateOfBirth">Fecha de nacimiento</Label>
               <Input
                 id="patientDateOfBirth"

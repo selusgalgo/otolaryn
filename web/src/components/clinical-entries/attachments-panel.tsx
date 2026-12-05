@@ -128,7 +128,7 @@ export function AttachmentsPanel({
   return (
     <div className="space-y-2" aria-busy={busy || loading}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-1.5 text-sm font-medium">
+        <h3 className="flex items-center gap-2 text-sm font-medium">
           <PaperClipIcon className="size-4" aria-hidden />
           Archivos adjuntos
           {items.length > 0 && (
@@ -161,11 +161,11 @@ export function AttachmentsPanel({
         </p>
       )}
       {items.length > 0 && (
-        <ul className="grid gap-2 sm:grid-cols-2">
+        <ul className="grid gap-2 sm:grid-cols-12">
           {items.map((a) => (
             <li
               key={a.id}
-              className="flex items-center gap-3 rounded-lg border border-input p-2"
+              className="flex min-w-0 items-center gap-3 rounded-lg border border-input p-2 sm:col-span-6"
             >
               <a
                 href={url(a)}

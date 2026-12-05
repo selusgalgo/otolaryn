@@ -24,6 +24,7 @@ import { getSessionToken } from "@/lib/session";
 import { decodeJwtClaims } from "@/lib/jwt";
 import { STAFF_FUNCTION_LABELS } from "@/lib/roles";
 import type { AppUser } from "@/lib/types";
+import { PageHeader } from "@/components/layout/page-header";
 
 export default async function UsersPage() {
   const me = await getCurrentUser();
@@ -41,10 +42,7 @@ export default async function UsersPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">Usuarios</h1>
-        <CreateUserDialog />
-      </div>
+      <PageHeader title="Usuarios" actions={<CreateUserDialog />} />
 
       <div className="rounded-md border bg-background">
         <Table>
@@ -92,7 +90,7 @@ export default async function UsersPage() {
                       </span>
                     </span>
                     {!user.active && (
-                      <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                      <span className="rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">
                         Desactivado
                       </span>
                     )}

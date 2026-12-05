@@ -91,7 +91,7 @@ export function InsuranceEntitiesForm({
               onClick={() => remove(entity.id)}
               disabled={pending}
               aria-label={`Eliminar ${entity.name}`}
-              className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive disabled:opacity-50"
+              className="rounded p-2 text-muted-foreground hover:bg-muted hover:text-destructive disabled:opacity-50"
             >
               <XMarkIcon className="size-4" />
             </button>
@@ -102,7 +102,7 @@ export function InsuranceEntitiesForm({
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       <div className="flex items-end gap-2">
-        <div className="flex-1 space-y-1.5">
+        <div className="flex-1 space-y-2">
           <Label
             htmlFor="new-insurance"
             className="text-xs text-muted-foreground"

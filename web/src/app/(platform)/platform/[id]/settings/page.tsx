@@ -1,5 +1,3 @@
-import Link from "next/link";
-import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AppointmentDefaultsForm } from "@/components/settings/appointment-defaults-form";
 import { ClinicProfileForm } from "@/components/settings/clinic-profile-form";
@@ -24,6 +22,7 @@ import type {
   TenantSchedule,
   WhatsappBookingSettings,
 } from "@/lib/types";
+import { PageHeader } from "@/components/layout/page-header";
 
 export default async function TenantSettingsPage({
   params,
@@ -59,16 +58,10 @@ export default async function TenantSettingsPage({
 
   return (
     <div className="space-y-4">
-      <Link
-        href="/platform"
-        className="flex w-fit items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeftIcon className="size-4" />
-        Clínicas
-      </Link>
-      <h1 className="text-2xl font-bold">
-        Configuración — {schedule.tenantName}
-      </h1>
+      <PageHeader
+        back={{ href: "/platform", label: "Clínicas" }}
+        title={`Configuración — ${schedule.tenantName}`}
+      />
 
       <Card>
         <CardHeader>

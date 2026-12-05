@@ -10,6 +10,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { decodeJwtClaims } from "@/lib/jwt";
 import { getMaintenanceNotice } from "@/lib/maintenance-server";
 import { getSessionToken } from "@/lib/session";
+import { Container } from "@/components/layout/container";
 
 export default async function AppLayout({
   children,
@@ -59,10 +60,10 @@ export default async function AppLayout({
         <HotjarSuppress />
         <Sidebar me={me} />
         <main className="pb-16 md:pb-0 md:pl-60">
-          <div className="px-4 py-6">
+          <Container className="py-6">
             <MaintenanceBanner initialNotice={maintenance} />
             {children}
-          </div>
+          </Container>
         </main>
         <SessionGuard />
         <Toaster position="top-center" />

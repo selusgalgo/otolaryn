@@ -10,6 +10,8 @@ import { logoutAction } from "@/lib/actions/auth";
 import { apiFetch } from "@/lib/api";
 import { getCurrentUser, homeForRole } from "@/lib/auth";
 import type { AccountProfile } from "@/lib/types";
+import { PageHeader } from "@/components/layout/page-header";
+import { Container } from "@/components/layout/container";
 
 // Deliberately outside both (app) and (platform) — every role, including
 // superadmin (who has no tenant and never enters (app)), lands here the
@@ -41,27 +43,29 @@ export default async function AccountPage() {
         </form>
       </header>
 
-      <main className="mx-auto max-w-2xl space-y-4 px-4 py-6">
-        <h1 className="text-2xl font-bold">Mi cuenta</h1>
+      <Container asChild size="narrow" className="space-y-4 py-6">
+        <main>
+          <PageHeader title="Mi cuenta" />
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Datos personales</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ProfileForm profile={profile} />
-          </CardContent>
-        </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Datos personales</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ProfileForm profile={profile} />
+            </CardContent>
+          </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Cambiar contraseña</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <PasswordForm />
-          </CardContent>
-        </Card>
-      </main>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Cambiar contraseña</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <PasswordForm />
+            </CardContent>
+          </Card>
+        </main>
+      </Container>
     </div>
   );
 }

@@ -133,7 +133,7 @@ export function AntecedenteTypesForm({
                 onClick={() => move(index, -1)}
                 disabled={index === 0 || pending}
                 aria-label="Subir"
-                className="rounded p-0.5 text-muted-foreground hover:bg-muted disabled:opacity-30"
+                className="rounded p-1 text-muted-foreground hover:bg-muted disabled:opacity-30"
               >
                 <ArrowUpIcon className="size-3.5" />
               </button>
@@ -142,7 +142,7 @@ export function AntecedenteTypesForm({
                 onClick={() => move(index, 1)}
                 disabled={index === types.length - 1 || pending}
                 aria-label="Bajar"
-                className="rounded p-0.5 text-muted-foreground hover:bg-muted disabled:opacity-30"
+                className="rounded p-1 text-muted-foreground hover:bg-muted disabled:opacity-30"
               >
                 <ArrowDownIcon className="size-3.5" />
               </button>
@@ -154,7 +154,7 @@ export function AntecedenteTypesForm({
               disabled={pending}
               className="h-9 flex-1"
             />
-            <label className="flex shrink-0 items-center gap-1.5 px-1 text-sm text-muted-foreground">
+            <label className="flex shrink-0 items-center gap-2 px-1 text-sm text-muted-foreground">
               <Checkbox
                 checked={type.active}
                 onCheckedChange={(checked) =>
@@ -169,7 +169,7 @@ export function AntecedenteTypesForm({
               onClick={() => remove(type.id)}
               disabled={pending}
               aria-label={`Eliminar ${type.name}`}
-              className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive disabled:opacity-50"
+              className="rounded p-2 text-muted-foreground hover:bg-muted hover:text-destructive disabled:opacity-50"
             >
               <XMarkIcon className="size-4" />
             </button>
@@ -180,7 +180,7 @@ export function AntecedenteTypesForm({
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       <div className="flex items-end gap-2">
-        <div className="flex-1 space-y-1.5">
+        <div className="flex-1 space-y-2">
           <Label
             htmlFor="new-antecedente"
             className="text-xs text-muted-foreground"

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { formatInClinicTimeZone } from "@/lib/clinic-time";
 import { notFound } from "next/navigation";
 import { ArrowDownTrayIcon } from "@heroicons/react/24/outline";
@@ -30,6 +29,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { decodeJwtClaims } from "@/lib/jwt";
 import { getSessionToken } from "@/lib/session";
 import type { ClinicalEntry, ClinicalEntryRevision } from "@/lib/types";
+import { PageHeader } from "@/components/layout/page-header";
 
 // Campos con su propio PDF imprimible (ruta hermana de esta página).
 const PRINTABLE: Partial<Record<ConsultationField, string>> = {
@@ -96,21 +96,15 @@ export default async function ClinicalEntryDetailPage({
   if (isOwnDraft) {
     return (
       <div className="space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <Link
-              href={`/patients/${id}`}
-              className="text-sm text-muted-foreground hover:underline"
-            >
-              ← Volver a la ficha del paciente
-            </Link>
-            <h1 className="text-2xl font-bold">Borrador de consulta</h1>
-            <div className="mt-1">
-              <DraftBadge expiresAt={entry.draftExpiresAt} />
-            </div>
-          </div>
-          <DiscardDraftButton patientId={id} draftId={entry.id} />
-        </div>
+        <PageHeader
+          back={{
+            href: `/patients/${id}`,
+            label: "Volver a la ficha del paciente",
+          }}
+          title="Borrador de consulta"
+          description={<DraftBadge expiresAt={entry.draftExpiresAt} />}
+          actions={<DiscardDraftButton patientId={id} draftId={entry.id} />}
+        />
         <ClinicalEntryForm
           template={template}
           enabledFields={enabledFields}
@@ -139,34 +133,35 @@ export default async function ClinicalEntryDetailPage({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <Link
-            href={`/patients/${id}`}
-            className="text-sm text-muted-foreground hover:underline"
-          >
-            ← Volver a la ficha del paciente
-          </Link>
-          <h1 className="text-2xl font-bold">
-            {formatDateTime(entry.visitDate)}
-          </h1>
-          {entry.authorName && (
-            <p className="mt-1 text-sm font-medium text-muted-foreground">
-              {entry.authorHonorific ?? "Dr."} {entry.authorName}
-            </p>
-          )}
-          {isDraft && (
-            <div className="mt-1">
-              <DraftBadge expiresAt={entry.draftExpiresAt} />
-              <p className="mt-1 text-xs text-muted-foreground">
-                Borrador de otro profesional: solo puedes verlo y descartarlo.
-                No cuenta en la historia clínica hasta que su autor lo firme.
-              </p>
-            </div>
-          )}
-        </div>
-        <div className="flex shrink-0 gap-2">
-          {isDraft ? (
+      <PageHeader
+        back={{
+          href: `/patients/${id}`,
+          label: "Volver a la ficha del paciente",
+        }}
+        title={formatDateTime(entry.visitDate)}
+        description={
+          (entry.authorName || isDraft) && (
+            <>
+              {entry.authorName && (
+                <p className="font-medium">
+                  {entry.authorHonorific ?? "Dr."} {entry.authorName}
+                </p>
+              )}
+              {isDraft && (
+                <div className="mt-1">
+                  <DraftBadge expiresAt={entry.draftExpiresAt} />
+                  <p className="mt-1 text-xs">
+                    Borrador de otro profesional: solo puedes verlo y
+                    descartarlo. No cuenta en la historia clínica hasta que su
+                    autor lo firme.
+                  </p>
+                </div>
+              )}
+            </>
+          )
+        }
+        actions={
+          isDraft ? (
             <DiscardDraftButton patientId={id} draftId={entry.id} />
           ) : (
             <>
@@ -182,9 +177,9 @@ export default async function ClinicalEntryDetailPage({
                 <DeleteClinicalEntryButton patientId={id} entryId={entryId} />
               )}
             </>
-          )}
-        </div>
-      </div>
+          )
+        }
+      />
 
       {me.role === "recepcion" && (
         <Card>

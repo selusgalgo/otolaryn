@@ -278,8 +278,8 @@ export function AppointmentForm({
   );
 
   const dateTimeField = (
-    <div className="grid grid-cols-2 gap-4">
-      <div className="space-y-2">
+    <div className="grid grid-cols-12 gap-4">
+      <div className="col-span-6 min-w-0 space-y-2">
         <Label htmlFor="date">Fecha</Label>
         <Input
           ref={dateInputRef}
@@ -302,7 +302,7 @@ export function AppointmentForm({
           </p>
         )}
       </div>
-      <div className="space-y-2">
+      <div className="col-span-6 min-w-0 space-y-2">
         <Label htmlFor="time">Hora</Label>
         <Input
           ref={timeInputRef}
@@ -503,11 +503,11 @@ export function AppointmentForm({
         {practitioners != null && !choosesPractitioner && (
           <input type="hidden" name="practitionerId" value={practitionerId} />
         )}
-        <div className="grid flex-1 gap-5 overflow-y-auto px-1 pt-1 pb-4 sm:grid-cols-[200px_minmax(0,1fr)]">
-          <div className="h-fit space-y-3 rounded-lg bg-muted p-4 text-sm">
-            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-1">
+        <div className="grid flex-1 gap-5 overflow-y-auto px-1 pt-1 pb-4 sm:grid-cols-12">
+          <div className="h-fit min-w-0 space-y-3 rounded-lg bg-muted p-4 text-sm sm:col-span-4">
+            <dl className="grid grid-cols-12 gap-3">
               {details.map(([term, value]) => (
-                <div key={term}>
+                <div key={term} className="col-span-6 min-w-0 sm:col-span-12">
                   <dt className="text-xs text-muted-foreground">{term}</dt>
                   <dd className="font-medium">{value}</dd>
                 </div>
@@ -519,7 +519,7 @@ export function AppointmentForm({
               </p>
             ))}
           </div>
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4 sm:col-span-8">
             {choosesPractitioner && practitionerField}
             <PatientFieldsContext.Provider
               value={{ fieldErrors, createdPatient: state.createdPatient }}

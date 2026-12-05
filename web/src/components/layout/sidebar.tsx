@@ -126,22 +126,19 @@ function MobileBottomNav({ me }: { me: Me }) {
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium transition-colors min-[400px]:text-xs",
+              "flex min-w-0 flex-1 flex-col items-center py-2 text-[11px] font-medium transition-colors min-[400px]:text-xs",
               active ? "text-nav-foreground" : "text-nav-foreground/70",
             )}
           >
             <span
-              className={cn(
-                "rounded-full px-3 py-0.5",
-                active && "bg-white/10",
-              )}
+              className={cn("rounded-full px-3 py-1", active && "bg-white/10")}
             >
               <Icon className="size-5" />
             </span>
             {/* Con cinco pestañas en 360-390 px "Configuración" no cabía y se
                 cortaba por el borde: la etiqueta se encoge y, si aun así no
                 entra, termina en puntos suspensivos dentro de su pestaña. */}
-            <span className="max-w-full truncate px-0.5">{label}</span>
+            <span className="max-w-full truncate px-1">{label}</span>
           </Link>
         );
       })}

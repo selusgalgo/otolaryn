@@ -54,12 +54,12 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <fieldset className="grid gap-4 sm:col-span-6 sm:grid-cols-6">
+    <fieldset className="grid gap-4 sm:col-span-12 sm:grid-cols-12">
       <legend className="mb-1 text-sm font-semibold text-primary">
         {title}
       </legend>
       {hint && (
-        <p className="-mt-2 text-xs text-muted-foreground sm:col-span-6">
+        <p className="-mt-2 text-xs text-muted-foreground sm:col-span-12">
           {hint}
         </p>
       )}
@@ -96,7 +96,7 @@ export function SepaMandateForm({
   return (
     <form
       onSubmit={keepValuesOnSubmit(formAction)}
-      className="grid gap-6 sm:grid-cols-6"
+      className="grid gap-6 sm:grid-cols-12"
     >
       <Section
         title="Titular de la cuenta"
@@ -107,14 +107,14 @@ export function SepaMandateForm({
           label="Nombre o razón social del titular"
           defaultValue={m.holderName ?? ""}
           disabled={pending || locked}
-          className="sm:col-span-4"
+          className="sm:col-span-8"
         />
         <SepaFormField
           name="holderTaxId"
           label="NIF / CIF"
           defaultValue={m.holderTaxId ?? ""}
           disabled={pending || locked}
-          className="sm:col-span-2"
+          className="sm:col-span-4"
         />
         <SepaFormField
           name="clinicName"
@@ -122,14 +122,14 @@ export function SepaMandateForm({
           defaultValue={m.clinicName ?? data.clinicDefaults.clinicName}
           required
           disabled={pending || locked}
-          className="sm:col-span-6"
+          className="sm:col-span-12"
         />
         <SepaFormField
           name="signerName"
           label="Persona que firma"
           defaultValue={m.signerName ?? ""}
           disabled={pending || locked}
-          className="sm:col-span-4"
+          className="sm:col-span-8"
         />
         <SepaFormField
           name="signerPosition"
@@ -137,7 +137,7 @@ export function SepaMandateForm({
           defaultValue={m.signerPosition ?? ""}
           disabled={pending || locked}
           hint="Si el titular es una sociedad (p. ej. Administrador)."
-          className="sm:col-span-2"
+          className="sm:col-span-4"
         />
       </Section>
 
@@ -147,7 +147,7 @@ export function SepaMandateForm({
           label="Dirección"
           defaultValue={m.address ?? ""}
           disabled={pending || locked}
-          className="sm:col-span-6"
+          className="sm:col-span-12"
         />
         <SepaFormField
           name="postalCode"
@@ -156,28 +156,28 @@ export function SepaMandateForm({
           disabled={pending || locked}
           inputMode="numeric"
           maxLength={5}
-          className="sm:col-span-2"
+          className="sm:col-span-4"
         />
         <SepaFormField
           name="city"
           label="Población"
           defaultValue={m.city ?? ""}
           disabled={pending || locked}
-          className="sm:col-span-2"
+          className="sm:col-span-4"
         />
         <SepaFormField
           name="province"
           label="Provincia"
           defaultValue={m.province ?? ""}
           disabled={pending || locked}
-          className="sm:col-span-2"
+          className="sm:col-span-4"
         />
         <SepaFormField
           name="country"
           label="País"
           defaultValue={m.country ?? "España"}
           disabled={pending || locked}
-          className="sm:col-span-2"
+          className="sm:col-span-4"
         />
         <SepaFormField
           name="email"
@@ -185,7 +185,7 @@ export function SepaMandateForm({
           type="email"
           defaultValue={m.email ?? ""}
           disabled={pending || locked}
-          className="sm:col-span-2"
+          className="sm:col-span-4"
         />
         <SepaFormField
           name="phone"
@@ -193,7 +193,7 @@ export function SepaMandateForm({
           type="tel"
           defaultValue={m.phone ?? data.clinicDefaults.phone ?? ""}
           disabled={pending || locked}
-          className="sm:col-span-2"
+          className="sm:col-span-4"
         />
       </Section>
 
@@ -205,7 +205,7 @@ export function SepaMandateForm({
           disabled={pending || locked}
           placeholder="ES00 0000 0000 0000 0000 0000"
           hint="Si lo dejas vacío, lo pone el cliente."
-          className="sm:col-span-4"
+          className="sm:col-span-8"
           autoComplete="off"
         />
         <SepaFormField
@@ -213,7 +213,7 @@ export function SepaMandateForm({
           label="BIC"
           defaultValue={m.bic ?? ""}
           disabled={pending || locked}
-          className="sm:col-span-2"
+          className="sm:col-span-4"
           autoComplete="off"
         />
       </Section>
@@ -226,7 +226,7 @@ export function SepaMandateForm({
           required
           disabled={pending || locked}
           placeholder="p. ej. Mederi Profesional"
-          className="sm:col-span-4"
+          className="sm:col-span-8"
         />
         <SepaFormField
           name="firstChargeDate"
@@ -235,7 +235,7 @@ export function SepaMandateForm({
           defaultValue={m.firstChargeDate ?? firstOfNextMonth()}
           required
           disabled={pending || locked}
-          className="sm:col-span-2"
+          className="sm:col-span-4"
         />
         <SepaFormField
           name="monthlyBase"
@@ -246,7 +246,7 @@ export function SepaMandateForm({
           required
           disabled={pending || locked}
           placeholder="49,90"
-          className="sm:col-span-2"
+          className="sm:col-span-4"
         />
         <SepaFormField
           name="vatPercent"
@@ -256,7 +256,7 @@ export function SepaMandateForm({
           inputMode="decimal"
           required
           disabled={pending || locked}
-          className="sm:col-span-2"
+          className="sm:col-span-4"
         />
         <SepaFormField
           name="irpfPercent"
@@ -267,10 +267,10 @@ export function SepaMandateForm({
           required
           disabled={pending || locked}
           hint="0 si el cliente no tiene que retener."
-          className="sm:col-span-2"
+          className="sm:col-span-4"
         />
 
-        <dl className="grid gap-1 rounded-lg border bg-primary-tint p-4 text-sm sm:col-span-6 sm:max-w-sm">
+        <dl className="grid gap-1 rounded-lg border bg-primary-tint p-4 text-sm sm:col-span-12 sm:max-w-sm">
           {amounts ? (
             <>
               <div className="flex justify-between">
@@ -298,7 +298,7 @@ export function SepaMandateForm({
         </dl>
       </Section>
 
-      <div className="flex flex-wrap items-center gap-3 sm:col-span-6">
+      <div className="flex flex-wrap items-center gap-3 sm:col-span-12">
         <Button type="submit" disabled={pending || locked}>
           {pending
             ? "Guardando..."

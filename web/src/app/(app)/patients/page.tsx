@@ -16,6 +16,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getInsuranceOptions } from "@/lib/insurance";
 import { getPractitionerOptions } from "@/lib/practitioners";
 import type { Paginated, Patient } from "@/lib/types";
+import { PageHeader } from "@/components/layout/page-header";
 
 const PAGE_SIZE = 20;
 
@@ -81,27 +82,25 @@ export default async function PatientsPage({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-baseline gap-2">
-          <h1 className="text-2xl font-bold">Pacientes</h1>
-          {/* Comprobación temporal de la migración: contraste rápido contra
-              el nº de filas de pacientes.xls sin tener que contar páginas.
-              Quitar cuando la migración quede verificada. */}
-          <span className="text-sm text-muted-foreground">
-            ({result.total} en total)
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <PatientsActionsMenu
-            antecedenteTypes={antecedenteTypes ?? undefined}
-            canManagePatientData={me.role !== "profesional"}
-            showImportClinicalEntries={me.role === "admin"}
-            practitioners={practitionerOptions}
-            search={search}
-          />
-          <CreatePatientDialog insuranceOptions={insuranceOptions} />
-        </div>
-      </div>
+      <PageHeader
+        title="Pacientes"
+        /* Comprobación temporal de la migración: contraste rápido contra
+           el nº de filas de pacientes.xls sin tener que contar páginas.
+           Quitar cuando la migración quede verificada. */
+        meta={`(${result.total} en total)`}
+        actions={
+          <>
+            <PatientsActionsMenu
+              antecedenteTypes={antecedenteTypes ?? undefined}
+              canManagePatientData={me.role !== "profesional"}
+              showImportClinicalEntries={me.role === "admin"}
+              practitioners={practitionerOptions}
+              search={search}
+            />
+            <CreatePatientDialog insuranceOptions={insuranceOptions} />
+          </>
+        }
+      />
 
       <form className="flex items-end gap-4" action="/patients">
         <div className="flex-1 space-y-2">

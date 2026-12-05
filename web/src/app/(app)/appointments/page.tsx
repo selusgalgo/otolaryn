@@ -10,6 +10,7 @@ import { parseDateKey } from "@/lib/calendar-grid";
 import { clinicDateInputValue, clinicLocalToUtcIso } from "@/lib/clinic-time";
 import { getPractitionerOptions } from "@/lib/practitioners";
 import type { Schedule } from "@/lib/types";
+import { PageHeader } from "@/components/layout/page-header";
 
 function periodStartIso(dateKey: string): string {
   return clinicLocalToUtcIso(dateKey, "00:00");
@@ -59,18 +60,20 @@ export default async function AppointmentsPage({
 
   return (
     <div className="space-y-4">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-bold">Agenda</h1>
-        {whatsapp && (
-          <Link
-            href="/appointments/whatsapp"
-            className="text-sm font-medium underline"
-          >
-            Actividad de WhatsApp
-            {whatsapp.count > 0 ? ` · ${whatsapp.count} sin leer` : ""}
-          </Link>
-        )}
-      </div>
+      <PageHeader
+        title="Agenda"
+        description={
+          whatsapp && (
+            <Link
+              href="/appointments/whatsapp"
+              className="text-sm font-medium underline"
+            >
+              Actividad de WhatsApp
+              {whatsapp.count > 0 ? ` · ${whatsapp.count} sin leer` : ""}
+            </Link>
+          )
+        }
+      />
 
       <MonthAgenda
         year={monthStart.getFullYear()}

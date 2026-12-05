@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { SettingsNav } from "@/components/settings/settings-nav";
 import { getCurrentUser } from "@/lib/auth";
 import { apiFetch } from "@/lib/api";
+import { PageHeader } from "@/components/layout/page-header";
 
 // Shared shell for every Configuración section: the section menu stays on
 // screen (left column on desktop, pills on mobile) while only the right
@@ -24,10 +25,12 @@ export default async function SettingsLayout({
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Configuración</h1>
-      <div className="grid items-start gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <PageHeader title="Configuración" />
+      <div className="grid items-start gap-6 lg:grid-cols-12">
         <SettingsNav whatsappEnabled={whatsapp.platformEnabled} />
-        <div className="min-w-0 space-y-4">{children}</div>
+        <div className="min-w-0 space-y-4 lg:col-span-8 xl:col-span-9">
+          {children}
+        </div>
       </div>
     </div>
   );

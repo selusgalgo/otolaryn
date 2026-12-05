@@ -124,11 +124,11 @@ export function ImportColumnMapping({
         <p className="text-sm font-medium">
           Relaciona cada columna del fichero con su campo
         </p>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-12">
           {FIELDS.map(({ field, label, required }) => {
             const selected = mapping[field] ?? "";
             return (
-              <div key={field} className="space-y-1">
+              <div key={field} className="min-w-0 space-y-1 sm:col-span-6">
                 <Label htmlFor={`mapping-${field}`}>
                   {label}
                   {field === "dateOfBirth" && (
@@ -195,11 +195,11 @@ export function ImportColumnMapping({
           <p className="text-sm font-medium">
             Antecedentes — relaciona la columna de cada uno (opcional)
           </p>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-12">
             {antecedenteTypes.map((type) => {
               const selected = mapping.antecedentes?.[type.id] ?? "";
               return (
-                <div key={type.id} className="space-y-1">
+                <div key={type.id} className="min-w-0 space-y-1 sm:col-span-6">
                   <Label htmlFor={`mapping-antecedente-${type.id}`}>
                     {antecedenteLabel(type)}
                   </Label>

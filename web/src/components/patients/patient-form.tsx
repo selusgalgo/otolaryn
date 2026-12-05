@@ -119,8 +119,8 @@ export function PatientForm({
     >
       <div className="space-y-4">
         <h3 className="text-sm font-medium">Datos del paciente</h3>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
-          <div className="space-y-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+          <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
             <Label htmlFor="firstName">Nombre</Label>
             <Input
               id="firstName"
@@ -145,7 +145,7 @@ export function PatientForm({
               </p>
             )}
           </div>
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
             <Label htmlFor="lastName">Apellidos</Label>
             <Input
               id="lastName"
@@ -170,7 +170,7 @@ export function PatientForm({
               </p>
             )}
           </div>
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
             <Label htmlFor="documentId">Documento (DNI/NIE/pasaporte)</Label>
             <Input
               id="documentId"
@@ -195,7 +195,7 @@ export function PatientForm({
               </p>
             )}
           </div>
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
             <Label htmlFor="dateOfBirth">Fecha de nacimiento</Label>
             <Input
               id="dateOfBirth"
@@ -223,7 +223,7 @@ export function PatientForm({
               </p>
             )}
           </div>
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
             <Label htmlFor="gender">Género</Label>
             <select
               id="gender"
@@ -237,7 +237,7 @@ export function PatientForm({
               <option value="mujer">{PATIENT_GENDER_LABEL.mujer}</option>
             </select>
           </div>
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
             <Label htmlFor="profession">Profesión</Label>
             <Input
               id="profession"
@@ -246,7 +246,7 @@ export function PatientForm({
               disabled={pending}
             />
           </div>
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
             <Label htmlFor="drugAllergies">Alergias medicamentosas</Label>
             <Input
               id="drugAllergies"
@@ -255,7 +255,7 @@ export function PatientForm({
               disabled={pending}
             />
           </div>
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
             <Label htmlFor="currentMedications">Medicación actual</Label>
             <Input
               id="currentMedications"
@@ -264,7 +264,7 @@ export function PatientForm({
               disabled={pending}
             />
           </div>
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
             <Label htmlFor="insuranceEntityId">Aseguradora</Label>
             <select
               id="insuranceEntityId"
@@ -281,7 +281,7 @@ export function PatientForm({
               ))}
             </select>
           </div>
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
             <Label htmlFor="insuranceNumber">Nº de seguro privado</Label>
             <Input
               id="insuranceNumber"
@@ -300,8 +300,8 @@ export function PatientForm({
           Datos de contacto
           <ChevronDownIcon className="size-4 transition-transform group-open:rotate-180" />
         </summary>
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
-          <div className="space-y-2">
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-12">
+          <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
             <Label htmlFor="email">Email</Label>
             <Input
               id="email"
@@ -320,7 +320,7 @@ export function PatientForm({
               </p>
             )}
           </div>
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
             <Label htmlFor="phone">Teléfono</Label>
             <Input
               id="phone"
@@ -339,7 +339,7 @@ export function PatientForm({
               </p>
             )}
           </div>
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
             <Label htmlFor="phone2">Teléfono 2</Label>
             <Input
               id="phone2"
@@ -348,7 +348,7 @@ export function PatientForm({
               disabled={pending}
             />
           </div>
-          <div className="space-y-2 sm:col-span-2 md:col-span-3">
+          <div className="min-w-0 space-y-2 sm:col-span-12">
             <Label htmlFor="address">Dirección</Label>
             <Input
               id="address"
@@ -357,7 +357,7 @@ export function PatientForm({
               disabled={pending}
             />
           </div>
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
             <Label htmlFor="city">Ciudad/Población</Label>
             <Input
               id="city"
@@ -366,7 +366,7 @@ export function PatientForm({
               disabled={pending}
             />
           </div>
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
             <Label htmlFor="postalCode">C.P.</Label>
             <Input
               id="postalCode"
@@ -376,7 +376,7 @@ export function PatientForm({
               disabled={pending}
             />
           </div>
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
             <Label htmlFor="province">Provincia</Label>
             <Input
               id="province"

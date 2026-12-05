@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
 import { formatInClinicTimeZone } from "@/lib/clinic-time";
+import { PageHeader } from "@/components/layout/page-header";
 
 type Activity = {
   events: {
@@ -73,10 +74,10 @@ export default async function WhatsappActivityPage() {
   );
   return (
     <main className="space-y-6">
-      <Link href="/appointments" className="text-sm text-muted-foreground">
-        Volver a la agenda
-      </Link>
-      <h1 className="text-2xl font-bold">Actividad de WhatsApp</h1>
+      <PageHeader
+        back={{ href: "/appointments", label: "Volver a la agenda" }}
+        title="Actividad de WhatsApp"
+      />
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Reservas y avisos a recepción</h2>
         {!events.length && (

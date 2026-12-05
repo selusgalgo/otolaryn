@@ -43,8 +43,8 @@ export function TenantForm({
       {/* Every clinic needs a working login from the moment it exists — a
           tenant with no admin would be a dead end nobody could enter, so
           this form creates both in one step. */}
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
+      <div className="grid grid-cols-12 gap-4">
+        <div className="col-span-6 space-y-2">
           <Label htmlFor="adminFirstName">Nombre del admin</Label>
           <Input
             id="adminFirstName"
@@ -53,7 +53,7 @@ export function TenantForm({
             disabled={pending}
           />
         </div>
-        <div className="space-y-2">
+        <div className="col-span-6 space-y-2">
           <Label htmlFor="adminLastName">Apellidos del admin</Label>
           <Input
             id="adminLastName"

@@ -86,12 +86,12 @@ export function OccupancyCalendar({
           <ChevronRightIcon className="size-4" />
         </NavItem>
       </div>
-      <div className="grid grid-cols-7 gap-1.5 pb-1.5 text-center text-xs text-muted-foreground">
+      <div className="grid grid-cols-7 gap-1 pb-2 text-center text-xs text-muted-foreground">
         {WEEKDAYS.map((w) => (
           <span key={w}>{w}</span>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-1.5" data-testid="dias">
+      <div className="grid grid-cols-7 gap-1" data-testid="dias">
         {buildGrid(year, month).map((cell) => {
           const key = toDateKey(cell.date);
 
@@ -182,7 +182,7 @@ export function OccupancyCalendar({
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span>Días con citas:</span>
         {Object.values(DOTS).map((item) => (
-          <span key={item.label} className="flex items-center gap-1.5">
+          <span key={item.label} className="flex items-center gap-2">
             <span className={cn("size-2 rounded-full", item.dot)} />
             {item.label}
           </span>

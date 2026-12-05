@@ -120,7 +120,7 @@ export function RichTextEditor({
         disabled && "opacity-50",
       )}
     >
-      <div className="flex items-center gap-0.5 border-b border-input p-1">
+      <div className="flex items-center gap-1 border-b border-input p-1">
         <ToolbarButton
           label="Negrita"
           active={!!editor?.isActive("bold")}

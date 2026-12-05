@@ -16,6 +16,7 @@ import {
 import { getPractitionerOptions } from "@/lib/practitioners";
 import type { Patient, Schedule, TodayDashboard } from "@/lib/types";
 import { stripHtml, truncateText } from "@/lib/utils";
+import { PageHeader } from "@/components/layout/page-header";
 
 // Mismo tope que la columna Motivo de la tabla de Consultas — esta tarjeta
 // es más estrecha que esa tabla, pero vive al lado del calendario, no sola
@@ -97,12 +98,16 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">
-        Hola,{" "}
-        {isDoctor(me)
-          ? withHonorific(me.firstName, me.honorific)
-          : me.firstName}
-      </h1>
+      <PageHeader
+        title={
+          <>
+            Hola,{" "}
+            {isDoctor(me)
+              ? withHonorific(me.firstName, me.honorific)
+              : me.firstName}
+          </>
+        }
+      />
 
       {canSeeAgenda && (
         <AgendaCalendar

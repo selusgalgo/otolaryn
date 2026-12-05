@@ -36,7 +36,7 @@ export function SepaStatusBadge({ status }: { status: SepaMandateStatus }) {
   return (
     <span
       className={cn(
-        "inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium",
+        "inline-flex rounded-full px-3 py-1 text-xs font-medium",
         STATUS_STYLE[status],
       )}
     >

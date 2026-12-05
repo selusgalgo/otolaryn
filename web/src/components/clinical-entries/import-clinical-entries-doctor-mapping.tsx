@@ -30,9 +30,9 @@ export function ImportClinicalEntriesDoctorMapping({
       <p className="text-sm font-medium">
         Relaciona cada médico del fichero con un profesional
       </p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-12">
         {doctorNames.map((name) => (
-          <div key={name} className="space-y-1">
+          <div key={name} className="min-w-0 space-y-1 sm:col-span-6">
             <Label htmlFor={`ce-doctor-${name}`}>{name}</Label>
             <select
               id={`ce-doctor-${name}`}
