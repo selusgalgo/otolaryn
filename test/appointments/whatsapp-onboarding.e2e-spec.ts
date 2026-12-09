@@ -12,6 +12,7 @@ import { appPool, ownerPool } from '../rls/support/pools';
 import { createHash } from 'node:crypto';
 import { WhatsappCredentialCrypto } from '../../src/whatsapp-booking/whatsapp-credential-crypto';
 import { JwtService } from '@nestjs/jwt';
+import { WhatsappFlowService } from '../../src/whatsapp-booking/whatsapp-flow.service';
 
 const routerToken = `test_${'z'.repeat(48)}`;
 
@@ -340,6 +341,50 @@ describe('WhatsApp onboarding isolation', () => {
           .send({ ...message, messageId: 'router-flow-3', text: 'cita' })
           .expect(201, { status: 'uncertain' });
         expect(meta).toHaveBeenCalledTimes(12);
+
+        // When a Flow books the appointment, the patient also gets the usual
+        // confirmation in the chat, once per Flow.
+        const flows = app.get(WhatsappFlowService) as unknown as {
+          sendConfirmation(
+            session: { tenantId: string; phone: string; phoneNumberId: string },
+            patientPhone: string,
+            flowToken: string,
+            practitionerName: string,
+            scheduledAt: Date,
+          ): Promise<void>;
+        };
+        const flowSession = {
+          tenantId: tenants[0].id,
+          phone: '+34699990001',
+          phoneNumberId: '777',
+        };
+        const confirm = () =>
+          flows.sendConfirmation(
+            flowSession,
+            '+34600000994',
+            'flow-token-1',
+            'Dra. Prueba',
+            new Date('2026-12-10T09:30:00Z'),
+          );
+        meta.mockResolvedValueOnce(
+          new Response(JSON.stringify({ messages: [{ id: 'wamid-ok' }] }), {
+            status: 200,
+          }),
+        );
+        await confirm();
+        expect(meta).toHaveBeenCalledTimes(13);
+        const confirmation = JSON.parse(
+          (meta.mock.calls[12][1] as RequestInit).body as string,
+        ) as { to: string; text: { body: string } };
+        expect(confirmation.to).toBe('34699990001');
+        expect(confirmation.text.body).toContain(
+          '¡Listo! Tu cita con Dra. Prueba',
+        );
+        expect(confirmation.text.body).toContain(
+          'jueves, 10 de diciembre de 2026, 10:30',
+        );
+        await confirm();
+        expect(meta).toHaveBeenCalledTimes(13);
       } finally {
         delete process.env.WHATSAPP_FLOW_ID;
       }

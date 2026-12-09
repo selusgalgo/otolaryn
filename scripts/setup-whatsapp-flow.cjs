@@ -73,7 +73,7 @@ async function graph(path, token, form) {
   let flowId = existingFlowId;
   if (!flowId) {
     const form = new FormData();
-    form.append('name', 'Mederi · Reserva de citas');
+    form.append('name', 'Reserva de citas');
     form.append('categories', JSON.stringify(['APPOINTMENT_BOOKING']));
     form.append('endpoint_uri', ENDPOINT);
     form.append('flow_json', JSON.stringify(json));

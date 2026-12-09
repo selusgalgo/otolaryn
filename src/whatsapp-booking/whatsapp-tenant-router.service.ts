@@ -14,6 +14,7 @@ import { WhatsappCredentialCrypto } from './whatsapp-credential-crypto';
 import { whatsappMetaPayload } from './whatsapp-meta-payload';
 import { resolvePatientPhone } from './whatsapp-demo-bindings';
 import { signFlowToken } from './whatsapp-flow-crypto';
+import { sendGraphMessage, showTyping } from './whatsapp-graph';
 
 /**
  * Messages that open the booking Flow when one is configured: CITA (also the
@@ -118,6 +119,8 @@ export class WhatsappTenantRouterService {
         [tenantId, input.phoneNumberId],
       );
       if (!rows.length) throw new ForbiddenException();
+      const token = cipher.decrypt(tenantId, rows[0].encrypted_access_token);
+      showTyping(input.phoneNumberId, token, input.messageId);
       const flowId = this.config.get<string>('WHATSAPP_FLOW_ID')?.trim() ?? '';
       const asFlow = /^\d{1,30}$/.test(flowId) && opensBookingFlow(input.text);
       if (asFlow) await this.deliveries.prepareFlow(body);
@@ -129,7 +132,7 @@ export class WhatsappTenantRouterService {
       return {
         send: true as const,
         attempt: claim.attempt,
-        token: cipher.decrypt(tenantId, rows[0].encrypted_access_token),
+        token,
         response,
         flowId: asFlow ? flowId : undefined,
       };
@@ -138,7 +141,7 @@ export class WhatsappTenantRouterService {
 
     let result: 'sent' | 'uncertain';
     if (prepared.flowId) {
-      const flow = await this.sendToMeta(
+      const flow = await sendGraphMessage(
         input.phoneNumberId,
         prepared.token,
         this.flowPayload(
@@ -159,7 +162,7 @@ export class WhatsappTenantRouterService {
           ? await this.sendTextFallback(tenantId, input, body, prepared.token)
           : flow;
     } else {
-      const sent = await this.sendToMeta(
+      const sent = await sendGraphMessage(
         input.phoneNumberId,
         prepared.token,
         whatsappMetaPayload(
@@ -206,7 +209,7 @@ export class WhatsappTenantRouterService {
         : undefined;
     });
     if (!prepared) return 'uncertain';
-    const sent = await this.sendToMeta(
+    const sent = await sendGraphMessage(
       input.phoneNumberId,
       token,
       whatsappMetaPayload(
@@ -225,44 +228,5 @@ export class WhatsappTenantRouterService {
       }),
     );
     return result;
-  }
-
-  /** «rejected» only when Meta answered 4xx: the message was surely not sent. */
-  private async sendToMeta(
-    phoneNumberId: string,
-    token: string,
-    payload: unknown,
-  ): Promise<'sent' | 'rejected' | 'uncertain'> {
-    try {
-      const response = await fetch(
-        `https://graph.facebook.com/v25.0/${phoneNumberId}/messages`,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(payload),
-          signal: AbortSignal.timeout(20_000),
-        },
-      );
-      if (response.ok) {
-        const data: unknown = await response.json();
-        const messages = (data as { messages?: unknown })?.messages;
-        if (
-          Array.isArray(messages) &&
-          typeof messages[0]?.id === 'string' &&
-          messages[0].id
-        )
-          return 'sent';
-        return 'uncertain';
-      }
-      return response.status >= 400 && response.status < 500
-        ? 'rejected'
-        : 'uncertain';
-    } catch {
-      /* The remote outcome is unknown: never retry automatically. */
-      return 'uncertain';
-    }
   }
 }
