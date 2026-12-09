@@ -15,6 +15,22 @@ import { whatsappMetaPayload } from './whatsapp-meta-payload';
 import { resolvePatientPhone } from './whatsapp-demo-bindings';
 import { signFlowToken } from './whatsapp-flow-crypto';
 
+/**
+ * Messages that open the booking Flow when one is configured: CITA (also the
+ * id of the «Reservar cita» button of the welcome menu) and common variants.
+ */
+export function opensBookingFlow(text: string): boolean {
+  const normalized = text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('es')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return /^(cita|nueva cita|reservar|reservar( una)? cita|quiero (una )?cita|pedir( una)? cita)$/.test(
+    normalized,
+  );
+}
+
 @Injectable()
 export class WhatsappTenantRouterService {
   constructor(
@@ -103,8 +119,7 @@ export class WhatsappTenantRouterService {
       );
       if (!rows.length) throw new ForbiddenException();
       const flowId = this.config.get<string>('WHATSAPP_FLOW_ID')?.trim() ?? '';
-      const asFlow =
-        /^\d{1,30}$/.test(flowId) && /^cita$/i.test(input.text.trim());
+      const asFlow = /^\d{1,30}$/.test(flowId) && opensBookingFlow(input.text);
       if (asFlow) await this.deliveries.prepareFlow(body);
       const response = asFlow
         ? undefined
@@ -121,29 +136,110 @@ export class WhatsappTenantRouterService {
     });
     if (!prepared.send) return { status: 'duplicate' as const };
 
-    let result: 'sent' | 'uncertain' = 'uncertain';
+    let result: 'sent' | 'uncertain';
+    if (prepared.flowId) {
+      const flow = await this.sendToMeta(
+        input.phoneNumberId,
+        prepared.token,
+        this.flowPayload(
+          input.phone.slice(1),
+          prepared.flowId,
+          signFlowToken(encryptedKey, {
+            tenantId,
+            phone: input.phone,
+            phoneNumberId: input.phoneNumberId,
+          }),
+        ),
+      );
+      // Meta answered with a definite refusal (for example 139000 «Blocked by
+      // Integrity»): nothing reached the patient, so answer with the usual text
+      // menus instead of leaving the message unanswered.
+      result =
+        flow === 'rejected'
+          ? await this.sendTextFallback(tenantId, input, body, prepared.token)
+          : flow;
+    } else {
+      const sent = await this.sendToMeta(
+        input.phoneNumberId,
+        prepared.token,
+        whatsappMetaPayload(
+          input.phone.slice(1),
+          prepared.response!.reply,
+          prepared.response!.menu,
+        ),
+      );
+      result = sent === 'sent' ? 'sent' : 'uncertain';
+    }
+    await this.inTenant(tenantId, () =>
+      this.deliveries.result({
+        phone: patientPhone,
+        messageId: input.messageId,
+        attempt: prepared.attempt,
+        result,
+      }),
+    );
+    return { status: result };
+  }
+
+  /**
+   * Text conversation used when Meta refuses the Flow. It is stored under its
+   * own derived message id, so a retry of the original message stays a
+   * duplicate and the fallback itself is sent at most once.
+   */
+  private async sendTextFallback(
+    tenantId: string,
+    input: { phoneNumberId: string; phone: string; messageId: string },
+    body: { phone: string; messageId: string; text: string },
+    token: string,
+  ): Promise<'sent' | 'uncertain'> {
+    // Always CITA: every variant that opens the Flow means «start a booking».
+    const fallback = {
+      phone: body.phone,
+      messageId: `${body.messageId}#texto`,
+      text: 'CITA',
+    };
+    const prepared = await this.inTenant(tenantId, async () => {
+      const response = await this.conversation.process(fallback);
+      const claim = await this.deliveries.claim(fallback);
+      return claim.send && claim.attempt
+        ? { attempt: claim.attempt, response }
+        : undefined;
+    });
+    if (!prepared) return 'uncertain';
+    const sent = await this.sendToMeta(
+      input.phoneNumberId,
+      token,
+      whatsappMetaPayload(
+        input.phone.slice(1),
+        prepared.response.reply,
+        prepared.response.menu,
+      ),
+    );
+    const result = sent === 'sent' ? 'sent' : 'uncertain';
+    await this.inTenant(tenantId, () =>
+      this.deliveries.result({
+        phone: fallback.phone,
+        messageId: fallback.messageId,
+        attempt: prepared.attempt,
+        result,
+      }),
+    );
+    return result;
+  }
+
+  /** «rejected» only when Meta answered 4xx: the message was surely not sent. */
+  private async sendToMeta(
+    phoneNumberId: string,
+    token: string,
+    payload: unknown,
+  ): Promise<'sent' | 'rejected' | 'uncertain'> {
     try {
-      const payload = prepared.flowId
-        ? this.flowPayload(
-            input.phone.slice(1),
-            prepared.flowId,
-            signFlowToken(encryptedKey, {
-              tenantId,
-              phone: input.phone,
-              phoneNumberId: input.phoneNumberId,
-            }),
-          )
-        : whatsappMetaPayload(
-            input.phone.slice(1),
-            prepared.response!.reply,
-            prepared.response!.menu,
-          );
       const response = await fetch(
-        `https://graph.facebook.com/v25.0/${input.phoneNumberId}/messages`,
+        `https://graph.facebook.com/v25.0/${phoneNumberId}/messages`,
         {
           method: 'POST',
           headers: {
-            Authorization: `Bearer ${prepared.token}`,
+            Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify(payload),
@@ -158,19 +254,15 @@ export class WhatsappTenantRouterService {
           typeof messages[0]?.id === 'string' &&
           messages[0].id
         )
-          result = 'sent';
+          return 'sent';
+        return 'uncertain';
       }
+      return response.status >= 400 && response.status < 500
+        ? 'rejected'
+        : 'uncertain';
     } catch {
       /* The remote outcome is unknown: never retry automatically. */
+      return 'uncertain';
     }
-    await this.inTenant(tenantId, () =>
-      this.deliveries.result({
-        phone: patientPhone,
-        messageId: input.messageId,
-        attempt: prepared.attempt,
-        result,
-      }),
-    );
-    return { status: result };
   }
 }

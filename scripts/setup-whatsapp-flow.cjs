@@ -1,41 +1,51 @@
 'use strict';
 // Creates (or updates) the Mederi booking Flow in Meta and registers the RSA
 // public key used to encrypt Flow requests. Run on the VPS with Plesk node:
-//   node setup-whatsapp-flow.cjs <n8n credential id> <flow json> [flow id]
-// The access token is read from an n8n whatsAppApi credential and never printed.
-const { execFileSync } = require('node:child_process');
+//   node setup-whatsapp-flow.cjs <flow json> [flow id]
+// The WABA, phone number and access token are taken from the clinic's "ready"
+// WhatsApp connection stored in Mederi (the demo clinic by default, or
+// MEDERI_FLOW_TENANT_ID). The token is decrypted in memory and never printed.
+// Afterwards set WHATSAPP_FLOW_ID in the backend .env and restart it.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 
 const APP = process.env.MEDERI_APP_DIR || '/var/www/vhosts/medericloud.com/app.medericloud.com';
 const KEY_FILE = process.env.WHATSAPP_FLOW_PRIVATE_KEY_FILE || '/etc/mederi/whatsapp-flow-private.pem';
 const ENDPOINT = process.env.WHATSAPP_FLOW_ENDPOINT || 'https://api.medericloud.com/integrations/whatsapp-flows/endpoint';
-const [credentialId, flowJsonPath, existingFlowId] = process.argv.slice(2);
-if (!/^[A-Za-z0-9]{16}$/.test(credentialId || '') || !flowJsonPath) throw new Error('Uso: <id credencial n8n> <flow json> [flow id]');
+const [flowJsonPath, existingFlowId] = process.argv.slice(2);
+if (!flowJsonPath || /^[A-Za-z0-9]{16}$/.test(flowJsonPath)) throw new Error('Uso: setup-whatsapp-flow.cjs <flow json> [flow id]');
+if (existingFlowId && !/^\d{1,30}$/.test(existingFlowId)) throw new Error('El id del Flow debe ser numérico');
 
 const env = {};
 for (const file of [`${APP}/.env`, '/etc/mederi/whatsapp-demo-signup.env']) {
+  if (!fs.existsSync(file)) continue;
   for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
     const match = /^([A-Z0-9_]+)=(.*)$/.exec(line);
     if (match) env[match[1]] = match[2].replace(/^"|"$/g, '');
   }
 }
-const waba = env.WHATSAPP_ONBOARDING_DEMO_WABA_ID;
-const phone = env.WHATSAPP_ONBOARDING_DEMO_PHONE_ID;
+const tenant = process.env.MEDERI_FLOW_TENANT_ID || env.WHATSAPP_ROUTER_DEMO_TENANT_ID || env.WHATSAPP_ONBOARDING_DEMO_TENANT_ID;
+if (!/^[0-9a-f-]{36}$/i.test(tenant || '')) throw new Error('Falta la clínica: define MEDERI_FLOW_TENANT_ID');
 
-function n8nToken() {
-  const key = execFileSync('docker', ['exec', 'n8n', 'sh', '-c', 'printf %s "$N8N_ENCRYPTION_KEY"']).toString();
-  const blob = execFileSync('sqlite3', ['/opt/n8n/data/database.sqlite', `select data from credentials_entity where id='${credentialId}'`]).toString().trim();
-  const raw = Buffer.from(blob, 'base64');
-  const salt = raw.subarray(8, 16);
-  let derived = Buffer.alloc(0);
-  let block = Buffer.alloc(0);
-  while (derived.length < 48) {
-    block = crypto.createHash('md5').update(Buffer.concat([block, Buffer.from(key), salt])).digest();
-    derived = Buffer.concat([derived, block]);
+async function clinicConnection() {
+  const { Client } = require(`${APP}/node_modules/pg`);
+  const db = new Client({ host: env.DB_HOST, port: env.DB_PORT, user: env.DB_OWNER_USER, password: env.DB_OWNER_PASSWORD, database: env.DB_NAME });
+  await db.connect();
+  try {
+    await db.query('BEGIN');
+    await db.query("select set_config('app.tenant_id',$1,true)", [tenant]);
+    const { rows } = await db.query(
+      "SELECT waba_id, phone_number_id, encrypted_access_token FROM public.whatsapp_tenant_connections WHERE tenant_id=$1 AND status='ready'",
+      [tenant],
+    );
+    await db.query('COMMIT');
+    if (!rows.length) throw new Error('La clínica no tiene una conexión de WhatsApp lista');
+    const { WhatsappCredentialCrypto } = require(`${APP}/dist/whatsapp-booking/whatsapp-credential-crypto.js`);
+    const token = new WhatsappCredentialCrypto(env.WHATSAPP_CREDENTIAL_KEY).decrypt(tenant, rows[0].encrypted_access_token);
+    return { waba: rows[0].waba_id, phone: rows[0].phone_number_id, token };
+  } finally {
+    await db.end();
   }
-  const decipher = crypto.createDecipheriv('aes-256-cbc', derived.subarray(0, 32), derived.subarray(32, 48));
-  return JSON.parse(Buffer.concat([decipher.update(raw.subarray(16)), decipher.final()]).toString()).accessToken;
 }
 
 async function graph(path, token, form) {
@@ -46,7 +56,8 @@ async function graph(path, token, form) {
 }
 
 (async () => {
-  const token = n8nToken();
+  const { waba, phone, token } = await clinicConnection();
+  console.log('Conexión de la clínica leída (WABA', waba + ', número', phone + ')');
   if (!fs.existsSync(KEY_FILE)) {
     const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
     fs.writeFileSync(KEY_FILE, privateKey, { mode: 0o640 });
@@ -68,7 +79,7 @@ async function graph(path, token, form) {
     form.append('flow_json', JSON.stringify(json));
     const created = await graph(`${waba}/flows`, token, form);
     flowId = created.id;
-    console.log('Flow creado:', flowId, 'validación:', JSON.stringify(created.validation_errors || []));
+    console.log('Flow creado:', flowId, '→ pon WHATSAPP_FLOW_ID=' + flowId + ' en el .env del backend.', 'validación:', JSON.stringify(created.validation_errors || []));
   } else {
     const form = new FormData();
     form.append('file', file, 'flow.json');
