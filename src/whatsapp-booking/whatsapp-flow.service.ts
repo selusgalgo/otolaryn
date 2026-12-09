@@ -28,6 +28,9 @@ type FlowRequest = {
   data?: unknown;
 };
 type Choice = { id: string; title: string };
+/** Extra lines of the chat confirmation for the detailed path. */
+type ConfirmationDetails = { reminder?: boolean; contact?: string };
+const MAX_REASON = 300;
 
 const TIME_ZONE = 'Europe/Madrid';
 const MAX_SLOTS = 20; // RadioButtonsGroup accepts at most 20 options.
@@ -67,6 +70,15 @@ const dayAndTime = (iso: string) =>
   }).format(new Date(iso));
 const cleanName = (value: unknown) =>
   typeof value === 'string' ? value.trim().replace(/\s+/gu, ' ') : '';
+// Control characters become spaces and runs of spaces collapse into one.
+const cleanReason = (value: string) =>
+  Array.from(value, (char) => {
+    const code = char.charCodeAt(0);
+    return code < 32 || code === 127 ? ' ' : char;
+  })
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim();
 const validName = (value: string) =>
   value.length >= 3 && value.length <= 150 && value.split(' ').length >= 2;
 const validBirthDate = (value: unknown) =>
@@ -104,6 +116,7 @@ export class WhatsappFlowService {
     flowToken: string,
     practitionerName: string,
     scheduledAt: Date,
+    details: ConfirmationDetails = {},
   ) {
     const timer = setTimeout(() => {
       this.sendConfirmation(
@@ -112,6 +125,7 @@ export class WhatsappFlowService {
         flowToken,
         practitionerName,
         scheduledAt,
+        details,
       ).catch(() =>
         this.logger.error(
           'No se pudo enviar la confirmación de la cita por WhatsApp',
@@ -127,6 +141,7 @@ export class WhatsappFlowService {
     flowToken: string,
     practitionerName: string,
     scheduledAt: Date,
+    details: ConfirmationDetails = {},
   ) {
     const key = this.config.get<string>('WHATSAPP_CREDENTIAL_KEY') ?? '';
     if (!/^[0-9a-f]{64}$/i.test(key)) return;
@@ -159,7 +174,11 @@ export class WhatsappFlowService {
       `¡Listo! Tu cita con ${practitionerName} está reservada para el ${formatSlot(scheduledAt.toISOString())}.` +
       (prepared.cancellations
         ? ' Si necesitas cancelarla, escribe CANCELAR CITA.'
-        : ' Si necesitas cancelarla, contacta con recepción.');
+        : ' Si necesitas cancelarla, contacta con recepción.') +
+      (details.reminder
+        ? '\nTe enviaremos un recordatorio por WhatsApp.'
+        : '') +
+      (details.contact ? `\n¿Dudas? ${details.contact}` : '');
     const sent = await sendGraphMessage(
       session.phoneNumberId,
       prepared.token,
@@ -251,6 +270,67 @@ export class WhatsappFlowService {
       id: slot.scheduledAt,
       title: timeOf(slot.scheduledAt),
     }));
+  }
+
+  private reminderOptions(hours: number): Choice[] {
+    const when =
+      hours % 24 === 0 && hours >= 24
+        ? hours === 24
+          ? '1 día antes'
+          : `${hours / 24} días antes`
+        : hours === 1
+          ? '1 hora antes'
+          : `${hours} horas antes`;
+    return [
+      { id: 'si', title: `Sí, avísame ${when}`.slice(0, 30) },
+      { id: 'no', title: 'No, gracias' },
+    ];
+  }
+
+  /** What the detailed path may ask, according to the clinic's settings. */
+  private async extras(tenantId: string) {
+    return this.inTenant(tenantId, async () => {
+      const settings = await this.booking.clinicSettings();
+      const features = settings.features;
+      const contact = [
+        features.receptionPhone ? `Teléfono: ${features.receptionPhone}.` : '',
+        features.receptionHours ? `Horario: ${features.receptionHours}.` : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      return {
+        askReason: settings.askReason,
+        reminders: features.reminderHours > 0,
+        reminderHours: features.reminderHours,
+        contact: contact ? `Recepción. ${contact}` : '',
+        cancellations: await this.booking.cancellationsEnabled(),
+      };
+    });
+  }
+
+  private summaryScreen(
+    summary: string,
+    full?: {
+      reason?: string;
+      reminder: boolean;
+      info: string;
+    },
+    error?: string,
+  ) {
+    return {
+      screen: 'RESUMEN',
+      data: {
+        resumen: summary,
+        ...(full
+          ? {
+              motivo: full.reason ?? '',
+              recordatorio: full.reminder ? 'si' : 'no',
+              info: full.info,
+            }
+          : {}),
+        ...(error ? { error_message: error } : {}),
+      },
+    };
   }
 
   async handle(request: FlowRequest): Promise<unknown> {
@@ -349,9 +429,69 @@ export class WhatsappFlowService {
         },
       };
     }
-    const summary = `${practitioner.title}\n${dayAndTime(slot)}\n${fullName}`;
-    if (request.screen === 'DATOS')
-      return { screen: 'RESUMEN', data: { resumen: summary } };
+    // The detailed Flow marks its requests; nothing else about the path is
+    // trusted from the client, so every extra is re-read from the settings.
+    const full = data.variante === 'completa';
+    const extras = full ? await this.extras(tenantId) : undefined;
+    const reasonText =
+      typeof data.motivo === 'string' ? cleanReason(data.motivo) : '';
+    if (full && request.screen === 'EXTRAS' && reasonText.length > MAX_REASON)
+      return {
+        screen: 'EXTRAS',
+        data: {
+          mostrar_motivo: extras!.askReason,
+          mostrar_recordatorio: extras!.reminders,
+          opciones_recordatorio: this.reminderOptions(extras!.reminderHours),
+          error_message: `Resume el motivo en un máximo de ${MAX_REASON} caracteres.`,
+        },
+      };
+    const reason =
+      extras?.askReason && reasonText
+        ? reasonText.slice(0, MAX_REASON)
+        : undefined;
+    const reminder = !!extras?.reminders && data.recordatorio === 'si';
+    const base = `${practitioner.title}\n${dayAndTime(slot)}\n${fullName}`;
+    const summary = full
+      ? [
+          base,
+          reason ? `Motivo: ${reason}` : '',
+          extras!.reminders
+            ? reminder
+              ? 'Recordatorio por WhatsApp: sí'
+              : 'Recordatorio por WhatsApp: no'
+            : '',
+        ]
+          .filter(Boolean)
+          .join('\n')
+      : base;
+    const fullInfo = extras
+      ? {
+          reason,
+          reminder,
+          info: [
+            extras.cancellations
+              ? 'Podrás cancelarla o cambiarla escribiendo CANCELAR CITA en este chat.'
+              : 'Para cancelar o cambiar la cita, contacta con recepción.',
+            extras.contact,
+          ]
+            .filter(Boolean)
+            .join(' '),
+        }
+      : undefined;
+    if (request.screen === 'DATOS') {
+      if (full && (extras!.askReason || extras!.reminders))
+        return {
+          screen: 'EXTRAS',
+          data: {
+            mostrar_motivo: extras!.askReason,
+            mostrar_recordatorio: extras!.reminders,
+            opciones_recordatorio: this.reminderOptions(extras!.reminderHours),
+          },
+        };
+      return this.summaryScreen(summary, fullInfo);
+    }
+    if (request.screen === 'EXTRAS' && full)
+      return this.summaryScreen(summary, fullInfo);
     if (request.screen !== 'RESUMEN')
       throw new Error('Pantalla de Flow no admitida');
 
@@ -371,6 +511,8 @@ export class WhatsappFlowService {
             firstName,
             lastName: rest.join(' '),
             dateOfBirth: data.nacimiento as string,
+            reason,
+            reminderOptIn: reminder || undefined,
             phone: patientPhone,
           },
           flowIdempotencyKey(request.flow_token as string),
@@ -384,6 +526,7 @@ export class WhatsappFlowService {
         request.flow_token as string,
         practitioner.title,
         result.scheduledAt,
+        extras ? { reminder, contact: extras.contact || undefined } : undefined,
       );
       return {
         screen: 'SUCCESS',
@@ -395,14 +538,11 @@ export class WhatsappFlowService {
       };
     } catch (error) {
       if (error instanceof HttpException && error.getStatus() < 500) {
-        return {
-          screen: 'RESUMEN',
-          data: {
-            resumen: summary,
-            error_message:
-              'No se ha podido reservar. El horario puede haberse ocupado o recepción debe revisar tus datos.',
-          },
-        };
+        return this.summaryScreen(
+          summary,
+          fullInfo,
+          'No se ha podido reservar. El horario puede haberse ocupado o recepción debe revisar tus datos.',
+        );
       }
       throw error;
     }

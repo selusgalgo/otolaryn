@@ -39,14 +39,25 @@ n8n solo recibe, normaliza (filtra por `phone_number_id`) y reenvía.
 
 ## WhatsApp Flows en la demo
 
-El backend envía el Flow de reserva (pantallas de profesional, fecha, hora,
-datos y resumen) cuando existe `WHATSAPP_FLOW_ID` y el paciente escribe CITA,
-«reservar cita», «quiero cita», «pedir cita», «nueva cita» o «reservar», o
-pulsa «Reservar cita» en el menú de bienvenida.
+Hay dos caminos de reserva con pantallas, y cada uno tiene su Flow:
+
+| Camino | Qué pide | Flow JSON | Variable |
+| --- | --- | --- | --- |
+| Rápido | Profesional, día, hora, nombre y fecha de nacimiento | `docs/mederi-whatsapp-flows-dinamico.json` | `WHATSAPP_FLOW_ID` |
+| Con detalle | Lo anterior, más motivo de la visita y recordatorio (solo lo que la clínica tenga activado) y un resumen con cómo cancelar y el contacto de recepción | `docs/mederi-whatsapp-flows-completo.json` | `WHATSAPP_FLOW_FULL_ID` |
+
+El paciente elige en el menú de bienvenida («Reserva rápida» o «Reserva con
+detalle») o escribiendo CITA o CITA COMPLETA. Sin el id de un camino, ese camino
+usa los menús de texto. La opción «Reserva con detalle» solo aparece en el menú
+si existe `WHATSAPP_FLOW_FULL_ID`.
+
+Al terminar cualquiera de los dos, el paciente recibe también en el chat la
+confirmación («¡Listo! Tu cita con … está reservada para el …»). En el camino
+con detalle añade el recordatorio, si lo pidió, y el contacto de recepción.
 
 Si Meta rechaza el Flow con un 4xx (por ejemplo `139000` «Blocked by
-Integrity»), el paciente recibe en su lugar los menús de texto de siempre. Si
-Meta no responde o da un 5xx, el envío queda como incierto y no se repite.
+Integrity»), el paciente recibe en su lugar los menús de texto. Si Meta no
+responde o da un 5xx, el envío queda como incierto y no se repite.
 
 Con el número de prueba de Meta, el envío de Flows se rechazó con `139000`
 (noviembre de 2026). Lo previsible es que haga falta un número real con
@@ -57,14 +68,17 @@ Puesta en marcha (en el VPS):
 1. La conexión de la clínica demo debe estar `ready` con el número que va a
    enviar (WABA, `phone_number_id` y token cifrado en
    `public.whatsapp_tenant_connections`).
-2. `node scripts/setup-whatsapp-flow.cjs docs/mederi-whatsapp-flows-dinamico.json`
-   registra la clave pública del número y crea el Flow. Toma el WABA, el
-   número y el token de esa conexión. Usa la clínica demo de
-   `WHATSAPP_ROUTER_DEMO_TENANT_ID`, o la de `MEDERI_FLOW_TENANT_ID` si se
-   define.
-3. Poner en el `.env` del backend `WHATSAPP_FLOW_ID=<id>` y
+2. Crear los dos Flows (registran la clave pública del número la primera vez):
+   `node scripts/setup-whatsapp-flow.cjs docs/mederi-whatsapp-flows-dinamico.json --name="Reserva rápida"`
+   `node scripts/setup-whatsapp-flow.cjs docs/mederi-whatsapp-flows-completo.json --name="Reserva con detalle"`
+   Toman el WABA, el número y el token de esa conexión. Usan la clínica demo de
+   `WHATSAPP_ROUTER_DEMO_TENANT_ID`, o la de `MEDERI_FLOW_TENANT_ID` si se define.
+3. Poner en el `.env` del backend `WHATSAPP_FLOW_ID`, `WHATSAPP_FLOW_FULL_ID` y
    `WHATSAPP_FLOW_PRIVATE_KEY_FILE=/etc/mederi/whatsapp-flow-private.pem`
-   (legible por el usuario del backend). Mientras el Flow esté en borrador,
+   (legible por el usuario del backend). Mientras los Flows estén en borrador,
    poner también `WHATSAPP_FLOW_MODE=draft`. Reiniciar `mederi-backend`.
-4. Publicar el Flow en WhatsApp Manager cuando se haya probado desde un móvil
+4. Publicar los Flows en WhatsApp Manager cuando se hayan probado desde un móvil
    de la demo, y quitar `WHATSAPP_FLOW_MODE`.
+5. En n8n, el nodo «Normalizar mensaje» debe dejar pasar los ids `CITA COMPLETA`,
+   `OTRA_MISMA` y `OTRA_PERSONA` (ver `scripts/n8n/whatsapp-conexion-autonoma.json`).
+   Sin ellos, esas opciones del menú no llegan al backend.

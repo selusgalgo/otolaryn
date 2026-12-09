@@ -1,4 +1,4 @@
-import { formatSlot, isGreeting } from './whatsapp-format';
+import { bookingFlowKind, formatSlot, isGreeting } from './whatsapp-format';
 
 describe('isGreeting', () => {
   it.each([
@@ -39,4 +39,35 @@ describe('formatSlot', () => {
       'viernes, 10 de julio de 2026, 11:30',
     );
   });
+});
+
+describe('bookingFlowKind', () => {
+  it.each([
+    'CITA',
+    ' cita ',
+    'Reservar cita',
+    'quiero una cita',
+    'pedir cita',
+    'reserva rápida',
+    'Nueva cita',
+  ])('«%s» pide la reserva corta', (text) => {
+    expect(bookingFlowKind(text)).toBe('short');
+  });
+
+  it.each([
+    'CITA COMPLETA',
+    'cita completa',
+    'Reserva con detalle',
+    'reserva detallada',
+    'Cita con detalle',
+  ])('«%s» pide la reserva completa', (text) => {
+    expect(bookingFlowKind(text)).toBe('full');
+  });
+
+  it.each(['hola', 'cancelar cita', 'cambiar cita', 'cita mañana', '1'])(
+    '«%s» no abre ninguna reserva',
+    (text) => {
+      expect(bookingFlowKind(text)).toBeUndefined();
+    },
+  );
 });

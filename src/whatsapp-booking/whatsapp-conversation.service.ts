@@ -1,11 +1,17 @@
 import { ConflictException, HttpException, Injectable } from '@nestjs/common';
 import { isDateString } from 'class-validator';
+import { ConfigService } from '@nestjs/config';
 import { createHash } from 'node:crypto';
 import { PENDING_APPOINTMENT_STATUSES } from '../appointments/entities/appointment.entity';
 import { TenancyContext } from '../tenancy/tenancy-context';
 import { InboundMessageDto } from './whatsapp-booking.dto';
 import { WhatsappBookingService } from './whatsapp-booking.service';
-import { formatSlot, isGreeting, normalizeText } from './whatsapp-format';
+import {
+  bookingFlowKind,
+  formatSlot,
+  isGreeting,
+  normalizeText,
+} from './whatsapp-format';
 
 type Professional = { id: string; firstName: string; lastName: string };
 type Slot = { scheduledAt: string; durationMinutes: number };
@@ -68,9 +74,8 @@ const hash = (value: string) =>
 const reminderPrompt =
   '¿Quieres recibir un recordatorio de esta cita por WhatsApp? Escribe SI o NO.';
 const isStartCommand = (value: string) =>
-  /^(cita|nueva cita|reservar( una)? cita|quiero (una )?cita|empezar( de nuevo)?|iniciar|volver a empezar)$/i.test(
-    normalizeText(value),
-  );
+  bookingFlowKind(value) !== undefined ||
+  /^(empezar( de nuevo)?|iniciar|volver a empezar)$/.test(normalizeText(value));
 const isCancelCommand = (value: string) =>
   /^(cancelar|anular|salir|mejor no|no seguir)$/i.test(normalizeText(value));
 const menuChoice = (value: string, length: number): number => {
@@ -273,6 +278,7 @@ export class WhatsappConversationService {
   constructor(
     private readonly context: TenancyContext,
     private readonly booking: WhatsappBookingService,
+    private readonly config: ConfigService,
   ) {}
 
   async process(
@@ -354,7 +360,13 @@ export class WhatsappConversationService {
       reply = 'Contacta con recepción de la clínica.';
     } else if (isGreeting(text)) {
       state = undefined;
+      // The detailed path is offered only when its Flow is configured.
+      const fullPath = /^\d{1,30}$/.test(
+        this.config.get<string>('WHATSAPP_FLOW_FULL_ID')?.trim() ?? '',
+      );
       const options = ['CITA para reservar'];
+      if (fullPath)
+        options.push('CITA COMPLETA para reservar con más información');
       if (await this.booking.cancellationsEnabled())
         options.push('CANCELAR CITA para cancelar');
       if (
@@ -368,6 +380,9 @@ export class WhatsappConversationService {
         kind: 'main',
         options: [
           { id: 'CITA', title: 'Reservar cita' },
+          ...(fullPath
+            ? [{ id: 'CITA COMPLETA', title: 'Reserva con detalle' }]
+            : []),
           ...((await this.booking.cancellationsEnabled())
             ? [{ id: 'CANCELAR CITA', title: 'Cancelar cita' }]
             : []),

@@ -1,7 +1,10 @@
 'use strict';
 // Creates (or updates) the Mederi booking Flow in Meta and registers the RSA
 // public key used to encrypt Flow requests. Run on the VPS with Plesk node:
-//   node setup-whatsapp-flow.cjs <flow json> [flow id]
+//   node setup-whatsapp-flow.cjs <flow json> [flow id] [--name="Nombre del Flow"]
+// Two Flows exist: the short one (docs/mederi-whatsapp-flows-dinamico.json →
+// WHATSAPP_FLOW_ID) and the detailed one (docs/mederi-whatsapp-flows-completo.json →
+// WHATSAPP_FLOW_FULL_ID). Both use the same endpoint and key.
 // The WABA, phone number and access token are taken from the clinic's "ready"
 // WhatsApp connection stored in Mederi (the demo clinic by default, or
 // MEDERI_FLOW_TENANT_ID). The token is decrypted in memory and never printed.
@@ -12,7 +15,10 @@ const fs = require('node:fs');
 const APP = process.env.MEDERI_APP_DIR || '/var/www/vhosts/medericloud.com/app.medericloud.com';
 const KEY_FILE = process.env.WHATSAPP_FLOW_PRIVATE_KEY_FILE || '/etc/mederi/whatsapp-flow-private.pem';
 const ENDPOINT = process.env.WHATSAPP_FLOW_ENDPOINT || 'https://api.medericloud.com/integrations/whatsapp-flows/endpoint';
-const [flowJsonPath, existingFlowId] = process.argv.slice(2);
+const flags = process.argv.slice(2).filter((arg) => arg.startsWith('--'));
+const [flowJsonPath, existingFlowId] = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
+const flowName = (flags.find((arg) => arg.startsWith('--name=')) || '').slice(7) || 'Reserva de citas';
+if (flowName.length > 200) throw new Error('El nombre del Flow es demasiado largo');
 if (!flowJsonPath || /^[A-Za-z0-9]{16}$/.test(flowJsonPath)) throw new Error('Uso: setup-whatsapp-flow.cjs <flow json> [flow id]');
 if (existingFlowId && !/^\d{1,30}$/.test(existingFlowId)) throw new Error('El id del Flow debe ser numérico');
 
@@ -73,13 +79,13 @@ async function graph(path, token, form) {
   let flowId = existingFlowId;
   if (!flowId) {
     const form = new FormData();
-    form.append('name', 'Reserva de citas');
+    form.append('name', flowName);
     form.append('categories', JSON.stringify(['APPOINTMENT_BOOKING']));
     form.append('endpoint_uri', ENDPOINT);
     form.append('flow_json', JSON.stringify(json));
     const created = await graph(`${waba}/flows`, token, form);
     flowId = created.id;
-    console.log('Flow creado:', flowId, '→ pon WHATSAPP_FLOW_ID=' + flowId + ' en el .env del backend.', 'validación:', JSON.stringify(created.validation_errors || []));
+    console.log('Flow creado:', flowId, '→ pon su id en el .env del backend (WHATSAPP_FLOW_ID o WHATSAPP_FLOW_FULL_ID).', 'validación:', JSON.stringify(created.validation_errors || []));
   } else {
     const form = new FormData();
     form.append('file', file, 'flow.json');

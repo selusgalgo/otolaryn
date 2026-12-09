@@ -14,23 +14,8 @@ import { WhatsappCredentialCrypto } from './whatsapp-credential-crypto';
 import { whatsappMetaPayload } from './whatsapp-meta-payload';
 import { resolvePatientPhone } from './whatsapp-demo-bindings';
 import { signFlowToken } from './whatsapp-flow-crypto';
+import { bookingFlowKind } from './whatsapp-format';
 import { sendGraphMessage, showTyping } from './whatsapp-graph';
-
-/**
- * Messages that open the booking Flow when one is configured: CITA (also the
- * id of the «Reservar cita» button of the welcome menu) and common variants.
- */
-export function opensBookingFlow(text: string): boolean {
-  const normalized = text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLocaleLowerCase('es')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return /^(cita|nueva cita|reservar|reservar( una)? cita|quiero (una )?cita|pedir( una)? cita)$/.test(
-    normalized,
-  );
-}
 
 @Injectable()
 export class WhatsappTenantRouterService {
@@ -55,7 +40,12 @@ export class WhatsappTenantRouterService {
     )) as T;
   }
 
-  private flowPayload(to: string, flowId: string, flowToken: string) {
+  private flowPayload(
+    to: string,
+    flowId: string,
+    flowToken: string,
+    full: boolean,
+  ) {
     const draft = this.config.get<string>('WHATSAPP_FLOW_MODE') === 'draft';
     return {
       messaging_product: 'whatsapp',
@@ -65,7 +55,9 @@ export class WhatsappTenantRouterService {
       interactive: {
         type: 'flow',
         body: {
-          text: 'Reserva tu cita en unos pasos: elige profesional, día y hora.',
+          text: full
+            ? 'Reserva tu cita con todos los detalles: profesional, día, hora, motivo de la visita y recordatorio.'
+            : 'Reserva tu cita en unos pasos: elige profesional, día y hora.',
         },
         footer: { text: 'Tus datos se usan solo para gestionar la cita.' },
         action: {
@@ -74,7 +66,7 @@ export class WhatsappTenantRouterService {
             flow_message_version: '3',
             flow_token: flowToken,
             flow_id: flowId,
-            flow_cta: 'Reservar cita',
+            flow_cta: full ? 'Reserva con detalle' : 'Reservar cita',
             flow_action: 'data_exchange',
             ...(draft ? { mode: 'draft' } : {}),
           },
@@ -121,8 +113,16 @@ export class WhatsappTenantRouterService {
       if (!rows.length) throw new ForbiddenException();
       const token = cipher.decrypt(tenantId, rows[0].encrypted_access_token);
       showTyping(input.phoneNumberId, token, input.messageId);
-      const flowId = this.config.get<string>('WHATSAPP_FLOW_ID')?.trim() ?? '';
-      const asFlow = /^\d{1,30}$/.test(flowId) && opensBookingFlow(input.text);
+      // Two Flows: the short one and the detailed one (motivo, recordatorio…).
+      // A path without its Flow falls back to the text conversation.
+      const kind = bookingFlowKind(input.text);
+      const flowId =
+        this.config
+          .get<string>(
+            kind === 'full' ? 'WHATSAPP_FLOW_FULL_ID' : 'WHATSAPP_FLOW_ID',
+          )
+          ?.trim() ?? '';
+      const asFlow = kind !== undefined && /^\d{1,30}$/.test(flowId);
       if (asFlow) await this.deliveries.prepareFlow(body);
       const response = asFlow
         ? undefined
@@ -135,6 +135,7 @@ export class WhatsappTenantRouterService {
         token,
         response,
         flowId: asFlow ? flowId : undefined,
+        fullFlow: kind === 'full',
       };
     });
     if (!prepared.send) return { status: 'duplicate' as const };
@@ -152,6 +153,7 @@ export class WhatsappTenantRouterService {
             phone: input.phone,
             phoneNumberId: input.phoneNumberId,
           }),
+          prepared.fullFlow,
         ),
       );
       // Meta answered with a definite refusal (for example 139000 «Blocked by

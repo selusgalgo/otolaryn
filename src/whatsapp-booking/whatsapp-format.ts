@@ -30,3 +30,20 @@ export const isGreeting = (value: string) =>
       .replace(/\s+/g, ' ')
       .trim(),
   );
+
+const SHORT_BOOKING =
+  /^(cita|nueva cita|reservar|reservar( una)? cita|quiero (una )?cita|pedir( una)? cita|cita rapida|reserva rapida)$/;
+const FULL_BOOKING =
+  /^(cita completa|reserva completa|cita detallada|reserva detallada|cita con detalle|reserva con detalle|reservar con detalle)$/;
+
+/**
+ * Which booking path a message asks for: «short» (profesional, día y hora) or
+ * «full» (also motivo, recordatorio and more information).
+ */
+export const bookingFlowKind = (
+  value: string,
+): 'short' | 'full' | undefined => {
+  const normalized = normalizeText(value);
+  if (FULL_BOOKING.test(normalized)) return 'full';
+  return SHORT_BOOKING.test(normalized) ? 'short' : undefined;
+};

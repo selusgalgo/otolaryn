@@ -1,0 +1,424 @@
+{
+  "version": "7.3",
+  "data_api_version": "3.0",
+  "routing_model": {
+    "PROFESIONAL": [
+      "FECHA"
+    ],
+    "FECHA": [
+      "HORA"
+    ],
+    "HORA": [
+      "DATOS"
+    ],
+    "DATOS": [
+      "EXTRAS",
+      "RESUMEN"
+    ],
+    "EXTRAS": [
+      "RESUMEN"
+    ],
+    "RESUMEN": []
+  },
+  "screens": [
+    {
+      "id": "PROFESIONAL",
+      "title": "Tu profesional",
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "formulario",
+            "children": [
+              {
+                "type": "TextHeading",
+                "text": "¿Con quién te gustaría venir?"
+              },
+              {
+                "type": "TextBody",
+                "text": "Elige a tu profesional. Después verás solo los días y horas con hueco real."
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "profesional",
+                "label": "Profesional",
+                "required": true,
+                "data-source": "${data.profesionales}"
+              },
+              {
+                "type": "Footer",
+                "label": "Continuar",
+                "on-click-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "profesional": "${form.profesional}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "data": {
+        "profesionales": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "ejemplo_1",
+              "title": "Opción de ejemplo"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "FECHA",
+      "title": "Tu cita",
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "formulario",
+            "children": [
+              {
+                "type": "TextHeading",
+                "text": "Elige un día"
+              },
+              {
+                "type": "TextBody",
+                "text": "Solo se muestran días con horarios disponibles."
+              },
+              {
+                "type": "CalendarPicker",
+                "name": "fecha",
+                "label": "Fecha de la cita",
+                "mode": "single",
+                "required": true,
+                "min-date": "${data.min_fecha}",
+                "max-date": "${data.max_fecha}",
+                "unavailable-dates": "${data.no_disponibles}"
+              },
+              {
+                "type": "Footer",
+                "label": "Ver horarios",
+                "on-click-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "profesional": "${screen.PROFESIONAL.form.profesional}",
+                    "fecha": "${form.fecha}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "data": {
+        "min_fecha": {
+          "type": "string",
+          "__example__": "2026-11-18"
+        },
+        "max_fecha": {
+          "type": "string",
+          "__example__": "2026-12-17"
+        },
+        "no_disponibles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "__example__": [
+            "2026-11-22"
+          ]
+        }
+      }
+    },
+    {
+      "id": "HORA",
+      "title": "Tu hora",
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "formulario",
+            "children": [
+              {
+                "type": "TextHeading",
+                "text": "¿Qué hora te viene bien?"
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "hora",
+                "label": "Horario disponible",
+                "required": true,
+                "data-source": "${data.horarios}"
+              },
+              {
+                "type": "Footer",
+                "label": "Continuar",
+                "on-click-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "profesional": "${screen.PROFESIONAL.form.profesional}",
+                    "fecha": "${screen.FECHA.form.fecha}",
+                    "hora": "${form.hora}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "data": {
+        "horarios": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "ejemplo_1",
+              "title": "Opción de ejemplo"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "DATOS",
+      "title": "Un último detalle",
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "formulario",
+            "children": [
+              {
+                "type": "TextHeading",
+                "text": "¿Cómo te llamas?"
+              },
+              {
+                "type": "TextBody",
+                "text": "Con tu nombre y fecha de nacimiento asociamos la cita a tu ficha."
+              },
+              {
+                "type": "TextInput",
+                "name": "nombre_completo",
+                "label": "Nombre y apellidos",
+                "input-type": "text",
+                "required": true,
+                "max-chars": 80
+              },
+              {
+                "type": "CalendarPicker",
+                "name": "nacimiento",
+                "label": "Fecha de nacimiento",
+                "mode": "single",
+                "required": true
+              },
+              {
+                "type": "Footer",
+                "label": "Continuar",
+                "on-click-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "profesional": "${screen.PROFESIONAL.form.profesional}",
+                    "fecha": "${screen.FECHA.form.fecha}",
+                    "hora": "${screen.HORA.form.hora}",
+                    "nombre": "${form.nombre_completo}",
+                    "nacimiento": "${form.nacimiento}",
+                    "variante": "completa"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "sensitive": [
+        "nombre_completo",
+        "nacimiento"
+      ]
+    },
+    {
+      "id": "EXTRAS",
+      "title": "Tu visita",
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "formulario",
+            "children": [
+              {
+                "type": "TextHeading",
+                "text": "Cuéntanos un poco más"
+              },
+              {
+                "type": "TextBody",
+                "text": "Es opcional y ayuda a que te atiendan mejor."
+              },
+              {
+                "type": "TextArea",
+                "name": "motivo",
+                "label": "Motivo de la visita",
+                "required": false,
+                "max-length": "300",
+                "helper-text": "Por ejemplo: revisión anual o dolor de garganta desde hace una semana",
+                "visible": "${data.mostrar_motivo}"
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "recordatorio",
+                "label": "¿Quieres un recordatorio por WhatsApp?",
+                "required": false,
+                "data-source": "${data.opciones_recordatorio}",
+                "visible": "${data.mostrar_recordatorio}"
+              },
+              {
+                "type": "Footer",
+                "label": "Ver resumen",
+                "on-click-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "profesional": "${screen.PROFESIONAL.form.profesional}",
+                    "fecha": "${screen.FECHA.form.fecha}",
+                    "hora": "${screen.HORA.form.hora}",
+                    "nombre": "${screen.DATOS.form.nombre_completo}",
+                    "nacimiento": "${screen.DATOS.form.nacimiento}",
+                    "motivo": "${form.motivo}",
+                    "recordatorio": "${form.recordatorio}",
+                    "variante": "completa"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "data": {
+        "mostrar_motivo": {
+          "type": "boolean",
+          "__example__": true
+        },
+        "mostrar_recordatorio": {
+          "type": "boolean",
+          "__example__": true
+        },
+        "opciones_recordatorio": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "si",
+              "title": "Sí, avísame 1 día antes"
+            },
+            {
+              "id": "no",
+              "title": "No, gracias"
+            }
+          ]
+        }
+      },
+      "sensitive": [
+        "motivo"
+      ]
+    },
+    {
+      "id": "RESUMEN",
+      "title": "Revisa tu cita",
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "formulario",
+            "children": [
+              {
+                "type": "TextHeading",
+                "text": "Revisa y confirma"
+              },
+              {
+                "type": "TextBody",
+                "text": "${data.resumen}"
+              },
+              {
+                "type": "TextCaption",
+                "text": "${data.info}"
+              },
+              {
+                "type": "Footer",
+                "label": "Confirmar cita",
+                "on-click-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "profesional": "${screen.PROFESIONAL.form.profesional}",
+                    "fecha": "${screen.FECHA.form.fecha}",
+                    "hora": "${screen.HORA.form.hora}",
+                    "nombre": "${screen.DATOS.form.nombre_completo}",
+                    "nacimiento": "${screen.DATOS.form.nacimiento}",
+                    "motivo": "${data.motivo}",
+                    "recordatorio": "${data.recordatorio}",
+                    "variante": "completa"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "data": {
+        "resumen": {
+          "type": "string",
+          "__example__": "Profesional de ejemplo\\n20/11/2026 10:30\\nAna García López\\nMotivo: revisión anual\\nRecordatorio por WhatsApp: sí"
+        },
+        "motivo": {
+          "type": "string",
+          "__example__": "Revisión anual"
+        },
+        "recordatorio": {
+          "type": "string",
+          "__example__": "si"
+        },
+        "info": {
+          "type": "string",
+          "__example__": "Podrás cancelarla o cambiarla escribiendo CANCELAR CITA en este chat. Recepción. Teléfono: 600 000 000."
+        }
+      },
+      "terminal": true
+    }
+  ]
+}
