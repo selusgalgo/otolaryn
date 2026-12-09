@@ -270,6 +270,79 @@ describe('WhatsApp onboarding isolation', () => {
         .send(uncertain)
         .expect(201, { status: 'duplicate' });
       expect(meta).toHaveBeenCalledTimes(8);
+
+      // With a Flow configured, booking words open it; if Meta refuses the
+      // Flow (e.g. 139000) the patient gets the text menus instead.
+      process.env.WHATSAPP_FLOW_ID = '424242';
+      try {
+        const sentBody = (call: number) =>
+          JSON.parse(
+            (meta.mock.calls[call][1] as RequestInit).body as string,
+          ) as {
+            type: string;
+            interactive?: { type: string };
+          };
+        meta.mockResolvedValueOnce(
+          new Response(JSON.stringify({ messages: [{ id: 'wamid-flow' }] }), {
+            status: 200,
+          }),
+        );
+        await request(server)
+          .post(routed)
+          .set('Authorization', `Bearer ${routerToken}`)
+          .send({
+            ...message,
+            messageId: 'router-flow-1',
+            text: 'Reservar cita',
+          })
+          .expect(201, { status: 'sent' });
+        expect(meta).toHaveBeenCalledTimes(9);
+        expect(sentBody(8).interactive?.type).toBe('flow');
+
+        meta
+          .mockResolvedValueOnce(
+            new Response(
+              JSON.stringify({
+                error: { code: 139000, message: 'Blocked by Integrity' },
+              }),
+              { status: 400 },
+            ),
+          )
+          .mockResolvedValueOnce(
+            new Response(JSON.stringify({ messages: [{ id: 'wamid-text' }] }), {
+              status: 200,
+            }),
+          );
+        const refused = {
+          ...message,
+          messageId: 'router-flow-2',
+          text: 'CITA',
+        };
+        await request(server)
+          .post(routed)
+          .set('Authorization', `Bearer ${routerToken}`)
+          .send(refused)
+          .expect(201, { status: 'sent' });
+        expect(meta).toHaveBeenCalledTimes(11);
+        expect(sentBody(9).interactive?.type).toBe('flow');
+        expect(sentBody(10).interactive?.type).not.toBe('flow');
+        await request(server)
+          .post(routed)
+          .set('Authorization', `Bearer ${routerToken}`)
+          .send(refused)
+          .expect(201, { status: 'duplicate' });
+
+        // A Meta outage (5xx) stays uncertain: no automatic fallback or retry.
+        meta.mockResolvedValueOnce(new Response('{}', { status: 503 }));
+        await request(server)
+          .post(routed)
+          .set('Authorization', `Bearer ${routerToken}`)
+          .send({ ...message, messageId: 'router-flow-3', text: 'cita' })
+          .expect(201, { status: 'uncertain' });
+        expect(meta).toHaveBeenCalledTimes(12);
+      } finally {
+        delete process.env.WHATSAPP_FLOW_ID;
+      }
     } finally {
       meta.mockRestore();
     }
