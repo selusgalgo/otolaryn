@@ -385,8 +385,64 @@ describe('WhatsApp onboarding isolation', () => {
         );
         await confirm();
         expect(meta).toHaveBeenCalledTimes(13);
+
+        // Two paths: «cita» opens the short Flow and «cita completa» the
+        // detailed one; without the detailed Flow it stays a text conversation.
+        const flowIdOf = (call: number) =>
+          (
+            JSON.parse(
+              (meta.mock.calls[call][1] as RequestInit).body as string,
+            ) as {
+              interactive?: { action?: { parameters?: { flow_id?: string } } };
+            }
+          ).interactive?.action?.parameters?.flow_id;
+        process.env.WHATSAPP_FLOW_FULL_ID = '515151';
+        meta.mockResolvedValueOnce(
+          new Response(JSON.stringify({ messages: [{ id: 'wamid-full' }] }), {
+            status: 200,
+          }),
+        );
+        await request(server)
+          .post(routed)
+          .set('Authorization', `Bearer ${routerToken}`)
+          .send({
+            ...message,
+            messageId: 'router-flow-4',
+            text: 'Cita completa',
+          })
+          .expect(201, { status: 'sent' });
+        expect(flowIdOf(13)).toBe('515151');
+        meta.mockResolvedValueOnce(
+          new Response(JSON.stringify({ messages: [{ id: 'wamid-short' }] }), {
+            status: 200,
+          }),
+        );
+        await request(server)
+          .post(routed)
+          .set('Authorization', `Bearer ${routerToken}`)
+          .send({ ...message, messageId: 'router-flow-5', text: 'CITA' })
+          .expect(201, { status: 'sent' });
+        expect(flowIdOf(14)).toBe('424242');
+        delete process.env.WHATSAPP_FLOW_FULL_ID;
+        meta.mockResolvedValueOnce(
+          new Response(JSON.stringify({ messages: [{ id: 'wamid-text2' }] }), {
+            status: 200,
+          }),
+        );
+        await request(server)
+          .post(routed)
+          .set('Authorization', `Bearer ${routerToken}`)
+          .send({
+            ...message,
+            messageId: 'router-flow-6',
+            text: 'cita completa',
+          })
+          .expect(201, { status: 'sent' });
+        expect(meta).toHaveBeenCalledTimes(16);
+        expect(sentBody(15).interactive?.type).not.toBe('flow');
       } finally {
         delete process.env.WHATSAPP_FLOW_ID;
+        delete process.env.WHATSAPP_FLOW_FULL_ID;
       }
     } finally {
       meta.mockRestore();

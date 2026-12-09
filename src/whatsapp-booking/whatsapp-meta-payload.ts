@@ -84,14 +84,22 @@ export function whatsappMetaPayload(
     };
   }
   if (menu.kind === 'main') {
+    const detailed = menu.options.some((o) => o.id === 'CITA COMPLETA');
     const labels: Record<string, string> = {
-      CITA: 'Reservar cita',
+      CITA: detailed ? 'Reserva rápida' : 'Reservar cita',
+      'CITA COMPLETA': 'Reserva con detalle',
       'CANCELAR CITA': 'Cancelar cita',
       'CAMBIAR CITA': 'Cambiar cita',
       RECEPCIÓN: 'Recepción',
     };
+    const descriptions: Record<string, string> = detailed
+      ? {
+          CITA: 'Profesional, día y hora',
+          'CITA COMPLETA': 'Con motivo, recordatorio y más información',
+        }
+      : {};
     if (
-      menu.options.length > 4 ||
+      menu.options.length > 5 ||
       new Set(menu.options.map((o) => o.id)).size !== menu.options.length ||
       menu.options.some((o) => !Object.hasOwn(labels, o.id))
     )
@@ -110,6 +118,9 @@ export function whatsappMetaPayload(
               rows: menu.options.map((o) => ({
                 id: o.id,
                 title: labels[o.id],
+                ...(descriptions[o.id]
+                  ? { description: descriptions[o.id] }
+                  : {}),
               })),
             },
           ],

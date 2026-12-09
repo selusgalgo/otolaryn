@@ -12,7 +12,7 @@ function inboundText(message) {
     : message.interactive?.type === 'button_reply'
       ? message.interactive.button_reply?.id : undefined;
   if (typeof selection !== 'string' || selection.length > 200) return '';
-  return /^(?:P:[0-9a-f-]{36}|S:[0-9a-f-]{36}:\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z|D:[0-9a-f-]{36}:\d{4}-\d{2}-\d{2}|CONFIRMAR:[0-9a-f-]{36}:\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z|FECHASANTERIORES|MASFECHAS|MAS|FECHA|CANCELAR|CITA|CANCELAR CITA|CAMBIAR CITA|RECEPCIÓN|OTRA_MISMA|OTRA_PERSONA)$/i.test(selection)
+  return /^(?:P:[0-9a-f-]{36}|S:[0-9a-f-]{36}:\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z|D:[0-9a-f-]{36}:\d{4}-\d{2}-\d{2}|CONFIRMAR:[0-9a-f-]{36}:\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z|FECHASANTERIORES|MASFECHAS|MAS|FECHA|CANCELAR|CITA|CANCELAR CITA|CAMBIAR CITA|CITA COMPLETA|RECEPCIÓN|OTRA_MISMA|OTRA_PERSONA)$/i.test(selection)
     ? selection : '';
 }
 
@@ -32,7 +32,7 @@ function outbound(phone, reply, menu) {
     ] } } };
   }
   if (menu?.kind === 'main') {
-    const labels = { CITA: 'Reservar cita', 'CANCELAR CITA': 'Cancelar cita', 'CAMBIAR CITA': 'Cambiar cita', 'RECEPCIÓN': 'Recepción' };
+    const labels = { CITA: 'Reservar cita', 'CITA COMPLETA': 'Reserva con detalle', 'CANCELAR CITA': 'Cancelar cita', 'CAMBIAR CITA': 'Cambiar cita', 'RECEPCIÓN': 'Recepción' };
     if (!Array.isArray(menu.options) || menu.options.length < 1 || menu.options.length > 4 ||
         new Set(menu.options.map(option => option.id)).size !== menu.options.length ||
         menu.options.some(option => !Object.hasOwn(labels, option.id))) return fallback();
