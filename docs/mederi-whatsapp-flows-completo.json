@@ -286,7 +286,7 @@
                 "name": "motivo",
                 "label": "Motivo de la visita",
                 "required": false,
-                "max-length": "300",
+                "max-length": 300,
                 "helper-text": "Por ejemplo: revisión anual o dolor de garganta desde hace una semana",
                 "visible": "${data.mostrar_motivo}"
               },
