@@ -1,4 +1,4 @@
-import { HttpException, Injectable } from '@nestjs/common';
+import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { isUUID } from 'class-validator';
 import { from } from 'rxjs';
@@ -13,6 +13,11 @@ import {
   type FlowTokenPayload,
 } from './whatsapp-flow-crypto';
 import { resolvePatientPhone } from './whatsapp-demo-bindings';
+import { WhatsappCredentialCrypto } from './whatsapp-credential-crypto';
+import { WhatsappDeliveryService } from './whatsapp-delivery.service';
+import { formatSlot } from './whatsapp-format';
+import { sendGraphMessage } from './whatsapp-graph';
+import { whatsappMetaPayload } from './whatsapp-meta-payload';
 
 export class FlowTokenError extends Error {}
 
@@ -27,6 +32,8 @@ type Choice = { id: string; title: string };
 const TIME_ZONE = 'Europe/Madrid';
 const MAX_SLOTS = 20; // RadioButtonsGroup accepts at most 20 options.
 const CALENDAR_DAYS = 31;
+// The chat confirmation waits a moment so it lands after the Flow closes.
+const CONFIRMATION_DELAY_MS = 2000;
 
 const today = () =>
   new Intl.DateTimeFormat('en-CA', {
@@ -76,12 +83,96 @@ const validBirthDate = (value: unknown) =>
  */
 @Injectable()
 export class WhatsappFlowService {
+  private readonly logger = new Logger(WhatsappFlowService.name);
+
   constructor(
     private readonly database: DataSource,
     private readonly tenancy: TenancyContext,
     private readonly config: ConfigService,
     private readonly booking: WhatsappBookingService,
+    private readonly deliveries: WhatsappDeliveryService,
   ) {}
+
+  /**
+   * A Flow ends inside the Flow window, so the patient would get no message of
+   * their own in the chat. This sends the same confirmation as the text
+   * conversation, at most once per Flow (receipt keyed by the Flow token).
+   */
+  private scheduleConfirmation(
+    session: FlowTokenPayload,
+    patientPhone: string,
+    flowToken: string,
+    practitionerName: string,
+    scheduledAt: Date,
+  ) {
+    const timer = setTimeout(() => {
+      this.sendConfirmation(
+        session,
+        patientPhone,
+        flowToken,
+        practitionerName,
+        scheduledAt,
+      ).catch(() =>
+        this.logger.error(
+          'No se pudo enviar la confirmación de la cita por WhatsApp',
+        ),
+      );
+    }, CONFIRMATION_DELAY_MS);
+    timer.unref();
+  }
+
+  private async sendConfirmation(
+    session: FlowTokenPayload,
+    patientPhone: string,
+    flowToken: string,
+    practitionerName: string,
+    scheduledAt: Date,
+  ) {
+    const key = this.config.get<string>('WHATSAPP_CREDENTIAL_KEY') ?? '';
+    if (!/^[0-9a-f]{64}$/i.test(key)) return;
+    const cipher = new WhatsappCredentialCrypto(key);
+    const receipt = {
+      phone: patientPhone,
+      messageId: `flow-done:${flowIdempotencyKey(flowToken)}`,
+    };
+    const prepared = await this.inTenant(session.tenantId, async () => {
+      const rows = await this.tenancy.manager.query<
+        { encrypted_access_token: string }[]
+      >(
+        `SELECT encrypted_access_token FROM public.whatsapp_tenant_connections
+         WHERE tenant_id=$1 AND phone_number_id=$2 AND status='ready'`,
+        [session.tenantId, session.phoneNumberId],
+      );
+      if (!rows.length) return undefined;
+      const { duplicate } = await this.deliveries.prepareFlow(receipt);
+      if (duplicate) return undefined;
+      const claim = await this.deliveries.claim(receipt);
+      if (!claim.send || !claim.attempt) return undefined;
+      return {
+        attempt: claim.attempt,
+        token: cipher.decrypt(session.tenantId, rows[0].encrypted_access_token),
+        cancellations: await this.booking.cancellationsEnabled(),
+      };
+    });
+    if (!prepared) return;
+    const reply =
+      `¡Listo! Tu cita con ${practitionerName} está reservada para el ${formatSlot(scheduledAt.toISOString())}.` +
+      (prepared.cancellations
+        ? ' Si necesitas cancelarla, escribe CANCELAR CITA.'
+        : ' Si necesitas cancelarla, contacta con recepción.');
+    const sent = await sendGraphMessage(
+      session.phoneNumberId,
+      prepared.token,
+      whatsappMetaPayload(session.phone.slice(1), reply),
+    );
+    await this.inTenant(session.tenantId, () =>
+      this.deliveries.result({
+        ...receipt,
+        attempt: prepared.attempt,
+        result: sent === 'sent' ? 'sent' : 'uncertain',
+      }),
+    );
+  }
 
   private async inTenant<T>(
     tenantId: string,
@@ -287,6 +378,13 @@ export class WhatsappFlowService {
       );
       if (!PENDING_APPOINTMENT_STATUSES.includes(result.status))
         throw new Error('Cita no programada');
+      this.scheduleConfirmation(
+        session,
+        patientPhone,
+        request.flow_token as string,
+        practitioner.title,
+        result.scheduledAt,
+      );
       return {
         screen: 'SUCCESS',
         data: {

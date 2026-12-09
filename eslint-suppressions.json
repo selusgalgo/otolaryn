@@ -46,11 +46,6 @@
       "count": 3
     }
   },
-  "src/whatsapp-booking/whatsapp-tenant-router.service.ts": {
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 2
-    }
-  },
   "test/account/account.e2e-spec.ts": {
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 4

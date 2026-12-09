@@ -5,6 +5,7 @@ import { PENDING_APPOINTMENT_STATUSES } from '../appointments/entities/appointme
 import { TenancyContext } from '../tenancy/tenancy-context';
 import { InboundMessageDto } from './whatsapp-booking.dto';
 import { WhatsappBookingService } from './whatsapp-booking.service';
+import { formatSlot, isGreeting, normalizeText } from './whatsapp-format';
 
 type Professional = { id: string; firstName: string; lastName: string };
 type Slot = { scheduledAt: string; durationMinutes: number };
@@ -66,13 +67,6 @@ const hash = (value: string) =>
   createHash('sha256').update(value).digest('hex');
 const reminderPrompt =
   '¿Quieres recibir un recordatorio de esta cita por WhatsApp? Escribe SI o NO.';
-const normalizeText = (value: string) =>
-  value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLocaleLowerCase('es')
-    .replace(/\s+/g, ' ')
-    .trim();
 const isStartCommand = (value: string) =>
   /^(cita|nueva cita|reservar( una)? cita|quiero (una )?cita|empezar( de nuevo)?|iniciar|volver a empezar)$/i.test(
     normalizeText(value),
@@ -121,17 +115,6 @@ const dateLabel = (date: string) =>
     day: 'numeric',
     month: 'long',
   }).format(new Date(`${date}T12:00:00Z`));
-const formatSlot = (iso: string) =>
-  new Intl.DateTimeFormat('es-ES', {
-    timeZone: 'Europe/Madrid',
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(new Date(iso));
 const formatTime = (iso: string) =>
   new Intl.DateTimeFormat('es-ES', {
     timeZone: 'Europe/Madrid',
@@ -369,7 +352,7 @@ export class WhatsappConversationService {
     );
     if (/^(recepcion|ayuda|hablar con recepcion)$/.test(normalizedText)) {
       reply = 'Contacta con recepción de la clínica.';
-    } else if (/^(hola|menu|buenas)$/.test(normalizedText)) {
+    } else if (isGreeting(text)) {
       state = undefined;
       const options = ['CITA para reservar'];
       if (await this.booking.cancellationsEnabled())
