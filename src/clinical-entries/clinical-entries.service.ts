@@ -13,6 +13,12 @@ import type {
 import { ImportJobsService } from '../import-jobs/import-jobs.service';
 import { Tenant } from '../iam/entities/tenant.entity';
 import { type Honorific, User } from '../iam/entities/user.entity';
+import type { CurrentUserPayload } from '../iam/current-user.decorator';
+import { passesConsultationSql } from '../iam/practitioner.util';
+import {
+  ClinicalEntryPractitionerService,
+  type ResponsibleOptions,
+} from './clinical-entry-practitioner.service';
 import { InsuranceService } from '../insurance/insurance.service';
 import { Patient } from '../patients/entities/patient.entity';
 import { PaginatedResult, PatientsService } from '../patients/patients.service';
@@ -30,6 +36,7 @@ import {
   DEFAULT_CONSULTATION_TEMPLATE,
   resolveFields,
 } from './consultation-template';
+import { canSeeDraft } from './clinical-entry-draft.util';
 import { CreateClinicalEntryDto } from './dto/create-clinical-entry.dto';
 import { UpdateClinicalEntryDto } from './dto/update-clinical-entry.dto';
 import { ClinicalEntry } from './entities/clinical-entry.entity';
@@ -96,6 +103,7 @@ export class ClinicalEntriesService {
     private readonly patients: PatientsService,
     private readonly insurance: InsuranceService,
     private readonly importJobs: ImportJobsService,
+    private readonly practitioners: ClinicalEntryPractitionerService,
   ) {}
 
   // iam.tenants no tiene RLS: se filtra siempre por la clínica de la petición.
@@ -139,7 +147,7 @@ export class ClinicalEntriesService {
 
   async create(
     patientId: string,
-    authorUserId: string,
+    author: Pick<CurrentUserPayload, 'userId' | 'role' | 'staffFunction'>,
     dto: CreateClinicalEntryDto,
   ): Promise<ClinicalEntry> {
     // Throws NotFoundException if the patient doesn't exist or belongs to
@@ -147,12 +155,23 @@ export class ClinicalEntriesService {
     // the FK on (patient_id, tenant_id) succeed below.
     await this.patients.findOne(patientId);
 
+    const visitDate = dto.visitDate ? toVisitDate(dto.visitDate) : new Date();
+    // Quien la escribe (author) y el profesional responsable pueden ser
+    // distintos: ver ClinicalEntryPractitionerService.
+    const practitionerUserId = await this.practitioners.resolve(
+      patientId,
+      visitDate,
+      author,
+      dto.practitionerId,
+    );
+
     // Motivo/Exploración/Tratamiento are edited as rich text (Tiptap) —
     // sanitized here, not just trusted from the client.
     const entry = this.repo.create({
       tenantId: this.tenancyContext.tenantId,
       patientId,
-      authorUserId,
+      authorUserId: author.userId,
+      practitionerUserId,
       chiefComplaint: sanitizeRichText(dto.chiefComplaint),
       examinationFindings: dto.examinationFindings
         ? sanitizeRichText(dto.examinationFindings)
@@ -163,9 +182,28 @@ export class ClinicalEntriesService {
       evolution: dto.evolution ? sanitizeRichText(dto.evolution) : null,
       report: dto.report ? sanitizeRichText(dto.report) : null,
       referringDoctor: dto.referringDoctor || null,
-      visitDate: dto.visitDate ? toVisitDate(dto.visitDate) : new Date(),
+      visitDate,
     });
     return this.repo.save(entry);
+  }
+
+  // Selector «Profesional responsable» del formulario: quién puede serlo y
+  // cuál dejar elegido (ver ClinicalEntryPractitionerService.suggest).
+  async responsibleOptions(
+    patientId: string,
+    visitDate: string | undefined,
+    viewer: Pick<CurrentUserPayload, 'userId' | 'role' | 'staffFunction'>,
+  ): Promise<ResponsibleOptions> {
+    await this.patients.findOne(patientId);
+    const [suggestion, options] = await Promise.all([
+      this.practitioners.suggest(
+        patientId,
+        visitDate ? toVisitDate(visitDate) : new Date(),
+        viewer,
+      ),
+      this.practitioners.options(),
+    ]);
+    return { ...suggestion, options };
   }
 
   // Sugerencias para "Doctor que lo envía": los nombres ya usados en esta
@@ -214,7 +252,9 @@ export class ClinicalEntriesService {
   // The doctor mapping comes from the client. iam.users has no RLS and the
   // author FK doesn't look at the tenant, so without this an admin could
   // attribute imported consultas to another clinic's user (and learn their
-  // name through the author join).
+  // name through the author join). Cada médico del fichero pasa a ser el
+  // profesional responsable de sus consultas, así que tiene que pasar consulta
+  // (aunque esté desactivado: se importan consultas antiguas).
   private async assertUsersInOwnTenant(userIds: string[]): Promise<void> {
     const ids = [...new Set(userIds)];
     if (ids.length === 0) return;
@@ -231,6 +271,16 @@ export class ClinicalEntriesService {
     if (found.length !== ids.length) {
       throw new BadRequestException(
         'El mapeo de médicos incluye usuarios que no son de esta clínica',
+      );
+    }
+    const practitioners: Array<{ id: string }> =
+      await this.tenancyContext.manager.query(
+        `SELECT id FROM iam.users u WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND ${passesConsultationSql('u')}`,
+        [this.tenancyContext.tenantId, ids],
+      );
+    if (practitioners.length !== ids.length) {
+      throw new BadRequestException(
+        'El mapeo de médicos incluye usuarios que no pasan consulta',
       );
     }
   }
@@ -367,6 +417,7 @@ export class ClinicalEntriesService {
         tenantId: this.tenancyContext.tenantId,
         patientId: patient.id,
         authorUserId,
+        practitionerUserId: authorUserId,
         chiefComplaint: plainTextToRichText(row.chiefComplaint),
         examinationFindings: rich(row.examinationFindings),
         diagnosis: row.diagnosis?.trim() || null,
@@ -418,6 +469,8 @@ export class ClinicalEntriesService {
       ClinicalEntry & {
         authorName: string | null;
         authorHonorific: Honorific | null;
+        practitionerName: string | null;
+        practitionerHonorific: Honorific | null;
         attachmentCount: number;
       }
     >
@@ -436,6 +489,16 @@ export class ClinicalEntriesService {
         'authorName',
       )
       .addSelect('author.honorific', 'authorHonorific')
+      .leftJoin(
+        User,
+        'practitioner',
+        'practitioner.id = ce.practitionerUserId AND practitioner.tenantId = ce.tenantId',
+      )
+      .addSelect(
+        "NULLIF(TRIM(CONCAT(practitioner.firstName, ' ', practitioner.lastName)), '')",
+        'practitionerName',
+      )
+      .addSelect('practitioner.honorific', 'practitionerHonorific')
       .addSelect(
         '(SELECT COUNT(*) FROM public.clinical_entry_attachments att WHERE att.clinical_entry_id = ce.id)',
         'attachmentCount',
@@ -447,9 +510,10 @@ export class ClinicalEntriesService {
             new Brackets((draft) => {
               draft.where("ce.status = 'borrador'");
               if (viewer.role !== 'admin') {
-                draft.andWhere('ce.authorUserId = :viewerId', {
-                  viewerId: viewer.userId,
-                });
+                draft.andWhere(
+                  '(ce.authorUserId = :viewerId OR ce.practitionerUserId = :viewerId)',
+                  { viewerId: viewer.userId },
+                );
               }
             }),
           ),
@@ -466,6 +530,11 @@ export class ClinicalEntriesService {
       authorName: (raw[i] as { authorName: string | null }).authorName,
       authorHonorific: (raw[i] as { authorHonorific: Honorific | null })
         .authorHonorific,
+      practitionerName: (raw[i] as { practitionerName: string | null })
+        .practitionerName,
+      practitionerHonorific: (
+        raw[i] as { practitionerHonorific: Honorific | null }
+      ).practitionerHonorific,
       attachmentCount: Number(
         (raw[i] as { attachmentCount: string | number }).attachmentCount,
       ),
@@ -506,26 +575,33 @@ export class ClinicalEntriesService {
     ClinicalEntry & {
       authorName: string | null;
       authorHonorific: Honorific | null;
+      practitionerName: string | null;
+      practitionerHonorific: Honorific | null;
     }
   > {
     const entry = await this.findOne(id);
     if (entry.status === 'borrador') {
-      const isAuthorOrAdmin =
-        entry.authorUserId === viewer.userId || viewer.role === 'admin';
-      if (!isAuthorOrAdmin) {
+      if (!canSeeDraft(entry, viewer)) {
         throw new NotFoundException('Consulta no encontrada');
       }
     }
-    const author = await this.tenancyContext.manager
-      .getRepository(User)
-      .findOne({ where: { id: entry.authorUserId } });
-    const authorName = author
-      ? `${author.firstName ?? ''} ${author.lastName ?? ''}`.trim() || null
-      : null;
+    const users = this.tenancyContext.manager.getRepository(User);
+    const [author, practitioner] = await Promise.all([
+      users.findOne({ where: { id: entry.authorUserId } }),
+      entry.practitionerUserId
+        ? users.findOne({ where: { id: entry.practitionerUserId } })
+        : Promise.resolve(null),
+    ]);
+    const fullName = (user: User | null) =>
+      user
+        ? `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || null
+        : null;
     return {
       ...redactClinicalContentFor(entry, viewer),
-      authorName,
+      authorName: fullName(author),
       authorHonorific: author?.honorific ?? null,
+      practitionerName: fullName(practitioner),
+      practitionerHonorific: practitioner?.honorific ?? null,
     };
   }
 
@@ -621,16 +697,20 @@ export class ClinicalEntriesService {
   }
 }
 
-// A signed consulta stays attributed to its author, so only that author or
-// a clinic admin may change it. Otherwise another doctor could rewrite it
-// while it still reads as the author's.
+// A signed consulta stays attributed to its author and its responsible
+// profesional, so only one of them or a clinic admin may change it. Otherwise
+// another doctor could rewrite it while it still reads as theirs.
 export function assertCanEditSigned(
   entry: ClinicalEntry,
   editor: { userId: string; role: string },
 ): void {
-  if (editor.role !== 'admin' && entry.authorUserId !== editor.userId) {
+  if (
+    editor.role !== 'admin' &&
+    entry.authorUserId !== editor.userId &&
+    entry.practitionerUserId !== editor.userId
+  ) {
     throw new ForbiddenException(
-      'Solo el autor de la consulta o un administrador pueden modificarla',
+      'Solo quien escribió la consulta, su profesional responsable o un administrador pueden modificarla',
     );
   }
 }

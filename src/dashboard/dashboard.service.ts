@@ -15,14 +15,16 @@ export interface TodayDashboard {
   // access to clinical content at all.
   clinicalEntries: ClinicalEntry[] | null;
   // Borradores de consulta pendientes (ver ClinicalEntryDraftsService), con el
-  // nombre de su autor para agruparlos por profesional; null para recepción,
-  // que no los ve nunca.
+  // profesional responsable (para agruparlos) y quién los escribe; null para
+  // recepción, que no los ve nunca.
   drafts: PendingDraft[] | null;
 }
 
 export type PendingDraft = ClinicalEntry & {
   authorName: string | null;
   authorHonorific: Honorific | null;
+  practitionerName: string | null;
+  practitionerHonorific: Honorific | null;
 };
 
 @Injectable()
@@ -85,21 +87,23 @@ export class DashboardService {
       .andWhere("c.status = 'firmada'")
       .orderBy('c.visitDate', 'DESC');
 
-    // profesional: only entries they authored. admin: every entry today
-    // (full clinic visibility).
+    // profesional: las que escribió o de las que es responsable. admin: todas
+    // las del día (visibilidad completa de la clínica).
     if (user.role === 'profesional') {
-      clinicalEntriesQb.andWhere('c.authorUserId = :userId', {
-        userId: user.userId,
-      });
+      clinicalEntriesQb.andWhere(
+        '(c.authorUserId = :userId OR c.practitionerUserId = :userId)',
+        { userId: user.userId },
+      );
     }
 
     const clinicalEntries = await clinicalEntriesQb.getMany();
 
     // Borradores pendientes (de cualquier día), todos: con contenido no caducan
-    // y tienen que seguir a la vista hasta que se firmen o se descarten. Los
-    // propios para el profesional; todos los de la clínica, agrupados por
-    // autor, para el administrador. Dentro de cada autor, el más antiguo
-    // primero (el que más tiempo lleva esperando).
+    // y tienen que seguir a la vista hasta que se firmen o se descarten. El
+    // profesional ve los que escribe o de los que es responsable; el
+    // administrador, todos los de la clínica agrupados por profesional
+    // responsable (los que aún no tienen, al final). Dentro de cada grupo, el
+    // más antiguo primero (el que más tiempo lleva esperando).
     const draftsQb = this.tenancyContext.manager
       .getRepository(ClinicalEntry)
       .createQueryBuilder('c')
@@ -113,24 +117,41 @@ export class DashboardService {
         'authorName',
       )
       .addSelect('author.honorific', 'authorHonorific')
+      .leftJoin(
+        User,
+        'practitioner',
+        'practitioner.id = c.practitionerUserId AND practitioner.tenantId = c.tenantId',
+      )
+      .addSelect(
+        "NULLIF(TRIM(CONCAT(practitioner.firstName, ' ', practitioner.lastName)), '')",
+        'practitionerName',
+      )
+      .addSelect('practitioner.honorific', 'practitionerHonorific')
       .where("c.status = 'borrador'")
-      .orderBy('author.firstName', 'ASC')
-      .addOrderBy('author.lastName', 'ASC')
-      .addOrderBy('c.authorUserId', 'ASC')
+      .orderBy('practitioner.firstName', 'ASC', 'NULLS LAST')
+      .addOrderBy('practitioner.lastName', 'ASC', 'NULLS LAST')
+      .addOrderBy('c.practitionerUserId', 'ASC', 'NULLS LAST')
       .addOrderBy('c.draftUpdatedAt', 'ASC');
     if (user.role === 'profesional') {
-      draftsQb.andWhere('c.authorUserId = :userId', { userId: user.userId });
+      draftsQb.andWhere(
+        '(c.authorUserId = :userId OR c.practitionerUserId = :userId)',
+        { userId: user.userId },
+      );
     }
     const { entities, raw } = await draftsQb.getRawAndEntities();
     const drafts: PendingDraft[] = entities.map((entry, i) => {
       const row = raw[i] as {
         authorName: string | null;
         authorHonorific: Honorific | null;
+        practitionerName: string | null;
+        practitionerHonorific: Honorific | null;
       };
       return {
         ...entry,
         authorName: row.authorName,
         authorHonorific: row.authorHonorific,
+        practitionerName: row.practitionerName,
+        practitionerHonorific: row.practitionerHonorific,
       };
     });
 

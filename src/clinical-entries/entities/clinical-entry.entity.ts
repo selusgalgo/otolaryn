@@ -22,8 +22,16 @@ export class ClinicalEntry {
   @Column({ name: 'patient_id' })
   patientId: string;
 
+  // Quién la escribió (la sesión con la que se creó). No es necesariamente el
+  // profesional responsable: ver practitionerUserId.
   @Column({ name: 'author_user_id' })
   authorUserId: string;
+
+  // Profesional responsable: siempre alguien que pasa consulta (ver
+  // passesConsultation). Solo un borrador puede no tenerlo todavía. Ver la
+  // migración ClinicalEntryPractitioner.
+  @Column({ name: 'practitioner_user_id', type: 'uuid', nullable: true })
+  practitionerUserId: string | null;
 
   @Column({ name: 'visit_date', type: 'timestamptz' })
   visitDate: Date;

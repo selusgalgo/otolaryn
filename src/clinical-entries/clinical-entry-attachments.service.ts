@@ -20,6 +20,7 @@ import { AttachmentStorage } from '../attachments/attachment-storage.service';
 import { VirusScanService } from '../attachments/virus-scan.service';
 import { TenancyContext } from '../tenancy/tenancy-context';
 import { ClinicalEntryAttachment } from './entities/clinical-entry-attachment.entity';
+import { canSeeDraft, canWriteDraft } from './clinical-entry-draft.util';
 import { ClinicalEntry } from './entities/clinical-entry.entity';
 
 interface Viewer {
@@ -85,8 +86,7 @@ export class ClinicalEntryAttachmentsService {
     const entry = await this.entries.findOne({ where: { id: entryId } });
     if (!entry) throw new NotFoundException('Consulta no encontrada');
     if (entry.status === 'borrador') {
-      const allowed =
-        entry.authorUserId === viewer.userId || viewer.role === 'admin';
+      const allowed = canSeeDraft(entry, viewer);
       if (!allowed) throw new NotFoundException('Consulta no encontrada');
     }
     return entry;
@@ -98,9 +98,9 @@ export class ClinicalEntryAttachmentsService {
         'No tienes permiso para modificar los adjuntos',
       );
     }
-    if (entry.status === 'borrador' && entry.authorUserId !== viewer.userId) {
+    if (entry.status === 'borrador' && !canWriteDraft(entry, viewer.userId)) {
       throw new ForbiddenException(
-        'Solo el autor puede modificar los adjuntos de un borrador',
+        'Solo quien escribe el borrador o su profesional responsable pueden modificar sus adjuntos',
       );
     }
   }

@@ -1065,6 +1065,15 @@ export class BackupsService implements OnModuleInit, OnModuleDestroy {
               copy.storage_key =
                 rekeyed.get(copy.storage_key) ?? copy.storage_key;
             }
+            // Copias anteriores a ClinicalEntryPractitioner1739400000000: el
+            // responsable es el autor, igual que hizo la migración. Sin esto
+            // una consulta firmada violaría el CHECK de responsable.
+            if (
+              name === 'public.clinical_entries' &&
+              !('practitioner_user_id' in copy)
+            ) {
+              copy.practitioner_user_id = copy.author_user_id;
+            }
             return copy;
           }),
           tenantId,

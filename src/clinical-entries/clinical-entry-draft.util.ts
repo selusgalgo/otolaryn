@@ -36,3 +36,25 @@ export function draftHasNoContentSql(alias: string): string {
   const blanks = DRAFT_TEXT_COLUMNS.map((c) => blankSql(`${alias}.${c}`));
   return `(${blanks.join(' AND ')} AND NOT EXISTS (SELECT 1 FROM public.clinical_entry_attachments a WHERE a.clinical_entry_id = ${alias}.id))`;
 }
+
+// Un borrador lo ven quien lo escribe, su profesional responsable y los
+// administradores; nadie más (ni otros profesionales ni recepción).
+export function canSeeDraft(
+  entry: { authorUserId: string; practitionerUserId: string | null },
+  viewer: { userId: string; role: string },
+): boolean {
+  return (
+    viewer.role === 'admin' ||
+    entry.authorUserId === viewer.userId ||
+    entry.practitionerUserId === viewer.userId
+  );
+}
+
+// Escribir en un borrador (autoguardado, adjuntos) y firmarlo: quien lo
+// escribe o su profesional responsable.
+export function canWriteDraft(
+  entry: { authorUserId: string; practitionerUserId: string | null },
+  userId: string,
+): boolean {
+  return entry.authorUserId === userId || entry.practitionerUserId === userId;
+}
