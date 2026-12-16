@@ -54,6 +54,7 @@ function renderForm(opts: {
     fd: FormData,
   ) => Promise<ClinicalEntryFormState>;
   draftId?: string;
+  savedAt?: string | null;
   initialValues?: Partial<ClinicalEntry>;
   discard?: Discard;
   cancelHref?: string;
@@ -67,6 +68,7 @@ function renderForm(opts: {
         cancelHref={opts.cancelHref}
         serverDraft={{
           draftId: opts.draftId,
+          savedAt: opts.savedAt,
           save: opts.save,
           finalize: opts.finalize,
           discard: opts.discard,
@@ -226,6 +228,28 @@ describe("ClinicalEntryForm — borrador en el servidor (solo altas)", () => {
     });
     expect(save).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/Borrador guardado a las/)).toBeInTheDocument();
+  });
+
+  // Fase 1 · borradores: la hora del guardado, junto a los botones.
+  it("«Borrador guardado a las HH:MM» está junto a los botones de guardar, en hora de la clínica", async () => {
+    const save = vi.fn<Save>();
+    renderForm({
+      save,
+      draftId: "d1",
+      savedAt: "2026-12-16T09:05:00.000Z",
+    });
+    const status = screen.getByTestId("draft-status");
+    expect(status).toHaveTextContent("Borrador guardado a las 10:05");
+    const saveButton = screen.getByRole("button", { name: "Guardar borrador" });
+    expect(status.parentElement).toBe(saveButton.parentElement);
+  });
+
+  it("no dice en ningún sitio que el borrador vaya a borrarse solo", () => {
+    renderForm({ save: vi.fn<Save>(), draftId: "d1", savedAt: null });
+    expect(document.body.textContent).not.toMatch(/se borra|caduca|10 días/i);
+    expect(screen.getByTestId("draft-status")).toHaveTextContent(
+      "Sin guardar todavía",
+    );
   });
 });
 

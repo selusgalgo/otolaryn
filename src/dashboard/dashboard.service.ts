@@ -1,11 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Appointment } from '../appointments/entities/appointment.entity';
-import {
-  draftCutoff,
-  withDraftExpiry,
-} from '../clinical-entries/clinical-entry-draft.util';
 import { ClinicalEntry } from '../clinical-entries/entities/clinical-entry.entity';
 import type { CurrentUserPayload } from '../iam/current-user.decorator';
+import { User, type Honorific } from '../iam/entities/user.entity';
 import { TenancyContext } from '../tenancy/tenancy-context';
 
 export interface TodayDashboard {
@@ -17,10 +14,16 @@ export interface TodayDashboard {
   // Omitted entirely (not just empty) for recepcion — that role has no
   // access to clinical content at all.
   clinicalEntries: ClinicalEntry[] | null;
-  // Borradores de consulta pendientes (ver ClinicalEntryDraftsService); null
-  // para recepción, que no los ve nunca.
-  drafts: Array<ClinicalEntry & { draftExpiresAt: Date | null }> | null;
+  // Borradores de consulta pendientes (ver ClinicalEntryDraftsService), con el
+  // nombre de su autor para agruparlos por profesional; null para recepción,
+  // que no los ve nunca.
+  drafts: PendingDraft[] | null;
 }
+
+export type PendingDraft = ClinicalEntry & {
+  authorName: string | null;
+  authorHonorific: Honorific | null;
+};
 
 @Injectable()
 export class DashboardService {
@@ -92,20 +95,44 @@ export class DashboardService {
 
     const clinicalEntries = await clinicalEntriesQb.getMany();
 
-    // Borradores pendientes (de cualquier día) para recordar terminarlos antes
-    // de que caduquen: los propios para el profesional, todos los de la clínica
-    // para el administrador. Los más cercanos a caducar, primero.
+    // Borradores pendientes (de cualquier día), todos: con contenido no caducan
+    // y tienen que seguir a la vista hasta que se firmen o se descarten. Los
+    // propios para el profesional; todos los de la clínica, agrupados por
+    // autor, para el administrador. Dentro de cada autor, el más antiguo
+    // primero (el que más tiempo lleva esperando).
     const draftsQb = this.tenancyContext.manager
       .getRepository(ClinicalEntry)
       .createQueryBuilder('c')
+      .leftJoin(
+        User,
+        'author',
+        'author.id = c.authorUserId AND author.tenantId = c.tenantId',
+      )
+      .addSelect(
+        "NULLIF(TRIM(CONCAT(author.firstName, ' ', author.lastName)), '')",
+        'authorName',
+      )
+      .addSelect('author.honorific', 'authorHonorific')
       .where("c.status = 'borrador'")
-      .andWhere('c.draftUpdatedAt > :cutoff', { cutoff: draftCutoff() })
-      .orderBy('c.draftUpdatedAt', 'ASC')
-      .take(20);
+      .orderBy('author.firstName', 'ASC')
+      .addOrderBy('author.lastName', 'ASC')
+      .addOrderBy('c.authorUserId', 'ASC')
+      .addOrderBy('c.draftUpdatedAt', 'ASC');
     if (user.role === 'profesional') {
       draftsQb.andWhere('c.authorUserId = :userId', { userId: user.userId });
     }
-    const drafts = (await draftsQb.getMany()).map(withDraftExpiry);
+    const { entities, raw } = await draftsQb.getRawAndEntities();
+    const drafts: PendingDraft[] = entities.map((entry, i) => {
+      const row = raw[i] as {
+        authorName: string | null;
+        authorHonorific: Honorific | null;
+      };
+      return {
+        ...entry,
+        authorName: row.authorName,
+        authorHonorific: row.authorHonorific,
+      };
+    });
 
     return { appointments, clinicalEntries, drafts };
   }

@@ -3,26 +3,36 @@
 // clínica, los PDF y el resto de la app). Ver la migración ClinicalEntryDraft.
 export type ClinicalEntryStatus = 'borrador' | 'firmada';
 
-// Un borrador sin tocar durante este tiempo se borra solo (ver
-// ClinicalEntryDraftsPurgeService) y mientras tanto deja de listarse. La web
-// avisa de la fecha en la ficha del paciente y en el panel de inicio.
-export const DRAFT_TTL_DAYS = 10;
-export const DRAFT_TTL_MS = DRAFT_TTL_DAYS * 24 * 60 * 60 * 1000;
+// Un borrador con contenido clínico no caduca nunca: se queda hasta que su
+// autor lo firma o alguien lo descarta, y mientras tanto sale en Inicio. Solo
+// se borran solos los borradores vacíos (sin texto en ningún campo y sin
+// adjuntos) que llevan este tiempo sin tocarse — ver
+// ClinicalEntryDraftsPurgeService.
+export const EMPTY_DRAFT_TTL_DAYS = 10;
 
-export function draftCutoff(now: Date = new Date()): Date {
-  return new Date(now.getTime() - DRAFT_TTL_MS);
+// Campos de texto de la consulta. Basta con que uno tenga algo para que el
+// borrador cuente como contenido clínico y no se borre nunca solo.
+const DRAFT_TEXT_COLUMNS = [
+  'chief_complaint',
+  'examination_findings',
+  'evolution',
+  'diagnosis',
+  'treatment',
+  'report',
+  'follow_up_notes',
+  'referring_doctor',
+] as const;
+
+// Condición SQL "este campo está vacío": nulo, o solo etiquetas HTML del editor
+// (<p></p>, <br>), espacios o &nbsp;. Así un editor que se abrió y se dejó en
+// blanco no cuenta como contenido, y cualquier letra sí.
+function blankSql(column: string): string {
+  return `coalesce(regexp_replace(regexp_replace(${column}, '<[^>]*>', '', 'g'), '(&nbsp;|&#160;|\\s|\\u00a0)+', '', 'g'), '') = ''`;
 }
 
-export function draftExpiresAt(entry: {
-  status: ClinicalEntryStatus;
-  draftUpdatedAt: Date | null;
-}): Date | null {
-  if (entry.status !== 'borrador' || !entry.draftUpdatedAt) return null;
-  return new Date(entry.draftUpdatedAt.getTime() + DRAFT_TTL_MS);
-}
-
-export function withDraftExpiry<
-  T extends { status: ClinicalEntryStatus; draftUpdatedAt: Date | null },
->(entry: T): T & { draftExpiresAt: Date | null } {
-  return { ...entry, draftExpiresAt: draftExpiresAt(entry) };
+// Condición SQL "el borrador de alias `alias` no tiene contenido clínico": todos
+// los campos de texto en blanco y ningún adjunto.
+export function draftHasNoContentSql(alias: string): string {
+  const blanks = DRAFT_TEXT_COLUMNS.map((c) => blankSql(`${alias}.${c}`));
+  return `(${blanks.join(' AND ')} AND NOT EXISTS (SELECT 1 FROM public.clinical_entry_attachments a WHERE a.clinical_entry_id = ${alias}.id))`;
 }

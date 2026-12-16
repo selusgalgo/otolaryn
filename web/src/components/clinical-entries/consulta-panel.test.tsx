@@ -93,7 +93,7 @@ function entry(
     authorName: "Ana Pérez",
     authorHonorific: "Dra.",
     status: "firmada",
-    draftExpiresAt: null,
+    draftUpdatedAt: null,
     createdAt: "2026-11-05T10:30:00.000Z",
     ...overrides,
   };
@@ -104,7 +104,7 @@ const ENTRIES = [
   entry("e1"),
   entry("draft", {
     status: "borrador",
-    draftExpiresAt: "2026-12-01T00:00:00.000Z",
+    draftUpdatedAt: "2026-11-21T00:00:00.000Z",
   }),
   entry("e2", {
     visitDate: "2026-10-01T09:00:00.000Z",

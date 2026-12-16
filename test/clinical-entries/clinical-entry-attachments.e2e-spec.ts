@@ -445,17 +445,28 @@ describe('Clinical entry attachments — PDF e imágenes en las consultas', () =
     expect(rows).toHaveLength(0);
   });
 
-  it('un borrador caducado y purgado se lleva sus archivos', async () => {
-    const draftId = await draftEntry();
+  // Fase 1 · borradores: un adjunto es contenido clínico, aunque no haya texto.
+  it('un borrador antiguo sin texto pero con un adjunto no se borra solo y conserva su archivo', async () => {
+    const created = await request(server)
+      .post(`/patients/${tenant.patientId}/clinical-entry-drafts`)
+      .set(as(tokenDoctora))
+      .send({});
+    expect(created.status).toBe(201);
+    const draftId = (created.body as EntryResponse).id;
     const before = filesIn(dir).length;
     await upload(draftId, tokenDoctora, PDF);
     expect(filesIn(dir).length).toBe(before + 1);
     await ownerQuery(
-      `UPDATE public.clinical_entries SET draft_updated_at = now() - interval '11 days' WHERE id = $1`,
+      `UPDATE public.clinical_entries SET draft_updated_at = now() - interval '40 days' WHERE id = $1`,
       [draftId],
     );
-    await app.get(ClinicalEntryDraftsPurgeService).purgeExpiredDrafts();
-    expect(filesIn(dir).length).toBe(before);
+    await app.get(ClinicalEntryDraftsPurgeService).purgeStaleEmptyDrafts();
+    expect(filesIn(dir).length).toBe(before + 1);
+    const rows = await ownerQuery(
+      `SELECT 1 FROM public.clinical_entries WHERE id = $1`,
+      [draftId],
+    );
+    expect(rows).toHaveLength(1);
   });
 
   it('eliminar al autor de un borrador borra los archivos de ese borrador', async () => {

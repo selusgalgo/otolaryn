@@ -172,7 +172,7 @@ export async function deleteClinicalEntryAction(
 // ---- Borradores en el servidor (solo altas) -------------------------------
 // Un borrador aparece en la ficha del paciente con la etiqueta "Borrador" para
 // seguir desde cualquier ordenador; solo lo ven su autor y los administradores
-// y se borra solo a los 10 días sin tocarlo. Editar una consulta ya firmada no
+// y, con contenido, no caduca (sale en Inicio hasta que se firma). Editar una consulta ya firmada no
 // usa borradores en el servidor (ver ClinicalEntryForm).
 
 export interface DraftValues {

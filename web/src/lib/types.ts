@@ -137,11 +137,11 @@ export interface ClinicalEntry {
   // mismo caso de null).
   authorHonorific: Honorific | null;
   // "borrador" mientras se está escribiendo (solo lo ven su autor y los
-  // administradores; se borra solo a los 10 días sin tocarlo), "firmada" para
-  // toda consulta que cuenta en la historia clínica.
+  // administradores; con contenido no caduca nunca), "firmada" para toda
+  // consulta que cuenta en la historia clínica.
   status: "borrador" | "firmada";
-  // Cuándo se borrará el borrador si nadie lo toca; null si está firmada.
-  draftExpiresAt: string | null;
+  // Último guardado del borrador; null si está firmada.
+  draftUpdatedAt: string | null;
   // Archivos adjuntos (PDF e imágenes). Solo viene en el listado de la ficha.
   attachmentCount?: number;
   createdAt: string;
@@ -218,8 +218,9 @@ export interface TodayDashboard {
   // Omitted (null), not just empty, for recepcion — that role has no
   // access to clinical content at all.
   clinicalEntries: ClinicalEntry[] | null;
-  // Borradores de consulta pendientes (los propios; todos los de la clínica
-  // para un administrador). null para recepción, que no los ve nunca.
+  // Borradores de consulta pendientes, todos y sin caducidad (los propios;
+  // todos los de la clínica para un administrador, ordenados por autor y con
+  // authorName). null para recepción, que no los ve nunca.
   drafts: ClinicalEntry[] | null;
 }
 

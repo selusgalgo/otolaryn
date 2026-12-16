@@ -9,7 +9,6 @@ import { sanitizeRichText } from '../shared/rich-text.util';
 import { TenancyContext } from '../tenancy/tenancy-context';
 import { toVisitDate } from './clinical-entries.service';
 import { ClinicalEntryAttachmentsService } from './clinical-entry-attachments.service';
-import { draftCutoff, withDraftExpiry } from './clinical-entry-draft.util';
 import { CreateClinicalEntryDto } from './dto/create-clinical-entry.dto';
 import { SaveClinicalEntryDraftDto } from './dto/save-clinical-entry-draft.dto';
 import { ClinicalEntry } from './entities/clinical-entry.entity';
@@ -22,9 +21,9 @@ interface Viewer {
 // Borradores de consulta (solo altas — editar una consulta ya firmada sigue
 // siendo un PATCH directo, con el autoguardado local de la web). Visibles para
 // su autor y para los administradores; solo el autor los edita y los firma,
-// el autor o un administrador pueden descartarlos. Un borrador sin tocar
-// durante DRAFT_TTL_DAYS deja de existir a todos los efectos (aquí se trata
-// como "no encontrado") y lo borra ClinicalEntryDraftsPurgeService.
+// el autor o un administrador pueden descartarlos. Un borrador con contenido
+// no caduca: sigue aquí hasta que se firma o se descarta (solo los vacíos y
+// sin tocar los borra ClinicalEntryDraftsPurgeService).
 @Injectable()
 export class ClinicalEntryDraftsService {
   constructor(
@@ -56,7 +55,7 @@ export class ClinicalEntryDraftsService {
       visitDate: new Date(),
     });
     this.applyFields(entry, dto, false);
-    return withDraftExpiry(await this.repo.save(entry));
+    return this.repo.save(entry);
   }
 
   async update(id: string, userId: string, dto: SaveClinicalEntryDraftDto) {
@@ -64,7 +63,7 @@ export class ClinicalEntryDraftsService {
     this.assertAuthor(entry, userId);
     this.applyFields(entry, dto, false);
     entry.draftUpdatedAt = new Date();
-    return withDraftExpiry(await this.repo.save(entry));
+    return this.repo.save(entry);
   }
 
   // Convierte el borrador en una consulta firmada con los valores del
@@ -95,12 +94,7 @@ export class ClinicalEntryDraftsService {
 
   private async findLiveDraft(id: string): Promise<ClinicalEntry> {
     const entry = await this.repo.findOne({ where: { id } });
-    if (
-      !entry ||
-      entry.status !== 'borrador' ||
-      !entry.draftUpdatedAt ||
-      entry.draftUpdatedAt <= draftCutoff()
-    ) {
+    if (!entry || entry.status !== 'borrador') {
       throw new NotFoundException('Borrador no encontrado');
     }
     return entry;

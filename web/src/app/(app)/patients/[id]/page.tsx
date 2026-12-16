@@ -284,9 +284,7 @@ export default async function PatientDetailPage({
                             <TableCell className="align-top whitespace-normal">
                               {isDraft && (
                                 <div className="mb-1">
-                                  <DraftBadge
-                                    expiresAt={entry.draftExpiresAt}
-                                  />
+                                  <DraftBadge savedAt={entry.draftUpdatedAt} />
                                 </div>
                               )}
                               <div>

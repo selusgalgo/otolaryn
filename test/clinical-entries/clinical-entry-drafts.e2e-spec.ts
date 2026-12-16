@@ -21,8 +21,8 @@ interface EntryResponse {
   status: 'borrador' | 'firmada';
   chiefComplaint: string;
   diagnosis: string | null;
-  draftExpiresAt: string | null;
   authorUserId: string;
+  authorName?: string | null;
 }
 
 interface ListResponse {
@@ -35,9 +35,8 @@ interface DashboardResponse {
 }
 
 const PASSWORD = 'DraftsTest-Passw0rd1!';
-const DAY_MS = 24 * 60 * 60 * 1000;
 
-describe('Clinical entry drafts — visibilidad, ciclo de vida y caducidad', () => {
+describe('Clinical entry drafts — visibilidad, ciclo de vida y limpieza de vacíos', () => {
   let app: INestApplication;
   let server: Server;
   let owner: Pool;
@@ -144,16 +143,13 @@ describe('Clinical entry drafts — visibilidad, ciclo de vida y caducidad', () 
     await owner.end();
   });
 
-  it('crea un borrador incompleto (sin motivo) con fecha de caducidad a 10 días', async () => {
-    const before = Date.now();
+  it('crea un borrador incompleto (sin motivo) y sin fecha de caducidad', async () => {
     const draft = await createDraft(tokenDoctora, { diagnosis: 'Otitis' });
     expect(draft.status).toBe('borrador');
     expect(draft.chiefComplaint).toBe('');
     expect(draft.diagnosis).toBe('Otitis');
     expect(draft.authorUserId).toBe(doctoraId);
-    const expires = new Date(draft.draftExpiresAt as string).getTime();
-    expect(expires).toBeGreaterThan(before + 10 * DAY_MS - 5000);
-    expect(expires).toBeLessThan(Date.now() + 10 * DAY_MS + 5000);
+    expect(draft).not.toHaveProperty('draftExpiresAt');
   });
 
   it('lo ven el autor y el administrador, no otro profesional ni recepción', async () => {
@@ -249,7 +245,6 @@ describe('Clinical entry drafts — visibilidad, ciclo de vida y caducidad', () 
     for (const token of [tokenRecepcion, tokenOtroProfesional, tokenAdmin]) {
       const seen = (await listFor(token)).find((e) => e.id === draft.id);
       expect(seen?.status).toBe('firmada');
-      expect(seen?.draftExpiresAt).toBeNull();
     }
     const again = await request(server)
       .patch(`/clinical-entry-drafts/${draft.id}`)
@@ -338,42 +333,122 @@ describe('Clinical entry drafts — visibilidad, ciclo de vida y caducidad', () 
     ).toBeUndefined();
   });
 
-  it('un borrador caducado (10 días) deja de verse y de poder abrirse, y la tarea lo borra', async () => {
-    const draft = await createDraft(tokenDoctora, { chiefComplaint: 'Vieja' });
-    const fresh = await createDraft(tokenDoctora, { chiefComplaint: 'Fresca' });
-
+  // Fase 1 · borradores: un borrador con contenido clínico no caduca nunca.
+  it('un borrador con contenido no caduca: a los 11 días se sigue viendo, abriendo y editando, y la tarea no lo borra', async () => {
+    const old = await createDraft(tokenDoctora, { chiefComplaint: 'Vieja' });
+    const onlyDiagnosis = await createDraft(tokenDoctora, {
+      diagnosis: '<p>Otitis</p>',
+    });
+    const onlyReferrer = await createDraft(tokenDoctora, {
+      referringDoctor: 'Dr. Pérez',
+    });
+    const ids = [old.id, onlyDiagnosis.id, onlyReferrer.id];
     await ownerQuery(
       `UPDATE public.clinical_entries
-         SET draft_updated_at = now() - interval '11 days' WHERE id = $1`,
-      [draft.id],
+         SET draft_updated_at = now() - interval '40 days'
+       WHERE id = ANY($1::uuid[])`,
+      [ids],
     );
 
-    const listed = await listFor(tokenAdmin);
-    expect(listed.find((e) => e.id === draft.id)).toBeUndefined();
-    expect(listed.find((e) => e.id === fresh.id)).toBeDefined();
-    expect(
-      (
-        await request(server)
-          .get(`/clinical-entries/${draft.id}`)
-          .set(as(tokenAdmin))
-      ).status,
-    ).toBe(404);
-    expect(
-      (
-        await request(server)
-          .patch(`/clinical-entry-drafts/${draft.id}`)
-          .set(as(tokenDoctora))
-          .send({ diagnosis: 'x' })
-      ).status,
-    ).toBe(404);
-
-    const purge = app.get(ClinicalEntryDraftsPurgeService);
-    expect(await purge.purgeExpiredDrafts()).toBeGreaterThanOrEqual(1);
+    await app.get(ClinicalEntryDraftsPurgeService).purgeStaleEmptyDrafts();
     const rows = await ownerQuery<{ id: string }>(
       `SELECT id FROM public.clinical_entries WHERE id = ANY($1::uuid[])`,
-      [[draft.id, fresh.id]],
+      [ids],
     );
-    expect(rows.map((r) => r.id)).toEqual([fresh.id]);
+    expect(rows.map((r) => r.id).sort()).toEqual([...ids].sort());
+
+    const listed = await listFor(tokenAdmin);
+    for (const id of ids) {
+      expect(listed.find((e) => e.id === id)).toBeDefined();
+    }
+    expect(
+      (
+        await request(server)
+          .get(`/clinical-entries/${old.id}`)
+          .set(as(tokenDoctora))
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await request(server)
+          .patch(`/clinical-entry-drafts/${old.id}`)
+          .set(as(tokenDoctora))
+          .send({ diagnosis: 'Sigue aquí' })
+      ).status,
+    ).toBe(200);
+
+    const today = new Date().toISOString().slice(0, 10);
+    const dash = await request(server)
+      .get(`/dashboard/today?date=${today}`)
+      .set(as(tokenDoctora));
+    const drafts = (dash.body as DashboardResponse).drafts ?? [];
+    for (const id of ids) {
+      expect(drafts.find((e) => e.id === id)).toBeDefined();
+    }
+  });
+
+  it('solo se borran solos los borradores vacíos (sin texto ni adjuntos) que llevan 10 días sin tocarse', async () => {
+    const emptyOld = await createDraft(tokenDoctora, {});
+    const editorBlankOld = await createDraft(tokenDoctora, {
+      examinationFindings: '<p></p>',
+      treatment: '<p>&nbsp; </p><p><br></p>',
+    });
+    const emptyFresh = await createDraft(tokenDoctora, {});
+    await ownerQuery(
+      `UPDATE public.clinical_entries
+         SET draft_updated_at = now() - interval '11 days'
+       WHERE id = ANY($1::uuid[])`,
+      [[emptyOld.id, editorBlankOld.id]],
+    );
+
+    const purge = app.get(ClinicalEntryDraftsPurgeService);
+    expect(await purge.purgeStaleEmptyDrafts()).toBeGreaterThanOrEqual(2);
+    const rows = await ownerQuery<{ id: string }>(
+      `SELECT id FROM public.clinical_entries WHERE id = ANY($1::uuid[])`,
+      [[emptyOld.id, editorBlankOld.id, emptyFresh.id]],
+    );
+    expect(rows.map((r) => r.id)).toEqual([emptyFresh.id]);
+  });
+
+  it('Inicio lista todos los borradores pendientes con su autor: el admin los de cada profesional, sin tope', async () => {
+    const mine: EntryResponse[] = [];
+    for (let i = 0; i < 21; i++) {
+      mine.push(await createDraft(tokenDoctora, { chiefComplaint: `D${i}` }));
+    }
+    const theirs = await createDraft(tokenOtroProfesional, {
+      chiefComplaint: 'Del otro',
+    });
+    const today = new Date().toISOString().slice(0, 10);
+
+    const asAdmin = await request(server)
+      .get(`/dashboard/today?date=${today}`)
+      .set(as(tokenAdmin));
+    const adminDrafts = (asAdmin.body as DashboardResponse).drafts ?? [];
+    for (const d of [...mine, theirs]) {
+      expect(adminDrafts.find((e) => e.id === d.id)).toBeDefined();
+    }
+    expect(adminDrafts.find((e) => e.id === mine[0].id)?.authorName).toBe(
+      'Drafts doctora',
+    );
+    expect(adminDrafts.find((e) => e.id === theirs.id)?.authorName).toBe(
+      'Drafts otro',
+    );
+    // Agrupados por autor: los de cada profesional salen seguidos.
+    const authors = adminDrafts.map((e) => e.authorUserId);
+    const firstOther = authors.indexOf(otroProfesionalId);
+    const lastOther = authors.lastIndexOf(otroProfesionalId);
+    expect(
+      authors
+        .slice(firstOther, lastOther + 1)
+        .every((a) => a === otroProfesionalId),
+    ).toBe(true);
+
+    const asDoctora = await request(server)
+      .get(`/dashboard/today?date=${today}`)
+      .set(as(tokenDoctora));
+    const own = (asDoctora.body as DashboardResponse).drafts ?? [];
+    expect(own.every((e) => e.authorUserId === doctoraId)).toBe(true);
+    expect(own.find((e) => e.id === theirs.id)).toBeUndefined();
   });
 
   it('eliminar a un profesional se lleva sus borradores, pero no si tiene consultas firmadas', async () => {

@@ -33,7 +33,10 @@ import {
   writeDraft,
   type StoredDraft,
 } from "@/lib/drafts";
-import { clinicDateTimeInputValue } from "@/lib/clinic-time";
+import {
+  clinicDateTimeInputValue,
+  formatInClinicTimeZone,
+} from "@/lib/clinic-time";
 import type { ClinicalEntry } from "@/lib/types";
 import {
   ALL_CONSULTATION_FIELDS,
@@ -75,7 +78,7 @@ interface ClinicalEntryFormProps {
   attachmentsPatientId?: string;
   // Borrador guardado en el servidor: aparece en la ficha del paciente con la
   // etiqueta "Borrador" para seguir desde cualquier ordenador (visible solo
-  // para su autor y los administradores; se borra a los 10 días sin tocarlo).
+  // para su autor y los administradores; con contenido no caduca nunca).
   // Solo para altas — editar una consulta ya firmada no lo usa, y sigue con el
   // autoguardado local de arriba. Las acciones llegan por props (ya ligadas al
   // paciente) para no acoplar el formulario a ellas.
@@ -83,6 +86,9 @@ interface ClinicalEntryFormProps {
     // Id de un borrador ya existente (página del borrador). En el alta no hay:
     // el primer autoguardado lo crea.
     draftId?: string;
+    // Último guardado de ese borrador, para enseñarlo junto a los botones
+    // desde el principio y no solo tras el siguiente autoguardado.
+    savedAt?: string | null;
     save: (
       draftId: string | null,
       values: DraftValues,
@@ -284,7 +290,9 @@ export function ClinicalEntryForm({
   // lastSyncedRef: huella de lo último que el servidor ya tiene — evita volver a
   // enviarlo y evita duplicarlo en localStorage. syncRef: la petición en vuelo,
   // para no solapar dos y para que "Guardar entrada" espere a que termine.
-  const [serverSavedAt, setServerSavedAt] = useState<string | null>(null);
+  const [serverSavedAt, setServerSavedAt] = useState<string | null>(
+    serverDraft?.savedAt ?? null,
+  );
   const [syncError, setSyncError] = useState<string | null>(null);
   const [savingDraft, setSavingDraft] = useState(false);
   const lastSyncedRef = useRef<string | null>(null);
@@ -572,8 +580,26 @@ export function ClinicalEntryForm({
   // escribe.
   const fields = visibleFields(template, initialValues, enabledFields);
 
+  // Junto a los botones (también en el pie fijo del panel), para que se vea
+  // sin subir: cuándo quedó guardado el borrador o por qué no se pudo guardar.
+  const draftStatus = serverDraft && (
+    <p
+      aria-live="polite"
+      data-testid="draft-status"
+      className={`text-sm ${syncError ? "text-destructive" : "text-muted-foreground"}`}
+    >
+      {syncError ??
+        (serverSavedAt
+          ? `Borrador guardado a las ${formatInClinicTimeZone(serverSavedAt, {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}`
+          : "Sin guardar todavía")}
+    </p>
+  );
+
   const actionsBar = (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <Button type="submit" form={formId} disabled={pending} className="w-fit">
         {pending ? "Guardando..." : submitLabel}
       </Button>
@@ -600,6 +626,7 @@ export function ClinicalEntryForm({
           Cancelar
         </Button>
       )}
+      {draftStatus}
     </div>
   );
 
@@ -654,23 +681,10 @@ export function ClinicalEntryForm({
         </p>
       )}
       {serverDraft && (
-        <p
-          aria-live="polite"
-          className={`rounded-lg border px-3 py-2 text-sm ${
-            syncError
-              ? "border-destructive/30 bg-destructive/10 text-destructive"
-              : "border-input bg-muted/50 text-muted-foreground"
-          }`}
-        >
-          {syncError ??
-            (serverSavedAt
-              ? `Borrador guardado a las ${new Date(
-                  serverSavedAt,
-                ).toLocaleTimeString("es-ES", {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}. Aparece en la ficha del paciente como «Borrador» y se borra solo a los 10 días si nadie lo toca.`
-              : "Mientras escribes se guarda como borrador: aparecerá en la ficha del paciente con la etiqueta «Borrador» para que puedas seguir desde cualquier ordenador.")}
+        <p className="rounded-lg border border-input bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+          Mientras escribes se guarda como borrador: aparece en la ficha del
+          paciente y en Inicio con la etiqueta «Borrador» hasta que lo firmes o
+          lo descartes, para que puedas seguir desde cualquier ordenador.
         </p>
       )}
       <div className="space-y-2">

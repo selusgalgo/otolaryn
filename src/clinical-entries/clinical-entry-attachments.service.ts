@@ -19,7 +19,6 @@ import {
 import { AttachmentStorage } from '../attachments/attachment-storage.service';
 import { VirusScanService } from '../attachments/virus-scan.service';
 import { TenancyContext } from '../tenancy/tenancy-context';
-import { draftCutoff } from './clinical-entry-draft.util';
 import { ClinicalEntryAttachment } from './entities/clinical-entry-attachment.entity';
 import { ClinicalEntry } from './entities/clinical-entry.entity';
 
@@ -87,9 +86,7 @@ export class ClinicalEntryAttachmentsService {
     if (!entry) throw new NotFoundException('Consulta no encontrada');
     if (entry.status === 'borrador') {
       const allowed =
-        (entry.authorUserId === viewer.userId || viewer.role === 'admin') &&
-        !!entry.draftUpdatedAt &&
-        entry.draftUpdatedAt > draftCutoff();
+        entry.authorUserId === viewer.userId || viewer.role === 'admin';
       if (!allowed) throw new NotFoundException('Consulta no encontrada');
     }
     return entry;

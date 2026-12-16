@@ -102,7 +102,7 @@ export default async function ClinicalEntryDetailPage({
             label: "Volver a la ficha del paciente",
           }}
           title="Borrador de consulta"
-          description={<DraftBadge expiresAt={entry.draftExpiresAt} />}
+          description={<DraftBadge savedAt={entry.draftUpdatedAt} />}
           actions={<DiscardDraftButton patientId={id} draftId={entry.id} />}
         />
         <ClinicalEntryForm
@@ -115,6 +115,7 @@ export default async function ClinicalEntryDetailPage({
           attachmentsPatientId={id}
           serverDraft={{
             draftId: entry.id,
+            savedAt: entry.draftUpdatedAt,
             save: saveClinicalEntryDraftAction.bind(null, id),
           }}
         />
@@ -149,7 +150,7 @@ export default async function ClinicalEntryDetailPage({
               )}
               {isDraft && (
                 <div className="mt-1">
-                  <DraftBadge expiresAt={entry.draftExpiresAt} />
+                  <DraftBadge savedAt={entry.draftUpdatedAt} />
                   <p className="mt-1 text-xs">
                     Borrador de otro profesional: solo puedes verlo y
                     descartarlo. No cuenta en la historia clínica hasta que su
