@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { apiFetch, ApiError, isSessionEnded } from "@/lib/api";
+import { clinicDateTimeLocalToUtcIso } from "@/lib/clinic-time";
 import type { ClinicalEntry } from "@/lib/types";
 
 export interface ClinicalEntryFormState {
@@ -69,7 +70,8 @@ function entryBodyFromForm(formData: FormData) {
   const body: Record<string, string> = {
     chiefComplaint: String(formData.get("chiefComplaint") ?? "").trim(),
   };
-  if (visitDate) body.visitDate = new Date(visitDate).toISOString();
+  const visitInstant = clinicDateTimeLocalToUtcIso(visitDate);
+  if (visitInstant) body.visitDate = visitInstant;
   for (const field of OPTIONAL_FIELDS) {
     const value = String(formData.get(field) ?? "").trim();
     if (value) body[field] = value;
@@ -120,7 +122,8 @@ export async function updateClinicalEntryAction(
   const body: Record<string, string> = {
     chiefComplaint: String(formData.get("chiefComplaint") ?? "").trim(),
   };
-  if (visitDate) body.visitDate = new Date(visitDate).toISOString();
+  const visitInstant = clinicDateTimeLocalToUtcIso(visitDate);
+  if (visitInstant) body.visitDate = visitInstant;
   // Solo los campos que el formulario pinta: uno que no viene (no es de la
   // plantilla de la clínica y está vacío) no se toca, en vez de mandarse
   // como "" y borrarse.
@@ -202,10 +205,9 @@ export async function saveClinicalEntryDraftAction(
   draftId: string | null,
   values: DraftValues,
 ): Promise<DraftSaveResult> {
+  const visitInstant = clinicDateTimeLocalToUtcIso(values.visitDate);
   const body = {
-    ...(values.visitDate
-      ? { visitDate: new Date(values.visitDate).toISOString() }
-      : {}),
+    ...(visitInstant ? { visitDate: visitInstant } : {}),
     chiefComplaint: values.chiefComplaint,
     examinationFindings: values.examinationFindings,
     diagnosis: values.diagnosis,

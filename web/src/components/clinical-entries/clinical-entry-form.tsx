@@ -33,6 +33,7 @@ import {
   writeDraft,
   type StoredDraft,
 } from "@/lib/drafts";
+import { clinicDateTimeInputValue } from "@/lib/clinic-time";
 import type { ClinicalEntry } from "@/lib/types";
 import {
   ALL_CONSULTATION_FIELDS,
@@ -181,12 +182,12 @@ function formatDraftTime(savedAt: number): string {
   });
 }
 
-// "YYYY-MM-DDTHH:MM" en la hora local del navegador, lo que pide un input
-// datetime-local. Con getters locales, no toISOString() (esa es UTC) — así
-// la fecha se lee en la hora de pared del profesional, no la del servidor.
+// "YYYY-MM-DDTHH:MM" en la hora de la clínica, lo que pide un input
+// datetime-local y lo que las acciones vuelven a convertir con
+// clinicDateTimeLocalToUtcIso: la misma hora al guardar, ver y editar, esté
+// donde esté el navegador.
 function toDateTimeInputValue(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return clinicDateTimeInputValue(d.toISOString());
 }
 
 export function ClinicalEntryForm({

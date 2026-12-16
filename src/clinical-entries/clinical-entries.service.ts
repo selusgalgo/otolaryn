@@ -34,6 +34,7 @@ import {
 import { CreateClinicalEntryDto } from './dto/create-clinical-entry.dto';
 import { UpdateClinicalEntryDto } from './dto/update-clinical-entry.dto';
 import { ClinicalEntry } from './entities/clinical-entry.entity';
+import { clinicLocalToUtc } from '../shared/clinic-time.util';
 import {
   ClinicalEntryRevision,
   type ClinicalEntryChanges,
@@ -46,14 +47,15 @@ const UNIQUE_VIOLATION = '23505';
 // day) parsed with `new Date(...)` is treated as UTC midnight, which
 // renders as 01:00/02:00 in Spain depending on DST — an oddly specific-
 // looking time for something that's actually "no real time known".
-// Appending a fixed 10:00 (a plausible mid-morning consult time, and
-// parsed as local rather than UTC once it's a full date-time string)
-// reads as the obviously-a-placeholder value it is instead of looking
-// like real data. A value that already carries its own time (every
-// manual "Nueva consulta" from the UI) passes through untouched.
+// Appending a fixed 10:00 in the clinic's own time (a plausible mid-morning
+// consult time; not the process's local time, which is UTC in production
+// and showed it as 11:00 or 12:00) reads as the obviously-a-placeholder
+// value it is instead of looking like real data. A value that already
+// carries its own time (every manual "Nueva consulta" from the UI, sent as
+// a UTC instant) passes through untouched.
 export function toVisitDate(visitDate: string): Date {
   return /^\d{4}-\d{2}-\d{2}$/.test(visitDate)
-    ? new Date(`${visitDate}T10:00:00`)
+    ? clinicLocalToUtc(visitDate, '10:00')
     : new Date(visitDate);
 }
 
