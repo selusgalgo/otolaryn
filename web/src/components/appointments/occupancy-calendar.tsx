@@ -11,6 +11,7 @@ import {
   toDateKey,
 } from "@/lib/calendar-grid";
 import {
+  closedDayMessage,
   computeDayOccupancy,
   type DayOccupancy,
   type OccupancyAppointment,
@@ -44,8 +45,8 @@ interface OccupancyCalendarProps {
   // Las citas del mes por día, ya acotadas al profesional filtrado.
   appointmentsByDay: Map<string, OccupancyAppointment[]>;
   schedule: Schedule;
-  // Solo con "Todos": cada profesional cuenta como una agenda en paralelo
-  // (ver occupancy.ts).
+  // El profesional filtrado o, con "Todos", cada uno como una agenda en paralelo
+  // (ver occupancy.ts). Sin definir para un profesional, que solo ve la suya.
   practitionerIds?: string[];
   todayKey: string;
   activeKey: string;
@@ -130,7 +131,7 @@ export function OccupancyCalendar({
               ? "Sin citas"
               : `${count} ${count === 1 ? "cita" : "citas"}`;
           const stateLabel = isClosed
-            ? "La clínica no atiende este día"
+            ? closedDayMessage(cell.date, schedule, practitionerIds)
             : dot && count > 0
               ? dot.label
               : undefined;

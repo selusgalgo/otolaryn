@@ -314,9 +314,7 @@ describe("horas libres", () => {
   it("explica por qué no hay", () => {
     renderAgenda();
     press(19);
-    expect(
-      screen.getByText("La clínica no atiende este día."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("No hay consulta este día.")).toBeInTheDocument();
     press(10);
     expect(screen.getByText("Este día ya ha pasado.")).toBeInTheDocument();
   });
@@ -528,5 +526,86 @@ describe("lista de profesionales", () => {
       screen.queryByRole("link", { name: "Todos los profesionales" }),
     ).not.toBeInTheDocument();
     expect(slot("10:00")).toHaveTextContent("30 min");
+  });
+});
+
+describe("horario propio de un profesional", () => {
+  // Ana solo pasa consulta los jueves por la mañana y Luis está de vacaciones
+  // el viernes 18.
+  const propios: Schedule = {
+    ...schedule,
+    practitioners: [
+      {
+        practitionerId: "doc",
+        days: [
+          { weekday: 3, slots: [{ startTime: "09:00", endTime: "12:00" }] },
+        ],
+      },
+    ],
+    absences: [
+      {
+        practitionerId: "otro",
+        startsOn: "2030-01-18",
+        endsOn: "2030-01-18",
+        startTime: null,
+        endTime: null,
+      },
+    ],
+  };
+  const renderFor = (practitionerId?: string) =>
+    renderAgenda([], { practitioners, practitionerId, schedule: propios });
+
+  it("solo salen sus horas, y los demás días dicen por qué no hay", () => {
+    renderFor("doc");
+    press(17);
+    expect(slotTimes()).toEqual([
+      "09:00",
+      "09:30",
+      "10:00",
+      "10:30",
+      "11:00",
+      "11:30",
+      "12:00",
+    ]);
+    press(16);
+    expect(
+      screen.getByText("Este profesional no pasa consulta este día."),
+    ).toBeInTheDocument();
+    press(19);
+    expect(
+      screen.getByText("La clínica no atiende este día."),
+    ).toBeInTheDocument();
+  });
+
+  it("una hora escrita a mano fuera de su horario no se acepta", () => {
+    renderFor("doc");
+    press(17);
+    fireEvent.click(screen.getByRole("button", { name: "Otra hora" }));
+    fireEvent.change(screen.getByLabelText("Otra hora"), {
+      target: { value: "15:00" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Elegir" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Este profesional no está disponible a esa hora.",
+    );
+    expect(screen.queryByTestId("nueva-cita")).not.toBeInTheDocument();
+  });
+
+  it("con «Todos» cuenta solo a quien pasa consulta, y el punto de cada uno lo refleja", () => {
+    renderFor();
+    press(17);
+    expect(slot("10:00")).toHaveTextContent("2 libres");
+    expect(slot("15:00")).toHaveTextContent("1 libre");
+    press(16);
+    expect(slot("10:00")).toHaveTextContent("1 libre");
+    expect(
+      screen
+        .getByRole("link", { name: /Ana Pérez/ })
+        .querySelector("span[title]"),
+    ).toHaveAttribute("title", "Cerrado");
+    press(18);
+    expect(
+      screen.getByText("Ningún profesional pasa consulta este día."),
+    ).toBeInTheDocument();
   });
 });

@@ -57,6 +57,13 @@ export class AppointmentsController {
     return this.appointments.findAll(query, user);
   }
 
+  // Antes que appointments/:id, o la tomaría por un id.
+  @Get('appointments/outside-schedule')
+  @Roles('admin', 'recepcion')
+  findOutsideSchedule() {
+    return this.appointments.findOutsideSchedule();
+  }
+
   @Get('appointments/:id')
   async findOne(
     @CurrentUser() user: CurrentUserPayload,

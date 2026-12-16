@@ -28,8 +28,9 @@ export const SETTINGS_SECTIONS: {
   },
   {
     id: "schedule",
-    title: "Horario de la clínica",
-    description: "Días y tramos horarios en los que la clínica atiende citas.",
+    title: "Horarios y ausencias",
+    description:
+      "Cuándo atiende la clínica y cada profesional. La Agenda y WhatsApp solo ofrecen esas horas.",
     icon: ClockIcon,
   },
   {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { PlusIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -9,7 +9,7 @@ import type { ScheduleFormState } from "@/lib/actions/settings";
 import type { DaySchedule, TimeSlot } from "@/lib/types";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
 
-const WEEKDAY_LABELS = [
+export const WEEKDAY_LABELS = [
   "Lunes",
   "Martes",
   "Miércoles",
@@ -27,18 +27,46 @@ interface ScheduleFormProps {
     formData: FormData,
   ) => Promise<ScheduleFormState>;
   initialDays: DaySchedule[];
+  // Para el horario propio de un profesional, que tiene que caber en el de la
+  // clínica: de ahí salen los tramos al marcar un día y qué días no se pueden.
+  clinicDays?: DaySchedule[];
+  onSuccess?: () => void;
 }
 
 const initialState: ScheduleFormState = {};
 
-export function ScheduleForm({ action, initialDays }: ScheduleFormProps) {
+export function ScheduleForm({
+  action,
+  initialDays,
+  clinicDays,
+  onSuccess,
+}: ScheduleFormProps) {
   const [state, formAction, pending] = useActionState(action, initialState);
   const [days, setDays] = useState(initialDays);
+  // En Configuración puede haber dos a la vez: el de la clínica y, en un
+  // diálogo, el de un profesional.
+  const id = useId();
+  const onSuccessRef = useRef(onSuccess);
+  useEffect(() => {
+    onSuccessRef.current = onSuccess;
+  }, [onSuccess]);
+  useEffect(() => {
+    if (state.success) onSuccessRef.current?.();
+  }, [state]);
+
+  function clinicSlots(weekday: number): TimeSlot[] | undefined {
+    return clinicDays?.find((day) => day.weekday === weekday)?.slots;
+  }
 
   function toggleDay(index: number, open: boolean) {
     setDays((prev) =>
       prev.map((day, i) =>
-        i === index ? { ...day, slots: open ? [DEFAULT_SLOT] : [] } : day,
+        i === index
+          ? {
+              ...day,
+              slots: open ? (clinicSlots(day.weekday) ?? [DEFAULT_SLOT]) : [],
+            }
+          : day,
       ),
     );
   }
@@ -89,6 +117,8 @@ export function ScheduleForm({ action, initialDays }: ScheduleFormProps) {
       <div className="divide-y">
         {days.map((day, dayIndex) => {
           const open = day.slots.length > 0;
+          const clinicClosed = clinicSlots(day.weekday)?.length === 0;
+          const dayName = WEEKDAY_LABELS[day.weekday];
           return (
             <div
               key={day.weekday}
@@ -99,15 +129,18 @@ export function ScheduleForm({ action, initialDays }: ScheduleFormProps) {
                   arriba y tramos debajo, que es como funcionaba siempre. */}
               <div className="flex shrink-0 items-center gap-2 sm:w-36 sm:pt-2">
                 <Checkbox
-                  id={`day-${day.weekday}`}
+                  id={`${id}-day-${day.weekday}`}
                   checked={open}
                   onCheckedChange={(checked) =>
                     toggleDay(dayIndex, checked === true)
                   }
-                  disabled={pending}
+                  disabled={pending || (clinicClosed && !open)}
                 />
-                <Label htmlFor={`day-${day.weekday}`} className="font-normal">
-                  {WEEKDAY_LABELS[day.weekday]}
+                <Label
+                  htmlFor={`${id}-day-${day.weekday}`}
+                  className="font-normal"
+                >
+                  {dayName}
                 </Label>
               </div>
               {open ? (
@@ -116,6 +149,7 @@ export function ScheduleForm({ action, initialDays }: ScheduleFormProps) {
                     <div key={slotIndex} className="flex items-center gap-2">
                       <input
                         type="time"
+                        aria-label={`${dayName}, desde`}
                         value={slot.startTime}
                         onChange={(e) =>
                           updateSlot(
@@ -131,6 +165,7 @@ export function ScheduleForm({ action, initialDays }: ScheduleFormProps) {
                       <span className="text-sm text-muted-foreground">a</span>
                       <input
                         type="time"
+                        aria-label={`${dayName}, hasta`}
                         value={slot.endTime}
                         onChange={(e) =>
                           updateSlot(
@@ -166,7 +201,11 @@ export function ScheduleForm({ action, initialDays }: ScheduleFormProps) {
                 </div>
               ) : (
                 <p className="ml-6 text-sm text-muted-foreground sm:ml-0 sm:flex-1 sm:pt-2">
-                  Cerrado
+                  {!clinicDays
+                    ? "Cerrado"
+                    : clinicClosed
+                      ? "La clínica no abre"
+                      : "No pasa consulta"}
                 </p>
               )}
               {/* The Server Action reads this, not the Checkbox/inputs above

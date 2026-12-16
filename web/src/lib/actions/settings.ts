@@ -11,6 +11,7 @@ import type {
   ClinicProfile,
   DeviceLock,
   InsuranceEntity,
+  PractitionerSchedules,
   Schedule,
 } from "@/lib/types";
 
@@ -177,6 +178,80 @@ export async function updateScheduleAction(
 
   revalidatePath("/settings");
   return { success: true };
+}
+
+// Todo lo que sigue, hasta las duraciones, es de administración y de su propia
+// clínica: lo comprueba la API.
+async function saveSchedules(
+  path: string,
+  init: { method: "POST" | "PUT" | "DELETE"; body?: unknown },
+  fallback: string,
+): Promise<ScheduleFormState> {
+  try {
+    await apiFetch<PractitionerSchedules>(path, init);
+  } catch (err) {
+    return { error: err instanceof ApiError ? err.message : fallback };
+  }
+  revalidatePath("/settings");
+  return { success: true };
+}
+
+export async function updatePractitionerScheduleAction(
+  practitionerId: string,
+  _prevState: ScheduleFormState,
+  formData: FormData,
+): Promise<ScheduleFormState> {
+  return saveSchedules(
+    `/settings/practitioner-schedules/${encodeURIComponent(practitionerId)}`,
+    { method: "PUT", body: { days: scheduleFromFormData(formData) } },
+    "No se pudo guardar el horario.",
+  );
+}
+
+export async function resetPractitionerScheduleAction(
+  practitionerId: string,
+): Promise<ScheduleFormState> {
+  return saveSchedules(
+    `/settings/practitioner-schedules/${encodeURIComponent(practitionerId)}`,
+    { method: "DELETE" },
+    "No se pudo quitar el horario propio.",
+  );
+}
+
+export async function createAbsenceAction(
+  _prevState: ScheduleFormState,
+  formData: FormData,
+): Promise<ScheduleFormState> {
+  const value = (name: string) =>
+    String(formData.get(name) ?? "").trim() || undefined;
+  const startsOn = value("startsOn");
+  if (!startsOn) return { error: "Indica el primer día." };
+  return saveSchedules(
+    "/settings/absences",
+    {
+      method: "POST",
+      body: {
+        practitionerId: value("practitionerId"),
+        startsOn,
+        // Sin último día es de un solo día.
+        endsOn: value("endsOn") ?? startsOn,
+        startTime: value("startTime"),
+        endTime: value("endTime"),
+        reason: value("reason"),
+      },
+    },
+    "No se pudo guardar la ausencia.",
+  );
+}
+
+export async function deleteAbsenceAction(
+  id: string,
+): Promise<ScheduleFormState> {
+  return saveSchedules(
+    `/settings/absences/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+    "No se pudo eliminar la ausencia.",
+  );
 }
 
 export interface AppointmentDefaultsFormState {

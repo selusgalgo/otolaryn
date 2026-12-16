@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MonthAgenda } from "@/components/appointments/month-agenda";
+import { OutsideScheduleNotice } from "@/components/appointments/outside-schedule-notice";
 import { fetchAppointmentDefaults } from "@/lib/appointment-defaults";
 import { apiFetch } from "@/lib/api";
 import { monthRange, resolveActiveDay } from "@/lib/agenda-period";
@@ -9,7 +10,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { parseDateKey } from "@/lib/calendar-grid";
 import { clinicDateInputValue, clinicLocalToUtcIso } from "@/lib/clinic-time";
 import { getPractitionerOptions } from "@/lib/practitioners";
-import type { Schedule } from "@/lib/types";
+import type { AppointmentOutsideSchedule, Schedule } from "@/lib/types";
 import { PageHeader } from "@/components/layout/page-header";
 
 function periodStartIso(dateKey: string): string {
@@ -32,11 +33,12 @@ export default async function AppointmentsPage({
   }>;
 }) {
   const me = await getCurrentUser();
+  const managesAgenda = me.role === "admin" || me.role === "recepcion";
   const whatsappEnabled = (
     await apiFetch<{ enabled: boolean }>("/whatsapp-booking/feature-status")
   ).enabled;
   const whatsapp =
-    whatsappEnabled && (me.role === "admin" || me.role === "recepcion")
+    whatsappEnabled && managesAgenda
       ? await apiFetch<{ count: number }>("/whatsapp-booking/activity/unread")
       : null;
   if (me.role === "profesional" && !me.agendaAccess) {
@@ -50,13 +52,21 @@ export default async function AppointmentsPage({
   // "" (un filtro vacío en la URL) es lo mismo que no filtrar.
   const practitionerId = params.practitionerId || undefined;
 
-  const [appointments, schedule, practitioners, appointmentDefaults] =
-    await Promise.all([
-      fetchAllAppointments(periodStartIso(from), periodEndIso(to)),
-      apiFetch<Schedule>("/settings/schedule"),
-      getPractitionerOptions(),
-      fetchAppointmentDefaults(),
-    ]);
+  const [
+    appointments,
+    schedule,
+    practitioners,
+    appointmentDefaults,
+    outsideSchedule,
+  ] = await Promise.all([
+    fetchAllAppointments(periodStartIso(from), periodEndIso(to)),
+    apiFetch<Schedule>("/settings/schedule"),
+    getPractitionerOptions(),
+    fetchAppointmentDefaults(),
+    managesAgenda
+      ? apiFetch<AppointmentOutsideSchedule[]>("/appointments/outside-schedule")
+      : [],
+  ]);
 
   return (
     <div className="space-y-4">
@@ -75,6 +85,8 @@ export default async function AppointmentsPage({
         }
       />
 
+      <OutsideScheduleNotice appointments={outsideSchedule} />
+
       <MonthAgenda
         year={monthStart.getFullYear()}
         month={monthStart.getMonth()}
@@ -85,7 +97,7 @@ export default async function AppointmentsPage({
         defaultDurationMinutes={appointmentDefaults.defaultDurationMinutes}
         durationOptions={appointmentDefaults.durationOptions}
         todayKey={todayKey}
-        canDelete={me.role === "admin" || me.role === "recepcion"}
+        canDelete={managesAgenda}
       />
     </div>
   );
