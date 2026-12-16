@@ -4,8 +4,11 @@ import {
   Controller,
   Delete,
   Get,
+  Param,
+  ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -18,6 +21,7 @@ import { JwtAuthGuard } from '../iam/jwt-auth.guard';
 import { Roles } from '../iam/roles.decorator';
 import { RolesGuard } from '../iam/roles.guard';
 import { logoFileToDataUri, MAX_LOGO_UPLOAD_BYTES } from './clinic-logo.util';
+import { CreateAbsenceDto } from './dto/create-absence.dto';
 import { UpdateAppointmentDefaultsDto } from './dto/update-appointment-defaults.dto';
 import { UpdateDeviceLockDto } from './dto/update-device-lock.dto';
 import { UpdateScheduleDto } from './dto/update-schedule.dto';
@@ -57,7 +61,7 @@ export class SettingsController {
     // tenantId is guaranteed non-null here: users_tenant_superadmin_check
     // requires every non-superadmin row to have one, and @Roles(...)
     // already excludes superadmin.
-    return this.settings.getSchedule(user.tenantId as string);
+    return this.settings.getAgendaSchedule(user.tenantId as string, user);
   }
 
   @Patch('schedule')
@@ -67,6 +71,59 @@ export class SettingsController {
     @Body() dto: UpdateScheduleDto,
   ) {
     return this.settings.updateSchedule(user.tenantId as string, dto);
+  }
+
+  // Horarios propios y ausencias, para editarlos en Configuración. Solo
+  // administración: el motivo de una ausencia puede ser una baja médica. Lo
+  // que el resto necesita para dar cita va en GET schedule, sin motivos.
+  @Get('practitioner-schedules')
+  @Roles('admin')
+  getPractitionerSchedules(@CurrentUser() user: CurrentUserPayload) {
+    return this.settings.getPractitionerSchedules(user.tenantId as string);
+  }
+
+  @Put('practitioner-schedules/:practitionerId')
+  @Roles('admin')
+  updatePractitionerSchedule(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('practitionerId', ParseUUIDPipe) practitionerId: string,
+    @Body() dto: UpdateScheduleDto,
+  ) {
+    return this.settings.updatePractitionerSchedule(
+      user.tenantId as string,
+      practitionerId,
+      dto,
+    );
+  }
+
+  @Delete('practitioner-schedules/:practitionerId')
+  @Roles('admin')
+  resetPractitionerSchedule(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('practitionerId', ParseUUIDPipe) practitionerId: string,
+  ) {
+    return this.settings.resetPractitionerSchedule(
+      user.tenantId as string,
+      practitionerId,
+    );
+  }
+
+  @Post('absences')
+  @Roles('admin')
+  createAbsence(
+    @CurrentUser() user: CurrentUserPayload,
+    @Body() dto: CreateAbsenceDto,
+  ) {
+    return this.settings.createAbsence(user.tenantId as string, dto);
+  }
+
+  @Delete('absences/:id')
+  @Roles('admin')
+  deleteAbsence(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.settings.deleteAbsence(user.tenantId as string, id);
   }
 
   // Read access for every role that can create an appointment — the "Nueva

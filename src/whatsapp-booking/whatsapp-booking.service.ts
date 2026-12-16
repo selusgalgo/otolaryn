@@ -320,13 +320,22 @@ export class WhatsappBookingService {
         SELECT (now() AT TIME ZONE 'Europe/Madrid')::date + g.day AS day
         FROM generate_series(0, $3::integer) g(day)
       ), clinic_ranges AS (
-        SELECT d.day, h.start_time, h.end_time,
+        -- El horario de la clínica, recortado al del profesional si tiene uno
+        -- propio (ver settings/availability.ts).
+        SELECT d.day, greatest(h.start_time, p.start_time) AS start_time,
+          least(h.end_time, p.end_time) AS end_time,
           COALESCE($5::integer, t.default_appointment_duration_minutes) AS duration
         FROM days d
         JOIN iam.clinic_hours h ON h.tenant_id = $1::uuid
           AND h.weekday = extract(isodow FROM d.day)::integer - 1
         JOIN iam.tenants t ON t.id = h.tenant_id
-        WHERE $2::date IS NULL OR d.day = $2::date
+        LEFT JOIN iam.practitioner_hours p ON p.tenant_id = h.tenant_id
+          AND p.user_id = $8::uuid AND p.weekday = h.weekday
+        WHERE ($2::date IS NULL OR d.day = $2::date)
+          AND (p.id IS NOT NULL OR NOT EXISTS (
+            SELECT 1 FROM iam.practitioner_hours own
+            WHERE own.tenant_id = h.tenant_id AND own.user_id = $8::uuid
+          ))
       ), ranges AS (
         SELECT day, start_time, end_time, duration FROM clinic_ranges WHERE NOT $6::boolean
         UNION ALL
@@ -350,6 +359,16 @@ export class WhatsappBookingService {
       FROM candidates c
       WHERE c.instant > now() + make_interval(mins => $4::integer)
         AND (c.instant AT TIME ZONE 'Europe/Madrid') = c.local_at
+        AND NOT EXISTS (
+          SELECT 1 FROM iam.schedule_absences ab
+          WHERE ab.tenant_id = $1::uuid
+            AND (ab.user_id IS NULL OR ab.user_id = $8::uuid)
+            AND c.day BETWEEN ab.starts_on AND ab.ends_on
+            AND (ab.start_time IS NULL OR (
+              c.local_at < c.day + ab.end_time
+              AND c.local_at + make_interval(mins => c.duration) > c.day + ab.start_time
+            ))
+        )
         AND ($9::boolean OR NOT EXISTS (
           SELECT 1 FROM public.appointments a
           WHERE a.tenant_id = $1 AND a.practitioner_id = $8::uuid

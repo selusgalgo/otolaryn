@@ -13,10 +13,10 @@ import { groupByClinicDay, type Booking } from "@/lib/booking";
 import { parseDateKey } from "@/lib/calendar-grid";
 import {
   OCCUPANCY_LEGEND,
+  canBookAt,
+  closedDayMessage,
   computeDayFreeSlots,
   computeDayOccupancy,
-  isFreeAt,
-  isWithinOpenHours,
   practitionersFreeAt,
   type OccupancyAppointment,
 } from "@/lib/occupancy";
@@ -82,9 +82,13 @@ export function SlotPicker({
   const rosterIds = practitionerId
     ? undefined
     : practitioners?.map((p) => p.id);
+  // De quién son el horario y las ausencias que cuentan. Un profesional no
+  // elige a nadie: `schedule` ya es el suyo.
+  const calendarIds = practitionerId ? [practitionerId] : rosterIds;
   const nobodyToBook = rosterIds?.length === 0;
 
-  const isClosed = computeDayOccupancy(activeDate, [], schedule) === "closed";
+  const isClosed =
+    computeDayOccupancy(activeDate, [], schedule, calendarIds) === "closed";
   const slots: FreeSlot[] = nobodyToBook
     ? []
     : computeDayFreeSlots(
@@ -92,15 +96,22 @@ export function SlotPicker({
         dayAppointments,
         schedule,
         duration,
-        rosterIds,
+        calendarIds,
       ).map((time) => ({
         time,
         practitionerIds: rosterIds
-          ? practitionersFreeAt(time, duration, dayAppointments, rosterIds)
+          ? practitionersFreeAt(
+              activeDate,
+              time,
+              duration,
+              dayAppointments,
+              schedule,
+              rosterIds,
+            )
           : null,
       }));
   const emptyMessage = isClosed
-    ? "La clínica no atiende este día."
+    ? `${closedDayMessage(activeDate, schedule, calendarIds)}.`
     : activeKey < todayKey
       ? "Este día ya ha pasado."
       : nobodyToBook
@@ -110,18 +121,34 @@ export function SlotPicker({
   // Una hora escrita a mano, con las mismas reglas que las de la lista; si no
   // se puede dar, por qué.
   function checkTime(time: string): FreeSlot | string {
-    if (!isWithinOpenHours(activeDate, time, schedule)) {
-      return "La clínica no atiende a esa hora.";
+    if (!canBookAt(activeDate, time, 1, [], schedule)) {
+      return practitioners
+        ? "La clínica no atiende a esa hora."
+        : "No hay consulta a esa hora.";
     }
     if (!rosterIds) {
-      return isFreeAt(time, duration, dayAppointments)
-        ? { time, practitionerIds: null }
-        : `Una cita de ${duration} min a esa hora se solapa con otra.`;
+      const bookable = (appointments: OccupancyAppointment[]) =>
+        canBookAt(
+          activeDate,
+          time,
+          duration,
+          appointments,
+          schedule,
+          practitionerId,
+        );
+      if (bookable(dayAppointments)) return { time, practitionerIds: null };
+      return bookable([])
+        ? `Una cita de ${duration} min a esa hora se solapa con otra.`
+        : practitioners
+          ? "Este profesional no está disponible a esa hora."
+          : `Una cita de ${duration} min a esa hora coincide con una ausencia.`;
     }
     const free = practitionersFreeAt(
+      activeDate,
       time,
       duration,
       dayAppointments,
+      schedule,
       rosterIds,
     );
     return free.length > 0
@@ -173,8 +200,9 @@ export function SlotPicker({
                 const selected = practitionerId === p.id;
                 const status = computeDayOccupancy(
                   activeDate,
-                  allDayAppointments.filter((a) => a.practitionerId === p.id),
+                  allDayAppointments,
                   schedule,
+                  [p.id],
                 );
                 const dot = OCCUPANCY_LEGEND.find((l) => l.key === status);
                 return (
@@ -225,7 +253,7 @@ export function SlotPicker({
           month={month}
           appointmentsByDay={appointmentsByDay}
           schedule={schedule}
-          practitionerIds={rosterIds}
+          practitionerIds={calendarIds}
           todayKey={todayKey}
           activeKey={activeKey}
           onSelectDay={onSelectDay}

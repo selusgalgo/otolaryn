@@ -6,14 +6,18 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import { QueryFailedError } from 'typeorm';
-import { ClinicHour } from '../iam/entities/clinic-hour.entity';
+import { QueryFailedError, SelectQueryBuilder } from 'typeorm';
 import { Tenant } from '../iam/entities/tenant.entity';
 import { type Honorific, User } from '../iam/entities/user.entity';
 import type { CurrentUserPayload } from '../iam/current-user.decorator';
 import { Patient } from '../patients/entities/patient.entity';
 import { PaginatedResult, PatientsService } from '../patients/patients.service';
-import { groupByWeekday } from '../settings/schedule.util';
+import {
+  clinicLocalTime,
+  findUnavailability,
+  loadAvailability,
+  type Unavailability,
+} from '../settings/availability';
 import { TenancyContext } from '../tenancy/tenancy-context';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { ListAppointmentsQueryDto } from './dto/list-appointments-query.dto';
@@ -22,49 +26,32 @@ import { Appointment } from './entities/appointment.entity';
 
 const EXCLUSION_VIOLATION = '23P01';
 
-// The whole app is built for one clinic in Spain (Spanish UI, no
-// per-tenant locale/timezone setting anywhere) — hardcoding this here
-// mirrors that same assumption the frontend's calendar math already makes
-// implicitly via the browser's own local clock. A serverless host commonly
-// runs Node with TZ=UTC regardless of where the request came from, so
-// Date#getHours()/getDay() can't be trusted here the way the frontend
-// trusts them; Intl.DateTimeFormat with an explicit IANA zone sidesteps
-// that (and handles the CET/CEST switch correctly, a fixed offset wouldn't).
-const CLINIC_TIME_ZONE = 'Europe/Madrid';
-
-// Same Monday=0..Sunday=6 convention as schedule.util's DaySchedule and the
-// frontend's calendar grid.
-const WEEKDAY_INDEX: Record<string, number> = {
-  Mon: 0,
-  Tue: 1,
-  Wed: 2,
-  Thu: 3,
-  Fri: 4,
-  Sat: 5,
-  Sun: 6,
+// Sin «profesional» en el texto: la web coloca los errores por las palabras que
+// llevan, y al editar sus propias citas un profesional no tiene ese campo.
+const UNAVAILABLE_MESSAGES: Record<Unavailability, string> = {
+  'clinic-hours':
+    'La hora elegida está fuera del horario configurado de la clínica para ese día',
+  'practitioner-hours': 'Quien atiende la cita no pasa consulta a esa hora',
+  absence: 'Quien atiende la cita está ausente a esa hora',
+  closure: 'La clínica está cerrada a esa hora',
 };
 
-function weekdayAndMinutesInClinicTimeZone(date: Date): {
-  weekday: number;
-  minutes: number;
-} {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: CLINIC_TIME_ZONE,
-    weekday: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(date);
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  return {
-    weekday: WEEKDAY_INDEX[get('weekday')],
-    minutes: Number(get('hour')) * 60 + Number(get('minute')),
-  };
+export interface AppointmentNames {
+  practitionerName: string | null;
+  practitionerHonorific: Honorific | null;
+  patientName: string | null;
 }
 
-function timeToMinutes(time: string): number {
-  const [hours, minutes] = time.split(':').map(Number);
-  return hours * 60 + minutes;
+// Una cita futura que se dio antes de cambiar un horario o de apuntar una
+// ausencia, y que ya no se podría dar.
+export interface AppointmentOutsideSchedule {
+  id: string;
+  scheduledAt: Date;
+  durationMinutes: number;
+  patientName: string | null;
+  practitionerName: string | null;
+  practitionerHonorific: Honorific | null;
+  reason: Exclude<Unavailability, 'clinic-hours'>;
 }
 
 @Injectable()
@@ -108,34 +95,28 @@ export class AppointmentsService {
     return this.tenancyContext.manager.getRepository(Appointment);
   }
 
-  // Rejects a time that falls outside the clinic's configured tramos for
-  // that weekday (including a day with no tramos at all, i.e. closed) —
-  // the calendar's colors/free-slot popover already steer people away from
-  // these times, but nothing stopped a manually typed date/time from
-  // landing outside them until now.
-  private async assertWithinClinicHours(scheduledAt: Date): Promise<void> {
-    const rows = await this.iam.find(ClinicHour, {
-      where: { tenantId: this.tenancyContext.tenantId },
-    });
-    const days = groupByWeekday(rows);
-    const { weekday, minutes: startMinutes } =
-      weekdayAndMinutesInClinicTimeZone(scheduledAt);
-
-    // Solo la hora de inicio tiene que caer dentro del tramo — una cita
-    // que empieza justo al cierre (p. ej. las 13:00 si la clínica cierra a
-    // las 13:00) es válida aunque termine después, a petición de la
-    // clínica.
-    const day = days.find((d) => d.weekday === weekday);
-    const fits = (day?.slots ?? []).some(
-      (slot) =>
-        startMinutes >= timeToMinutes(slot.startTime) &&
-        startMinutes <= timeToMinutes(slot.endTime),
+  // Rejects a time at which that person can't be booked: outside the clinic's
+  // tramos or their own, or during an absence — the calendar's colors and
+  // free hours already steer people away from these times, but nothing else
+  // would stop a manually typed date/time from landing on one.
+  private async assertAvailable(
+    practitionerId: string | null,
+    scheduledAt: Date,
+    durationMinutes: number,
+  ): Promise<void> {
+    const availability = await loadAvailability(
+      this.iam,
+      this.tenancyContext.tenantId,
+      // También las ya pasadas: se puede corregir la hora de una cita antigua.
+      clinicLocalTime(scheduledAt).dateKey,
     );
-    if (!fits) {
-      throw new BadRequestException(
-        'La hora elegida está fuera del horario configurado de la clínica para ese día',
-      );
-    }
+    const reason = findUnavailability(
+      availability,
+      practitionerId,
+      scheduledAt,
+      durationMinutes,
+    );
+    if (reason) throw new BadRequestException(UNAVAILABLE_MESSAGES[reason]);
   }
 
   // Falls back to the clinic's own configured default (Configuración →
@@ -232,7 +213,7 @@ export class AppointmentsService {
     const scheduledAt = new Date(dto.scheduledAt);
     const durationMinutes =
       dto.durationMinutes ?? (await this.defaultDurationMinutes());
-    await this.assertWithinClinicHours(scheduledAt);
+    await this.assertAvailable(practitionerId, scheduledAt, durationMinutes);
 
     const appointment = this.repo.create({
       tenantId: this.tenancyContext.tenantId,
@@ -257,6 +238,36 @@ export class AppointmentsService {
     }
   }
 
+  private withNames(
+    qb: SelectQueryBuilder<Appointment>,
+  ): SelectQueryBuilder<Appointment> {
+    return (
+      qb
+        .leftJoin(
+          User,
+          'practitioner',
+          'practitioner.id = a.practitionerId AND practitioner.tenantId = a.tenantId',
+        )
+        .addSelect(
+          "NULLIF(TRIM(CONCAT(practitioner.firstName, ' ', practitioner.lastName)), '')",
+          'practitionerName',
+        )
+        .addSelect('practitioner.honorific', 'practitionerHonorific')
+        // patientName: same idea as practitionerName, so the agenda doesn't
+        // need one GET /patients/:id per patient. A soft-deleted patient gives
+        // null (GET /patients/:id answers 404 for them too).
+        .leftJoin(
+          Patient,
+          'patient',
+          'patient.id = a.patientId AND patient.tenantId = a.tenantId AND patient.deletedAt IS NULL',
+        )
+        .addSelect(
+          "NULLIF(TRIM(CONCAT(patient.firstName, ' ', patient.lastName)), '')",
+          'patientName',
+        )
+    );
+  }
+
   // practitionerName is joined in here (not resolved client-side from the
   // "bookable" practitioner picker list) specifically so a deactivated
   // profesional's name still shows up correctly on their past citas — GET
@@ -266,39 +277,8 @@ export class AppointmentsService {
   async findAll(
     query: ListAppointmentsQueryDto,
     user: CurrentUserPayload,
-  ): Promise<
-    PaginatedResult<
-      Appointment & {
-        practitionerName: string | null;
-        practitionerHonorific: Honorific | null;
-        patientName: string | null;
-      }
-    >
-  > {
-    const qb = this.repo
-      .createQueryBuilder('a')
-      .leftJoin(
-        User,
-        'practitioner',
-        'practitioner.id = a.practitionerId AND practitioner.tenantId = a.tenantId',
-      )
-      .addSelect(
-        "NULLIF(TRIM(CONCAT(practitioner.firstName, ' ', practitioner.lastName)), '')",
-        'practitionerName',
-      )
-      .addSelect('practitioner.honorific', 'practitionerHonorific')
-      // patientName: same idea as practitionerName, so the agenda doesn't
-      // need one GET /patients/:id per patient. A soft-deleted patient gives
-      // null (GET /patients/:id answers 404 for them too).
-      .leftJoin(
-        Patient,
-        'patient',
-        'patient.id = a.patientId AND patient.tenantId = a.tenantId AND patient.deletedAt IS NULL',
-      )
-      .addSelect(
-        "NULLIF(TRIM(CONCAT(patient.firstName, ' ', patient.lastName)), '')",
-        'patientName',
-      )
+  ): Promise<PaginatedResult<Appointment & AppointmentNames>> {
+    const qb = this.withNames(this.repo.createQueryBuilder('a'))
       // id as tiebreaker: without it, citas at the same time may repeat or
       // vanish between pages.
       .orderBy('a.scheduledAt', 'ASC')
@@ -327,18 +307,62 @@ export class AppointmentsService {
 
     qb.skip((query.page - 1) * query.pageSize).take(query.pageSize);
 
-    const { entities, raw } = await qb.getRawAndEntities();
+    const { entities, raw } = await qb.getRawAndEntities<AppointmentNames>();
     const data = entities.map((entry, i) => ({
       ...entry,
-      practitionerName: (raw[i] as { practitionerName: string | null })
-        .practitionerName,
-      practitionerHonorific: (
-        raw[i] as { practitionerHonorific: Honorific | null }
-      ).practitionerHonorific,
-      patientName: (raw[i] as { patientName: string | null }).patientName,
+      practitionerName: raw[i].practitionerName,
+      practitionerHonorific: raw[i].practitionerHonorific,
+      patientName: raw[i].patientName,
     }));
     const total = await qb.getCount();
     return { data, total, page: query.page, pageSize: query.pageSize };
+  }
+
+  // Las que hay que recolocar: citas pendientes que ya no caben en el horario
+  // propio de quien atiende o que coinciden con una ausencia. Las que solo
+  // están fuera del horario de la clínica no salen: ya podía haberlas antes de
+  // que existieran los horarios por profesional.
+  async findOutsideSchedule(): Promise<AppointmentOutsideSchedule[]> {
+    const availability = await loadAvailability(
+      this.iam,
+      this.tenancyContext.tenantId,
+    );
+    if (
+      availability.practitionerDays.size === 0 &&
+      availability.absences.length === 0
+    ) {
+      return [];
+    }
+    const { entities, raw } = await this.withNames(
+      this.repo.createQueryBuilder('a'),
+    )
+      .where('a.scheduledAt > now()')
+      .andWhere('a.status IN (:...statuses)', {
+        statuses: ['scheduled', 'confirmed'],
+      })
+      .orderBy('a.scheduledAt', 'ASC')
+      .addOrderBy('a.id', 'ASC')
+      .getRawAndEntities<AppointmentNames>();
+    return entities.flatMap((appointment, i) => {
+      const reason = findUnavailability(
+        availability,
+        appointment.practitionerId,
+        appointment.scheduledAt,
+        appointment.durationMinutes,
+      );
+      if (reason === null || reason === 'clinic-hours') return [];
+      return [
+        {
+          id: appointment.id,
+          scheduledAt: appointment.scheduledAt,
+          durationMinutes: appointment.durationMinutes,
+          patientName: raw[i].patientName,
+          practitionerName: raw[i].practitionerName,
+          practitionerHonorific: raw[i].practitionerHonorific,
+          reason,
+        },
+      ];
+    });
   }
 
   async findOne(id: string): Promise<Appointment> {
@@ -373,7 +397,7 @@ export class AppointmentsService {
       throw new ForbiddenException('Solo puede modificar sus propias citas');
     }
 
-    const statusBeforeUpdate = appointment.status;
+    const before = { ...appointment };
     if (dto.scheduledAt !== undefined || dto.durationMinutes !== undefined) {
       const scheduledAt =
         dto.scheduledAt !== undefined
@@ -383,7 +407,6 @@ export class AppointmentsService {
         dto.durationMinutes !== undefined
           ? dto.durationMinutes
           : appointment.durationMinutes;
-      await this.assertWithinClinicHours(scheduledAt);
       // El paciente confirmó la hora antigua: al moverla hay que volver a
       // confirmarla. Un status explícito distinto del actual manda sobre esto.
       if (
@@ -407,8 +430,28 @@ export class AppointmentsService {
     if (dto.notes !== undefined) {
       appointment.notes = dto.notes;
     }
-    if (dto.status !== undefined && dto.status !== statusBeforeUpdate) {
+    if (dto.status !== undefined && dto.status !== before.status) {
       appointment.status = dto.status;
+    }
+
+    // Solo si cambia algo que decide si se puede dar: una cita que se quedó
+    // fuera al cambiar un horario tiene que poder completarse, cancelarse o
+    // llevar notas, aunque el formulario reenvíe su misma hora.
+    const reactivated =
+      before.status === 'cancelled' &&
+      (appointment.status === 'scheduled' ||
+        appointment.status === 'confirmed');
+    if (
+      reactivated ||
+      appointment.scheduledAt.getTime() !== before.scheduledAt.getTime() ||
+      appointment.durationMinutes !== before.durationMinutes ||
+      appointment.practitionerId !== before.practitionerId
+    ) {
+      await this.assertAvailable(
+        appointment.practitionerId,
+        appointment.scheduledAt,
+        appointment.durationMinutes,
+      );
     }
 
     try {

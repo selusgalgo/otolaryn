@@ -1,0 +1,571 @@
+import type { Server } from 'node:http';
+import { createHash } from 'node:crypto';
+import { INestApplication } from '@nestjs/common';
+import * as argon2 from 'argon2';
+import { Pool } from 'pg';
+import request from 'supertest';
+import { createTestApp } from '../rls/support/app';
+import {
+  createTestTenants,
+  destroyTestTenants,
+  TestTenant,
+} from '../rls/support/fixtures';
+import { ownerPool } from '../rls/support/pools';
+
+interface Day {
+  weekday: number;
+  slots: { startTime: string; endTime: string }[];
+}
+interface Absence {
+  id?: string;
+  practitionerId: string | null;
+  startsOn: string;
+  endsOn: string;
+  startTime: string | null;
+  endTime: string | null;
+  reason?: string | null;
+}
+interface Schedules {
+  days?: Day[];
+  practitioners: { practitionerId: string; days: Day[] }[];
+  absences: Absence[];
+}
+
+const PASSWORD = 'PractitionerSchedules1!';
+const WHATSAPP_TOKEN = 'test_' + 'b'.repeat(48);
+
+const week = (slots: Record<number, [string, string][]>): Day[] =>
+  Array.from({ length: 7 }, (_, weekday) => ({
+    weekday,
+    slots: (slots[weekday] ?? []).map(([startTime, endTime]) => ({
+      startTime,
+      endTime,
+    })),
+  }));
+
+// Un lunes a más de dos semanas y los días siguientes: 0 = lunes.
+const monday = new Date();
+monday.setUTCDate(
+  monday.getUTCDate() + 14 + ((8 - monday.getUTCDay()) % 7 || 7),
+);
+const dayKey = (offset: number) => {
+  const date = new Date(monday);
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString().slice(0, 10);
+};
+
+describe('Horario por profesional y ausencias', () => {
+  let app: INestApplication;
+  let server: Server;
+  let owner: Pool;
+  let tenantA: TestTenant;
+  let tenantB: TestTenant;
+  let doctor: string;
+  let colleague: string;
+  let reception: string;
+  let foreigner: string;
+  let admin: string;
+  let adminB: string;
+  let doctorToken: string;
+  let receptionToken: string;
+
+  // El instante de una hora de Madrid, preguntándole a Postgres por el huso.
+  const at = async (date: string, time: string) => {
+    const { rows } = await owner.query<{ instant: Date }>(
+      `SELECT ($1::timestamp AT TIME ZONE 'Europe/Madrid') AS instant`,
+      [`${date} ${time}`],
+    );
+    return rows[0].instant.toISOString();
+  };
+  const call = (
+    method: 'get' | 'post' | 'put' | 'patch' | 'delete',
+    path: string,
+    token = admin,
+  ) => request(server)[method](path).set('Authorization', `Bearer ${token}`);
+  const book = async (
+    practitionerId: string,
+    date: string,
+    time: string,
+    token = admin,
+  ) =>
+    call('post', `/patients/${tenantA.patientId}/appointments`, token).send({
+      scheduledAt: await at(date, time),
+      durationMinutes: 30,
+      practitionerId,
+    });
+  const message = (res: { body: unknown }) =>
+    (res.body as { message: string }).message;
+
+  beforeAll(async () => {
+    owner = ownerPool();
+    [tenantA, tenantB] = await createTestTenants(owner);
+    const hash = await argon2.hash(PASSWORD, { type: argon2.argon2id });
+    const run = Date.now();
+    const addUser = async (tenant: TestTenant, name: string, role: string) => {
+      const email = `${name}-${run}@rls-test.local`;
+      const { rows } = await owner.query<{ id: string }>(
+        `INSERT INTO iam.users (tenant_id, email, password_hash, role, first_name, last_name)
+         VALUES ($1, $2, $3, $4, $5, 'Horarios') RETURNING id`,
+        [tenant.id, email, hash, role, name],
+      );
+      return { id: rows[0].id, email };
+    };
+    const doctorUser = await addUser(tenantA, 'doctora', 'profesional');
+    const receptionUser = await addUser(tenantA, 'recepcion', 'recepcion');
+    doctor = doctorUser.id;
+    reception = receptionUser.id;
+    colleague = (await addUser(tenantA, 'colega', 'profesional')).id;
+    foreigner = (await addUser(tenantB, 'ajena', 'profesional')).id;
+
+    process.env.WHATSAPP_BOOKING_TENANT_ID = tenantA.id;
+    process.env.WHATSAPP_BOOKING_TOKEN_SHA256 = createHash('sha256')
+      .update(WHATSAPP_TOKEN)
+      .digest('hex');
+    process.env.WHATSAPP_BOOKING_PRACTITIONERS = `${doctor},${colleague}`;
+    process.env.WHATSAPP_BOOKING_ALLOWED_PHONES = '+34600123456';
+    await owner.query(
+      `INSERT INTO iam.whatsapp_booking_settings
+         (tenant_id, platform_enabled, clinic_enabled, horizon_days, practitioner_ids)
+       VALUES ($1, true, true, 60, $2::uuid[])`,
+      [tenantA.id, [doctor, colleague]],
+    );
+
+    app = await createTestApp();
+    server = app.getHttpServer() as Server;
+    const login = async (identifier: string, password: string) => {
+      const res = await request(server)
+        .post('/auth/login')
+        .send({ identifier, password })
+        .expect(200);
+      return (res.body as { accessToken: string }).accessToken;
+    };
+    admin = await login(tenantA.userEmail, tenantA.userPassword);
+    adminB = await login(tenantB.userEmail, tenantB.userPassword);
+    doctorToken = await login(doctorUser.email, PASSWORD);
+    receptionToken = await login(receptionUser.email, PASSWORD);
+
+    // La clínica abre de lunes a viernes, mañana y tarde.
+    const split: [string, string][] = [
+      ['09:00', '13:00'],
+      ['16:00', '20:00'],
+    ];
+    await call('patch', '/settings/schedule')
+      .send({
+        days: week({ 0: split, 1: split, 2: split, 3: split, 4: split }),
+      })
+      .expect(200);
+  }, 30000);
+
+  afterAll(async () => {
+    await app?.close();
+    if (tenantA) await destroyTestTenants(owner, [tenantA, tenantB]);
+    await owner?.end();
+    delete process.env.WHATSAPP_BOOKING_TENANT_ID;
+    delete process.env.WHATSAPP_BOOKING_TOKEN_SHA256;
+    delete process.env.WHATSAPP_BOOKING_PRACTITIONERS;
+    delete process.env.WHATSAPP_BOOKING_ALLOWED_PHONES;
+  });
+
+  beforeEach(async () => {
+    await owner.query(
+      `DELETE FROM iam.practitioner_hours WHERE tenant_id = ANY($1::uuid[])`,
+      [[tenantA.id, tenantB.id]],
+    );
+    await owner.query(
+      `DELETE FROM iam.schedule_absences WHERE tenant_id = ANY($1::uuid[])`,
+      [[tenantA.id, tenantB.id]],
+    );
+    const client = await owner.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`SELECT set_config('app.tenant_id', $1, true)`, [
+        tenantA.id,
+      ]);
+      await client.query(`DELETE FROM public.appointments`);
+      await client.query('COMMIT');
+    } finally {
+      client.release();
+    }
+  });
+
+  // Solo lunes y miércoles por la mañana.
+  const OWN = week({ 0: [['09:00', '12:00']], 2: [['09:00', '12:00']] });
+  const setOwn = (days = OWN, id = doctor) =>
+    call('put', `/settings/practitioner-schedules/${id}`).send({ days });
+
+  it('sin nada configurado, todos siguen el horario de la clínica', async () => {
+    const res = await call('get', '/settings/schedule').expect(200);
+    const body = res.body as Schedules;
+    expect(body.practitioners).toEqual([]);
+    expect(body.absences).toEqual([]);
+    expect((await book(doctor, dayKey(1), '17:00')).status).toBe(201);
+    const outside = await call('get', '/appointments/outside-schedule');
+    expect(outside.body).toEqual([]);
+  });
+
+  it('con horario propio solo se le da cita cuando pasa consulta', async () => {
+    const saved = await setOwn().expect(200);
+    expect((saved.body as Schedules).practitioners).toEqual([
+      { practitionerId: doctor, days: OWN },
+    ]);
+
+    expect((await book(doctor, dayKey(0), '09:00')).status).toBe(201);
+    const tuesday = await book(doctor, dayKey(1), '09:00');
+    expect(tuesday.status).toBe(400);
+    expect(message(tuesday)).toContain('no pasa consulta a esa hora');
+    expect((await book(doctor, dayKey(0), '17:00')).status).toBe(400);
+    // A los demás no les afecta.
+    expect((await book(colleague, dayKey(1), '09:00')).status).toBe(201);
+
+    // Y al quitarlo vuelve a seguir el de la clínica.
+    const reset = await call(
+      'delete',
+      `/settings/practitioner-schedules/${doctor}`,
+    ).expect(200);
+    expect((reset.body as Schedules).practitioners).toEqual([]);
+    expect((await book(doctor, dayKey(1), '09:00')).status).toBe(201);
+  });
+
+  it('cambiar solo de profesional también mira su horario', async () => {
+    await setOwn().expect(200);
+    const created = await book(colleague, dayKey(1), '09:00');
+    const { id } = created.body as { id: string };
+    await call('patch', `/appointments/${id}`)
+      .send({ practitionerId: doctor })
+      .expect(400);
+  });
+
+  it('no acepta un horario vacío, solapado o fuera del de la clínica', async () => {
+    expect(message(await setOwn(week({})).expect(400))).toContain(
+      'al menos un día',
+    );
+    await setOwn(
+      week({
+        0: [
+          ['09:00', '12:00'],
+          ['11:00', '13:00'],
+        ],
+      }),
+    ).expect(400);
+    expect(
+      message(await setOwn(week({ 0: [['09:00', '15:00']] })).expect(400)),
+    ).toContain('El lunes la clínica solo abre');
+    expect(
+      message(await setOwn(week({ 6: [['09:00', '12:00']] })).expect(400)),
+    ).toContain('no abre el domingo');
+  });
+
+  it('las ausencias bloquean a su profesional y los cierres a todos', async () => {
+    await call('post', '/settings/absences')
+      .send({
+        practitionerId: doctor,
+        startsOn: dayKey(0),
+        endsOn: dayKey(1),
+        reason: 'Vacaciones',
+      })
+      .expect(201);
+    const absent = await book(doctor, dayKey(1), '10:00');
+    expect(absent.status).toBe(400);
+    expect(message(absent)).toContain('está ausente');
+    expect((await book(colleague, dayKey(1), '10:00')).status).toBe(201);
+    expect((await book(doctor, dayKey(2), '10:00')).status).toBe(201);
+
+    const closure = await call('post', '/settings/absences')
+      .send({ startsOn: dayKey(3), endsOn: dayKey(3), reason: 'Festivo' })
+      .expect(201);
+    const closed = await book(colleague, dayKey(3), '10:00');
+    expect(closed.status).toBe(400);
+    expect(message(closed)).toContain('La clínica está cerrada');
+
+    const id = (closure.body as Schedules).absences.find(
+      (a) => a.practitionerId === null,
+    )?.id;
+    await call('delete', `/settings/absences/${id}`).expect(200);
+    expect((await book(colleague, dayKey(3), '10:00')).status).toBe(201);
+    await call('delete', `/settings/absences/${id}`).expect(404);
+  });
+
+  it('una ausencia de unas horas solo quita esas horas', async () => {
+    await call('post', '/settings/absences')
+      .send({
+        practitionerId: doctor,
+        startsOn: dayKey(0),
+        endsOn: dayKey(0),
+        startTime: '10:00',
+        endTime: '11:00',
+      })
+      .expect(201);
+    expect((await book(doctor, dayKey(0), '09:45')).status).toBe(400);
+    expect((await book(doctor, dayKey(0), '09:30')).status).toBe(201);
+    expect((await book(doctor, dayKey(0), '11:00')).status).toBe(201);
+  });
+
+  it.each([
+    [
+      'el final antes del principio',
+      { startsOn: dayKey(2), endsOn: dayKey(1) },
+    ],
+    ['fechas pasadas', { startsOn: '2020-01-01', endsOn: '2020-01-02' }],
+    ['un día que no existe', { startsOn: '2030-02-31', endsOn: '2030-03-01' }],
+    [
+      'una sola hora',
+      { startsOn: dayKey(1), endsOn: dayKey(1), startTime: '10:00' },
+    ],
+    [
+      'las horas al revés',
+      {
+        startsOn: dayKey(1),
+        endsOn: dayKey(1),
+        startTime: '11:00',
+        endTime: '10:00',
+      },
+    ],
+  ])('no acepta una ausencia con %s', async (_name, body) => {
+    await call('post', '/settings/absences').send(body).expect(400);
+  });
+
+  it('solo administración edita, y cada clínica lo suyo', async () => {
+    const absence = { startsOn: dayKey(0), endsOn: dayKey(0) };
+    for (const token of [doctorToken, receptionToken]) {
+      await call('get', '/settings/practitioner-schedules', token).expect(403);
+      await call('put', `/settings/practitioner-schedules/${doctor}`, token)
+        .send({ days: OWN })
+        .expect(403);
+      await call(
+        'delete',
+        `/settings/practitioner-schedules/${doctor}`,
+        token,
+      ).expect(403);
+      await call('post', '/settings/absences', token).send(absence).expect(403);
+    }
+
+    await setOwn(OWN, foreigner).expect(404);
+    await setOwn(OWN, reception).expect(404);
+    await call('post', '/settings/absences')
+      .send({ ...absence, practitionerId: foreigner })
+      .expect(404);
+
+    await setOwn().expect(200);
+    const created = await call('post', '/settings/absences')
+      .send(absence)
+      .expect(201);
+    const id = (created.body as Schedules).absences[0].id;
+    await call('delete', `/settings/absences/${id}`, adminB).expect(404);
+    await call(
+      'delete',
+      `/settings/practitioner-schedules/${doctor}`,
+      adminB,
+    ).expect(200);
+    const others = await call(
+      'get',
+      '/settings/practitioner-schedules',
+      adminB,
+    ).expect(200);
+    expect(others.body).toEqual({ practitioners: [], absences: [] });
+    const own = await call('get', '/settings/practitioner-schedules');
+    expect((own.body as Schedules).practitioners).toHaveLength(1);
+    expect((own.body as Schedules).absences).toHaveLength(1);
+  });
+
+  it('la Agenda recibe la disponibilidad sin motivos, y un profesional solo la suya', async () => {
+    await setOwn().expect(200);
+    await setOwn(week({ 4: [['16:00', '18:00']] }), colleague).expect(200);
+    for (const [practitionerId, reason] of [
+      [doctor, 'Baja médica'],
+      [colleague, 'Permiso'],
+    ]) {
+      await call('post', '/settings/absences')
+        .send({
+          practitionerId,
+          startsOn: dayKey(0),
+          endsOn: dayKey(0),
+          reason,
+        })
+        .expect(201);
+    }
+
+    const forReception = (
+      await call('get', '/settings/schedule', receptionToken).expect(200)
+    ).body as Schedules;
+    expect(forReception.practitioners).toHaveLength(2);
+    expect(forReception.absences).toHaveLength(2);
+    expect(JSON.stringify(forReception)).not.toContain('Baja');
+
+    const forDoctor = (
+      await call('get', '/settings/schedule', doctorToken).expect(200)
+    ).body as Schedules;
+    expect(forDoctor.days).toEqual(OWN);
+    expect(forDoctor.practitioners).toEqual([]);
+    expect(forDoctor.absences).toEqual([
+      {
+        practitionerId: null,
+        startsOn: dayKey(0),
+        endsOn: dayKey(0),
+        startTime: null,
+        endTime: null,
+      },
+    ]);
+  });
+
+  it('si la clínica recorta su horario, recorta también el propio', async () => {
+    const split: [string, string][] = [
+      ['09:00', '13:00'],
+      ['16:00', '20:00'],
+    ];
+    await setOwn().expect(200);
+    await call('patch', '/settings/schedule')
+      .send({ days: week({ 0: [['10:00', '13:00']], 2: split }) })
+      .expect(200);
+    const res = (await call('get', '/settings/schedule')).body as Schedules;
+    expect(res.practitioners[0].days[0].slots).toEqual([
+      { startTime: '10:00', endTime: '12:00' },
+    ]);
+    await call('patch', '/settings/schedule')
+      .send({
+        days: week({ 0: split, 1: split, 2: split, 3: split, 4: split }),
+      })
+      .expect(200);
+  });
+
+  it('lista las citas que se quedan fuera y deja completarlas', async () => {
+    const kept = await book(doctor, dayKey(0), '09:00');
+    const offDay = await book(doctor, dayKey(1), '09:00');
+    const holiday = await book(colleague, dayKey(2), '09:00');
+    const cancelled = await book(doctor, dayKey(1), '12:00');
+    await call(
+      'patch',
+      `/appointments/${(cancelled.body as { id: string }).id}`,
+    )
+      .send({ status: 'cancelled' })
+      .expect(200);
+    expect(kept.status).toBe(201);
+
+    await setOwn().expect(200);
+    await call('post', '/settings/absences')
+      .send({
+        practitionerId: colleague,
+        startsOn: dayKey(2),
+        endsOn: dayKey(2),
+      })
+      .expect(201);
+
+    await call('get', '/appointments/outside-schedule', doctorToken).expect(
+      403,
+    );
+    const res = await call(
+      'get',
+      '/appointments/outside-schedule',
+      receptionToken,
+    ).expect(200);
+    const rows = res.body as Record<string, unknown>[];
+    const offDayId = (offDay.body as { id: string }).id;
+    expect(rows.map((r) => [r.id, r.reason])).toEqual([
+      [offDayId, 'practitioner-hours'],
+      [(holiday.body as { id: string }).id, 'absence'],
+    ]);
+    expect(rows[0]).toMatchObject({
+      patientName: tenantA.patientName,
+      practitionerName: 'doctora Horarios',
+    });
+    expect(
+      (await call('get', '/appointments/outside-schedule', adminB)).body,
+    ).toEqual([]);
+
+    // El formulario de edición reenvía la misma hora.
+    await call('patch', `/appointments/${offDayId}`)
+      .send({
+        scheduledAt: await at(dayKey(1), '09:00'),
+        durationMinutes: 30,
+        practitionerId: doctor,
+        status: 'completed',
+      })
+      .expect(200);
+  });
+
+  it('WhatsApp ofrece y acepta solo esas mismas horas', async () => {
+    const slots = async (practitionerId: string, date: string) => {
+      const res = await request(server)
+        .get('/integrations/whatsapp-booking/slots')
+        .query({ practitionerId, date })
+        .set('Authorization', `Bearer ${WHATSAPP_TOKEN}`)
+        .expect(200);
+      return (res.body as { scheduledAt: string }[]).map((s) => s.scheduledAt);
+    };
+    const bookByWhatsapp = (scheduledAt: string, key: string) =>
+      request(server)
+        .post('/integrations/whatsapp-booking/appointments')
+        .set('Authorization', `Bearer ${WHATSAPP_TOKEN}`)
+        .set('Idempotency-Key', key)
+        .send({
+          practitionerId: doctor,
+          scheduledAt,
+          firstName: 'Paciente',
+          lastName: 'Ficticio',
+          dateOfBirth: '1990-01-01',
+          phone: '+34600123456',
+        });
+
+    // 09-13 y 16-20, cada cuarto de hora y acabando dentro.
+    expect(await slots(doctor, dayKey(1))).toHaveLength(30);
+
+    await setOwn().expect(200);
+    expect(await slots(doctor, dayKey(1))).toEqual([]);
+    expect(await slots(colleague, dayKey(1))).toHaveLength(30);
+    const mondaySlots = await slots(doctor, dayKey(0));
+    expect(mondaySlots).toHaveLength(11);
+    expect(mondaySlots[0]).toBe(await at(dayKey(0), '09:00'));
+    expect(mondaySlots[10]).toBe(await at(dayKey(0), '11:30'));
+
+    await call('post', '/settings/absences')
+      .send({
+        practitionerId: doctor,
+        startsOn: dayKey(0),
+        endsOn: dayKey(0),
+        startTime: '10:00',
+        endTime: '11:00',
+      })
+      .expect(201);
+    const around = await slots(doctor, dayKey(0));
+    expect(around).toEqual(
+      await Promise.all(
+        ['09:00', '09:15', '09:30', '11:00', '11:15', '11:30'].map((time) =>
+          at(dayKey(0), time),
+        ),
+      ),
+    );
+    await bookByWhatsapp(await at(dayKey(0), '10:15'), 'fuera-1').expect(409);
+    await bookByWhatsapp(await at(dayKey(1), '10:00'), 'fuera-2').expect(409);
+    await bookByWhatsapp(around[0], 'dentro-1').expect(201);
+
+    await call('post', '/settings/absences')
+      .send({ startsOn: dayKey(0), endsOn: dayKey(4) })
+      .expect(201);
+    expect(await slots(colleague, dayKey(1))).toEqual([]);
+    const dates = await request(server)
+      .get('/integrations/whatsapp-booking/dates')
+      .query({ practitionerId: doctor })
+      .set('Authorization', `Bearer ${WHATSAPP_TOKEN}`)
+      .expect(200);
+    expect(dates.body).not.toContain(dayKey(0));
+    expect(dates.body).toContain(dayKey(7));
+  });
+
+  it('eliminar a un profesional se lleva su horario y sus ausencias', async () => {
+    const { rows } = await owner.query<{ id: string }>(
+      `INSERT INTO iam.users (tenant_id, email, password_hash, role, first_name, last_name)
+       VALUES ($1, $2, 'unused', 'profesional', 'Temporal', 'Horarios') RETURNING id`,
+      [tenantA.id, `temporal-${Date.now()}@rls-test.local`],
+    );
+    await setOwn(OWN, rows[0].id).expect(200);
+    await call('post', '/settings/absences')
+      .send({
+        practitionerId: rows[0].id,
+        startsOn: dayKey(0),
+        endsOn: dayKey(0),
+      })
+      .expect(201);
+    await call('delete', `/users/${rows[0].id}`).expect(204);
+    const left = await call('get', '/settings/practitioner-schedules');
+    expect(left.body).toEqual({ practitioners: [], absences: [] });
+  });
+});

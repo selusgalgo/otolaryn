@@ -1,11 +1,14 @@
 import { redirect } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { OutsideScheduleNotice } from "@/components/appointments/outside-schedule-notice";
+import { AbsencesList } from "@/components/settings/absences-list";
 import { AntecedenteCategoryCard } from "@/components/settings/antecedente-category-card";
 import { AntecedenteTypesForm } from "@/components/settings/antecedente-types-form";
 import { AppointmentDefaultsForm } from "@/components/settings/appointment-defaults-form";
 import { ClinicProfileForm } from "@/components/settings/clinic-profile-form";
 import { DeviceLockForm } from "@/components/settings/device-lock-form";
 import { InsuranceEntitiesForm } from "@/components/settings/insurance-entities-form";
+import { PractitionerSchedulesList } from "@/components/settings/practitioner-schedules-list";
 import { ScheduleForm } from "@/components/settings/schedule-form";
 import { WhatsappSetupWizard } from "@/components/settings/whatsapp-setup-wizard";
 import { SettingsSection } from "@/components/settings/settings-section";
@@ -17,12 +20,16 @@ import {
 } from "@/lib/actions/settings";
 import { apiFetch } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
+import { clinicDateInputValue } from "@/lib/clinic-time";
+import { withHonorific } from "@/lib/doctor-name";
 import type {
   AntecedenteType,
   AppointmentDefaults,
+  AppointmentOutsideSchedule,
   ClinicProfile,
   DeviceLock,
   InsuranceEntity,
+  PractitionerSchedules,
   Schedule,
   AppUser,
   WhatsappBookingSettings,
@@ -48,6 +55,8 @@ export default async function SettingsPage() {
     deviceLock,
     whatsapp,
     practitioners,
+    practitionerSchedules,
+    outsideSchedule,
   ] = await Promise.all([
     apiFetch<ClinicProfile>("/settings/clinic-profile"),
     apiFetch<Schedule>("/settings/schedule"),
@@ -57,7 +66,13 @@ export default async function SettingsPage() {
     apiFetch<DeviceLock>("/settings/device-lock"),
     apiFetch<WhatsappBookingSettings>("/settings/whatsapp-booking"),
     apiFetch<AppUser[]>("/users?bookable=true"),
+    apiFetch<PractitionerSchedules>("/settings/practitioner-schedules"),
+    apiFetch<AppointmentOutsideSchedule[]>("/appointments/outside-schedule"),
   ]);
+  const practitionerNames = practitioners.map((u) => ({
+    id: u.id,
+    name: withHonorific(`${u.firstName} ${u.lastName}`, u.honorific),
+  }));
   const personalTypes = antecedenteTypes.filter(
     (t) => t.category === "personal",
   );
@@ -84,14 +99,41 @@ export default async function SettingsPage() {
       </SettingsSection>
 
       <SettingsSection id="schedule">
+        <OutsideScheduleNotice appointments={outsideSchedule} />
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Días y tramos horarios</CardTitle>
+            <CardTitle className="text-base">Horario de la clínica</CardTitle>
           </CardHeader>
           <CardContent>
             <ScheduleForm
               action={updateScheduleAction}
               initialDays={schedule.days}
+            />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Horario por profesional</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <PractitionerSchedulesList
+              practitioners={practitionerNames}
+              schedules={practitionerSchedules.practitioners}
+              clinicDays={schedule.days}
+            />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              Vacaciones, ausencias y festivos
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <AbsencesList
+              practitioners={practitionerNames}
+              absences={practitionerSchedules.absences}
+              todayKey={clinicDateInputValue(new Date().toISOString())}
             />
           </CardContent>
         </Card>

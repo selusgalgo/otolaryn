@@ -1,3 +1,5 @@
+import { ClinicHour } from '../iam/entities/clinic-hour.entity';
+import { ScheduleAbsence } from '../iam/entities/schedule-absence.entity';
 import { Appointment } from './entities/appointment.entity';
 import { AppointmentsService } from './appointments.service';
 import type { UpdateAppointmentDto } from './dto/update-appointment.dto';
@@ -5,7 +7,10 @@ import type { UpdateAppointmentDto } from './dto/update-appointment.dto';
 const ADMIN = { userId: 'u1', role: 'admin' } as never;
 const NINE = new Date('2027-06-01T09:00:00.000Z');
 
-function setup(status: Appointment['status']) {
+function setup(
+  status: Appointment['status'],
+  absences: Partial<ScheduleAbsence>[] = [],
+) {
   const appointment = {
     id: 'a1',
     status,
@@ -18,20 +23,25 @@ function setup(status: Appointment['status']) {
     findOne: jest.fn().mockResolvedValue(appointment),
     save: jest.fn((a: Appointment) => Promise.resolve(a)),
   };
-  const clinicHours = {
-    find: jest.fn().mockResolvedValue(
-      // Abierto todos los días de 00:00 a 23:59, sin depender de la zona horaria.
-      [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
-        weekday,
-        startTime: '00:00',
-        endTime: '23:59',
-      })),
+  // Abierto todos los días de 00:00 a 23:59, sin depender de la zona horaria, y
+  // sin horarios propios ni ausencias salvo los que pida la prueba.
+  const find = jest.fn((entity: unknown) =>
+    Promise.resolve(
+      entity === ClinicHour
+        ? [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+            weekday,
+            startTime: '00:00',
+            endTime: '23:59',
+          }))
+        : entity === ScheduleAbsence
+          ? absences
+          : [],
     ),
-  };
+  );
   const service = new AppointmentsService(
     {
       tenantId: 't1',
-      manager: { getRepository: () => repo, find: clinicHours.find },
+      manager: { getRepository: () => repo, find },
     } as never,
     {} as never,
   );
@@ -86,5 +96,60 @@ describe('AppointmentsService.update: cita confirmada', () => {
   ])('conserva confirmed con %s', async (_name, dto) => {
     const result = await update('confirmed', dto as never);
     expect(result.status).toBe('confirmed');
+  });
+});
+
+describe('AppointmentsService.update: cita que se quedó fuera del horario', () => {
+  const ABSENT: Partial<ScheduleAbsence> = {
+    userId: 'p1',
+    startsOn: '2027-06-01',
+    endsOn: '2027-06-01',
+    startTime: null,
+    endTime: null,
+  };
+  const updateDuringAbsence = (
+    status: Appointment['status'],
+    dto: Partial<UpdateAppointmentDto>,
+  ) =>
+    setup(status, [ABSENT]).service.update(
+      'a1',
+      dto as UpdateAppointmentDto,
+      ADMIN,
+    );
+
+  it('se puede completar y anotar, aunque el formulario reenvíe su misma hora', async () => {
+    const result = await updateDuringAbsence('scheduled', {
+      scheduledAt: NINE.toISOString(),
+      durationMinutes: 30,
+      practitionerId: 'p1',
+      status: 'completed',
+      notes: 'Vino igualmente',
+    });
+    expect(result.status).toBe('completed');
+  });
+
+  it.each([
+    [
+      'moverla a otra hora de la ausencia',
+      { scheduledAt: '2027-06-01T10:00Z' },
+    ],
+    ['alargarla', { durationMinutes: 60 }],
+  ])('no deja %s', async (_name, dto) => {
+    await expect(updateDuringAbsence('scheduled', dto)).rejects.toThrow(
+      'está ausente',
+    );
+  });
+
+  it('no deja recuperar una cancelada', async () => {
+    await expect(
+      updateDuringAbsence('cancelled', { status: 'scheduled' }),
+    ).rejects.toThrow('está ausente');
+  });
+
+  it('deja moverla a un día en que sí atiende', async () => {
+    const result = await updateDuringAbsence('scheduled', {
+      scheduledAt: '2027-06-02T09:00:00.000Z',
+    });
+    expect(result.scheduledAt.toISOString()).toBe('2027-06-02T09:00:00.000Z');
   });
 });

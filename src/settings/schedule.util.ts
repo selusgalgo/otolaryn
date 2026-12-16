@@ -14,13 +14,15 @@ export interface DaySchedule {
 
 // TypeORM returns `time` columns as "HH:MM:SS" — trim to "HH:MM" so the
 // API's shape always matches what it accepts on the way in.
-function toHHMM(time: string): string {
+export function toHHMM(time: string): string {
   return time.slice(0, 5);
 }
 
 // Always 7 entries (0=Monday..6=Sunday), sorted by start time — a weekday
 // with no rows comes back with an empty slots array (closed).
-export function groupByWeekday(rows: ClinicHour[]): DaySchedule[] {
+export function groupByWeekday(
+  rows: Pick<ClinicHour, 'weekday' | 'startTime' | 'endTime'>[],
+): DaySchedule[] {
   return Array.from({ length: 7 }, (_, weekday) => ({
     weekday,
     slots: rows
@@ -55,6 +57,49 @@ export function assertNoOverlap(days: DayScheduleDto[]): void {
         );
       }
     }
+  }
+}
+
+const WEEKDAY_NAMES = [
+  'lunes',
+  'martes',
+  'miércoles',
+  'jueves',
+  'viernes',
+  'sábado',
+  'domingo',
+];
+
+// El horario propio de un profesional tiene que caber en el de la clínica. Dos
+// tramos seguidos de la clínica (09-12 y 12-15) cuentan como uno.
+export function assertWithinClinic(
+  days: DayScheduleDto[],
+  clinicDays: DaySchedule[],
+): void {
+  for (const { weekday, slots } of days) {
+    const clinicSlots =
+      clinicDays.find((day) => day.weekday === weekday)?.slots ?? [];
+    const merged: TimeSlot[] = [];
+    for (const slot of clinicSlots) {
+      const last = merged[merged.length - 1];
+      if (last?.endTime === slot.startTime) last.endTime = slot.endTime;
+      else merged.push({ ...slot });
+    }
+    const fits = slots.every((slot) =>
+      merged.some(
+        (clinic) =>
+          clinic.startTime <= slot.startTime && slot.endTime <= clinic.endTime,
+      ),
+    );
+    if (fits) continue;
+    const name = WEEKDAY_NAMES[weekday];
+    throw new BadRequestException(
+      merged.length === 0
+        ? `La clínica no abre el ${name}`
+        : `El ${name} la clínica solo abre de ${merged
+            .map((slot) => `${slot.startTime} a ${slot.endTime}`)
+            .join(' y de ')}`,
+    );
   }
 }
 

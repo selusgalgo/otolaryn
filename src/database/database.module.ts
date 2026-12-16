@@ -4,6 +4,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AntecedenteType } from '../antecedentes/entities/antecedente-type.entity';
 import { PatientAntecedente } from '../antecedentes/entities/patient-antecedente.entity';
 import { ClinicHour } from '../iam/entities/clinic-hour.entity';
+import { PractitionerHour } from '../iam/entities/practitioner-hour.entity';
+import { ScheduleAbsence } from '../iam/entities/schedule-absence.entity';
 import { Tenant } from '../iam/entities/tenant.entity';
 import { User } from '../iam/entities/user.entity';
 import { InsuranceEntity } from '../insurance/entities/insurance-entity.entity';
@@ -40,6 +42,8 @@ import { SepaMandate } from '../sepa/entities/sepa-mandate.entity';
           ClinicalEntryAttachment,
           ClinicalEntryRevision,
           ClinicHour,
+          PractitionerHour,
+          ScheduleAbsence,
           InsuranceEntity,
           AntecedenteType,
           PatientAntecedente,

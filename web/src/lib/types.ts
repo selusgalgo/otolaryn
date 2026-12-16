@@ -264,8 +264,51 @@ export interface DaySchedule {
   slots: TimeSlot[];
 }
 
+export interface PractitionerSchedule {
+  practitionerId: string;
+  days: DaySchedule[];
+}
+
+// Vacaciones, ausencias y festivos. Sin horas, días enteros; con ellas, ese
+// tramo de cada día del periodo.
+export interface Absence {
+  // null: toda la clínica.
+  practitionerId: string | null;
+  // "YYYY-MM-DD", los dos incluidos.
+  startsOn: string;
+  endsOn: string;
+  startTime: string | null;
+  endTime: string | null;
+}
+
 export interface Schedule {
   days: DaySchedule[];
+  // Solo en GET /settings/schedule. A un profesional le llega su propio horario
+  // en `days` y sus ausencias como si fueran de la clínica.
+  practitioners?: PractitionerSchedule[];
+  absences?: Absence[];
+}
+
+export interface AbsenceDetail extends Absence {
+  id: string;
+  reason: string | null;
+}
+
+// Configuración: los horarios propios tal como se guardaron.
+export interface PractitionerSchedules {
+  practitioners: PractitionerSchedule[];
+  absences: AbsenceDetail[];
+}
+
+// Una cita futura que ya no cabe en el horario de quien la atiende.
+export interface AppointmentOutsideSchedule {
+  id: string;
+  scheduledAt: string;
+  durationMinutes: number;
+  patientName: string | null;
+  practitionerName: string | null;
+  practitionerHonorific: Honorific | null;
+  reason: "practitioner-hours" | "absence" | "closure";
 }
 
 export interface TenantSchedule extends Schedule {
