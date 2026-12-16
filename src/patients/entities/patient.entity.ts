@@ -33,8 +33,9 @@ export class Patient {
   documentId: string | null;
 
   // Nullable desde PatientBirthDatePhoneOptional1737700000000: una fila
-  // importada de un fichero legado puede venir sin fecha o sin teléfono. El
-  // alta manual los sigue exigiendo (CreatePatientDto).
+  // importada de un fichero legado puede venir sin fecha o sin teléfono. La
+  // API exige el teléfono en el alta manual (CreatePatientDto); la fecha
+  // solo la pide el formulario de la ficha, no el alta desde una cita.
   @Column({ name: 'date_of_birth', type: 'date', nullable: true })
   dateOfBirth: string | null;
 

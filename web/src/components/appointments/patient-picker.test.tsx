@@ -4,8 +4,10 @@ import type { Patient } from "@/lib/types";
 import { PatientPicker } from "./patient-picker";
 
 const search = vi.fn();
+const listInsurance = vi.fn();
 vi.mock("@/lib/actions/patients", () => ({
   searchPatientsAction: (q: string) => search(q),
+  listInsuranceOptionsAction: () => listInsurance(),
 }));
 
 const patient = (over: Partial<Patient>): Patient =>
@@ -22,6 +24,8 @@ const patient = (over: Partial<Patient>): Patient =>
 beforeEach(() => {
   vi.useFakeTimers();
   search.mockReset();
+  listInsurance.mockReset();
+  listInsurance.mockResolvedValue([]);
 });
 afterEach(() => vi.useRealTimers());
 
@@ -126,6 +130,46 @@ describe("PatientPicker", () => {
     );
     expect(screen.getByLabelText(label)).toHaveValue(text);
     expect(screen.getByLabelText("Nombre")).toHaveValue("");
+  });
+
+  it("el paciente nuevo pide aseguradora y no exige la fecha de nacimiento", async () => {
+    search.mockResolvedValue([]);
+    listInsurance.mockResolvedValue([
+      { id: "ins-1", label: "Adeslas" },
+      { id: "ins-2", label: "Sanitas" },
+    ]);
+    render(<PatientPicker />);
+    await typeAndWait("Pepe López");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Crear paciente nuevo" }),
+    );
+    await act(async () => {
+      await vi.runOnlyPendingTimersAsync();
+    });
+
+    expect(screen.getByLabelText("Fecha de nacimiento")).not.toBeRequired();
+    const insurer = screen.getByLabelText("Aseguradora");
+    expect(insurer).toHaveValue("");
+    expect(screen.getByRole("option", { name: "Sanitas" })).toBeInTheDocument();
+    fireEvent.change(insurer, { target: { value: "ins-2" } });
+    expect(insurer).toHaveAttribute("name", "patientInsuranceEntityId");
+    expect(insurer).toHaveValue("ins-2");
+    expect(listInsurance).toHaveBeenCalledTimes(1);
+  });
+
+  it("si no se pueden cargar las aseguradoras, deja dar la cita sin ella", async () => {
+    search.mockResolvedValue([]);
+    listInsurance.mockRejectedValue(new Error("sin red"));
+    render(<PatientPicker />);
+    await typeAndWait("Pepe");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Crear paciente nuevo" }),
+    );
+    await act(async () => {
+      await vi.runOnlyPendingTimersAsync();
+    });
+    expect(screen.getByLabelText("Aseguradora")).toHaveValue("");
+    expect(screen.getAllByRole("option")).toHaveLength(1);
   });
 
   it("si la búsqueda falla no dice que el paciente no existe", async () => {

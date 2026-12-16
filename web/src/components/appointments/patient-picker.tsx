@@ -5,7 +5,11 @@ import { ChevronLeftIcon, PlusIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { searchPatientsAction } from "@/lib/actions/patients";
+import {
+  listInsuranceOptionsAction,
+  searchPatientsAction,
+} from "@/lib/actions/patients";
+import type { InsuranceOption } from "@/lib/insurance";
 import { PossibleDuplicateWarning } from "@/components/patients/possible-duplicate-warning";
 import { usePatientFields } from "@/components/appointments/appointment-form";
 import { cn, formatDocumentId } from "@/lib/utils";
@@ -57,6 +61,11 @@ export function PatientPicker() {
     documentId: "",
     phone: "",
   });
+  const [insuranceEntityId, setInsuranceEntityId] = useState("");
+  // null: aún sin pedir. Se piden la primera vez que se abre el alta.
+  const [insuranceOptions, setInsuranceOptions] = useState<
+    InsuranceOption[] | null
+  >(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const patientDisplayName =
     mode === "existing"
@@ -72,6 +81,23 @@ export function PatientPicker() {
     setSelected(createdPatient);
     setMode("existing");
   }, [createdPatient]);
+
+  useEffect(() => {
+    if (mode !== "new" || insuranceOptions !== null) return;
+    let cancelled = false;
+    listInsuranceOptionsAction()
+      .then((options) => {
+        if (!cancelled) setInsuranceOptions(options);
+      })
+      // Sin la lista el selector se queda solo con «Sin especificar»: la
+      // cita se puede dar igual y la aseguradora se pone luego en la ficha.
+      .catch(() => {
+        if (!cancelled) setInsuranceOptions([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, insuranceOptions]);
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -320,7 +346,6 @@ export function PatientPicker() {
                 id="patientDateOfBirth"
                 name="patientDateOfBirth"
                 type="date"
-                required
                 value={newIdentity.dateOfBirth}
                 onChange={(event) =>
                   setNewIdentity((current) => ({
@@ -346,29 +371,63 @@ export function PatientPicker() {
             </div>
           </div>
           <PossibleDuplicateWarning values={newIdentity} />
-          <div className="space-y-2">
-            <Label htmlFor="patientPhone">Teléfono</Label>
-            <Input
-              id="patientPhone"
-              name="patientPhone"
-              required
-              value={newIdentity.phone}
-              onChange={(event) =>
-                setNewIdentity((current) => ({
-                  ...current,
-                  phone: event.target.value,
-                }))
-              }
-              aria-invalid={!!fieldErrors.patientPhone}
-              aria-describedby={
-                fieldErrors.patientPhone ? "patientPhone-error" : undefined
-              }
-            />
-            {fieldErrors.patientPhone && (
-              <p id="patientPhone-error" className="text-xs text-destructive">
-                {fieldErrors.patientPhone}
-              </p>
-            )}
+          <div className="grid grid-cols-12 gap-4">
+            <div className="col-span-6 min-w-0 space-y-2">
+              <Label htmlFor="patientPhone">Teléfono</Label>
+              <Input
+                id="patientPhone"
+                name="patientPhone"
+                required
+                value={newIdentity.phone}
+                onChange={(event) =>
+                  setNewIdentity((current) => ({
+                    ...current,
+                    phone: event.target.value,
+                  }))
+                }
+                aria-invalid={!!fieldErrors.patientPhone}
+                aria-describedby={
+                  fieldErrors.patientPhone ? "patientPhone-error" : undefined
+                }
+              />
+              {fieldErrors.patientPhone && (
+                <p id="patientPhone-error" className="text-xs text-destructive">
+                  {fieldErrors.patientPhone}
+                </p>
+              )}
+            </div>
+            <div className="col-span-6 min-w-0 space-y-2">
+              <Label htmlFor="patientInsuranceEntityId">Aseguradora</Label>
+              <select
+                id="patientInsuranceEntityId"
+                name="patientInsuranceEntityId"
+                value={insuranceEntityId}
+                onChange={(event) => setInsuranceEntityId(event.target.value)}
+                className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm"
+                aria-busy={insuranceOptions === null}
+                aria-invalid={!!fieldErrors.patientInsuranceEntityId}
+                aria-describedby={
+                  fieldErrors.patientInsuranceEntityId
+                    ? "patientInsuranceEntityId-error"
+                    : undefined
+                }
+              >
+                <option value="">Sin especificar</option>
+                {insuranceOptions?.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              {fieldErrors.patientInsuranceEntityId && (
+                <p
+                  id="patientInsuranceEntityId-error"
+                  className="text-xs text-destructive"
+                >
+                  {fieldErrors.patientInsuranceEntityId}
+                </p>
+              )}
+            </div>
           </div>
           <div className="space-y-2">
             <Label htmlFor="patientEmail">Email</Label>
