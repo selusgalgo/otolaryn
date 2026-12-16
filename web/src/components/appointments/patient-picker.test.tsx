@@ -148,12 +148,22 @@ describe("PatientPicker", () => {
     });
 
     expect(screen.getByLabelText("Fecha de nacimiento")).not.toBeRequired();
-    const insurer = screen.getByLabelText("Aseguradora");
-    expect(insurer).toHaveValue("");
-    expect(screen.getByRole("option", { name: "Sanitas" })).toBeInTheDocument();
-    fireEvent.change(insurer, { target: { value: "ins-2" } });
-    expect(insurer).toHaveAttribute("name", "patientInsuranceEntityId");
-    expect(insurer).toHaveValue("ins-2");
+    const insurer = screen.getByRole("combobox", { name: "Aseguradora" });
+    const sent = () =>
+      document.querySelector<HTMLInputElement>(
+        'input[name="patientInsuranceEntityId"]',
+      )?.value;
+    expect(sent()).toBe("");
+
+    // Se busca escribiendo, sin tildes ni mayúsculas.
+    fireEvent.focus(insurer);
+    fireEvent.change(insurer, { target: { value: "SANI" } });
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "Sanitas",
+    ]);
+    fireEvent.keyDown(insurer, { key: "Enter" });
+    expect(sent()).toBe("ins-2");
+    expect(insurer).toHaveValue("Sanitas");
     expect(listInsurance).toHaveBeenCalledTimes(1);
   });
 
@@ -168,8 +178,11 @@ describe("PatientPicker", () => {
     await act(async () => {
       await vi.runOnlyPendingTimersAsync();
     });
-    expect(screen.getByLabelText("Aseguradora")).toHaveValue("");
-    expect(screen.getAllByRole("option")).toHaveLength(1);
+    const insurer = screen.getByRole("combobox", { name: "Aseguradora" });
+    fireEvent.focus(insurer);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "Sin especificar",
+    ]);
   });
 
   it("si la búsqueda falla no dice que el paciente no existe", async () => {
