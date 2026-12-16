@@ -43,16 +43,40 @@ beforeEach(() => {
 });
 
 describe("createAppointmentFromAgendaAction con paciente nuevo", () => {
-  it("avisa solo en la fecha de nacimiento si falta, sin llamar a la API", async () => {
+  it("sin fecha de nacimiento crea igualmente el paciente y la cita", async () => {
+    apiFetch
+      .mockResolvedValueOnce({ id: "p1" })
+      .mockResolvedValueOnce({ id: "a1" });
     const result = await createAppointmentFromAgendaAction(
       {},
       form({ patientDateOfBirth: "" }),
     );
-    expect(result.fieldErrors).toEqual({
-      patientDateOfBirth: "Indica la fecha de nacimiento del paciente.",
+    expect(result).toEqual({ success: true });
+    expect(apiFetch.mock.calls[0][1].body).not.toHaveProperty("dateOfBirth");
+  });
+
+  it("envía la aseguradora elegida al crear el paciente", async () => {
+    apiFetch
+      .mockResolvedValueOnce({ id: "p1" })
+      .mockResolvedValueOnce({ id: "a1" });
+    await createAppointmentFromAgendaAction(
+      {},
+      form({ patientInsuranceEntityId: "ins-1" }),
+    );
+    expect(apiFetch.mock.calls[0][1].body).toMatchObject({
+      insuranceEntityId: "ins-1",
+      dateOfBirth: "1990-05-01",
     });
-    expect(result.fieldErrors).not.toHaveProperty("date");
-    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("sin aseguradora no envía el campo", async () => {
+    apiFetch
+      .mockResolvedValueOnce({ id: "p1" })
+      .mockResolvedValueOnce({ id: "a1" });
+    await createAppointmentFromAgendaAction({}, form());
+    expect(apiFetch.mock.calls[0][1].body).not.toHaveProperty(
+      "insuranceEntityId",
+    );
   });
 
   it("devuelve todos los datos que faltan en el orden del formulario", async () => {
@@ -68,7 +92,6 @@ describe("createAppointmentFromAgendaAction con paciente nuevo", () => {
     expect(Object.keys(result.fieldErrors ?? {})).toEqual([
       "patientFirstName",
       "patientLastName",
-      "patientDateOfBirth",
       "patientPhone",
     ]);
     expect(apiFetch).not.toHaveBeenCalled();

@@ -14,6 +14,7 @@ vi.mock("@/lib/actions/appointments", () => ({
 }));
 vi.mock("@/lib/actions/patients", () => ({
   searchPatientsAction: async () => [],
+  listInsuranceOptionsAction: async () => [],
 }));
 
 const practitioners: PractitionerOption[] = [

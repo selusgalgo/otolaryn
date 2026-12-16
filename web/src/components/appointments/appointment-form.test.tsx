@@ -14,6 +14,7 @@ import type { Appointment } from "@/lib/types";
 
 vi.mock("@/lib/actions/patients", () => ({
   searchPatientsAction: async () => [],
+  listInsuranceOptionsAction: async () => [],
 }));
 
 const practitioners = [

@@ -59,6 +59,7 @@ function appointmentFormError(
         "numero de documento",
       ],
       patientDateOfBirth: ["dateOfBirth", "fecha de nacimiento"],
+      patientInsuranceEntityId: ["insuranceEntityId", "aseguradora"],
       patientPhone: ["phone", "teléfono", "telefono"],
       patientEmail: ["email", "correo electrónico", "correo electronico"],
     },
@@ -74,6 +75,7 @@ function appointmentFormError(
       patientLastName: "Apellidos",
       patientDocumentId: "Documento",
       patientDateOfBirth: "Fecha de nacimiento",
+      patientInsuranceEntityId: "Aseguradora",
       patientPhone: "Teléfono",
       patientEmail: "Email",
     },
@@ -101,7 +103,6 @@ function missingNewPatientFieldErrors(
   const required: [string, string][] = [
     ["patientFirstName", "Indica el nombre del paciente."],
     ["patientLastName", "Indica los apellidos del paciente."],
-    ["patientDateOfBirth", "Indica la fecha de nacimiento del paciente."],
     ["patientPhone", "Indica el teléfono del paciente."],
   ];
   return Object.fromEntries(
@@ -266,18 +267,24 @@ async function createPatientAndAppointment(
     }
 
     const documentId = String(formData.get("patientDocumentId") ?? "").trim();
+    const dateOfBirth = String(formData.get("patientDateOfBirth") ?? "").trim();
     const email = String(formData.get("patientEmail") ?? "").trim();
+    const insuranceEntityId = String(
+      formData.get("patientInsuranceEntityId") ?? "",
+    ).trim();
     const patientBody = {
       firstName: String(formData.get("patientFirstName") ?? "").trim(),
       lastName: String(formData.get("patientLastName") ?? "").trim(),
-      dateOfBirth: String(formData.get("patientDateOfBirth") ?? ""),
       phone: String(formData.get("patientPhone") ?? "").trim(),
-      // Documento is optional — omitted (not sent as "") when blank, same
-      // as every other optional field here: an empty string would still
-      // fail @MinLength(1) on the backend even though @IsOptional() lets
-      // a genuinely missing key through.
+      // Optional fields are omitted (not sent as "") when blank: an empty
+      // string would still fail @MinLength(1)/@IsDateString/@IsUUID on the
+      // backend even though @IsOptional() lets a genuinely missing key
+      // through. La fecha de nacimiento no se pide al dar la cita; la
+      // aseguradora sí, porque decide cómo se factura la visita.
       ...(documentId ? { documentId } : {}),
+      ...(dateOfBirth ? { dateOfBirth } : {}),
       ...(email ? { email } : {}),
+      ...(insuranceEntityId ? { insuranceEntityId } : {}),
     };
 
     try {

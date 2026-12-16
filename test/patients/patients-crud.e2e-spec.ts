@@ -254,6 +254,30 @@ describe('Patients CRUD', () => {
     expect(res.status).toBe(400);
   });
 
+  // El alta rápida al dar una cita no pide la fecha de nacimiento.
+  it('creates a patient without dateOfBirth and stores it as null', async () => {
+    const payload: Partial<ReturnType<typeof samplePatient>> =
+      samplePatient('no-birth-date');
+    delete payload.dateOfBirth;
+
+    const res = await request(server)
+      .post('/patients')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send(payload);
+
+    expect(res.status).toBe(201);
+    expect((res.body as PatientResponse).dateOfBirth).toBeNull();
+  });
+
+  it('still rejects a dateOfBirth that is not a date', async () => {
+    const res = await request(server)
+      .post('/patients')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ ...samplePatient('bad-birth-date'), dateOfBirth: '31/02/1990' });
+
+    expect(res.status).toBe(400);
+  });
+
   it('rejects a payload with an unknown field', async () => {
     const res = await request(server)
       .post('/patients')

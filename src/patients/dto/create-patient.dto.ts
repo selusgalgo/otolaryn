@@ -48,8 +48,12 @@ export class CreatePatientDto {
   @MaxLength(20)
   documentId?: string;
 
+  // Opcional: al dar una cita por teléfono a un paciente nuevo no se pide, y
+  // la columna ya admite NULL por los pacientes importados sin ella. El
+  // formulario de alta de la ficha la sigue pidiendo en la web.
+  @IsOptional()
   @IsDateString()
-  dateOfBirth: string;
+  dateOfBirth?: string;
 
   @Transform(trim)
   @IsString()

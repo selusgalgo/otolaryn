@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { apiFetch, apiFetchMultipart, ApiError } from "@/lib/api";
 import { mapFormError } from "@/lib/form-errors";
+import { getInsuranceOptions, type InsuranceOption } from "@/lib/insurance";
 import type { Patient } from "@/lib/types";
 
 export interface PatientFormState {
@@ -554,6 +555,12 @@ export async function continueUpdateJobAction(
 // Called imperatively from PatientPicker (a client component), not bound
 // to a <form> — a plain async function a Client Component can invoke on
 // every keystroke (debounced) is enough here; no need for useActionState.
+// Para el selector de aseguradora del alta rápida dentro de una cita: se pide
+// al abrir los campos del paciente nuevo, igual que searchPatientsAction.
+export async function listInsuranceOptionsAction(): Promise<InsuranceOption[]> {
+  return getInsuranceOptions();
+}
+
 export async function searchPatientsAction(
   query: string,
   pageSize = 10,
