@@ -110,6 +110,12 @@ interface ClinicalEntryFormProps {
   cancelHref?: string;
   // Con él aparece "Cancelar" junto a guardar (panel lateral de la ficha).
   onCancel?: () => void;
+  // Selector «Profesional responsable» (solo en el alta y en el borrador: una
+  // consulta firmada no cambia de responsable). Viene de
+  // GET /patients/:id/clinical-entries/responsible-options: quién puede serlo
+  // y cuál dejar elegido (el de la cita de hoy, o el usuario si pasa
+  // consulta). Se envía como practitionerId; la API vuelve a comprobarlo.
+  responsible?: ResponsibleField;
   // Dónde pintar los botones (guardar/cancelar) en vez de al final del
   // formulario: el pie fijo del panel de la consulta. null mientras ese
   // contenedor aún no está montado. El botón de guardar sigue enviando este
@@ -118,6 +124,23 @@ interface ClinicalEntryFormProps {
 }
 
 const initialState: ClinicalEntryFormState = {};
+
+export interface ResponsibleField {
+  options: { id: string; label: string }[];
+  defaultId: string | null;
+  // Por qué está elegido el que está: la cita del paciente o el propio usuario.
+  source: "cita" | "usuario" | null;
+}
+
+function responsibleHint(field: ResponsibleField, chosen: string): string {
+  if (!chosen) {
+    return "No hay cita de este paciente hoy y tú no pasas consulta: elige quién es el profesional responsable.";
+  }
+  if (chosen === field.defaultId && field.source === "cita") {
+    return "Es el profesional de la cita de hoy. Cámbialo si la consulta la pasa otra persona.";
+  }
+  return "La consulta queda a su nombre; tú constas como quien la escribe si eres otra persona.";
+}
 
 // Un profesional escribiendo una consulta larga puede tardar más de lo que
 // dura la sesión (1h) — si caduca a media escritura, la redirección a
@@ -210,6 +233,7 @@ export function ClinicalEntryForm({
   cancelHref,
   onCancel,
   actionsContainer,
+  responsible,
 }: ClinicalEntryFormProps) {
   const formId = useId();
   // Id del borrador en el servidor: el de la página del borrador, o el que crea
@@ -293,6 +317,13 @@ export function ClinicalEntryForm({
   const [serverSavedAt, setServerSavedAt] = useState<string | null>(
     serverDraft?.savedAt ?? null,
   );
+  // Profesional responsable elegido (ver `responsible`). Va aparte de los
+  // campos de texto: no entra en la copia local ni en el aviso de cambios.
+  const [practitionerId, setPractitionerId] = useState(
+    initialValues?.practitionerUserId ?? responsible?.defaultId ?? "",
+  );
+  const practitionerIdRef = useRef(practitionerId);
+  practitionerIdRef.current = practitionerId;
   const [syncError, setSyncError] = useState<string | null>(null);
   const [savingDraft, setSavingDraft] = useState(false);
   const lastSyncedRef = useRef<string | null>(null);
@@ -336,7 +367,10 @@ export function ClinicalEntryForm({
 
     setSavingDraft(true);
     const run = sd
-      .save(draftIdRef.current, { ...values })
+      .save(draftIdRef.current, {
+        ...values,
+        practitionerId: practitionerIdRef.current || undefined,
+      })
       .then((res) => {
         if (res.id) {
           draftIdRef.current = res.id;
@@ -378,7 +412,10 @@ export function ClinicalEntryForm({
       // «Cancelar» ya está descartando: no crear nada nuevo.
       const sd = serverDraftRef.current;
       if (!sd || settledRef.current) return null;
-      const res = await sd.save(null, { ...valuesRef.current });
+      const res = await sd.save(null, {
+        ...valuesRef.current,
+        practitionerId: practitionerIdRef.current || undefined,
+      });
       if (!res.id) return null;
       draftIdRef.current = res.id;
       setServerSavedAt(res.savedAt ?? new Date().toISOString());
@@ -702,6 +739,38 @@ export function ClinicalEntryForm({
           en otro momento.
         </p>
       </div>
+      {responsible && (
+        <div className="space-y-2">
+          <Label htmlFor="practitionerId">Profesional responsable</Label>
+          <select
+            id="practitionerId"
+            name="practitionerId"
+            required
+            value={practitionerId}
+            onChange={(e) => {
+              setPractitionerId(e.target.value);
+              practitionerIdRef.current = e.target.value;
+              // Que el borrador del servidor recoja el cambio aunque no se
+              // haya tocado ningún texto.
+              lastSyncedRef.current = null;
+              void syncToServer();
+            }}
+            disabled={pending}
+            aria-describedby="practitionerId-hint"
+            className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
+          >
+            <option value="">Elige un profesional…</option>
+            {responsible.options.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <p id="practitionerId-hint" className="text-xs text-muted-foreground">
+            {responsibleHint(responsible, practitionerId)}
+          </p>
+        </div>
+      )}
       {fields.map((field) => {
         const label = fieldLabel(template, field);
         const kind = FIELD_KIND[field];

@@ -11,6 +11,7 @@ import {
 import { getClinicConsultationConfig } from "@/lib/clinic-consultation-template";
 import { visibleFields } from "@/lib/consultation-template";
 import { getCurrentUser } from "@/lib/auth";
+import { getResponsibleField } from "@/lib/responsible-options";
 import type { Patient } from "@/lib/types";
 import { PageHeader } from "@/components/layout/page-header";
 
@@ -40,6 +41,7 @@ export default async function NewClinicalEntryPage({
   }
 
   const boundAction = createClinicalEntryAction.bind(null, id);
+  const responsible = await getResponsibleField(id);
   const { template, fields: enabledFields } =
     await getClinicConsultationConfig();
   const suggestions = visibleFields(
@@ -68,6 +70,7 @@ export default async function NewClinicalEntryPage({
         draftKey={`clinical-entry-draft:new:${id}`}
         attachmentsPatientId={id}
         cancelHref={`/patients/${id}`}
+        responsible={responsible}
         serverDraft={{
           save: saveClinicalEntryDraftAction.bind(null, id),
           finalize: finalizeClinicalEntryDraftAction.bind(null, id),

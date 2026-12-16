@@ -72,6 +72,9 @@ function entryBodyFromForm(formData: FormData) {
   };
   const visitInstant = clinicDateTimeLocalToUtcIso(visitDate);
   if (visitInstant) body.visitDate = visitInstant;
+  // Profesional responsable (solo viene en el alta y en el borrador).
+  const practitionerId = String(formData.get("practitionerId") ?? "").trim();
+  if (practitionerId) body.practitionerId = practitionerId;
   for (const field of OPTIONAL_FIELDS) {
     const value = String(formData.get(field) ?? "").trim();
     if (value) body[field] = value;
@@ -185,6 +188,8 @@ export interface DraftValues {
   evolution: string;
   report: string;
   referringDoctor: string;
+  // Profesional responsable elegido; puede faltar mientras se escribe.
+  practitionerId?: string;
 }
 
 export interface DraftSaveResult {
@@ -216,6 +221,7 @@ export async function saveClinicalEntryDraftAction(
     evolution: values.evolution,
     report: values.report,
     referringDoctor: values.referringDoctor,
+    ...(values.practitionerId ? { practitionerId: values.practitionerId } : {}),
   };
   try {
     const draft = draftId

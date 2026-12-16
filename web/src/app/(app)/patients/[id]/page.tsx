@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/table";
 import { ClinicalEntryRowActions } from "@/components/clinical-entries/clinical-entry-row-actions";
 import { DraftBadge } from "@/components/clinical-entries/draft-badge";
+import { canWriteDraft, responsibleLabel } from "@/lib/consultation-people";
 import { PatientTextFieldCard } from "@/components/patients/patient-text-field-card";
 import { PatientAntecedentesCard } from "@/components/patients/patient-antecedentes-card";
 import { PatientNotesCard } from "@/components/patients/patient-notes-card";
@@ -246,11 +247,11 @@ export default async function PatientDetailPage({
                   </TableHeader>
                   <TableBody>
                     {entries.data.map((entry) => {
-                      const authorName = entry.authorName;
-                      // "Dr." por defecto si la API aún no envía el tratamiento.
-                      const authorHonorific = entry.authorHonorific ?? "Dr.";
+                      // El doctor de la consulta es su profesional
+                      // responsable (ver lib/consultation-people.ts).
+                      const doctor = responsibleLabel(entry);
                       const isDraft = entry.status === "borrador";
-                      const isOwnDraft = isDraft && entry.authorUserId === meId;
+                      const isOwnDraft = isDraft && canWriteDraft(entry, meId);
                       return (
                         // Resaltada mientras su consulta está abierta en el panel.
                         <TableRow
@@ -315,13 +316,9 @@ export default async function PatientDetailPage({
                               columna — en móvil, donde esa columna se
                               oculta, se muestra aquí debajo para no
                               perder el dato. */}
-                              {authorName && (
+                              {doctor && (
                                 <div className="text-left text-xs font-bold text-muted-foreground md:hidden">
-                                  {authorHonorific}{" "}
-                                  {truncateText(
-                                    authorName,
-                                    DOCTOR_NAME_MAX_CHARS,
-                                  )}
+                                  {truncateText(doctor, DOCTOR_NAME_MAX_CHARS)}
                                 </div>
                               )}
                             </TableCell>
@@ -334,8 +331,8 @@ export default async function PatientDetailPage({
                                 : "whitespace-normal",
                             )}
                           >
-                            {authorName
-                              ? `${authorHonorific} ${truncateText(authorName, DOCTOR_NAME_MAX_CHARS)}`
+                            {doctor
+                              ? truncateText(doctor, DOCTOR_NAME_MAX_CHARS)
                               : "—"}
                           </TableCell>
                           <TableCell className="align-top whitespace-nowrap">

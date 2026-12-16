@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { RichTextContent } from "@/components/ui/rich-text-content";
 import { AttachmentsPanel } from "@/components/clinical-entries/attachments-panel";
 import { ClinicalEntryForm } from "@/components/clinical-entries/clinical-entry-form";
+import { responsibleLabel, writtenByLabel } from "@/lib/consultation-people";
 import { DeleteClinicalEntryButton } from "@/components/clinical-entries/delete-clinical-entry-button";
 import { RestrictedConsulta } from "@/components/clinical-entries/restricted-consulta";
 import {
@@ -355,9 +356,8 @@ function ConsultaPanelBody({
     stopEditing();
   }
 
-  const doctor = entry.authorName
-    ? `${entry.authorHonorific ?? "Dr."} ${entry.authorName}`
-    : null;
+  const doctor = responsibleLabel(entry);
+  const writtenBy = writtenByLabel(entry);
   const pageHref = `/patients/${patientId}/clinical-entries/${entry.id}`;
 
   return (
@@ -378,6 +378,9 @@ function ConsultaPanelBody({
               "Doctor no indicado"
             )}
           </p>
+          {writtenBy && (
+            <p className="text-xs text-muted-foreground">{writtenBy}</p>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <Button

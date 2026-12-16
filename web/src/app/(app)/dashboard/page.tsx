@@ -13,6 +13,11 @@ import {
   formatInClinicTimeZone,
 } from "@/lib/clinic-time";
 import { getPractitionerOptions } from "@/lib/practitioners";
+import {
+  canWriteDraft,
+  responsibleLabel,
+  writtenByLabel,
+} from "@/lib/consultation-people";
 import type {
   ClinicalEntry,
   Patient,
@@ -90,20 +95,22 @@ export default async function DashboardPage() {
   }
 
   const currentUserId = decodeJwtClaims(await getSessionToken())?.sub;
-  // La API los manda ordenados por autor: se agrupan sin reordenar.
-  const draftGroups: { authorUserId: string; drafts: ClinicalEntry[] }[] = [];
+  // La API los manda ordenados por profesional responsable (los que aún no
+  // tienen, al final): se agrupan sin reordenar.
+  const draftGroups: { key: string; drafts: ClinicalEntry[] }[] = [];
   for (const draft of dashboard.drafts ?? []) {
+    const key = draft.practitionerUserId ?? "sin-responsable";
     const last = draftGroups.at(-1);
-    if (last && last.authorUserId === draft.authorUserId) {
+    if (last && last.key === key) {
       last.drafts.push(draft);
     } else {
-      draftGroups.push({ authorUserId: draft.authorUserId, drafts: [draft] });
+      draftGroups.push({ key, drafts: [draft] });
     }
   }
-  function authorLabel(draft: ClinicalEntry): string {
-    if (draft.authorUserId === currentUserId) return "Tus borradores";
-    if (!draft.authorName) return "Profesional sin nombre";
-    return `${draft.authorHonorific ?? "Dr."} ${draft.authorName}`;
+  function groupLabel(draft: ClinicalEntry): string {
+    if (!draft.practitionerUserId) return "Sin profesional responsable";
+    if (draft.practitionerUserId === currentUserId) return "Tus borradores";
+    return responsibleLabel(draft) ?? "Profesional sin nombre";
   }
   const draftCount = dashboard.drafts?.length ?? 0;
 
@@ -175,8 +182,8 @@ export default async function DashboardPage() {
 
       {/* Borradores de consulta pendientes: con contenido no caducan nunca, así
           que siguen aquí hasta que se firman o se descartan. El profesional ve
-          los suyos; el administrador, los de cada profesional de la clínica,
-          agrupados por autor. */}
+          los que escribe o de los que es responsable; el administrador, los de
+          cada profesional de la clínica, agrupados por responsable. */}
       {dashboard.drafts !== null && draftCount > 0 && (
         <Card>
           <CardHeader>
@@ -186,15 +193,12 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             {draftGroups.map((group) => (
-              <section
-                key={group.authorUserId}
-                aria-labelledby={`drafts-${group.authorUserId}`}
-              >
+              <section key={group.key} aria-labelledby={`drafts-${group.key}`}>
                 <h3
-                  id={`drafts-${group.authorUserId}`}
+                  id={`drafts-${group.key}`}
                   className="text-sm font-semibold"
                 >
-                  {authorLabel(group.drafts[0])}{" "}
+                  {groupLabel(group.drafts[0])}{" "}
                   <span className="font-normal text-muted-foreground">
                     ({group.drafts.length})
                   </span>
@@ -221,11 +225,16 @@ export default async function DashboardPage() {
                               Sin motivo todavía
                             </span>
                           )}
+                          {writtenByLabel(draft) && (
+                            <span className="block text-xs text-muted-foreground">
+                              {writtenByLabel(draft)}
+                            </span>
+                          )}
                         </span>
                         <span className="flex flex-wrap items-center gap-3">
                           <DraftBadge savedAt={draft.draftUpdatedAt} />
                           <span className="text-sm font-medium">
-                            {draft.authorUserId === currentUserId
+                            {canWriteDraft(draft, currentUserId)
                               ? "Continuar borrador →"
                               : "Ver borrador →"}
                           </span>

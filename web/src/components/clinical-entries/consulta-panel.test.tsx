@@ -92,6 +92,9 @@ function entry(
     referringDoctor: null,
     authorName: "Ana Pérez",
     authorHonorific: "Dra.",
+    practitionerUserId: "u1",
+    practitionerName: "Ana Pérez",
+    practitionerHonorific: "Dra.",
     status: "firmada",
     draftUpdatedAt: null,
     createdAt: "2026-11-05T10:30:00.000Z",
@@ -110,6 +113,8 @@ const ENTRIES = [
     visitDate: "2026-10-01T09:00:00.000Z",
     authorName: null,
     authorHonorific: null,
+    practitionerName: null,
+    practitionerHonorific: null,
   }),
   entry("e3", { visitDate: "2026-08-01T09:00:00.000Z" }),
 ];

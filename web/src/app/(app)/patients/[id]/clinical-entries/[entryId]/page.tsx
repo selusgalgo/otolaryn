@@ -19,6 +19,11 @@ import {
 } from "@/lib/actions/clinical-entries";
 import { getClinicConsultationConfig } from "@/lib/clinic-consultation-template";
 import {
+  canWriteDraft,
+  responsibleLabel,
+  writtenByLabel,
+} from "@/lib/consultation-people";
+import {
   FIELD_KIND,
   fieldLabel,
   visibleFields,
@@ -26,6 +31,7 @@ import {
 } from "@/lib/consultation-template";
 import { ApiError, apiFetch } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
+import { getResponsibleField } from "@/lib/responsible-options";
 import { decodeJwtClaims } from "@/lib/jwt";
 import { getSessionToken } from "@/lib/session";
 import type { ClinicalEntry, ClinicalEntryRevision } from "@/lib/types";
@@ -91,9 +97,12 @@ export default async function ClinicalEntryDetailPage({
   const isDraft = entry.status === "borrador";
   const isOwnDraft =
     isDraft &&
-    entry.authorUserId === decodeJwtClaims(await getSessionToken())?.sub;
+    canWriteDraft(entry, decodeJwtClaims(await getSessionToken())?.sub);
+  const doctor = responsibleLabel(entry);
+  const writtenBy = writtenByLabel(entry);
 
   if (isOwnDraft) {
+    const responsible = await getResponsibleField(id, entry.visitDate);
     return (
       <div className="space-y-4">
         <PageHeader
@@ -113,6 +122,7 @@ export default async function ClinicalEntryDetailPage({
           initialValues={entry}
           draftKey={`clinical-entry-draft:draft:${entry.id}`}
           attachmentsPatientId={id}
+          responsible={responsible}
           serverDraft={{
             draftId: entry.id,
             savedAt: entry.draftUpdatedAt,
@@ -141,20 +151,17 @@ export default async function ClinicalEntryDetailPage({
         }}
         title={formatDateTime(entry.visitDate)}
         description={
-          (entry.authorName || isDraft) && (
+          (doctor || writtenBy || isDraft) && (
             <>
-              {entry.authorName && (
-                <p className="font-medium">
-                  {entry.authorHonorific ?? "Dr."} {entry.authorName}
-                </p>
-              )}
+              {doctor && <p className="font-medium">{doctor}</p>}
+              {writtenBy && <p className="text-xs">{writtenBy}</p>}
               {isDraft && (
                 <div className="mt-1">
                   <DraftBadge savedAt={entry.draftUpdatedAt} />
                   <p className="mt-1 text-xs">
                     Borrador de otro profesional: solo puedes verlo y
-                    descartarlo. No cuenta en la historia clínica hasta que su
-                    autor lo firme.
+                    descartarlo. No cuenta en la historia clínica hasta que lo
+                    firme quien lo escribe o su profesional responsable.
                   </p>
                 </div>
               )}

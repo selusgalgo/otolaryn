@@ -136,6 +136,12 @@ export interface ClinicalEntry {
   // "Dr." o "Dra." del autor, resuelto junto a authorName (misma consulta,
   // mismo caso de null).
   authorHonorific: Honorific | null;
+  // Profesional responsable (pasa consulta), que puede no ser quien la
+  // escribió (authorUserId). Solo un borrador puede no tenerlo todavía. Ver
+  // lib/consultation-people.ts para cómo se muestran los dos.
+  practitionerUserId: string | null;
+  practitionerName: string | null;
+  practitionerHonorific: Honorific | null;
   // "borrador" mientras se está escribiendo (solo lo ven su autor y los
   // administradores; con contenido no caduca nunca), "firmada" para toda
   // consulta que cuenta en la historia clínica.
@@ -218,9 +224,10 @@ export interface TodayDashboard {
   // Omitted (null), not just empty, for recepcion — that role has no
   // access to clinical content at all.
   clinicalEntries: ClinicalEntry[] | null;
-  // Borradores de consulta pendientes, todos y sin caducidad (los propios;
-  // todos los de la clínica para un administrador, ordenados por autor y con
-  // authorName). null para recepción, que no los ve nunca.
+  // Borradores de consulta pendientes, todos y sin caducidad (los que escribe
+  // o de los que es responsable; todos los de la clínica para un
+  // administrador, ordenados por profesional responsable). null para
+  // recepción, que no los ve nunca.
   drafts: ClinicalEntry[] | null;
 }
 
