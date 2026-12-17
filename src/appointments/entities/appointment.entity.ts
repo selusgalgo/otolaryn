@@ -36,6 +36,10 @@ export class Appointment {
   @Column({ name: 'booking_source', type: 'text', default: 'unknown' })
   bookingSource: 'unknown' | 'manual' | 'whatsapp';
 
+  // Dada a propósito fuera del horario de quien atiende (urgencia).
+  @Column({ name: 'out_of_hours_urgent', type: 'boolean', default: false })
+  outOfHoursUrgent: boolean;
+
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

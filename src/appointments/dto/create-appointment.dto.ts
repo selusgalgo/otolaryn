@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsDateString,
   IsInt,
   IsOptional,
@@ -34,4 +35,11 @@ export class CreateAppointmentDto {
   @IsString()
   @MaxLength(2000)
   notes?: string;
+
+  // «Urgencia fuera de horario»: se acepta aunque quien atiende no pase
+  // consulta a esa hora (o esté ausente, o la clínica cierre). No salta el
+  // solape con otra cita. Solo cuenta si de verdad cae fuera de horario.
+  @IsOptional()
+  @IsBoolean()
+  outOfHoursUrgent?: boolean;
 }

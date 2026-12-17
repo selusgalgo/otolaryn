@@ -117,11 +117,15 @@ export class AppointmentsService {
   // tramos or their own, or during an absence — the calendar's colors and
   // free hours already steer people away from these times, but nothing else
   // would stop a manually typed date/time from landing on one.
+  // Si quien atiende no puede a esa hora, lanza el motivo. Con
+  // `outOfHoursUrgent` lo deja pasar y devuelve si de verdad era fuera de
+  // horario, para registrarla como urgencia.
   private async assertAvailable(
     practitionerId: string | null,
     scheduledAt: Date,
     durationMinutes: number,
-  ): Promise<void> {
+    outOfHoursUrgent = false,
+  ): Promise<boolean> {
     const availability = await loadAvailability(
       this.iam,
       this.tenancyContext.tenantId,
@@ -134,7 +138,10 @@ export class AppointmentsService {
       scheduledAt,
       durationMinutes,
     );
-    if (reason) throw new BadRequestException(UNAVAILABLE_MESSAGES[reason]);
+    if (reason && !outOfHoursUrgent) {
+      throw new BadRequestException(UNAVAILABLE_MESSAGES[reason]);
+    }
+    return reason !== null;
   }
 
   // Falls back to the clinic's own configured default (Configuración →
@@ -176,6 +183,7 @@ export class AppointmentsService {
           practitionerId: dto.practitionerId ?? null,
           notes: dto.notes ?? null,
           ...(whatsapp ? { whatsapp } : {}),
+          ...(dto.outOfHoursUrgent ? { outOfHoursUrgent: true } : {}),
         }),
       );
       // Serialize retries inside the tenant transaction, including concurrent
@@ -231,7 +239,13 @@ export class AppointmentsService {
     const scheduledAt = new Date(dto.scheduledAt);
     const durationMinutes =
       dto.durationMinutes ?? (await this.defaultDurationMinutes());
-    await this.assertAvailable(practitionerId, scheduledAt, durationMinutes);
+    // Una urgencia fuera de horario solo se da a mano, nunca por WhatsApp.
+    const outOfHoursUrgent = await this.assertAvailable(
+      practitionerId,
+      scheduledAt,
+      durationMinutes,
+      bookingSource === 'manual' && dto.outOfHoursUrgent === true,
+    );
 
     const appointment = this.repo.create({
       tenantId: this.tenancyContext.tenantId,
@@ -242,6 +256,7 @@ export class AppointmentsService {
       status: 'scheduled',
       notes: dto.notes ?? null,
       bookingSource,
+      outOfHoursUrgent,
       idempotencyKeyHash: keyHash ?? null,
       idempotencyRequestHash: requestHash ?? null,
     });
@@ -359,6 +374,8 @@ export class AppointmentsService {
       .andWhere('a.status IN (:...statuses)', {
         statuses: ['scheduled', 'confirmed'],
       })
+      // Una urgencia ya se dio fuera de horario a propósito.
+      .andWhere('a.outOfHoursUrgent = false')
       .orderBy('a.scheduledAt', 'ASC')
       .addOrderBy('a.id', 'ASC')
       .getRawAndEntities<AppointmentNames>();
@@ -524,10 +541,13 @@ export class AppointmentsService {
       appointment.durationMinutes !== before.durationMinutes ||
       appointment.practitionerId !== before.practitionerId
     ) {
-      await this.assertAvailable(
+      // Una urgencia sigue siéndolo al retocarla (o se pide al moverla); si
+      // pasa a caer dentro del horario, deja de serlo.
+      appointment.outOfHoursUrgent = await this.assertAvailable(
         appointment.practitionerId,
         appointment.scheduledAt,
         appointment.durationMinutes,
+        dto.outOfHoursUrgent ?? before.outOfHoursUrgent,
       );
     }
 

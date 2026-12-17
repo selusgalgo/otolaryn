@@ -226,6 +226,72 @@ describe('Horario por profesional y ausencias', () => {
     expect((await book(doctor, dayKey(1), '09:00')).status).toBe(201);
   });
 
+  // Fase 4 · «Otra hora»: urgencia fuera de horario, registrada como tal.
+  it('una urgencia se da fuera de horario y queda registrada como tal', async () => {
+    await setOwn().expect(200);
+    const urgent = (date: string, time: string, token = admin) =>
+      at(date, time).then((scheduledAt) =>
+        call('post', `/patients/${tenantA.patientId}/appointments`, token).send(
+          {
+            scheduledAt,
+            durationMinutes: 30,
+            practitionerId: doctor,
+            outOfHoursUrgent: true,
+          },
+        ),
+      );
+
+    // Martes no pasa consulta: sin la marca se rechaza, con ella se da.
+    expect((await book(doctor, dayKey(1), '09:00')).status).toBe(400);
+    const res = await urgent(dayKey(1), '09:00');
+    expect(res.status).toBe(201);
+    const created = res.body as { id: string; outOfHoursUrgent: boolean };
+    expect(created.outOfHoursUrgent).toBe(true);
+    // También el propio profesional, y en sábado (la clínica cierra).
+    const own = await urgent(dayKey(5), '10:00', doctorToken);
+    expect(own.status).toBe(201);
+    expect((own.body as { outOfHoursUrgent: boolean }).outOfHoursUrgent).toBe(
+      true,
+    );
+
+    // No salta el solape con otra cita.
+    expect((await urgent(dayKey(1), '09:15')).status).toBe(409);
+    // Dentro de su horario no es ninguna excepción.
+    const normal = await urgent(dayKey(0), '09:00');
+    expect(normal.status).toBe(201);
+    expect(
+      (normal.body as { outOfHoursUrgent: boolean }).outOfHoursUrgent,
+    ).toBe(false);
+
+    // No sale entre las citas por recolocar.
+    const outside = await call(
+      'get',
+      '/appointments/outside-schedule',
+      receptionToken,
+    ).expect(200);
+    expect((outside.body as { id: string }[]).map((r) => r.id)).not.toContain(
+      created.id,
+    );
+
+    // Al retocarla sigue siendo urgencia; movida a su horario, deja de serlo.
+    const longer = await call('patch', `/appointments/${created.id}`)
+      .send({ durationMinutes: 45 })
+      .expect(200);
+    expect(
+      (longer.body as { outOfHoursUrgent: boolean }).outOfHoursUrgent,
+    ).toBe(true);
+    const moved = await call('patch', `/appointments/${created.id}`)
+      .send({ scheduledAt: await at(dayKey(2), '10:00') })
+      .expect(200);
+    expect((moved.body as { outOfHoursUrgent: boolean }).outOfHoursUrgent).toBe(
+      false,
+    );
+    // Y ya no se puede volver a sacar de horario sin pedirlo.
+    await call('patch', `/appointments/${created.id}`)
+      .send({ scheduledAt: await at(dayKey(1), '10:00') })
+      .expect(400);
+  });
+
   it('cambiar solo de profesional también mira su horario', async () => {
     await setOwn().expect(200);
     const created = await book(colleague, dayKey(1), '09:00');
