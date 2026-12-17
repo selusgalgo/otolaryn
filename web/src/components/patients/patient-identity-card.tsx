@@ -3,14 +3,14 @@ import { InitialsAvatar } from "@/components/ui/initials-avatar";
 import type { Patient } from "@/lib/types";
 import { calculateAge, formatLegacyId } from "@/lib/utils";
 
-// Primera tarjeta de la cabecera de la ficha: quién es (iniciales, nombre,
+// Arriba de la columna izquierda de la ficha: quién es (iniciales, nombre,
 // nº de historia y edad). Solo se lee: el nombre se cambia desde «Datos del
-// paciente», al final de la ficha.
+// paciente», justo debajo.
 export function PatientIdentityCard({ patient }: { patient: Patient }) {
   const age = patient.dateOfBirth ? calculateAge(patient.dateOfBirth) : NaN;
   return (
-    <Card className="h-full">
-      <CardContent className="flex h-full items-center gap-4">
+    <Card>
+      <CardContent className="flex flex-col items-center gap-3 py-3 text-center">
         <InitialsAvatar
           firstName={patient.firstName}
           lastName={patient.lastName}

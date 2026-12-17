@@ -111,7 +111,8 @@ function errorProps(id: string, error?: string) {
   };
 }
 
-// «Datos del paciente»: lo administrativo, al final de la ficha. «Editar»
+// «Datos del paciente»: lo administrativo, en la columna izquierda de la
+// ficha bajo la identidad (al final, en móvil). «Editar»
 // vive en la cabecera de la tarjeta, como en las demás de la ficha, y no
 // abre un modal: cada valor pasa a ser su campo (también el nombre, que en
 // la cabecera de la ficha solo se lee) con «Guardar cambios» y «Cancelar»
@@ -185,7 +186,7 @@ export function PatientDataCard({
         >
           <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-12">
             <EditField
-              className="min-w-0 sm:col-span-6"
+              className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="firstName"
               error={state.fieldErrors?.firstName}
               label="Nombre"
@@ -200,7 +201,7 @@ export function PatientDataCard({
               />
             </EditField>
             <EditField
-              className="min-w-0 sm:col-span-6"
+              className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="lastName"
               error={state.fieldErrors?.lastName}
               label="Apellidos"
@@ -215,7 +216,7 @@ export function PatientDataCard({
               />
             </EditField>
             <EditField
-              className="min-w-0 sm:col-span-6"
+              className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="documentId"
               error={state.fieldErrors?.documentId}
               label="Documento (DNI/NIE)"
@@ -230,7 +231,7 @@ export function PatientDataCard({
               />
             </EditField>
             <EditField
-              className="min-w-0 sm:col-span-6"
+              className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="dateOfBirth"
               error={state.fieldErrors?.dateOfBirth}
               label="Fecha de nacimiento"
@@ -249,7 +250,7 @@ export function PatientDataCard({
               />
             </EditField>
             <EditField
-              className="min-w-0 sm:col-span-6"
+              className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="gender"
               label="Género"
             >
@@ -266,7 +267,7 @@ export function PatientDataCard({
               </select>
             </EditField>
             <EditField
-              className="min-w-0 sm:col-span-6"
+              className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="profession"
               label="Profesión"
             >
@@ -278,7 +279,7 @@ export function PatientDataCard({
               />
             </EditField>
             <EditField
-              className="min-w-0 sm:col-span-6"
+              className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="phone"
               error={state.fieldErrors?.phone}
               label="Teléfono"
@@ -293,7 +294,7 @@ export function PatientDataCard({
               />
             </EditField>
             <EditField
-              className="min-w-0 sm:col-span-6"
+              className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="phone2"
               label="Teléfono 2"
             >
@@ -305,7 +306,7 @@ export function PatientDataCard({
               />
             </EditField>
             <EditField
-              className="min-w-0 sm:col-span-6"
+              className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="email"
               error={state.fieldErrors?.email}
               label="Email"
@@ -320,7 +321,7 @@ export function PatientDataCard({
               />
             </EditField>
             <EditField
-              className="min-w-0 sm:col-span-6"
+              className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="address"
               label="Dirección"
             >
@@ -332,7 +333,7 @@ export function PatientDataCard({
               />
             </EditField>
             <EditField
-              className="min-w-0 sm:col-span-6"
+              className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="postalCode"
               label="C.P."
             >
@@ -345,7 +346,7 @@ export function PatientDataCard({
               />
             </EditField>
             <EditField
-              className="min-w-0 sm:col-span-6"
+              className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="city"
               label="Ciudad/Población"
             >
@@ -357,7 +358,7 @@ export function PatientDataCard({
               />
             </EditField>
             <EditField
-              className="min-w-0 sm:col-span-6"
+              className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="province"
               label="Provincia"
             >
@@ -369,7 +370,7 @@ export function PatientDataCard({
               />
             </EditField>
             <EditField
-              className="min-w-0 sm:col-span-6"
+              className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="insuranceEntityId"
               label="Aseguradora"
             >
@@ -389,7 +390,7 @@ export function PatientDataCard({
               </select>
             </EditField>
             <EditField
-              className="min-w-0 sm:col-span-6"
+              className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="insuranceNumber"
               label="Nº de seguro privado"
             >
@@ -401,7 +402,7 @@ export function PatientDataCard({
                 disabled={pending}
               />
             </EditField>
-            <div className="min-w-0 space-y-1 sm:col-span-6">
+            <div className="min-w-0 space-y-1 sm:col-span-6 lg:col-span-12">
               <Label
                 htmlFor="firstConsultationOverride"
                 className="text-xs text-muted-foreground"

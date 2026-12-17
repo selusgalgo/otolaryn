@@ -195,10 +195,9 @@ export default async function PatientDetailPage({
           : null
       }
     >
-      {/* De arriba a abajo (fase 3): cabecera con quién es, alergias y
-        próxima cita; Consultas; Resumen clínico; Medicación; Antecedentes;
-        y al final, lo administrativo: Citas y Datos del paciente. En móvil
-        es la misma secuencia en una columna. */}
+      {/* Izquierda: identidad y Datos del paciente. Derecha, de arriba a
+        abajo: alergias y próxima cita; Consultas; Resumen clínico;
+        Medicación; Antecedentes; Citas. */}
       <div className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <nav
@@ -256,294 +255,309 @@ export default async function PatientDetailPage({
           </div>
         )}
 
-        <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-12">
-          <div
-            className={cn(
-              "min-w-0 md:col-span-6",
-              upcoming ? "xl:col-span-4" : "xl:col-span-6",
-            )}
-          >
+        {/* Dos columnas (lg+): a la izquierda, estrecha, quién es y sus
+          datos; a la derecha, ancha, lo clínico y las citas. En móvil se
+          apila identidad → lo clínico → datos, para que lo administrativo
+          quede al final. La fila 1fr evita un hueco entre identidad y datos
+          cuando la columna derecha es más alta. */}
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:grid-rows-[auto_1fr]">
+          <div className="min-w-0 lg:col-span-5 lg:col-start-1 lg:row-start-1 xl:col-span-4 2xl:col-span-3">
             <PatientIdentityCard patient={patient} />
           </div>
-          <div
-            className={cn(
-              "min-w-0 md:col-span-6",
-              upcoming ? "xl:col-span-4" : "xl:col-span-6",
-            )}
-          >
-            <PatientTextFieldCard
-              patientId={id}
-              field="drugAllergies"
-              title="Alergias medicamentosas"
-              value={patient.drugAllergies}
-              emptyText="Sin alergias registradas."
-              alert
-              allergyStatus={{
-                status: patient.drugAllergiesStatus,
-                reviewedAt: patient.drugAllergiesReviewedAt,
-              }}
-            />
-          </div>
-          {upcoming && (
-            <div className="min-w-0 md:col-span-12 xl:col-span-4">
-              <PatientNextAppointmentCard upcoming={upcoming} />
-            </div>
-          )}
-        </div>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-base">Consultas</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {entries.data.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Sin consultas todavía.
-              </p>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Fecha</TableHead>
-                    {/* "Motivo" (corto, como siempre) en ORL; en otra
+          <div className="min-w-0 space-y-4 lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:row-start-1 xl:col-span-8 xl:col-start-5 2xl:col-span-9 2xl:col-start-4">
+            <div
+              className={cn(
+                "grid grid-cols-1 items-stretch gap-4",
+                upcoming && "md:grid-cols-2",
+              )}
+            >
+              <div className="min-w-0 *:h-full">
+                <PatientTextFieldCard
+                  patientId={id}
+                  field="drugAllergies"
+                  title="Alergias medicamentosas"
+                  value={patient.drugAllergies}
+                  emptyText="Sin alergias registradas."
+                  alert
+                  allergyStatus={{
+                    status: patient.drugAllergiesStatus,
+                    reviewedAt: patient.drugAllergiesReviewedAt,
+                  }}
+                />
+              </div>
+              {upcoming && (
+                <div className="min-w-0 *:h-full">
+                  <PatientNextAppointmentCard upcoming={upcoming} />
+                </div>
+              )}
+            </div>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle className="text-base">Consultas</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {entries.data.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    Sin consultas todavía.
+                  </p>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Fecha</TableHead>
+                        {/* "Motivo" (corto, como siempre) en ORL; en otra
                       plantilla, su propio nombre ("Enfermedad actual"). */}
-                    {canViewClinicalContent && (
-                      <TableHead>
-                        {template === "orl"
-                          ? "Motivo"
-                          : fieldLabel(template, "chiefComplaint")}
-                      </TableHead>
-                    )}
-                    <TableHead
-                      className={
-                        canViewClinicalContent
-                          ? "hidden md:table-cell"
-                          : undefined
-                      }
-                    >
-                      Profesional
-                    </TableHead>
-                    <TableHead className="text-right">Acciones</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {entries.data.map((entry) => {
-                    // El doctor de la consulta es su profesional
-                    // responsable (ver lib/consultation-people.ts).
-                    const doctor = responsibleLabel(entry);
-                    const isDraft = entry.status === "borrador";
-                    const isOwnDraft = isDraft && canWriteDraft(entry, meId);
-                    return (
-                      // Resaltada mientras su consulta está abierta en el panel.
-                      <TableRow
-                        key={entry.id}
-                        className="has-[[aria-current=true]]:bg-sky-50"
-                      >
-                        <TableCell className="align-top whitespace-nowrap">
-                          {/* Firmadas: se abren en el panel flotante. Borradores:
+                        {canViewClinicalContent && (
+                          <TableHead>
+                            {template === "orl"
+                              ? "Motivo"
+                              : fieldLabel(template, "chiefComplaint")}
+                          </TableHead>
+                        )}
+                        <TableHead
+                          className={
+                            canViewClinicalContent
+                              ? "hidden md:table-cell"
+                              : undefined
+                          }
+                        >
+                          Profesional
+                        </TableHead>
+                        <TableHead className="text-right">Acciones</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {entries.data.map((entry) => {
+                        // El doctor de la consulta es su profesional
+                        // responsable (ver lib/consultation-people.ts).
+                        const doctor = responsibleLabel(entry);
+                        const isDraft = entry.status === "borrador";
+                        const isOwnDraft =
+                          isDraft && canWriteDraft(entry, meId);
+                        return (
+                          // Resaltada mientras su consulta está abierta en el panel.
+                          <TableRow
+                            key={entry.id}
+                            className="has-[[aria-current=true]]:bg-sky-50"
+                          >
+                            <TableCell className="align-top whitespace-nowrap">
+                              {/* Firmadas: se abren en el panel flotante. Borradores:
                             siguen en su página (autoguardado en el servidor). */}
-                          {isDraft ? (
-                            <Link
-                              href={`/patients/${id}/clinical-entries/${entry.id}`}
-                              className={DATE_PILL_CLASS}
-                            >
-                              {formatDate(entry.visitDate)}
-                            </Link>
-                          ) : (
-                            <OpenConsultaLink
-                              patientId={id}
-                              entryId={entry.id}
-                              className={DATE_PILL_CLASS}
-                            >
-                              {formatDate(entry.visitDate)}
-                            </OpenConsultaLink>
-                          )}
-                        </TableCell>
-                        {/* whitespace-normal: las celdas no parten línea por
+                              {isDraft ? (
+                                <Link
+                                  href={`/patients/${id}/clinical-entries/${entry.id}`}
+                                  className={DATE_PILL_CLASS}
+                                >
+                                  {formatDate(entry.visitDate)}
+                                </Link>
+                              ) : (
+                                <OpenConsultaLink
+                                  patientId={id}
+                                  entryId={entry.id}
+                                  className={DATE_PILL_CLASS}
+                                >
+                                  {formatDate(entry.visitDate)}
+                                </OpenConsultaLink>
+                              )}
+                            </TableCell>
+                            {/* whitespace-normal: las celdas no parten línea por
                             defecto y en móvil el motivo empujaba el ojo de
                             Acciones fuera de la tarjeta. */}
-                        {canViewClinicalContent && (
-                          <TableCell className="align-top whitespace-normal">
-                            {isDraft && (
-                              <div className="mb-1">
-                                <DraftBadge savedAt={entry.draftUpdatedAt} />
-                              </div>
-                            )}
-                            <div>
-                              {entry.chiefComplaint
-                                ? truncateText(
-                                    stripHtml(entry.chiefComplaint),
-                                    MOTIVO_MAX_CHARS,
-                                  )
-                                : isDraft && (
-                                    <span className="text-muted-foreground">
-                                      Sin motivo todavía
-                                    </span>
-                                  )}
-                            </div>
-                            {(entry.attachmentCount ?? 0) > 0 && (
-                              <div
-                                className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"
-                                title={`${entry.attachmentCount} archivo(s) adjunto(s)`}
-                              >
-                                <PaperClipIcon
-                                  className="size-3.5"
-                                  aria-hidden
-                                />
-                                {entry.attachmentCount}
-                              </div>
-                            )}
-                            {/* En escritorio el doctor vive en su propia
+                            {canViewClinicalContent && (
+                              <TableCell className="align-top whitespace-normal">
+                                {isDraft && (
+                                  <div className="mb-1">
+                                    <DraftBadge
+                                      savedAt={entry.draftUpdatedAt}
+                                    />
+                                  </div>
+                                )}
+                                <div>
+                                  {entry.chiefComplaint
+                                    ? truncateText(
+                                        stripHtml(entry.chiefComplaint),
+                                        MOTIVO_MAX_CHARS,
+                                      )
+                                    : isDraft && (
+                                        <span className="text-muted-foreground">
+                                          Sin motivo todavía
+                                        </span>
+                                      )}
+                                </div>
+                                {(entry.attachmentCount ?? 0) > 0 && (
+                                  <div
+                                    className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"
+                                    title={`${entry.attachmentCount} archivo(s) adjunto(s)`}
+                                  >
+                                    <PaperClipIcon
+                                      className="size-3.5"
+                                      aria-hidden
+                                    />
+                                    {entry.attachmentCount}
+                                  </div>
+                                )}
+                                {/* En escritorio el doctor vive en su propia
                             columna — en móvil, donde esa columna se
                             oculta, se muestra aquí debajo para no
                             perder el dato. */}
-                            {doctor && (
-                              <div className="text-left text-xs font-bold text-muted-foreground md:hidden">
-                                {truncateText(doctor, DOCTOR_NAME_MAX_CHARS)}
-                              </div>
+                                {doctor && (
+                                  <div className="text-left text-xs font-bold text-muted-foreground md:hidden">
+                                    {truncateText(
+                                      doctor,
+                                      DOCTOR_NAME_MAX_CHARS,
+                                    )}
+                                  </div>
+                                )}
+                              </TableCell>
                             )}
-                          </TableCell>
-                        )}
-                        <TableCell
-                          className={cn(
-                            "align-top font-bold",
-                            canViewClinicalContent
-                              ? "hidden md:table-cell"
-                              : "whitespace-normal",
-                          )}
-                        >
-                          {doctor
-                            ? truncateText(doctor, DOCTOR_NAME_MAX_CHARS)
-                            : "—"}
-                        </TableCell>
-                        <TableCell className="align-top whitespace-nowrap">
-                          <div className="py-1">
-                            <div className="flex h-lh items-center justify-end text-button">
-                              {isOwnDraft ? (
-                                <Button asChild size="sm" variant="outline">
-                                  <Link
-                                    href={`/patients/${id}/clinical-entries/${entry.id}`}
-                                  >
-                                    Continuar
-                                  </Link>
-                                </Button>
-                              ) : isDraft ? (
-                                <Button
-                                  asChild
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  aria-label="Ver este borrador"
-                                >
-                                  <Link
-                                    href={`/patients/${id}/clinical-entries/${entry.id}`}
-                                  >
-                                    <EyeIcon />
-                                  </Link>
-                                </Button>
-                              ) : (
-                                <Button asChild variant="ghost" size="icon-sm">
-                                  <OpenConsultaLink
-                                    patientId={id}
-                                    entryId={entry.id}
-                                    aria-label="Ver esta consulta"
-                                  >
-                                    <EyeIcon />
-                                  </OpenConsultaLink>
-                                </Button>
+                            <TableCell
+                              className={cn(
+                                "align-top font-bold",
+                                canViewClinicalContent
+                                  ? "hidden md:table-cell"
+                                  : "whitespace-normal",
                               )}
-                              {/* Una consulta cerrada no se elimina (fase 2);
+                            >
+                              {doctor
+                                ? truncateText(doctor, DOCTOR_NAME_MAX_CHARS)
+                                : "—"}
+                            </TableCell>
+                            <TableCell className="align-top whitespace-nowrap">
+                              <div className="py-1">
+                                <div className="flex h-lh items-center justify-end text-button">
+                                  {isOwnDraft ? (
+                                    <Button asChild size="sm" variant="outline">
+                                      <Link
+                                        href={`/patients/${id}/clinical-entries/${entry.id}`}
+                                      >
+                                        Continuar
+                                      </Link>
+                                    </Button>
+                                  ) : isDraft ? (
+                                    <Button
+                                      asChild
+                                      variant="ghost"
+                                      size="icon-sm"
+                                      aria-label="Ver este borrador"
+                                    >
+                                      <Link
+                                        href={`/patients/${id}/clinical-entries/${entry.id}`}
+                                      >
+                                        <EyeIcon />
+                                      </Link>
+                                    </Button>
+                                  ) : (
+                                    <Button
+                                      asChild
+                                      variant="ghost"
+                                      size="icon-sm"
+                                    >
+                                      <OpenConsultaLink
+                                        patientId={id}
+                                        entryId={entry.id}
+                                        aria-label="Ver esta consulta"
+                                      >
+                                        <EyeIcon />
+                                      </OpenConsultaLink>
+                                    </Button>
+                                  )}
+                                  {/* Una consulta cerrada no se elimina (fase 2);
                             solo los borradores conservan «Descartar». */}
-                              {isDraft && (
-                                <ClinicalEntryRowActions
-                                  patientId={id}
-                                  entryId={entry.id}
-                                  canDiscard={
-                                    isOwnDraft || canDiscardOthersDrafts
-                                  }
-                                />
-                              )}
-                            </div>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            )}
-            {entries.total > entries.pageSize && (
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-                <span className="text-sm text-muted-foreground">
-                  Página {entries.page} de {totalEntryPages} · {entries.total}{" "}
-                  consultas
-                </span>
-                <div className="flex gap-2">
-                  {entries.page > 1 && (
-                    <Button asChild size="sm" variant="outline">
-                      <Link
-                        href={`/patients/${id}?entriesPage=${entries.page - 1}`}
-                      >
-                        <ChevronLeftIcon data-icon="inline-start" />
-                        Más recientes
-                      </Link>
-                    </Button>
-                  )}
-                  {entries.page < totalEntryPages && (
-                    <Button asChild size="sm" variant="outline">
-                      <Link
-                        href={`/patients/${id}?entriesPage=${entries.page + 1}`}
-                      >
-                        Ver consultas anteriores
-                        <ChevronRightIcon data-icon="inline-end" />
-                      </Link>
-                    </Button>
-                  )}
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                                  {isDraft && (
+                                    <ClinicalEntryRowActions
+                                      patientId={id}
+                                      entryId={entry.id}
+                                      canDiscard={
+                                        isOwnDraft || canDiscardOthersDrafts
+                                      }
+                                    />
+                                  )}
+                                </div>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                )}
+                {entries.total > entries.pageSize && (
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+                    <span className="text-sm text-muted-foreground">
+                      Página {entries.page} de {totalEntryPages} ·{" "}
+                      {entries.total} consultas
+                    </span>
+                    <div className="flex gap-2">
+                      {entries.page > 1 && (
+                        <Button asChild size="sm" variant="outline">
+                          <Link
+                            href={`/patients/${id}?entriesPage=${entries.page - 1}`}
+                          >
+                            <ChevronLeftIcon data-icon="inline-start" />
+                            Más recientes
+                          </Link>
+                        </Button>
+                      )}
+                      {entries.page < totalEntryPages && (
+                        <Button asChild size="sm" variant="outline">
+                          <Link
+                            href={`/patients/${id}?entriesPage=${entries.page + 1}`}
+                          >
+                            Ver consultas anteriores
+                            <ChevronRightIcon data-icon="inline-end" />
+                          </Link>
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
 
-        <PatientNotesCard patientId={id} notes={patient.notes} />
+            <PatientNotesCard patientId={id} notes={patient.notes} />
 
-        <PatientTextFieldCard
-          patientId={id}
-          field="currentMedications"
-          title="Medicación actual"
-          value={patient.currentMedications}
-          emptyText="Sin medicación registrada."
-        />
+            <PatientTextFieldCard
+              patientId={id}
+              field="currentMedications"
+              title="Medicación actual"
+              value={patient.currentMedications}
+              emptyText="Sin medicación registrada."
+            />
 
-        {/* Antecedentes personales y familiares (solo admin/profesional,
+            {/* Antecedentes personales y familiares (solo admin/profesional,
           que tienen acceso clínico), uno al lado del otro solo en
           pantallas muy anchas: por debajo, el campo de detalle del modo
           edición se queda sin sitio. */}
-        {antecedentes !== null && (
-          <div className="grid grid-cols-1 items-start gap-4 2xl:grid-cols-12">
-            <div className="min-w-0 2xl:col-span-6">
-              <PatientAntecedentesCard
-                patientId={id}
-                category="personal"
-                title="Antecedentes personales"
-                types={antecedentes[0].filter((t) => t.category === "personal")}
-                initialMarked={antecedentes[1]}
-              />
-            </div>
-            <div className="min-w-0 2xl:col-span-6">
-              <PatientAntecedentesCard
-                patientId={id}
-                category="familiar"
-                title="Antecedentes familiares"
-                types={antecedentes[0].filter((t) => t.category === "familiar")}
-                initialMarked={antecedentes[1]}
-              />
-            </div>
-          </div>
-        )}
+            {antecedentes !== null && (
+              <div className="grid grid-cols-1 items-start gap-4 2xl:grid-cols-12">
+                <div className="min-w-0 2xl:col-span-6">
+                  <PatientAntecedentesCard
+                    patientId={id}
+                    category="personal"
+                    title="Antecedentes personales"
+                    types={antecedentes[0].filter(
+                      (t) => t.category === "personal",
+                    )}
+                    initialMarked={antecedentes[1]}
+                  />
+                </div>
+                <div className="min-w-0 2xl:col-span-6">
+                  <PatientAntecedentesCard
+                    patientId={id}
+                    category="familiar"
+                    title="Antecedentes familiares"
+                    types={antecedentes[0].filter(
+                      (t) => t.category === "familiar",
+                    )}
+                    initialMarked={antecedentes[1]}
+                  />
+                </div>
+              </div>
+            )}
 
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-          {upcoming && past && (
-            <div className="min-w-0 lg:col-span-7">
+            {upcoming && past && (
               <PatientAppointmentsCard
                 patient={{ id, name: fullName }}
                 upcoming={upcoming}
@@ -551,14 +565,10 @@ export default async function PatientDetailPage({
                 practitioners={practitioners}
                 onlyOwn={me.role === "profesional"}
               />
-            </div>
-          )}
-          <div
-            className={cn(
-              "min-w-0",
-              upcoming ? "lg:col-span-5" : "lg:col-span-12",
             )}
-          >
+          </div>
+
+          <div className="min-w-0 lg:col-span-5 lg:col-start-1 lg:row-start-2 xl:col-span-4 2xl:col-span-3">
             <PatientDataCard
               patient={patient}
               insuranceOptions={insuranceOptions}
