@@ -102,7 +102,7 @@ export function AbsencesList({
         </DialogTrigger>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Vacaciones, ausencia o festivo</DialogTitle>
+            <DialogTitle>Vacaciones o ausencia</DialogTitle>
             <DialogDescription>
               Las citas que ya estén dadas no se mueven: te avisaremos de cuáles
               hay que recolocar.

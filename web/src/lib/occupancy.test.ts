@@ -239,4 +239,13 @@ describe("closedDayMessage", () => {
     );
     expect(closedDayMessage(WEDNESDAY, s)).toBe("No hay consulta este día");
   });
+
+  it("un festivo dice cuál es", () => {
+    const s = schedule([{ holiday: "Natividad del Señor" }]);
+    expect(computeDayOccupancy(TUESDAY, [], s, ["luis"])).toBe("closed");
+    expect(closedDayMessage(TUESDAY, s, ["luis"])).toBe(
+      "Festivo: Natividad del Señor",
+    );
+    expect(closedDayMessage(TUESDAY, s)).toBe("Festivo: Natividad del Señor");
+  });
 });

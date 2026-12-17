@@ -10,6 +10,7 @@ import type {
   AppointmentDefaults,
   ClinicProfile,
   DeviceLock,
+  HolidaySettings,
   InsuranceEntity,
   PractitionerSchedules,
   Schedule,
@@ -251,6 +252,67 @@ export async function deleteAbsenceAction(
     `/settings/absences/${encodeURIComponent(id)}`,
     { method: "DELETE" },
     "No se pudo eliminar la ausencia.",
+  );
+}
+
+// Festivos (admin, su clínica). Cada acción devuelve el error de la API para
+// enseñarlo donde se pidió.
+async function saveHolidays(
+  path: string,
+  init: { method: "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown },
+  fallback: string,
+): Promise<ScheduleFormState> {
+  try {
+    await apiFetch<HolidaySettings>(path, init);
+  } catch (err) {
+    return { error: err instanceof ApiError ? err.message : fallback };
+  }
+  revalidatePath("/settings");
+  return { success: true };
+}
+
+// Guarda la comunidad y vuelve a cargar los festivos oficiales desde hoy.
+export async function setHolidayRegionAction(
+  _prevState: ScheduleFormState,
+  formData: FormData,
+): Promise<ScheduleFormState> {
+  const region = String(formData.get("region") ?? "").trim();
+  return saveHolidays(
+    "/settings/holidays/region",
+    { method: "PUT", body: { region: region || null } },
+    "No se pudieron cargar los festivos.",
+  );
+}
+
+export async function saveHolidayAction(
+  id: string | null,
+  _prevState: ScheduleFormState,
+  formData: FormData,
+): Promise<ScheduleFormState> {
+  const date = String(formData.get("date") ?? "").trim();
+  const name = String(formData.get("name") ?? "").trim();
+  if (!date) return { error: "Indica el día del festivo." };
+  if (!name) return { error: "Indica el nombre del festivo." };
+  return id
+    ? saveHolidays(
+        `/settings/holidays/${encodeURIComponent(id)}`,
+        { method: "PATCH", body: { date, name } },
+        "No se pudo guardar el festivo.",
+      )
+    : saveHolidays(
+        "/settings/holidays",
+        { method: "POST", body: { date, name } },
+        "No se pudo guardar el festivo.",
+      );
+}
+
+export async function deleteHolidayAction(
+  id: string,
+): Promise<ScheduleFormState> {
+  return saveHolidays(
+    `/settings/holidays/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+    "No se pudo eliminar el festivo.",
   );
 }
 

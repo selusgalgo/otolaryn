@@ -249,6 +249,15 @@ export function closedDayMessage(
   schedule: Schedule,
   practitionerIds?: string[],
 ): string {
+  const dateKey = toDateKey(date);
+  const holiday = schedule.absences?.find(
+    (a) =>
+      a.holiday &&
+      a.practitionerId === null &&
+      a.startsOn <= dateKey &&
+      dateKey <= a.endsOn,
+  )?.holiday;
+  if (holiday) return `Festivo: ${holiday}`;
   if (!practitionerIds) return "No hay consulta este día";
   if (workingHours(date, schedule).open.length === 0) {
     return "La clínica no atiende este día";

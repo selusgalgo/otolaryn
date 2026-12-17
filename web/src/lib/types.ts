@@ -342,6 +342,8 @@ export interface Absence {
   endsOn: string;
   startTime: string | null;
   endTime: string | null;
+  // Nombre del festivo, si lo es.
+  holiday?: string | null;
 }
 
 export interface Schedule {
@@ -389,6 +391,21 @@ export interface UnclosedAppointment {
 export interface UnclosedAppointments {
   total: number;
   data: UnclosedAppointment[];
+}
+
+// Festivos de la clínica (Configuración → Horarios y ausencias).
+export interface Holiday {
+  id: string;
+  date: string;
+  name: string;
+  scope: "national" | "regional" | "local";
+}
+
+export interface HolidaySettings {
+  region: string | null;
+  regions: { code: string; name: string }[];
+  officialYears: number[];
+  holidays: Holiday[];
 }
 
 export interface TenantSchedule extends Schedule {
