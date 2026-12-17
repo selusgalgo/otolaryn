@@ -124,8 +124,11 @@ export class PatientsController {
   }
 
   @Post()
-  create(@Body() dto: CreatePatientDto) {
-    return this.patients.create(dto);
+  create(
+    @Body() dto: CreatePatientDto,
+    @CurrentUser() user: CurrentUserPayload,
+  ) {
+    return this.patients.create(dto, 'manual', user.userId);
   }
 
   // Paso 1 del asistente de importación: no crea nada — solo lee las
@@ -316,8 +319,9 @@ export class PatientsController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdatePatientDto,
+    @CurrentUser() user: CurrentUserPayload,
   ) {
-    return this.patients.update(id, dto);
+    return this.patients.update(id, dto, user.userId);
   }
 
   // Bulk version of the same "dar de baja" below (a POST, not DELETE — a

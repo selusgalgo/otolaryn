@@ -425,7 +425,15 @@ export function buildPatientRecordPdf(
       ...(show('alergias')
         ? [
             sectionTitle('Alergias y medicación'),
-            plainOrDash('Alergias medicamentosas', patient.drugAllergies),
+            // Sin texto, el estado: no es lo mismo «Sin alergias conocidas»
+            // (comprobado) que «Sin preguntar».
+            plainOrDash(
+              'Alergias medicamentosas',
+              patient.drugAllergies ||
+                (patient.drugAllergiesStatus === 'sin_alergias'
+                  ? 'Sin alergias conocidas'
+                  : 'Sin preguntar'),
+            ),
             plainOrDash('Medicación actual', patient.currentMedications),
           ]
         : []),

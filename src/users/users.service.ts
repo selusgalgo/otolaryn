@@ -10,6 +10,7 @@ import { Appointment } from '../appointments/entities/appointment.entity';
 import { ClinicalEntry } from '../clinical-entries/entities/clinical-entry.entity';
 import type { CurrentUserPayload } from '../iam/current-user.decorator';
 import { User, UserRole } from '../iam/entities/user.entity';
+import { passesConsultationQb } from '../iam/practitioner.util';
 import { AttachmentStorage } from '../attachments/attachment-storage.service';
 import { TenancyContext } from '../tenancy/tenancy-context';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -48,9 +49,7 @@ export class UsersService {
       .orderBy('u.createdAt', 'DESC');
 
     if (bookableOnly) {
-      qb.andWhere(
-        "(u.role = 'profesional' OR (u.role = 'admin' AND u.staffFunction = 'profesional'))",
-      );
+      qb.andWhere(passesConsultationQb('u'));
       // A deactivated profesional keeps every appointment/clinical entry
       // already tied to them (see UserActive1735500000000) but has no
       // business being offered for a *new* one — this is the only listing
@@ -230,10 +229,14 @@ export class UsersService {
     const manager = this.tenancyContext.manager;
     const [hasAppointments, hasClinicalEntries] = await Promise.all([
       manager.exists(Appointment, { where: { practitionerId: userId } }),
-      // Solo las firmadas cuentan como historia clínica asociada: un borrador
-      // no lo es, y caduca solo a los pocos días.
+      // Solo las firmadas cuentan como historia clínica asociada (un borrador
+      // no lo es), tanto si las escribió como si es su profesional
+      // responsable.
       manager.exists(ClinicalEntry, {
-        where: { authorUserId: userId, status: 'firmada' },
+        where: [
+          { authorUserId: userId, status: 'firmada' },
+          { practitionerUserId: userId, status: 'firmada' },
+        ],
       }),
     ]);
     if (hasAppointments || hasClinicalEntries) {
@@ -255,6 +258,13 @@ export class UsersService {
       authorUserId: userId,
       status: 'borrador',
     });
+    // Los borradores que escribió otra persona con él como responsable se
+    // conservan, pero sin responsable: habrá que elegir otro al firmarlos.
+    await manager.update(
+      ClinicalEntry,
+      { practitionerUserId: userId, status: 'borrador' },
+      { practitionerUserId: null },
+    );
     await this.attachmentStorage.deleteMany(
       draftFiles.map((f) => f.storage_key),
     );

@@ -33,6 +33,7 @@ import {
 import type { ClinicalEntryFieldMapping } from './clinical-entries-csv.util';
 import { ClinicalEntriesService } from './clinical-entries.service';
 import { CreateClinicalEntryDto } from './dto/create-clinical-entry.dto';
+import { DefaultPractitionerQueryDto } from './dto/default-practitioner-query.dto';
 import { ListClinicalEntriesQueryDto } from './dto/list-clinical-entries-query.dto';
 import { UpdateClinicalEntryDto } from './dto/update-clinical-entry.dto';
 
@@ -74,7 +75,24 @@ export class ClinicalEntriesController {
     @CurrentUser() user: CurrentUserPayload,
     @Body() dto: CreateClinicalEntryDto,
   ) {
-    return this.clinicalEntries.create(patientId, user.userId, dto);
+    return this.clinicalEntries.create(patientId, user, dto);
+  }
+
+  // Selector «Profesional responsable»: quién puede serlo y cuál dejar elegido
+  // (el de la cita del paciente ese día o, si no hay, el usuario actual si
+  // pasa consulta — ver ClinicalEntryPractitionerService). La API vuelve a
+  // aplicar la misma regla al guardar.
+  @Get('patients/:patientId/clinical-entries/responsible-options')
+  responsibleOptions(
+    @Param('patientId', ParseUUIDPipe) patientId: string,
+    @Query() query: DefaultPractitionerQueryDto,
+    @CurrentUser() user: CurrentUserPayload,
+  ) {
+    return this.clinicalEntries.responsibleOptions(
+      patientId,
+      query.visitDate,
+      user,
+    );
   }
 
   @Get('patients/:patientId/clinical-entries')

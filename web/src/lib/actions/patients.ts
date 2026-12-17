@@ -201,6 +201,32 @@ export async function updatePatientTextFieldAction(
   return { success: true };
 }
 
+// «Sin alergias conocidas» (queda la fecha y quién lo marcó) o vuelta a «Sin
+// preguntar» desde la tarjeta de alergias de la ficha. La API rechaza marcar
+// «Sin alergias conocidas» si hay alergias escritas.
+export async function setDrugAllergiesStatusAction(
+  id: string,
+  status: "sin_alergias" | "sin_preguntar",
+  _prevState: PatientFormState,
+): Promise<PatientFormState> {
+  if (status !== "sin_alergias" && status !== "sin_preguntar") {
+    return { error: "Estado no válido." };
+  }
+  try {
+    await apiFetch<Patient>(`/patients/${id}`, {
+      method: "PATCH",
+      body: { drugAllergiesStatus: status },
+    });
+  } catch (err) {
+    if (err instanceof ApiError) {
+      return { error: err.message };
+    }
+    return { error: "No se pudo guardar." };
+  }
+  revalidatePath(`/patients/${id}`);
+  return { success: true };
+}
+
 // Standalone action for the Notas card on the patient detail page — a
 // plain patientPayloadFromFormData().notes would also send whatever the
 // FormData happens to be missing (firstName, dateOfBirth, ...) as empty
