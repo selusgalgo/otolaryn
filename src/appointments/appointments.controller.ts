@@ -64,6 +64,13 @@ export class AppointmentsController {
     return this.appointments.findOutsideSchedule();
   }
 
+  // Antes que appointments/:id, igual que outside-schedule. Todos los roles
+  // de la Agenda; a un profesional solo le salen las suyas.
+  @Get('appointments/unclosed')
+  findUnclosed(@CurrentUser() user: CurrentUserPayload) {
+    return this.appointments.findUnclosed(user);
+  }
+
   @Get('appointments/:id')
   async findOne(
     @CurrentUser() user: CurrentUserPayload,

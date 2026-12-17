@@ -25,6 +25,7 @@ import { ListAppointmentsQueryDto } from './dto/list-appointments-query.dto';
 import { UpdateAppointmentDto } from './dto/update-appointment.dto';
 import {
   Appointment,
+  type AppointmentStatus,
   OPEN_APPOINTMENT_STATUSES,
 } from './entities/appointment.entity';
 
@@ -45,6 +46,17 @@ export interface AppointmentNames {
   practitionerHonorific: Honorific | null;
   patientName: string | null;
 }
+
+// Una cita que ya pasó y nadie cerró (ver findUnclosed).
+export interface UnclosedAppointment extends AppointmentNames {
+  id: string;
+  scheduledAt: Date;
+  durationMinutes: number;
+  status: AppointmentStatus;
+}
+
+// Cuántas se listan en el aviso; el total se da aparte.
+const UNCLOSED_LIMIT = 50;
 
 // Una cita futura que se dio antes de cambiar un horario o de apuntar una
 // ausencia, y que ya no se podría dar.
@@ -370,6 +382,45 @@ export class AppointmentsService {
         },
       ];
     });
+  }
+
+  // «Citas sin cerrar»: ya terminaron y siguen pendientes o con el paciente
+  // en la clínica, sin completar ni marcar como no presentadas. Las más
+  // recientes primero; `total` cuenta todas. Un profesional, solo las suyas.
+  async findUnclosed(user: CurrentUserPayload): Promise<{
+    total: number;
+    data: UnclosedAppointment[];
+  }> {
+    const qb = this.withNames(this.repo.createQueryBuilder('a'))
+      .where(
+        'a.scheduledAt + make_interval(mins => a.durationMinutes) <= now()',
+      )
+      .andWhere('a.status IN (:...statuses)', {
+        statuses: OPEN_APPOINTMENT_STATUSES,
+      });
+    if (user.role === 'profesional') {
+      qb.andWhere('a.practitionerId = :practitionerId', {
+        practitionerId: user.userId,
+      });
+    }
+    const total = await qb.getCount();
+    const { entities, raw } = await qb
+      .orderBy('a.scheduledAt', 'DESC')
+      .addOrderBy('a.id', 'DESC')
+      .limit(UNCLOSED_LIMIT)
+      .getRawAndEntities<AppointmentNames>();
+    return {
+      total,
+      data: entities.map((appointment, i) => ({
+        id: appointment.id,
+        scheduledAt: appointment.scheduledAt,
+        durationMinutes: appointment.durationMinutes,
+        status: appointment.status,
+        patientName: raw[i].patientName,
+        practitionerName: raw[i].practitionerName,
+        practitionerHonorific: raw[i].practitionerHonorific,
+      })),
+    };
   }
 
   async findOne(id: string): Promise<Appointment> {
