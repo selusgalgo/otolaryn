@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { apiFetch, ApiError } from "@/lib/api";
 import { toDateKey } from "@/lib/calendar-grid";
 import { fetchAppointmentDefaults } from "@/lib/appointment-defaults";
+import { QUICK_STATUSES } from "@/lib/appointment-status";
 import { fetchAllAppointments } from "@/lib/appointments-range";
 import { clinicLocalToUtcIso } from "@/lib/clinic-time";
 import type { OccupancyAppointment } from "@/lib/occupancy";
@@ -435,6 +436,38 @@ export async function cancelAppointmentInPlaceAction(
   }
   revalidatePath("/appointments");
   revalidatePath(`/appointments/${id}`);
+  return { success: true };
+}
+
+// Cambio de estado de un clic desde Inicio y la Agenda («Ha llegado», «En
+// consulta», «Completada», «No presentado»). Quién puede cambiar qué cita lo
+// decide el backend (un profesional, solo las suyas).
+export async function setAppointmentStatusAction(
+  id: string,
+  status: AppointmentStatus,
+): Promise<AppointmentFormState> {
+  if (typeof id !== "string" || !APPOINTMENT_ID.test(id)) {
+    return { error: "La cita no es válida." };
+  }
+  if (!QUICK_STATUSES.includes(status)) {
+    return { error: "El estado no es válido." };
+  }
+  try {
+    await apiFetch(`/appointments/${id}`, {
+      method: "PATCH",
+      body: { status },
+    });
+  } catch (err) {
+    return {
+      error:
+        err instanceof ApiError
+          ? err.message
+          : "No se pudo cambiar el estado de la cita.",
+    };
+  }
+  revalidatePath("/appointments");
+  revalidatePath(`/appointments/${id}`);
+  revalidatePath("/dashboard");
   return { success: true };
 }
 

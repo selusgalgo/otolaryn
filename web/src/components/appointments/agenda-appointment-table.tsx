@@ -12,6 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { AppointmentRowActions } from "@/components/appointments/appointment-row-actions";
+import { AppointmentStatusActions } from "@/components/appointments/appointment-status-actions";
 import { AppointmentStatusBadge } from "@/components/appointments/appointment-status-badge";
 import { parseDateKey } from "@/lib/calendar-grid";
 import {
@@ -135,8 +136,13 @@ export function AgendaAppointmentTable({
                         : "—"}
                     </TableCell>
                   )}
-                  <TableCell>
+                  <TableCell className="space-y-2">
                     <AppointmentStatusBadge status={appointment.status} />
+                    <AppointmentStatusActions
+                      appointmentId={appointment.id}
+                      status={appointment.status}
+                      patientName={appointment.patientName ?? undefined}
+                    />
                   </TableCell>
                   <TableCell className="text-right">
                     <AppointmentRowActions

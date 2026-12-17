@@ -7,6 +7,8 @@ import type { AppointmentStatus } from "@/lib/types";
 const STATUS_STYLES: Record<AppointmentStatus, string> = {
   scheduled: "bg-blue-100 text-blue-700",
   confirmed: "bg-violet-100 text-violet-700",
+  arrived: "bg-amber-100 text-amber-700",
+  in_consultation: "bg-teal-100 text-teal-700",
   completed: "bg-emerald-100 text-emerald-700",
   cancelled: "bg-red-100 text-red-700",
   no_show: "bg-slate-100 text-slate-700",

@@ -20,6 +20,7 @@ import {
   deleteAppointmentInPlaceAction,
   getBookingMonthAction,
   getMonthAppointmentsAction,
+  setAppointmentStatusAction,
 } from "./appointments";
 
 function form(overrides: Record<string, string> = {}): FormData {
@@ -270,5 +271,39 @@ describe("cancelar y eliminar sin redirigir", () => {
     expect(redirect).toHaveBeenCalledWith("/appointments/abc-123");
     await deleteAppointmentAction("abc-123");
     expect(redirect).toHaveBeenCalledWith("/appointments");
+  });
+});
+
+describe("cambio de estado de un clic", () => {
+  it("cambia el estado y refresca Agenda, la cita e Inicio", async () => {
+    apiFetch.mockResolvedValue({});
+    expect(await setAppointmentStatusAction("abc-123", "arrived")).toEqual({
+      success: true,
+    });
+    expect(apiFetch).toHaveBeenCalledWith("/appointments/abc-123", {
+      method: "PATCH",
+      body: { status: "arrived" },
+    });
+    expect(revalidatePath).toHaveBeenCalledWith("/appointments");
+    expect(revalidatePath).toHaveBeenCalledWith("/appointments/abc-123");
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("solo acepta los estados de un clic y un id válido", async () => {
+    expect(
+      await setAppointmentStatusAction("abc-123", "cancelled"),
+    ).toHaveProperty("error");
+    expect(await setAppointmentStatusAction("a/b", "completed")).toHaveProperty(
+      "error",
+    );
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("devuelve el error de la API en lugar de lanzarlo", async () => {
+    apiFetch.mockRejectedValue(new ApiError(403, "No tienes permiso."));
+    expect(await setAppointmentStatusAction("abc-123", "no_show")).toEqual({
+      error: "No tienes permiso.",
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

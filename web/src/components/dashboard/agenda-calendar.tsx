@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { AppointmentStatusActions } from "@/components/appointments/appointment-status-actions";
 import { AppointmentStatusBadge } from "@/components/appointments/appointment-status-badge";
 import { NewAppointmentDialog } from "@/components/appointments/new-appointment-dialog";
 import {
@@ -29,7 +30,7 @@ import {
   formatInClinicTimeZone,
 } from "@/lib/clinic-time";
 import type { PractitionerOption } from "@/lib/practitioners";
-import type { Schedule } from "@/lib/types";
+import type { AppointmentStatus, Schedule } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 function formatTime(iso: string): string {
@@ -44,10 +45,12 @@ const AFTERNOON_START_HOUR = 14;
 function AppointmentRow({
   appointment,
   canStart,
+  onStatusChange,
 }: {
   appointment: CalendarAppointment;
   // «Iniciar consulta» (profesionales y administradores).
   canStart: boolean;
+  onStatusChange: (status: AppointmentStatus) => void;
 }) {
   return (
     // Toda la fila abre la cita, salvo el nombre, que lleva a la ficha del
@@ -97,6 +100,13 @@ function AppointmentRow({
           className="relative z-10"
         />
       )}
+      <AppointmentStatusActions
+        appointmentId={appointment.id}
+        status={appointment.status}
+        patientName={appointment.patientName}
+        onChanged={onStatusChange}
+        className="relative z-10 basis-full"
+      />
     </div>
   );
 }
@@ -152,6 +162,12 @@ export function AgendaCalendar({
     } finally {
       setLoading(false);
     }
+  }
+
+  function setStatus(id: string, status: AppointmentStatus) {
+    setAppointments((list) =>
+      list.map((a) => (a.id === id ? { ...a, status } : a)),
+    );
   }
 
   function shiftMonth(delta: number) {
@@ -300,6 +316,9 @@ export function AgendaCalendar({
                         key={appointment.id}
                         appointment={appointment}
                         canStart={canStart}
+                        onStatusChange={(status) =>
+                          setStatus(appointment.id, status)
+                        }
                       />
                     ))}
                   </div>
@@ -316,6 +335,9 @@ export function AgendaCalendar({
                         key={appointment.id}
                         appointment={appointment}
                         canStart={canStart}
+                        onStatusChange={(status) =>
+                          setStatus(appointment.id, status)
+                        }
                       />
                     ))}
                   </div>
