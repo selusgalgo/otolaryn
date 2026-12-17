@@ -432,6 +432,29 @@ describe('Agenda (appointments)', () => {
     expect(rebooked.status).toBe(201);
   });
 
+  // Fase 4 · detalle de la cita: quién atiende, aunque quien mira no tenga
+  // la lista de profesionales (un profesional no la recibe).
+  it('GET by id includes the practitioner name', async () => {
+    const created = await request(server)
+      .post(`/patients/${tenantA.patientId}/appointments`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send(slot('2027-07-02T09:00:00.000Z', 30, practitionerA));
+    expect(created.status).toBe(201);
+    const id = (created.body as AppointmentResponse).id;
+
+    const res = await request(server)
+      .get(`/appointments/${id}`)
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(res.status).toBe(200);
+    const body = res.body as AppointmentResponse & {
+      practitionerName: string | null;
+      patientName: string | null;
+    };
+    expect(body.id).toBe(id);
+    expect(body.practitionerName).toBeTruthy();
+    expect(body.patientName).toBeTruthy();
+  });
+
   it('hides an appointment from a different tenant on GET by id', async () => {
     const created = await request(server)
       .post(`/patients/${tenantA.patientId}/appointments`)

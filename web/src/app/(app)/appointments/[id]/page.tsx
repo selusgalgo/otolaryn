@@ -11,6 +11,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { formatInClinicTimeZone } from "@/lib/clinic-time";
 import { fetchAppointmentDefaults } from "@/lib/appointment-defaults";
 import { getPractitionerOptions } from "@/lib/practitioners";
+import { withHonorific } from "@/lib/doctor-name";
 import type { Appointment, Patient } from "@/lib/types";
 import { PageHeader } from "@/components/layout/page-header";
 
@@ -45,6 +46,10 @@ export default async function AppointmentDetailPage({
     getPractitionerOptions(),
     fetchAppointmentDefaults(),
   ]);
+
+  const phones = [patient.phone, patient.phone2].filter(
+    (phone): phone is string => !!phone,
+  );
 
   return (
     <div className="space-y-4">
@@ -85,6 +90,34 @@ export default async function AppointmentDetailPage({
           <CardTitle className="text-base">Datos de la cita</CardTitle>
         </CardHeader>
         <CardContent className="grid grid-cols-12 gap-4 text-sm">
+          <div className="col-span-12 min-w-0 sm:col-span-6">
+            <div className="text-muted-foreground">Profesional</div>
+            <div>
+              {appointment.practitionerName
+                ? withHonorific(
+                    appointment.practitionerName,
+                    appointment.practitionerHonorific,
+                  )
+                : "—"}
+            </div>
+          </div>
+          <div className="col-span-12 min-w-0 sm:col-span-6">
+            <div className="text-muted-foreground">Teléfono del paciente</div>
+            {/* Enlace tel: para llamar desde el móvil. */}
+            <div className="space-x-3">
+              {phones.length > 0
+                ? phones.map((phone) => (
+                    <a
+                      key={phone}
+                      href={`tel:${phone.replace(/\s+/g, "")}`}
+                      className="text-foreground underline-offset-2 hover:underline"
+                    >
+                      {phone}
+                    </a>
+                  ))
+                : "—"}
+            </div>
+          </div>
           <div className="col-span-6 min-w-0">
             <div className="text-muted-foreground">Duración</div>
             <div>{appointment.durationMinutes} minutos</div>

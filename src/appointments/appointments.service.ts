@@ -377,6 +377,26 @@ export class AppointmentsService {
     return appointment;
   }
 
+  // El detalle de la cita (GET /appointments/:id): con el nombre de quien
+  // atiende y del paciente, como en la lista, para que la pantalla no
+  // dependa de la lista de profesionales (un profesional no la recibe).
+  async findOneWithNames(id: string): Promise<Appointment & AppointmentNames> {
+    const { entities, raw } = await this.withNames(
+      this.repo.createQueryBuilder('a'),
+    )
+      .where('a.id = :id', { id })
+      .getRawAndEntities<AppointmentNames>();
+    if (entities.length === 0) {
+      throw new NotFoundException('Cita no encontrada');
+    }
+    return {
+      ...entities[0],
+      practitionerName: raw[0].practitionerName,
+      practitionerHonorific: raw[0].practitionerHonorific,
+      patientName: raw[0].patientName,
+    };
+  }
+
   // Admin/recepcion only (see AppointmentsController) — distinct from
   // "Cancelada": that's the normal way to free a slot while keeping the
   // cita visible in history, this is for a row that shouldn't have

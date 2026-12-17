@@ -220,7 +220,7 @@ export interface Appointment {
   practitionerId: string | null;
   // Resolved by the backend from practitionerId regardless of that user's
   // current active status — see ClinicalEntry.authorName for the same
-  // reasoning. Only present on GET /appointments (list).
+  // reasoning. Present on GET /appointments (list) and GET /appointments/:id.
   practitionerName: string | null;
   // "Dr." o "Dra." del profesional, resuelto junto a practitionerName.
   practitionerHonorific: Honorific | null;
