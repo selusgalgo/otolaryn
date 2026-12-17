@@ -65,7 +65,7 @@ export default async function NewClinicalEntryPage({
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Nueva entrada de historia clínica"
+        title="Nueva consulta"
         description={`${patient.firstName} ${patient.lastName}`}
       />
       {/* Fija arriba mientras se escribe: alergias, medicación y

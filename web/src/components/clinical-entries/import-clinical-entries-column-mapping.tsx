@@ -54,7 +54,7 @@ const SPECIAL_FIELDS: {
   { field: "patientFirstName", label: "Nombre del paciente (comprobación)" },
   { field: "patientLastName", label: "Apellidos del paciente (comprobación)" },
   { field: "insuranceEntityName", label: "Aseguradora" },
-  { field: "doctorName", label: "Doctor (quien atendió la consulta)" },
+  { field: "doctorName", label: "Profesional (quien pasó la consulta)" },
 ];
 
 function sampleFor(

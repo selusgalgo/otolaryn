@@ -197,7 +197,7 @@ describe("ClinicalEntryForm — borrador en el servidor (solo altas)", () => {
     await tick();
 
     vi.useRealTimers();
-    fireEvent.click(screen.getByRole("button", { name: "Guardar entrada" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar consulta" }));
     await vi.waitFor(() =>
       expect(push).toHaveBeenCalledWith("/patients/p1/clinical-entries/d1"),
     );
@@ -217,7 +217,7 @@ describe("ClinicalEntryForm — borrador en el servidor (solo altas)", () => {
 
     write("Diagnóstico", "Escrito y firmado antes del primer autoguardado");
     vi.useRealTimers();
-    fireEvent.click(screen.getByRole("button", { name: "Guardar entrada" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar consulta" }));
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/creada"));
     expect(create).toHaveBeenCalledTimes(1);
     expect(finalize).not.toHaveBeenCalled();

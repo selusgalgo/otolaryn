@@ -25,7 +25,7 @@ export function RestrictedConsulta({
   return (
     <div className="space-y-3 text-sm">
       <p className="text-muted-foreground">
-        El contenido solo lo ven los médicos y los administradores.
+        El contenido solo lo ven los profesionales y los administradores.
       </p>
       {printable.length > 0 && (
         <div className="flex flex-wrap gap-2">

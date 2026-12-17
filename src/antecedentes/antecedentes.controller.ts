@@ -21,6 +21,9 @@ import { AntecedentesService } from './antecedentes.service';
 import { CreateAntecedenteTypeDto } from './dto/create-antecedente-type.dto';
 import { UpdateAntecedenteTypeDto } from './dto/update-antecedente-type.dto';
 import { UpdatePatientAntecedentesDto } from './dto/update-patient-antecedentes.dto';
+import { CompleteFirstRecordDto } from './dto/complete-first-record.dto';
+import { CurrentUser } from '../iam/current-user.decorator';
+import type { CurrentUserPayload } from '../iam/current-user.decorator';
 
 // Same clinical-data boundary as ClinicalEntriesController: recepcion is
 // excluded entirely at the class level, not just from the write routes.
@@ -69,5 +72,17 @@ export class AntecedentesController {
     @Body() dto: UpdatePatientAntecedentesDto,
   ) {
     return this.antecedentes.replaceForPatient(patientId, dto);
+  }
+
+  // «Completar primera ficha» (fase 3). Mismos roles que el resto de este
+  // controlador: profesional y administrador (pase o no consulta);
+  // recepción, 403, porque lleva contenido clínico.
+  @Put('patients/:patientId/first-record')
+  completeFirstRecord(
+    @Param('patientId', ParseUUIDPipe) patientId: string,
+    @Body() dto: CompleteFirstRecordDto,
+    @CurrentUser() user: CurrentUserPayload,
+  ) {
+    return this.antecedentes.completeFirstRecord(patientId, dto, user.userId);
   }
 }
