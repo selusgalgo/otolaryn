@@ -1074,6 +1074,18 @@ export class BackupsService implements OnModuleInit, OnModuleDestroy {
             ) {
               copy.practitioner_user_id = copy.author_user_id;
             }
+            // Copias anteriores a PatientDrugAllergiesStatus1739500000000:
+            // con texto, 'registradas', igual que hizo la migración (sin esto
+            // violaría el CHECK de patients); sin texto queda el valor por
+            // defecto, 'sin_preguntar'.
+            if (
+              name === 'public.patients' &&
+              !('drug_allergies_status' in copy) &&
+              typeof copy.drug_allergies === 'string' &&
+              copy.drug_allergies.trim() !== ''
+            ) {
+              copy.drug_allergies_status = 'registradas';
+            }
             return copy;
           }),
           tenantId,
