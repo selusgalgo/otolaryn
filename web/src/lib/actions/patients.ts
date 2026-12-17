@@ -35,7 +35,7 @@ function patientFormError(
       dateOfBirth: "Fecha de nacimiento",
       phone: "Teléfono",
       email: "Email",
-      notes: "Notas",
+      notes: "Resumen clínico",
     },
   );
   return {
@@ -173,6 +173,64 @@ export async function updatePatientAction(
   }
 
   revalidatePath("/patients");
+  revalidatePath(`/patients/${id}`);
+  return { success: true };
+}
+
+export interface FirstRecordAntecedente {
+  antecedenteTypeId: string;
+  detalle?: string;
+}
+
+function parseAntecedentes(raw: FormDataEntryValue | null) {
+  const parsed: unknown = JSON.parse(String(raw ?? "[]"));
+  if (!Array.isArray(parsed)) throw new Error("antecedentes");
+  return parsed.map((item: FirstRecordAntecedente) => ({
+    antecedenteTypeId: String(item.antecedenteTypeId),
+    ...(item.detalle?.trim() ? { detalle: item.detalle.trim() } : {}),
+  }));
+}
+
+// «Completar primera ficha»: los datos del paciente, alergias (texto o
+// «Sin alergias conocidas»), medicación, resumen clínico y todos los
+// antecedentes, con un único guardado (PUT /patients/:id/first-record, todo
+// o nada). Los antecedentes llegan como JSON en un campo oculto.
+export async function completeFirstRecordAction(
+  id: string,
+  _prevState: PatientFormState,
+  formData: FormData,
+): Promise<PatientFormState> {
+  let antecedentes: FirstRecordAntecedente[];
+  try {
+    antecedentes = parseAntecedentes(formData.get("antecedentes"));
+  } catch {
+    return { error: "No se pudieron leer los antecedentes." };
+  }
+  const patient = patientPayloadFromFormData(formData);
+  // Con texto de alergias la API las da por «registradas»; sin texto, la
+  // casilla decide entre «Sin alergias conocidas» y «Sin preguntar».
+  const drugAllergiesStatus = patient.drugAllergies
+    ? undefined
+    : formData.get("noKnownAllergies") === "on"
+      ? "sin_alergias"
+      : "sin_preguntar";
+  try {
+    await apiFetch(`/patients/${id}/first-record`, {
+      method: "PUT",
+      body: {
+        patient: {
+          ...patient,
+          ...(drugAllergiesStatus ? { drugAllergiesStatus } : {}),
+        },
+        antecedentes,
+      },
+    });
+  } catch (err) {
+    if (err instanceof ApiError) {
+      return patientFormError(err.message);
+    }
+    return { error: "No se pudo guardar la primera ficha." };
+  }
   revalidatePath(`/patients/${id}`);
   return { success: true };
 }

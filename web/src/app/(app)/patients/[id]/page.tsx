@@ -42,6 +42,7 @@ import { getClinicConsultationConfig } from "@/lib/clinic-consultation-template"
 import { fieldLabel } from "@/lib/consultation-template";
 import { getInsuranceOptions } from "@/lib/insurance";
 import { buildPatientClinicalSummary } from "@/lib/patient-clinical-summary";
+import { needsFirstRecord } from "@/lib/patient-first-record";
 import { decodeJwtClaims } from "@/lib/jwt";
 import { getPractitionerOptions } from "@/lib/practitioners";
 import { getSessionToken } from "@/lib/session";
@@ -167,6 +168,10 @@ export default async function PatientDetailPage({
   ).enabled;
 
   const fullName = `${patient.firstName} ${patient.lastName}`;
+  // Paciente recién dado de alta (sin nada clínico): se ofrece rellenarlo
+  // todo de una vez. antecedentes es null para recepción, que no lo ve.
+  const showFirstRecord =
+    antecedentes !== null && needsFirstRecord(patient, antecedentes[1]);
   const upcoming = appointments?.[0];
   const past = appointments?.[1];
 
@@ -233,6 +238,23 @@ export default async function PatientDetailPage({
             )}
           </div>
         </div>
+
+        {showFirstRecord && (
+          <div className="flex flex-col gap-3 rounded-lg border border-sky-200 bg-sky-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <p className="font-medium text-sky-900">Ficha sin completar</p>
+              <p className="text-sm text-sky-800">
+                Faltan alergias, medicación, antecedentes y resumen clínico.
+                Puedes rellenarlo todo de una vez.
+              </p>
+            </div>
+            <Button asChild variant="outline" className="shrink-0">
+              <Link href={`/patients/${id}/first-record`}>
+                Completar primera ficha
+              </Link>
+            </Button>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-12">
           <div
