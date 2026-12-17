@@ -176,9 +176,11 @@ export function useUnsavedChangesWarning(isDirty: boolean): void {
   }, [isDirty]);
 }
 
-type FormValues = Record<string, string[]>;
+export type FormValues = Record<string, string[]>;
 
-function readFormValues(form: HTMLFormElement | null): FormValues | null {
+export function readFormValues(
+  form: HTMLFormElement | null,
+): FormValues | null {
   if (!form) return null;
   const values: FormValues = {};
   const controls = Array.from(form.elements).filter(

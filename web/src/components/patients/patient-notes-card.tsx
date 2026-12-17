@@ -15,6 +15,7 @@ import {
   whenDiscardConfirmed,
   useUnsavedChangesWarning,
 } from "@/lib/unsaved-changes";
+import { useFieldErrors } from "@/lib/use-field-errors";
 
 interface PatientNotesCardProps {
   patientId: string;
@@ -34,6 +35,8 @@ export function PatientNotesCard({ patientId, notes }: PatientNotesCardProps) {
     initialState,
   );
   useUnsavedChangesWarning(editing && isDirty);
+  const formRef = useRef<HTMLFormElement>(null);
+  const fieldErrors = useFieldErrors(formRef, state.fieldErrors);
 
   useEffect(() => {
     if (state.success) {
@@ -69,7 +72,7 @@ export function PatientNotesCard({ patientId, notes }: PatientNotesCardProps) {
       </CardHeader>
       <CardContent>
         {editing ? (
-          <form action={formAction} className="space-y-3">
+          <form ref={formRef} action={formAction} className="space-y-3">
             <input type="hidden" name="notes" value={draft} />
             <RichTextEditor
               value={draft}
@@ -79,10 +82,8 @@ export function PatientNotesCard({ patientId, notes }: PatientNotesCardProps) {
               }}
               disabled={pending}
             />
-            {state.fieldErrors?.notes && (
-              <p className="text-xs text-destructive">
-                {state.fieldErrors.notes}
-              </p>
+            {fieldErrors.notes && (
+              <p className="text-xs text-destructive">{fieldErrors.notes}</p>
             )}
             {state.error && (
               <p role="alert" className="text-sm text-destructive">

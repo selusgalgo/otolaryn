@@ -21,6 +21,7 @@ import {
 import { cn, formatDateOnly, formatDocumentId } from "@/lib/utils";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
 import { focusFirstFieldError } from "@/lib/form-errors";
+import { useFieldErrors } from "@/lib/use-field-errors";
 import {
   whenDiscardConfirmed,
   useFormDirtyState,
@@ -141,6 +142,7 @@ export function PatientDataCard({
     onChangeCapture,
     onClickCapture,
   } = useFormDirtyState();
+  const fieldErrors = useFieldErrors(formRef, state.fieldErrors);
   useUnsavedChangesWarning(editing && isDirty);
 
   useEffect(() => {
@@ -189,7 +191,7 @@ export function PatientDataCard({
             <EditField
               className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="firstName"
-              error={state.fieldErrors?.firstName}
+              error={fieldErrors.firstName}
               label="Nombre"
             >
               <Input
@@ -198,13 +200,13 @@ export function PatientDataCard({
                 defaultValue={patient.firstName}
                 required
                 disabled={pending}
-                {...errorProps("firstName", state.fieldErrors?.firstName)}
+                {...errorProps("firstName", fieldErrors.firstName)}
               />
             </EditField>
             <EditField
               className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="lastName"
-              error={state.fieldErrors?.lastName}
+              error={fieldErrors.lastName}
               label="Apellidos"
             >
               <Input
@@ -213,13 +215,13 @@ export function PatientDataCard({
                 defaultValue={patient.lastName}
                 required
                 disabled={pending}
-                {...errorProps("lastName", state.fieldErrors?.lastName)}
+                {...errorProps("lastName", fieldErrors.lastName)}
               />
             </EditField>
             <EditField
               className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="documentId"
-              error={state.fieldErrors?.documentId}
+              error={fieldErrors.documentId}
               label="Documento (DNI/NIE)"
             >
               <Input
@@ -228,13 +230,13 @@ export function PatientDataCard({
                 defaultValue={patient.documentId ?? ""}
                 maxLength={20}
                 disabled={pending}
-                {...errorProps("documentId", state.fieldErrors?.documentId)}
+                {...errorProps("documentId", fieldErrors.documentId)}
               />
             </EditField>
             <EditField
               className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="dateOfBirth"
-              error={state.fieldErrors?.dateOfBirth}
+              error={fieldErrors.dateOfBirth}
               label="Fecha de nacimiento"
             >
               <Input
@@ -247,7 +249,7 @@ export function PatientDataCard({
                 // puede editar sin tener que inventarla.
                 required={!!patient.dateOfBirth}
                 disabled={pending}
-                {...errorProps("dateOfBirth", state.fieldErrors?.dateOfBirth)}
+                {...errorProps("dateOfBirth", fieldErrors.dateOfBirth)}
               />
             </EditField>
             <EditField
@@ -282,7 +284,7 @@ export function PatientDataCard({
             <EditField
               className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="phone"
-              error={state.fieldErrors?.phone}
+              error={fieldErrors.phone}
               label="Teléfono"
             >
               <Input
@@ -291,7 +293,7 @@ export function PatientDataCard({
                 defaultValue={patient.phone ?? ""}
                 required={!!patient.phone}
                 disabled={pending}
-                {...errorProps("phone", state.fieldErrors?.phone)}
+                {...errorProps("phone", fieldErrors.phone)}
               />
             </EditField>
             <EditField
@@ -309,7 +311,7 @@ export function PatientDataCard({
             <EditField
               className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="email"
-              error={state.fieldErrors?.email}
+              error={fieldErrors.email}
               label="Email"
             >
               <Input
@@ -318,7 +320,7 @@ export function PatientDataCard({
                 type="email"
                 defaultValue={patient.email ?? ""}
                 disabled={pending}
-                {...errorProps("email", state.fieldErrors?.email)}
+                {...errorProps("email", fieldErrors.email)}
               />
             </EditField>
             <EditField

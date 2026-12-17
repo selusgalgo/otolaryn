@@ -38,6 +38,7 @@ import {
   useUnsavedChangesWarning,
 } from "@/lib/unsaved-changes";
 import { focusFirstFieldError } from "@/lib/form-errors";
+import { useFieldErrors } from "@/lib/use-field-errors";
 import { toast } from "sonner";
 
 interface AppointmentFormProps {
@@ -152,8 +153,13 @@ export function AppointmentForm({
   >({});
   const [submittedBooking, setSubmittedBooking] = useState(booking);
   const slotChanged = booking !== submittedBooking;
+  const currentFieldErrors = useFieldErrors(
+    formRef,
+    state.fieldErrors,
+    clientFieldErrors,
+  );
   const fieldErrors = Object.fromEntries(
-    Object.entries({ ...state.fieldErrors, ...clientFieldErrors }).filter(
+    Object.entries(currentFieldErrors).filter(
       ([field]) => !slotChanged || !SLOT_FIELDS.includes(field),
     ),
   );

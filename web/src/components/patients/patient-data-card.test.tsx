@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/actions/patients", () => ({
@@ -10,6 +10,7 @@ vi.mock("@/components/patients/holder-picker", () => ({
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
 
 import { PatientDataCard } from "./patient-data-card";
+import { updatePatientAction } from "@/lib/actions/patients";
 import type { Patient } from "@/lib/types";
 
 const patient = {
@@ -61,5 +62,35 @@ describe("PatientDataCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     expect(screen.getByRole("button", { name: "Editar" })).toBeTruthy();
     expect(screen.getByText("+34600000000")).toBeTruthy();
+  });
+
+  // Fase 4 · punto 9: el error de un campo se va al corregirlo.
+  it("el error de un campo desaparece al corregirlo y vuelve si se deja igual", async () => {
+    vi.mocked(updatePatientAction).mockResolvedValueOnce({
+      fieldErrors: { phone: "El teléfono no es válido." },
+    });
+    render(<PatientDataCard patient={patient} />);
+    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    const phone = screen.getByLabelText("Teléfono");
+    fireEvent.change(phone, { target: { value: "12" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    expect(
+      await screen.findByText("El teléfono no es válido."),
+    ).toBeInTheDocument();
+    expect(phone).toHaveAttribute("aria-invalid", "true");
+
+    fireEvent.change(phone, { target: { value: "612345678" } });
+    await waitFor(() =>
+      expect(
+        screen.queryByText("El teléfono no es válido."),
+      ).not.toBeInTheDocument(),
+    );
+    expect(phone).toHaveAttribute("aria-invalid", "false");
+
+    fireEvent.change(phone, { target: { value: "12" } });
+    expect(
+      await screen.findByText("El teléfono no es válido."),
+    ).toBeInTheDocument();
   });
 });

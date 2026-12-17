@@ -11,6 +11,7 @@ import { PossibleDuplicateWarning } from "@/components/patients/possible-duplica
 import type { PatientFormState } from "@/lib/actions/patients";
 import type { InsuranceOption } from "@/lib/insurance";
 import { focusFirstFieldError } from "@/lib/form-errors";
+import { useFieldErrors } from "@/lib/use-field-errors";
 import {
   PATIENT_GENDER_LABEL,
   type DrugAllergiesStatus,
@@ -103,6 +104,7 @@ export function PatientForm({
     onChangeCapture,
     onClickCapture,
   } = useFormDirtyState(onDirtyChange);
+  const fieldErrors = useFieldErrors(formRef, state.fieldErrors);
   useUnsavedChangesWarning(isDirty);
 
   useEffect(() => {
@@ -153,14 +155,14 @@ export function PatientForm({
               }
               required
               disabled={pending}
-              aria-invalid={!!state.fieldErrors?.firstName}
+              aria-invalid={!!fieldErrors.firstName}
               aria-describedby={
-                state.fieldErrors?.firstName ? "firstName-error" : undefined
+                fieldErrors.firstName ? "firstName-error" : undefined
               }
             />
-            {state.fieldErrors?.firstName && (
+            {fieldErrors.firstName && (
               <p id="firstName-error" className="text-xs text-destructive">
-                {state.fieldErrors.firstName}
+                {fieldErrors.firstName}
               </p>
             )}
           </div>
@@ -178,14 +180,14 @@ export function PatientForm({
               }
               required
               disabled={pending}
-              aria-invalid={!!state.fieldErrors?.lastName}
+              aria-invalid={!!fieldErrors.lastName}
               aria-describedby={
-                state.fieldErrors?.lastName ? "lastName-error" : undefined
+                fieldErrors.lastName ? "lastName-error" : undefined
               }
             />
-            {state.fieldErrors?.lastName && (
+            {fieldErrors.lastName && (
               <p id="lastName-error" className="text-xs text-destructive">
-                {state.fieldErrors.lastName}
+                {fieldErrors.lastName}
               </p>
             )}
           </div>
@@ -203,14 +205,14 @@ export function PatientForm({
               }
               maxLength={20}
               disabled={pending}
-              aria-invalid={!!state.fieldErrors?.documentId}
+              aria-invalid={!!fieldErrors.documentId}
               aria-describedby={
-                state.fieldErrors?.documentId ? "documentId-error" : undefined
+                fieldErrors.documentId ? "documentId-error" : undefined
               }
             />
-            {state.fieldErrors?.documentId && (
+            {fieldErrors.documentId && (
               <p id="documentId-error" className="text-xs text-destructive">
-                {state.fieldErrors.documentId}
+                {fieldErrors.documentId}
               </p>
             )}
           </div>
@@ -231,14 +233,14 @@ export function PatientForm({
               // para poder editar uno importado sin fecha sin inventarla.
               required={!initialValues || !!initialValues.dateOfBirth}
               disabled={pending}
-              aria-invalid={!!state.fieldErrors?.dateOfBirth}
+              aria-invalid={!!fieldErrors.dateOfBirth}
               aria-describedby={
-                state.fieldErrors?.dateOfBirth ? "dateOfBirth-error" : undefined
+                fieldErrors.dateOfBirth ? "dateOfBirth-error" : undefined
               }
             />
-            {state.fieldErrors?.dateOfBirth && (
+            {fieldErrors.dateOfBirth && (
               <p id="dateOfBirth-error" className="text-xs text-destructive">
-                {state.fieldErrors.dateOfBirth}
+                {fieldErrors.dateOfBirth}
               </p>
             )}
           </div>
@@ -342,14 +344,12 @@ export function PatientForm({
               type="email"
               defaultValue={initialValues?.email ?? ""}
               disabled={pending}
-              aria-invalid={!!state.fieldErrors?.email}
-              aria-describedby={
-                state.fieldErrors?.email ? "email-error" : undefined
-              }
+              aria-invalid={!!fieldErrors.email}
+              aria-describedby={fieldErrors.email ? "email-error" : undefined}
             />
-            {state.fieldErrors?.email && (
+            {fieldErrors.email && (
               <p id="email-error" className="text-xs text-destructive">
-                {state.fieldErrors.email}
+                {fieldErrors.email}
               </p>
             )}
           </div>
@@ -361,14 +361,12 @@ export function PatientForm({
               defaultValue={initialValues?.phone ?? ""}
               required={!initialValues || !!initialValues.phone}
               disabled={pending}
-              aria-invalid={!!state.fieldErrors?.phone}
-              aria-describedby={
-                state.fieldErrors?.phone ? "phone-error" : undefined
-              }
+              aria-invalid={!!fieldErrors.phone}
+              aria-describedby={fieldErrors.phone ? "phone-error" : undefined}
             />
-            {state.fieldErrors?.phone && (
+            {fieldErrors.phone && (
               <p id="phone-error" className="text-xs text-destructive">
-                {state.fieldErrors.phone}
+                {fieldErrors.phone}
               </p>
             )}
           </div>
