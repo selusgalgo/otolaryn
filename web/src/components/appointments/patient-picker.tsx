@@ -248,9 +248,14 @@ export function PatientPicker() {
             <ChevronLeftIcon data-icon="inline-start" />
             Volver a buscar
           </Button>
+          <p className="text-xs text-muted-foreground">
+            Los campos con * son obligatorios.
+          </p>
           <div className="grid grid-cols-12 gap-4">
             <div className="col-span-6 min-w-0 space-y-2">
-              <Label htmlFor="patientFirstName">Nombre</Label>
+              <Label htmlFor="patientFirstName" required>
+                Nombre
+              </Label>
               <Input
                 id="patientFirstName"
                 name="patientFirstName"
@@ -279,7 +284,9 @@ export function PatientPicker() {
               )}
             </div>
             <div className="col-span-6 min-w-0 space-y-2">
-              <Label htmlFor="patientLastName">Apellidos</Label>
+              <Label htmlFor="patientLastName" required>
+                Apellidos
+              </Label>
               <Input
                 id="patientLastName"
                 name="patientLastName"
@@ -373,7 +380,9 @@ export function PatientPicker() {
           <PossibleDuplicateWarning values={newIdentity} />
           <div className="grid grid-cols-12 gap-4">
             <div className="col-span-6 min-w-0 space-y-2">
-              <Label htmlFor="patientPhone">Teléfono</Label>
+              <Label htmlFor="patientPhone" required>
+                Teléfono
+              </Label>
               <Input
                 id="patientPhone"
                 name="patientPhone"

@@ -45,6 +45,7 @@ vi.mock("@/components/patients/possible-duplicate-warning", () => ({
 }));
 
 import { FirstRecordForm } from "./first-record-form";
+import { PatientForm } from "./patient-form";
 import type { AntecedenteType, Patient } from "@/lib/types";
 
 const patient = {
@@ -90,7 +91,7 @@ describe("FirstRecordForm", () => {
 
   it("reúne todo en un formulario con un único Guardar", () => {
     renderForm();
-    expect(screen.getByLabelText("Nombre")).toBeTruthy();
+    expect(screen.getByLabelText("Nombre*")).toBeTruthy();
     expect(screen.getByLabelText("Alergias medicamentosas")).toBeTruthy();
     expect(screen.getByLabelText("Medicación actual")).toBeTruthy();
     expect(screen.getByText("Antecedentes personales")).toBeTruthy();
@@ -134,5 +135,34 @@ describe("FirstRecordForm", () => {
       { antecedenteTypeId: "t2" },
     ]);
     await waitFor(() => expect(push).toHaveBeenCalledWith("/patients/p1"));
+  });
+});
+
+// Las etiquetas marcadas con * y sus campos, que deben ser obligatorios.
+function requiredFields(): string[] {
+  return Array.from(document.querySelectorAll("label"))
+    .filter((label) => label.textContent?.endsWith("*"))
+    .map((label) => {
+      const field = document.getElementById(label.htmlFor);
+      expect(field).toBeRequired();
+      return label.textContent!.slice(0, -1);
+    });
+}
+
+// Fase 4 · punto 9: los mismos obligatorios que en el alta desde la cita
+// (patient-picker.test.tsx).
+describe("Nuevo paciente", () => {
+  it("marca como obligatorios nombre, apellidos y teléfono, y nada más", () => {
+    render(
+      <PatientForm
+        action={vi.fn(() => Promise.resolve({}))}
+        submitLabel="Crear paciente"
+      />,
+    );
+    expect(requiredFields()).toEqual(["Nombre", "Apellidos", "Teléfono"]);
+    expect(screen.getByLabelText("Fecha de nacimiento")).not.toBeRequired();
+    expect(
+      screen.getByText("Los campos con * son obligatorios."),
+    ).toBeInTheDocument();
   });
 });

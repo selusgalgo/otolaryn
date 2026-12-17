@@ -140,9 +140,14 @@ export function PatientForm({
     >
       <div className="space-y-4">
         <h3 className="text-sm font-medium">Datos del paciente</h3>
+        <p className="text-xs text-muted-foreground">
+          Los campos con * son obligatorios.
+        </p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
           <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
-            <Label htmlFor="firstName">Nombre</Label>
+            <Label htmlFor="firstName" required>
+              Nombre
+            </Label>
             <Input
               id="firstName"
               name="firstName"
@@ -167,7 +172,9 @@ export function PatientForm({
             )}
           </div>
           <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
-            <Label htmlFor="lastName">Apellidos</Label>
+            <Label htmlFor="lastName" required>
+              Apellidos
+            </Label>
             <Input
               id="lastName"
               name="lastName"
@@ -217,7 +224,12 @@ export function PatientForm({
             )}
           </div>
           <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
-            <Label htmlFor="dateOfBirth">Fecha de nacimiento</Label>
+            <Label
+              htmlFor="dateOfBirth"
+              required={!!initialValues?.dateOfBirth}
+            >
+              Fecha de nacimiento
+            </Label>
             <Input
               id="dateOfBirth"
               name="dateOfBirth"
@@ -229,9 +241,9 @@ export function PatientForm({
                   dateOfBirth: event.target.value,
                 }))
               }
-              // Alta: obligatoria. Edición: solo si el paciente ya la tiene,
-              // para poder editar uno importado sin fecha sin inventarla.
-              required={!initialValues || !!initialValues.dateOfBirth}
+              // Opcional, como en el alta desde la cita. Al editar no se puede
+              // borrar la que ya tiene.
+              required={!!initialValues?.dateOfBirth}
               disabled={pending}
               aria-invalid={!!fieldErrors.dateOfBirth}
               aria-describedby={
@@ -354,7 +366,12 @@ export function PatientForm({
             )}
           </div>
           <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
-            <Label htmlFor="phone">Teléfono</Label>
+            <Label
+              htmlFor="phone"
+              required={!initialValues || !!initialValues.phone}
+            >
+              Teléfono
+            </Label>
             <Input
               id="phone"
               name="phone"

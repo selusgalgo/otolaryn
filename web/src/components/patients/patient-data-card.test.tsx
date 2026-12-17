@@ -48,12 +48,12 @@ describe("PatientDataCard", () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
 
-    expect((screen.getByLabelText("Nombre") as HTMLInputElement).value).toBe(
+    expect((screen.getByLabelText("Nombre*") as HTMLInputElement).value).toBe(
       "Carmen",
     );
-    expect((screen.getByLabelText("Apellidos") as HTMLInputElement).value).toBe(
-      "Domínguez Reyes",
-    );
+    expect(
+      (screen.getByLabelText("Apellidos*") as HTMLInputElement).value,
+    ).toBe("Domínguez Reyes");
   });
 
   it("Cancelar sin cambios vuelve a la lectura", () => {
@@ -71,7 +71,7 @@ describe("PatientDataCard", () => {
     });
     render(<PatientDataCard patient={patient} />);
     fireEvent.click(screen.getByRole("button", { name: "Editar" }));
-    const phone = screen.getByLabelText("Teléfono");
+    const phone = screen.getByLabelText("Teléfono*");
     fireEvent.change(phone, { target: { value: "12" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
 

@@ -79,19 +79,25 @@ function InfoGroup({ children }: { children: ReactNode }) {
 function EditField({
   id,
   label,
+  required,
   error,
   className,
   children,
 }: {
   id: string;
   label: string;
+  required?: boolean;
   error?: string;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <div className={cn("space-y-1", className)}>
-      <Label htmlFor={id} className="text-xs text-muted-foreground">
+      <Label
+        htmlFor={id}
+        required={required}
+        className="text-xs text-muted-foreground"
+      >
         {label}
       </Label>
       {children}
@@ -191,6 +197,7 @@ export function PatientDataCard({
             <EditField
               className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="firstName"
+              required
               error={fieldErrors.firstName}
               label="Nombre"
             >
@@ -206,6 +213,7 @@ export function PatientDataCard({
             <EditField
               className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="lastName"
+              required
               error={fieldErrors.lastName}
               label="Apellidos"
             >
@@ -236,6 +244,7 @@ export function PatientDataCard({
             <EditField
               className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="dateOfBirth"
+              required={!!patient.dateOfBirth}
               error={fieldErrors.dateOfBirth}
               label="Fecha de nacimiento"
             >
@@ -284,6 +293,7 @@ export function PatientDataCard({
             <EditField
               className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="phone"
+              required={!!patient.phone}
               error={fieldErrors.phone}
               label="Teléfono"
             >
