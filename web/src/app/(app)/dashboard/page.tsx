@@ -141,12 +141,12 @@ export default async function DashboardPage() {
       {dashboard.clinicalEntries !== null && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Historia clínica de hoy</CardTitle>
+            <CardTitle className="text-base">Consultas de hoy</CardTitle>
           </CardHeader>
           <CardContent>
             {dashboard.clinicalEntries.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Sin entradas registradas hoy.
+                Sin consultas registradas hoy.
               </p>
             ) : (
               <ul className="divide-y">

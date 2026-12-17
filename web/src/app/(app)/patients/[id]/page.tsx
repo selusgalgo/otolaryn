@@ -232,7 +232,7 @@ export default async function PatientDetailPage({
             <CardContent>
               {entries.data.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  Sin entradas todavía.
+                  Sin consultas todavía.
                 </p>
               ) : (
                 <Table>
@@ -255,7 +255,7 @@ export default async function PatientDetailPage({
                             : undefined
                         }
                       >
-                        Doctor
+                        Profesional
                       </TableHead>
                       <TableHead className="text-right">Acciones</TableHead>
                     </TableRow>

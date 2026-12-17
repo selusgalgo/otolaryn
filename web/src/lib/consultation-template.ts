@@ -18,7 +18,7 @@ export type ConsultationField =
 
 // Cómo se edita cada campo: rich = editor de texto enriquecido, textarea =
 // texto plano de varias líneas, text = una línea (con sugerencias en
-// "Doctor que lo envía").
+// "Profesional que lo envía").
 export const FIELD_KIND: Record<
   ConsultationField,
   "rich" | "textarea" | "text"
@@ -41,7 +41,7 @@ const DEFAULT_LABELS: Record<ConsultationField, string> = {
   treatment: "Tratamiento",
   report: "Informe",
   followUpNotes: "Notas de seguimiento",
-  referringDoctor: "Doctor que lo envía",
+  referringDoctor: "Profesional que lo envía",
 };
 
 interface TemplateDefinition {

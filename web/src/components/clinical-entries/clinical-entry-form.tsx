@@ -59,7 +59,7 @@ interface ClinicalEntryFormProps {
   template?: ConsultationTemplate;
   // Campos marcados para la clínica; sin ellos, los de la plantilla.
   enabledFields?: ConsultationField[];
-  // Nombres ya usados en "Doctor que lo envía", para sugerirlos al escribir.
+  // Nombres ya usados en "Profesional que lo envía", para sugerirlos al escribir.
   referringDoctorSuggestions?: string[];
   action: (
     prevState: ClinicalEntryFormState,
@@ -262,7 +262,7 @@ export function ClinicalEntryForm({
   referringDoctorSuggestions = [],
   action,
   initialValues,
-  submitLabel = "Guardar entrada",
+  submitLabel = "Guardar consulta",
   onSuccess,
   draftKey,
   attachmentsPatientId,
@@ -275,7 +275,7 @@ export function ClinicalEntryForm({
 }: ClinicalEntryFormProps) {
   const formId = useId();
   // Id del borrador en el servidor: el de la página del borrador, o el que crea
-  // el primer autoguardado de un alta. Con él, "Guardar entrada" firma ESE
+  // el primer autoguardado de un alta. Con él, "Finalizar y firmar" firma ESE
   // borrador en vez de crear una consulta aparte y dejarlo huérfano.
   const draftIdRef = useRef<string | null>(serverDraft?.draftId ?? null);
   const serverDraftRef = useRef(serverDraft);
@@ -351,7 +351,7 @@ export function ClinicalEntryForm({
   // Sincronización con el borrador del servidor (solo si hay `serverDraft`).
   // lastSyncedRef: huella de lo último que el servidor ya tiene — evita volver a
   // enviarlo y evita duplicarlo en localStorage. syncRef: la petición en vuelo,
-  // para no solapar dos y para que "Guardar entrada" espere a que termine.
+  // para no solapar dos y para que "Finalizar y firmar" espere a que termine.
   const [serverSavedAt, setServerSavedAt] = useState<string | null>(
     serverDraft?.savedAt ?? null,
   );
@@ -448,7 +448,7 @@ export function ClinicalEntryForm({
 
   // Un archivo necesita una consulta a la que colgarse: en un alta sin borrador
   // todavía se crea ahora (aunque no haya nada escrito) y queda como el borrador
-  // que luego firma "Guardar entrada".
+  // que luego firma "Finalizar y firmar".
   const ensureDraftId = useCallback((): Promise<string | null> => {
     if (draftIdRef.current) return Promise.resolve(draftIdRef.current);
     if (!serverDraftRef.current) return Promise.resolve(null);

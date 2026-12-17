@@ -140,7 +140,7 @@ export function UpdateColumnMappingForm({
         </div>
 
         <div className="min-w-0 space-y-1 sm:col-span-6">
-          <Label htmlFor="mapping-notes">Historia clínica</Label>
+          <Label htmlFor="mapping-notes">Resumen clínico</Label>
           <select
             id="mapping-notes"
             value={mapping.notes ?? ""}

@@ -243,7 +243,7 @@ export function ImportClinicalEntriesDialog({
 
           {step === "doctors" && doctorNames.length === 0 && (
             <p className="text-sm text-muted-foreground">
-              No se mapeó ninguna columna de médico — todas las filas se
+              No se mapeó ninguna columna de profesional — todas las filas se
               omitirán al importar (author_user_id es obligatorio en cada
               consulta). Vuelve atrás si quieres mapearla.
             </p>
