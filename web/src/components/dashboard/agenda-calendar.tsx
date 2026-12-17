@@ -58,7 +58,7 @@ function AppointmentRow({
     // así que el de la cita cubre la fila con un pseudo-elemento y lo demás va
     // por encima (z-10).
     <div className="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border p-3 text-sm hover:bg-muted/50">
-      <div className="min-w-0 flex-1 space-y-0.5">
+      <div className="min-w-0 flex-1 space-y-1">
         <Link
           href={`/patients/${appointment.patientId}`}
           className="relative z-10 font-medium hover:underline"
