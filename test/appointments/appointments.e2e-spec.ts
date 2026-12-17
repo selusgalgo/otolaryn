@@ -573,6 +573,39 @@ describe('Agenda (appointments)', () => {
       expect(seen).toHaveLength(4);
       expect([...seen].sort()).toEqual([...ids].sort());
     });
+
+    // Ficha del paciente (fase 3): «Pasadas» muestra las más recientes
+    // primero, y con order=desc la primera página son esas, no las más
+    // antiguas.
+    it('order=desc lists the most recent first, same paging', async () => {
+      const times = [
+        '2031-04-01T09:00:00.000Z',
+        '2031-04-02T09:00:00.000Z',
+        '2031-04-03T09:00:00.000Z',
+      ];
+      for (const at of times) {
+        const res = await request(server)
+          .post(`/patients/${tenantA.patientId}/appointments`)
+          .set('Authorization', `Bearer ${tokenA}`)
+          .send(slot(at, 30, practitionerA));
+        expect(res.status).toBe(201);
+      }
+      const list = (order?: string) =>
+        request(server)
+          .get(
+            `/appointments?patientId=${tenantA.patientId}&from=2031-04-01T00:00:00.000Z&to=2031-04-03T23:59:59.999Z&pageSize=2${order ? `&order=${order}` : ''}`,
+          )
+          .set('Authorization', `Bearer ${tokenA}`);
+      const startsOf = (res: { body: unknown }) =>
+        (res.body as PaginatedAppointments).data.map((a) => a.scheduledAt);
+
+      const desc = await list('desc');
+      expect(desc.status).toBe(200);
+      expect(startsOf(desc)).toEqual([times[2], times[1]]);
+      // Sin order, como siempre: de la más antigua a la más reciente.
+      expect(startsOf(await list())).toEqual([times[0], times[1]]);
+      expect((await list('sideways')).status).toBe(400);
+    });
   });
 
   // These come last on purpose: createTestTenants({ openAllHours: true })
