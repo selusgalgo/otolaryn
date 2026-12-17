@@ -34,7 +34,13 @@ import { getCurrentUser } from "@/lib/auth";
 import { getResponsibleField } from "@/lib/responsible-options";
 import { decodeJwtClaims } from "@/lib/jwt";
 import { getSessionToken } from "@/lib/session";
-import type { ClinicalEntry, ClinicalEntryRevision } from "@/lib/types";
+import { getPatientClinicalSummary } from "@/lib/patient-clinical-summary-server";
+import { PatientClinicalHeader } from "@/components/patients/patient-clinical-header";
+import type {
+  ClinicalEntry,
+  ClinicalEntryRevision,
+  Patient,
+} from "@/lib/types";
 import { PageHeader } from "@/components/layout/page-header";
 
 // Campos con su propio PDF imprimible (ruta hermana de esta página).
@@ -101,6 +107,15 @@ export default async function ClinicalEntryDetailPage({
   const doctor = responsibleLabel(entry);
   const writtenBy = writtenByLabel(entry);
 
+  // Cabecera con alergias, medicación y antecedentes: para quien ve el
+  // contenido clínico (Recepción no: la API no le da los antecedentes).
+  const clinicalSummary =
+    me.role === "recepcion"
+      ? null
+      : await getPatientClinicalSummary(
+          await apiFetch<Patient>(`/patients/${encodeURIComponent(id)}`),
+        );
+
   if (isOwnDraft) {
     const responsible = await getResponsibleField(id, entry.visitDate);
     return (
@@ -114,6 +129,12 @@ export default async function ClinicalEntryDetailPage({
           description={<DraftBadge savedAt={entry.draftUpdatedAt} />}
           actions={<DiscardDraftButton patientId={id} draftId={entry.id} />}
         />
+        {clinicalSummary && (
+          <PatientClinicalHeader
+            summary={clinicalSummary}
+            className="sticky top-0 z-20"
+          />
+        )}
         <ClinicalEntryForm
           template={template}
           enabledFields={enabledFields}
@@ -179,6 +200,7 @@ export default async function ClinicalEntryDetailPage({
                   template={template}
                   enabledFields={enabledFields}
                   referringDoctorSuggestions={suggestions}
+                  clinicalSummary={clinicalSummary}
                 />
               )}
               {me.role === "admin" && (
@@ -188,6 +210,8 @@ export default async function ClinicalEntryDetailPage({
           )
         }
       />
+
+      {clinicalSummary && <PatientClinicalHeader summary={clinicalSummary} />}
 
       {me.role === "recepcion" && (
         <Card>

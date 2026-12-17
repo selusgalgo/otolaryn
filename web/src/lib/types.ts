@@ -21,6 +21,9 @@ export interface PatientLinkSummary {
   legacyId: string | null;
 }
 
+export type DrugAllergiesStatus =
+  "sin_preguntar" | "sin_alergias" | "registradas";
+
 export interface Patient {
   creationSource?: "unknown" | "manual" | "import" | "whatsapp";
   id: string;
@@ -41,6 +44,11 @@ export interface Patient {
   notes: string | null;
   profession: string | null;
   drugAllergies: string | null;
+  // «Registradas» (hay texto), «Sin alergias conocidas» (comprobado, con
+  // fecha) o «Sin preguntar». Lo mantiene la API (drug-allergies.util.ts).
+  drugAllergiesStatus: DrugAllergiesStatus;
+  drugAllergiesReviewedAt: string | null;
+  drugAllergiesReviewedBy: string | null;
   currentMedications: string | null;
   legacyId: string | null;
   insuranceEntityId: string | null;

@@ -33,6 +33,7 @@ import {
 import { getClinicConsultationConfig } from "@/lib/clinic-consultation-template";
 import { fieldLabel } from "@/lib/consultation-template";
 import { getInsuranceOptions } from "@/lib/insurance";
+import { buildPatientClinicalSummary } from "@/lib/patient-clinical-summary";
 import { decodeJwtClaims } from "@/lib/jwt";
 import { getPractitionerOptions } from "@/lib/practitioners";
 import { getSessionToken } from "@/lib/session";
@@ -145,6 +146,15 @@ export default async function PatientDetailPage({
       canViewContent={canViewClinicalContent}
       canEdit={canEditClinicalEntries}
       canDelete={canDeleteClinicalEntries}
+      clinicalSummary={
+        antecedentes
+          ? buildPatientClinicalSummary(
+              patient,
+              antecedentes[0],
+              antecedentes[1],
+            )
+          : null
+      }
     >
       <div className="space-y-4">
         <PatientProfileSection
@@ -171,6 +181,10 @@ export default async function PatientDetailPage({
                 value={patient.drugAllergies}
                 emptyText="Sin alergias registradas."
                 alert
+                allergyStatus={{
+                  status: patient.drugAllergiesStatus,
+                  reviewedAt: patient.drugAllergiesReviewedAt,
+                }}
               />
             </div>
             <div className="min-w-0 md:col-span-6">

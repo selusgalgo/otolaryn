@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import type { PatientClinicalSummary } from "@/lib/patient-clinical-summary";
 import { createPortal } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClinicalEntry } from "@/lib/types";
@@ -124,6 +125,7 @@ function renderWorkspace({
   canEdit = true,
   canDelete = false,
   entries = ENTRIES,
+  clinicalSummary = null as PatientClinicalSummary | null,
 } = {}) {
   return render(
     <ConsultaWorkspace
@@ -140,6 +142,7 @@ function renderWorkspace({
       canViewContent={canViewContent}
       canEdit={canEdit}
       canDelete={canDelete}
+      clinicalSummary={clinicalSummary}
     >
       <table>
         <tbody>
@@ -284,6 +287,35 @@ describe("ConsultaWorkspace", () => {
     );
     expect(within(panel()).queryByRole("form")).not.toBeInTheDocument();
     expect(within(panel()).getByText("Diagnóstico e1")).toBeInTheDocument();
+  });
+
+  it("deja a la vista alergias, medicación y antecedentes al leer y al editar", () => {
+    window.history.replaceState(null, "", "/patients/p1?consulta=e1");
+    renderWorkspace({
+      clinicalSummary: {
+        name: "Ana Prueba",
+        dateOfBirth: "1980-01-01",
+        drugAllergies: "Penicilina",
+        drugAllergiesStatus: "registradas",
+        drugAllergiesReviewedAt: null,
+        currentMedications: "Omeprazol",
+        personalAntecedentes: ["HTA"],
+        familyAntecedentes: [],
+      },
+    });
+    const header = within(panel()).getByRole("region", {
+      name: "Datos clínicos del paciente",
+    });
+    expect(within(header).getByText("Penicilina")).toBeInTheDocument();
+    expect(within(header).getByText("Omeprazol")).toBeInTheDocument();
+    expect(within(header).getByText("HTA")).toBeInTheDocument();
+
+    fireEvent.click(within(panel()).getByRole("button", { name: "Editar" }));
+    expect(
+      within(panel()).getByRole("region", {
+        name: "Datos clínicos del paciente",
+      }),
+    ).toBeInTheDocument();
   });
 
   it("sin permiso de edición (recepción) no hay Editar", () => {

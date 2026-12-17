@@ -40,6 +40,8 @@ import {
   type ConsultationField,
   type ConsultationTemplate,
 } from "@/lib/consultation-template";
+import { PatientClinicalHeader } from "@/components/patients/patient-clinical-header";
+import type { PatientClinicalSummary } from "@/lib/patient-clinical-summary";
 import type { ClinicalEntry } from "@/lib/types";
 import {
   confirmDiscardUnsavedChanges,
@@ -100,6 +102,9 @@ interface ConsultaWorkspaceProps {
   canViewContent: boolean;
   canEdit: boolean;
   canDelete: boolean;
+  // Alergias, medicación y antecedentes, fijos bajo el título del panel (null
+  // para Recepción, que no ve contenido clínico).
+  clinicalSummary?: PatientClinicalSummary | null;
   // La ficha completa: queda detrás del panel, oscurecida.
   children: ReactNode;
 }
@@ -112,6 +117,7 @@ export function ConsultaWorkspace({
   canViewContent,
   canEdit,
   canDelete,
+  clinicalSummary,
   children,
 }: ConsultaWorkspaceProps) {
   const searchParams = useSearchParams();
@@ -175,6 +181,7 @@ export function ConsultaWorkspace({
                 canViewContent={canViewContent}
                 canEdit={canEdit}
                 canDelete={canDelete}
+                clinicalSummary={clinicalSummary ?? null}
                 newer={index > 0 ? signed[index - 1] : null}
                 older={index < signed.length - 1 ? signed[index + 1] : null}
                 onNavigate={open}
@@ -284,6 +291,7 @@ function ConsultaPanelBody({
   canViewContent,
   canEdit,
   canDelete,
+  clinicalSummary,
   newer,
   older,
   onNavigate,
@@ -297,6 +305,7 @@ function ConsultaPanelBody({
   canViewContent: boolean;
   canEdit: boolean;
   canDelete: boolean;
+  clinicalSummary: PatientClinicalSummary | null;
   newer: ClinicalEntry | null;
   older: ClinicalEntry | null;
   onNavigate: (entryId: string) => void;
@@ -425,6 +434,15 @@ function ConsultaPanelBody({
           </Button>
         </div>
       </header>
+
+      {/* Fuera de la zona que se desplaza: queda a la vista al leer y al
+          editar la consulta. */}
+      {clinicalSummary && (
+        <PatientClinicalHeader
+          summary={clinicalSummary}
+          className="rounded-none border-0 border-b px-5 shadow-none"
+        />
+      )}
 
       <div className="flex-1 overflow-y-auto px-5 py-4">
         {editing ? (

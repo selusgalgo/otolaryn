@@ -16,6 +16,8 @@ import type {
   ConsultationField,
   ConsultationTemplate,
 } from "@/lib/consultation-template";
+import { PatientClinicalHeader } from "@/components/patients/patient-clinical-header";
+import type { PatientClinicalSummary } from "@/lib/patient-clinical-summary";
 import type { ClinicalEntry } from "@/lib/types";
 
 // admin y profesional (el backend ya 403 a recepcion — ver
@@ -26,11 +28,14 @@ export function EditClinicalEntryDialog({
   template,
   enabledFields,
   referringDoctorSuggestions,
+  clinicalSummary,
 }: {
   entry: ClinicalEntry;
   template?: ConsultationTemplate;
   enabledFields?: ConsultationField[];
   referringDoctorSuggestions?: string[];
+  // Cabecera con alergias, medicación y antecedentes, fija arriba del diálogo.
+  clinicalSummary?: PatientClinicalSummary | null;
 }) {
   const [open, setOpen] = useState(false);
   const boundAction = updateClinicalEntryAction.bind(
@@ -51,6 +56,12 @@ export function EditClinicalEntryDialog({
         <DialogHeader>
           <DialogTitle>Editar consulta</DialogTitle>
         </DialogHeader>
+        {clinicalSummary && (
+          <PatientClinicalHeader
+            summary={clinicalSummary}
+            className="sticky top-0 z-10"
+          />
+        )}
         <ClinicalEntryForm
           template={template}
           enabledFields={enabledFields}

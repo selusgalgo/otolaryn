@@ -12,6 +12,8 @@ import { getClinicConsultationConfig } from "@/lib/clinic-consultation-template"
 import { visibleFields } from "@/lib/consultation-template";
 import { getCurrentUser } from "@/lib/auth";
 import { getResponsibleField } from "@/lib/responsible-options";
+import { getPatientClinicalSummary } from "@/lib/patient-clinical-summary-server";
+import { PatientClinicalHeader } from "@/components/patients/patient-clinical-header";
 import type { Patient } from "@/lib/types";
 import { PageHeader } from "@/components/layout/page-header";
 
@@ -41,7 +43,10 @@ export default async function NewClinicalEntryPage({
   }
 
   const boundAction = createClinicalEntryAction.bind(null, id);
-  const responsible = await getResponsibleField(id);
+  const [responsible, clinicalSummary] = await Promise.all([
+    getResponsibleField(id),
+    getPatientClinicalSummary(patient),
+  ]);
   const { template, fields: enabledFields } =
     await getClinicConsultationConfig();
   const suggestions = visibleFields(
@@ -57,6 +62,12 @@ export default async function NewClinicalEntryPage({
       <PageHeader
         title="Nueva entrada de historia clínica"
         description={`${patient.firstName} ${patient.lastName}`}
+      />
+      {/* Fija arriba mientras se escribe: alergias, medicación y
+          antecedentes siempre a la vista. */}
+      <PatientClinicalHeader
+        summary={clinicalSummary}
+        className="sticky top-0 z-20"
       />
       {/* Mientras se escribe, el alta se guarda como borrador en el servidor:
           aparece en la ficha del paciente con la etiqueta "Borrador" para
