@@ -41,6 +41,10 @@ export function UnsavedChangesDialog() {
     resolve?.(discard);
   }
 
+  // Solo mientras pregunta: montado siempre, sus ids de Radix descuadraban
+  // la hidratación del resto del layout (menú de cuenta de la barra lateral).
+  if (!open) return null;
+
   return (
     <Dialog open={open} onOpenChange={(next) => !next && answer(false)}>
       <DialogContent className="sm:max-w-md" showCloseButton={false}>
