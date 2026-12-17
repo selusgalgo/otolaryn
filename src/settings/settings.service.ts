@@ -172,7 +172,7 @@ export class SettingsService {
           'Selecciona profesionales activos de esta clínica',
         );
       if (dto.features) {
-        const { hours, visitTypes } = dto.features;
+        const { hours } = dto.features;
         const ordered = [...hours].sort(
           (a, b) => a.weekday - b.weekday || a.start.localeCompare(b.start),
         );
@@ -188,16 +188,6 @@ export class SettingsService {
         )
           throw new BadRequestException(
             'Revisa las franjas de WhatsApp: el fin debe ser posterior al inicio y no pueden solaparse',
-          );
-        if (
-          visitTypes.some((type) =>
-            type.practitionerIds.some(
-              (id) => !dto.practitionerIds.includes(id),
-            ),
-          )
-        )
-          throw new BadRequestException(
-            'Cada tipo de cita debe usar profesionales habilitados para WhatsApp',
           );
         if (
           dto.features.receptionPhone &&

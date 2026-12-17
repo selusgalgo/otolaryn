@@ -42,4 +42,11 @@ export class CreateAppointmentDto {
   @IsOptional()
   @IsBoolean()
   outOfHoursUrgent?: boolean;
+
+  // Del catálogo de tipos de cita (Configuración → Citas). La duración no
+  // sale de aquí: se envía aparte y se puede cambiar a mano. null al editar:
+  // quitarle el tipo.
+  @IsOptional()
+  @IsUUID()
+  appointmentTypeId?: string | null;
 }

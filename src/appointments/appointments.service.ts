@@ -8,11 +8,13 @@ import {
 import { createHash } from 'node:crypto';
 import { QueryFailedError, SelectQueryBuilder } from 'typeorm';
 import { Tenant } from '../iam/entities/tenant.entity';
+import { AppointmentType } from '../iam/entities/appointment-type.entity';
 import { type Honorific, User } from '../iam/entities/user.entity';
 import type { CurrentUserPayload } from '../iam/current-user.decorator';
 import { isActivePractitioner } from '../iam/practitioner.util';
 import { Patient } from '../patients/entities/patient.entity';
 import { PaginatedResult, PatientsService } from '../patients/patients.service';
+import { assertAppointmentType } from '../settings/appointment-types/appointment-types.service';
 import {
   clinicLocalTime,
   findUnavailability,
@@ -45,6 +47,7 @@ export interface AppointmentNames {
   practitionerName: string | null;
   practitionerHonorific: Honorific | null;
   patientName: string | null;
+  appointmentTypeName: string | null;
 }
 
 // Una cita que ya pasó y nadie cerró (ver findUnclosed).
@@ -184,6 +187,9 @@ export class AppointmentsService {
           notes: dto.notes ?? null,
           ...(whatsapp ? { whatsapp } : {}),
           ...(dto.outOfHoursUrgent ? { outOfHoursUrgent: true } : {}),
+          ...(dto.appointmentTypeId
+            ? { appointmentTypeId: dto.appointmentTypeId }
+            : {}),
         }),
       );
       // Serialize retries inside the tenant transaction, including concurrent
@@ -246,6 +252,18 @@ export class AppointmentsService {
       durationMinutes,
       bookingSource === 'manual' && dto.outOfHoursUrgent === true,
     );
+    // El de WhatsApp ya viene comprobado con su profesional; aquí se vuelve a
+    // mirar igual, venga de donde venga.
+    const appointmentTypeId =
+      dto.appointmentTypeId ?? whatsapp?.visitTypeId ?? null;
+    if (appointmentTypeId) {
+      await assertAppointmentType(
+        this.tenancyContext.manager,
+        this.tenancyContext.tenantId,
+        appointmentTypeId,
+        practitionerId,
+      );
+    }
 
     const appointment = this.repo.create({
       tenantId: this.tenancyContext.tenantId,
@@ -257,6 +275,7 @@ export class AppointmentsService {
       notes: dto.notes ?? null,
       bookingSource,
       outOfHoursUrgent,
+      appointmentTypeId,
       idempotencyKeyHash: keyHash ?? null,
       idempotencyRequestHash: requestHash ?? null,
     });
@@ -298,6 +317,12 @@ export class AppointmentsService {
           "NULLIF(TRIM(CONCAT(patient.firstName, ' ', patient.lastName)), '')",
           'patientName',
         )
+        .leftJoin(
+          AppointmentType,
+          'appointmentType',
+          'appointmentType.id = a.appointmentTypeId AND appointmentType.tenantId = a.tenantId',
+        )
+        .addSelect('appointmentType.name', 'appointmentTypeName')
     );
   }
 
@@ -347,6 +372,7 @@ export class AppointmentsService {
       practitionerName: raw[i].practitionerName,
       practitionerHonorific: raw[i].practitionerHonorific,
       patientName: raw[i].patientName,
+      appointmentTypeName: raw[i].appointmentTypeName,
     }));
     const total = await qb.getCount();
     return { data, total, page: query.page, pageSize: query.pageSize };
@@ -393,6 +419,7 @@ export class AppointmentsService {
           scheduledAt: appointment.scheduledAt,
           durationMinutes: appointment.durationMinutes,
           patientName: raw[i].patientName,
+          appointmentTypeName: raw[i].appointmentTypeName,
           practitionerName: raw[i].practitionerName,
           practitionerHonorific: raw[i].practitionerHonorific,
           reason,
@@ -434,6 +461,7 @@ export class AppointmentsService {
         durationMinutes: appointment.durationMinutes,
         status: appointment.status,
         patientName: raw[i].patientName,
+        appointmentTypeName: raw[i].appointmentTypeName,
         practitionerName: raw[i].practitionerName,
         practitionerHonorific: raw[i].practitionerHonorific,
       })),
@@ -465,6 +493,7 @@ export class AppointmentsService {
       practitionerName: raw[0].practitionerName,
       practitionerHonorific: raw[0].practitionerHonorific,
       patientName: raw[0].patientName,
+      appointmentTypeName: raw[0].appointmentTypeName,
     };
   }
 
@@ -524,6 +553,27 @@ export class AppointmentsService {
     }
     if (dto.notes !== undefined) {
       appointment.notes = dto.notes;
+    }
+    if (dto.appointmentTypeId !== undefined) {
+      appointment.appointmentTypeId = dto.appointmentTypeId;
+    }
+    // Uno que ya tenía puede haber salido del catálogo y se conserva; uno
+    // nuevo tiene que estar en él. Los dos, atendidos por quien la lleva.
+    if (
+      appointment.appointmentTypeId &&
+      (appointment.appointmentTypeId !== before.appointmentTypeId ||
+        appointment.practitionerId !== before.practitionerId)
+    ) {
+      await assertAppointmentType(
+        this.tenancyContext.manager,
+        this.tenancyContext.tenantId,
+        appointment.appointmentTypeId,
+        appointment.practitionerId,
+        {
+          allowArchived:
+            appointment.appointmentTypeId === before.appointmentTypeId,
+        },
+      );
     }
     if (dto.status !== undefined && dto.status !== before.status) {
       appointment.status = dto.status;

@@ -7,7 +7,9 @@ import { ConfigService } from '@nestjs/config';
 import {
   defaultWhatsappFeatures,
   WhatsappFeaturesDto,
+  type WhatsappVisitType,
 } from '../settings/dto/whatsapp-features.dto';
+import { whatsappVisitTypes } from '../settings/appointment-types/appointment-types.service';
 import { AppointmentsService } from '../appointments/appointments.service';
 import { PENDING_APPOINTMENT_STATUSES } from '../appointments/entities/appointment.entity';
 import type { CurrentUserPayload } from '../iam/current-user.decorator';
@@ -58,9 +60,19 @@ export class WhatsappBookingService {
     horizonDays: number;
     leadMinutes: number;
     practitionerIds: string[];
-    features: WhatsappFeaturesDto;
+    features: WhatsappFeaturesDto & { visitTypes: WhatsappVisitType[] };
   }> {
-    const rows = await this.context.manager.query(
+    const rows = await this.context.manager.query<
+      {
+        platformEnabled: boolean;
+        clinicEnabled: boolean;
+        askReason: boolean;
+        horizonDays: number;
+        leadMinutes: number;
+        practitionerIds: string[];
+        features: Partial<WhatsappFeaturesDto>;
+      }[]
+    >(
       `SELECT platform_enabled AS "platformEnabled", clinic_enabled AS "clinicEnabled", ask_reason AS "askReason", horizon_days AS "horizonDays", lead_minutes AS "leadMinutes", practitioner_ids AS "practitionerIds", features FROM iam.whatsapp_booking_settings WHERE tenant_id = $1`,
       [this.context.tenantId],
     );
@@ -71,10 +83,22 @@ export class WhatsappBookingService {
       horizonDays: 30,
       leadMinutes: 0,
       practitionerIds: [],
+      features: {},
     };
+    // Los tipos salen del catálogo único de la clínica (Configuración →
+    // Citas), no de features.
+    const visitTypes = await whatsappVisitTypes(
+      this.context.manager,
+      this.context.tenantId,
+      settings.practitionerIds,
+    );
     return {
       ...settings,
-      features: { ...defaultWhatsappFeatures, ...settings.features },
+      features: {
+        ...defaultWhatsappFeatures,
+        ...settings.features,
+        visitTypes,
+      },
     };
   }
 

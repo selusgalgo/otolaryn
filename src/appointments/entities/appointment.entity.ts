@@ -40,6 +40,11 @@ export class Appointment {
   @Column({ name: 'out_of_hours_urgent', type: 'boolean', default: false })
   outOfHoursUrgent: boolean;
 
+  // Del catálogo de tipos de cita (iam.appointment_types). Puede estar ya
+  // fuera del catálogo: la cita lo conserva.
+  @Column({ name: 'appointment_type_id', type: 'uuid', nullable: true })
+  appointmentTypeId: string | null;
+
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

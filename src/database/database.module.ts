@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AntecedenteType } from '../antecedentes/entities/antecedente-type.entity';
 import { PatientAntecedente } from '../antecedentes/entities/patient-antecedente.entity';
+import { AppointmentType } from '../iam/entities/appointment-type.entity';
 import { ClinicHour } from '../iam/entities/clinic-hour.entity';
 import { PractitionerHour } from '../iam/entities/practitioner-hour.entity';
 import { ScheduleAbsence } from '../iam/entities/schedule-absence.entity';
@@ -48,6 +49,7 @@ import { SepaMandate } from '../sepa/entities/sepa-mandate.entity';
           ClinicHour,
           PractitionerHour,
           ScheduleAbsence,
+          AppointmentType,
           InsuranceEntity,
           AntecedenteType,
           PatientAntecedente,
