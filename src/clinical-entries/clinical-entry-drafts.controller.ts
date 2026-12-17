@@ -58,6 +58,18 @@ export class ClinicalEntryDraftsController {
     return this.drafts.finalize(id, user, dto);
   }
 
+  // «Iniciar consulta» desde Inicio, Agenda o el detalle de la cita: devuelve
+  // la consulta de esa cita (su borrador o la ya firmada) o crea el borrador
+  // con el profesional y el motivo de la cita. Recepción no (403 por rol).
+  @Post('appointments/:appointmentId/consultation')
+  @HttpCode(HttpStatus.OK)
+  startFromAppointment(
+    @Param('appointmentId', ParseUUIDPipe) appointmentId: string,
+    @CurrentUser() user: CurrentUserPayload,
+  ) {
+    return this.drafts.startFromAppointment(appointmentId, user);
+  }
+
   @Delete('clinical-entry-drafts/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
   async discard(

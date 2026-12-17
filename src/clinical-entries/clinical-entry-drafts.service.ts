@@ -1,20 +1,31 @@
 import {
+  BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { QueryFailedError } from 'typeorm';
+import { Appointment } from '../appointments/entities/appointment.entity';
 import { AttachmentStorage } from '../attachments/attachment-storage.service';
+import { isActivePractitioner } from '../iam/practitioner.util';
+import { User } from '../iam/entities/user.entity';
 import { PatientsService } from '../patients/patients.service';
-import { sanitizeRichText } from '../shared/rich-text.util';
+import {
+  plainTextToRichText,
+  sanitizeRichText,
+} from '../shared/rich-text.util';
 import { TenancyContext } from '../tenancy/tenancy-context';
 import type { CurrentUserPayload } from '../iam/current-user.decorator';
 import { toVisitDate } from './clinical-entries.service';
 import { canSeeDraft, canWriteDraft } from './clinical-entry-draft.util';
 import { ClinicalEntryAttachmentsService } from './clinical-entry-attachments.service';
 import { ClinicalEntryPractitionerService } from './clinical-entry-practitioner.service';
+import { ClinicalEntrySigningService } from './clinical-entry-signing.service';
 import { CreateClinicalEntryDto } from './dto/create-clinical-entry.dto';
 import { SaveClinicalEntryDraftDto } from './dto/save-clinical-entry-draft.dto';
 import { ClinicalEntry } from './entities/clinical-entry.entity';
+import { ClinicalEntryReassignment } from './entities/clinical-entry-reassignment.entity';
 
 interface Viewer {
   userId: string;
@@ -22,15 +33,21 @@ interface Viewer {
 }
 
 type Writer = Pick<CurrentUserPayload, 'userId' | 'role' | 'staffFunction'>;
+type Admin = Pick<CurrentUserPayload, 'userId' | 'firstName' | 'lastName'>;
 
-// Borradores de consulta (solo altas — editar una consulta ya firmada sigue
-// siendo un PATCH directo, con el autoguardado local de la web). Visibles para
-// quien lo escribe, su profesional responsable y los administradores; los dos
-// primeros lo continúan y lo firman, y cualquiera de los tres lo descarta. El
-// responsable puede faltar mientras se escribe, pero se exige al firmar (ver
-// ClinicalEntryPractitionerService). Un borrador con contenido
-// no caduca: sigue aquí hasta que se firma o se descarta (solo los vacíos y
-// sin tocar los borra ClinicalEntryDraftsPurgeService).
+const UNIQUE_VIOLATION = '23505';
+
+// Borradores de consulta. Visibles para quien lo escribe, su profesional
+// responsable y los administradores; los dos primeros lo continúan, solo el
+// responsable lo firma (ClinicalEntrySigningService) y cualquiera de los tres
+// lo descarta. El responsable puede faltar mientras se escribe, pero se exige
+// al firmar. Lo elige quien escribe el borrador, y puede cambiarlo mientras
+// lo escribe (como en el alta); el responsable, si es otra persona, no. Fuera
+// de eso solo lo cambia un administrador (reassign), con motivo, y queda
+// registrado. Un borrador con contenido no caduca: sigue aquí hasta que
+// se firma o se descarta (solo los vacíos y sin tocar los borra
+// ClinicalEntryDraftsPurgeService). Una consulta cerrada ya no se edita: los
+// cambios van en adendas.
 @Injectable()
 export class ClinicalEntryDraftsService {
   constructor(
@@ -39,6 +56,7 @@ export class ClinicalEntryDraftsService {
     private readonly attachments: ClinicalEntryAttachmentsService,
     private readonly storage: AttachmentStorage,
     private readonly practitioners: ClinicalEntryPractitionerService,
+    private readonly signing: ClinicalEntrySigningService,
   ) {}
 
   private get repo() {
@@ -81,10 +99,7 @@ export class ClinicalEntryDraftsService {
   async update(id: string, user: Writer, dto: SaveClinicalEntryDraftDto) {
     const entry = await this.findLiveDraft(id);
     this.assertCanWrite(entry, user.userId);
-    if (dto.practitionerId) {
-      await this.practitioners.assertCanBeResponsible(dto.practitionerId);
-      entry.practitionerUserId = dto.practitionerId;
-    }
+    await this.applyChosenPractitioner(entry, dto.practitionerId, user);
     this.applyFields(entry, dto, false);
     entry.draftUpdatedAt = new Date();
     return this.repo.save(entry);
@@ -96,16 +111,200 @@ export class ClinicalEntryDraftsService {
   async finalize(id: string, user: Writer, dto: CreateClinicalEntryDto) {
     const entry = await this.findLiveDraft(id);
     this.assertCanWrite(entry, user.userId);
+    this.signing.assertSignerPassesConsultation(user);
+    await this.applyChosenPractitioner(entry, dto.practitionerId, user);
     this.applyFields(entry, dto, true);
     entry.practitionerUserId = await this.practitioners.resolve(
       entry.patientId,
       entry.visitDate,
       user,
-      dto.practitionerId ?? entry.practitionerUserId,
+      entry.practitionerUserId,
     );
-    entry.status = 'firmada';
-    entry.draftUpdatedAt = null;
+    await this.signing.sign(entry, user);
     return this.repo.save(entry);
+  }
+
+  // «Iniciar consulta» desde una cita: abre la consulta que ya tenga esa cita
+  // (su borrador, o la firmada) o empieza un borrador nuevo con el profesional
+  // de la cita y el motivo sacado de sus notas.
+  async startFromAppointment(
+    appointmentId: string,
+    user: Writer,
+  ): Promise<ClinicalEntry> {
+    const appointment = await this.tenancyContext.manager
+      .getRepository(Appointment)
+      .findOne({ where: { id: appointmentId } });
+    if (!appointment) throw new NotFoundException('Cita no encontrada');
+
+    const existing = await this.repo.findOne({ where: { appointmentId } });
+    if (existing) {
+      if (existing.status === 'borrador' && !canSeeDraft(existing, user)) {
+        throw new ForbiddenException(
+          'Esta cita ya tiene una consulta en curso de otro profesional',
+        );
+      }
+      return existing;
+    }
+    if (
+      appointment.status === 'cancelled' ||
+      appointment.status === 'no_show'
+    ) {
+      throw new ConflictException(
+        'No se puede iniciar la consulta de una cita cancelada o no presentada',
+      );
+    }
+
+    const fromAppointment =
+      appointment.practitionerId &&
+      (await isActivePractitioner(
+        this.tenancyContext.manager,
+        this.tenancyContext.tenantId,
+        appointment.practitionerId,
+      ))
+        ? appointment.practitionerId
+        : null;
+    const practitionerUserId =
+      fromAppointment ??
+      (
+        await this.practitioners.suggest(
+          appointment.patientId,
+          new Date(),
+          user,
+        )
+      ).practitionerId;
+    const notes = appointment.notes?.trim();
+
+    const entry = this.repo.create({
+      tenantId: this.tenancyContext.tenantId,
+      patientId: appointment.patientId,
+      appointmentId,
+      authorUserId: user.userId,
+      practitionerUserId,
+      status: 'borrador',
+      draftUpdatedAt: new Date(),
+      chiefComplaint: notes ? plainTextToRichText(notes) : '',
+      visitDate: new Date(),
+    });
+    try {
+      return await this.repo.save(entry);
+    } catch (err) {
+      // Dos clics a la vez: la otra petición ya la creó.
+      if (
+        err instanceof QueryFailedError &&
+        (err.driverError as { code?: string } | undefined)?.code ===
+          UNIQUE_VIOLATION
+      ) {
+        throw new ConflictException(
+          'Esta cita ya tiene una consulta: vuelve a pulsar «Iniciar consulta»',
+        );
+      }
+      throw err;
+    }
+  }
+
+  // Un administrador cambia el profesional responsable de una consulta sin
+  // firmar. Queda registrado quién, cuándo y por qué; firma el nuevo.
+  async reassign(
+    id: string,
+    admin: Admin,
+    practitionerId: string,
+    reason: string,
+  ): Promise<ClinicalEntry> {
+    const entry = await this.repo.findOne({ where: { id } });
+    if (!entry) throw new NotFoundException('Consulta no encontrada');
+    if (entry.status !== 'borrador') {
+      throw new ConflictException(
+        'Una consulta firmada o anterior a la firma no se reasigna',
+      );
+    }
+    const motivo = reason.trim();
+    if (!motivo) {
+      throw new BadRequestException('Indica el motivo de la reasignación');
+    }
+    if (entry.practitionerUserId === practitionerId) {
+      throw new BadRequestException(
+        'Ese profesional ya es el responsable de la consulta',
+      );
+    }
+    await this.practitioners.assertCanBeResponsible(practitionerId);
+    await this.tenancyContext.manager
+      .getRepository(ClinicalEntryReassignment)
+      .insert({
+        tenantId: entry.tenantId,
+        clinicalEntryId: entry.id,
+        fromPractitionerUserId: entry.practitionerUserId,
+        toPractitionerUserId: practitionerId,
+        byUserId: admin.userId,
+        byName: `${admin.firstName} ${admin.lastName}`.trim() || 'Desconocido',
+        reason: motivo,
+      });
+    entry.practitionerUserId = practitionerId;
+    return this.repo.save(entry);
+  }
+
+  // Con los nombres de los profesionales (de antes y de después) para
+  // mostrarlos tal cual; null si su usuario ya no existe. iam.users no tiene
+  // RLS: se cruza también por tenant_id.
+  async findReassignments(id: string): Promise<
+    Array<
+      ClinicalEntryReassignment & {
+        fromPractitionerName: string | null;
+        toPractitionerName: string | null;
+      }
+    >
+  > {
+    const { entities, raw } = await this.tenancyContext.manager
+      .getRepository(ClinicalEntryReassignment)
+      .createQueryBuilder('r')
+      .leftJoin(
+        User,
+        'from_u',
+        'from_u.id = r.fromPractitionerUserId AND from_u.tenantId = r.tenantId',
+      )
+      .addSelect(
+        "NULLIF(TRIM(CONCAT(from_u.firstName, ' ', from_u.lastName)), '')",
+        'fromPractitionerName',
+      )
+      .leftJoin(
+        User,
+        'to_u',
+        'to_u.id = r.toPractitionerUserId AND to_u.tenantId = r.tenantId',
+      )
+      .addSelect(
+        "NULLIF(TRIM(CONCAT(to_u.firstName, ' ', to_u.lastName)), '')",
+        'toPractitionerName',
+      )
+      .where('r.clinicalEntryId = :id', { id })
+      .orderBy('r.createdAt', 'ASC')
+      .getRawAndEntities();
+    return entities.map((r, i) => {
+      const names = raw[i] as {
+        fromPractitionerName: string | null;
+        toPractitionerName: string | null;
+      };
+      return {
+        ...r,
+        fromPractitionerName: names.fromPractitionerName,
+        toPractitionerName: names.toPractitionerName,
+      };
+    });
+  }
+
+  // Quien escribe elige el responsable mientras no lo hay. Una vez puesto,
+  // cambiarlo es reasignar: solo un administrador, con motivo (reassign).
+  private async applyChosenPractitioner(
+    entry: ClinicalEntry,
+    chosen: string | undefined,
+    writer: Writer,
+  ): Promise<void> {
+    if (!chosen || chosen === entry.practitionerUserId) return;
+    if (entry.practitionerUserId && entry.authorUserId !== writer.userId) {
+      throw new ForbiddenException(
+        'El profesional responsable lo elige quien escribe la consulta: para cambiarlo, un administrador puede reasignarla',
+      );
+    }
+    await this.practitioners.assertCanBeResponsible(chosen);
+    entry.practitionerUserId = chosen;
   }
 
   async discard(id: string, viewer: Viewer): Promise<void> {

@@ -199,7 +199,7 @@ export class PatientsService {
       .where('ce.patient_id = :id', { id })
       // Un borrador no es una consulta realizada: no adelanta la "primera
       // consulta" del paciente.
-      .andWhere("ce.status = 'firmada'")
+      .andWhere("ce.status <> 'borrador'")
       .getRawOne<{ min: Date | null }>();
     const computed = row?.min ? row.min.toISOString().slice(0, 10) : null;
     const override = patient.firstConsultationOverride;

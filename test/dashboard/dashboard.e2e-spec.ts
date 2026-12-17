@@ -185,10 +185,22 @@ describe('Dashboard (Escritorio) — Hoy', () => {
   });
 
   it('admin sees every clinical entry today; profesional sees only their own', async () => {
+    // El paciente tiene hoy cita con el colega: sin elegir, el responsable
+    // sería él, y desde la fase 2 guardar es firmar y solo firma el
+    // responsable. El admin (que pasa consulta) se elige a sí mismo.
+    const adminUserId = (
+      await owner.query<{ id: string }>(
+        `SELECT id FROM iam.users WHERE email = $1`,
+        [tenantA.userEmail],
+      )
+    ).rows[0].id;
     const adminEntry = await request(server)
       .post(`/patients/${tenantA.patientId}/clinical-entries`)
       .set('Authorization', `Bearer ${tokenA}`)
-      .send({ chiefComplaint: 'Revision del admin de hoy' });
+      .send({
+        chiefComplaint: 'Revision del admin de hoy',
+        practitionerId: adminUserId,
+      });
     expect(adminEntry.status).toBe(201);
 
     const colleagueEntry = await request(server)
