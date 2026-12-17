@@ -442,6 +442,34 @@ describe('Consultas — firma, adendas y reasignación', () => {
         ).status,
       ).toBe(400);
     });
+
+    // Visto en el navegador: la autora (administradora) tenía el borrador
+    // abierto, otro administrador —o ella misma— lo reasignaba, y el siguiente
+    // autoguardado devolvía el responsable anterior sin dejar rastro.
+    it('reasignado, el autor ya no le cambia el responsable al guardar', async () => {
+      const draft = await createDraft('admin-sin', {
+        practitionerId: ids.profesional,
+      });
+      const id = (draft.body as EntryResponse).id;
+      const reassigned = await request(server)
+        .post(`/clinical-entries/${id}/reassign`)
+        .set(as('admin-sin'))
+        .send({ practitionerId: ids.otro, reason: 'Pasa consulta otro' });
+      expect(reassigned.status).toBe(201);
+
+      const staleSave = await request(server)
+        .patch(`/clinical-entry-drafts/${id}`)
+        .set(as('admin-sin'))
+        .send({ practitionerId: ids.profesional, diagnosis: 'Otitis' });
+      expect(staleSave.status).toBe(403);
+      // Con el responsable vigente, guardar sigue funcionando.
+      const save = await request(server)
+        .patch(`/clinical-entry-drafts/${id}`)
+        .set(as('admin-sin'))
+        .send({ practitionerId: ids.otro, diagnosis: 'Otitis' });
+      expect(save.status).toBe(200);
+      expect((save.body as EntryResponse).practitionerUserId).toBe(ids.otro);
+    });
   });
 
   describe('«Iniciar consulta» desde la cita', () => {

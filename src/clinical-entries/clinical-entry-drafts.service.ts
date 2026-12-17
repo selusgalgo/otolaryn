@@ -303,6 +303,17 @@ export class ClinicalEntryDraftsService {
         'El profesional responsable lo elige quien escribe la consulta: para cambiarlo, un administrador puede reasignarla',
       );
     }
+    // Reasignada, el responsable ya solo cambia con otra reasignación (que
+    // queda registrada): si no, el autoguardado de una pestaña abierta desde
+    // antes la desharía sin dejar rastro.
+    const reassigned = await this.tenancyContext.manager
+      .getRepository(ClinicalEntryReassignment)
+      .exists({ where: { clinicalEntryId: entry.id } });
+    if (reassigned) {
+      throw new ForbiddenException(
+        'Esta consulta se ha reasignado: recarga la página para ver su responsable actual. Para cambiarlo otra vez, reasígnala',
+      );
+    }
     await this.practitioners.assertCanBeResponsible(chosen);
     entry.practitionerUserId = chosen;
   }
