@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 // «historia clínica» en minúscula sigue permitida: es el registro completo
 // del paciente («no cuenta en la historia clínica hasta que se firme»).
 const BANNED =
-  /\b(Doctor|Doctora|Médicos?|médicos?|Historia clínica|[Ee]ntradas? de historia|Sin entradas|Guardar entrada)\b/;
+  /\b(Doctor|Doctora|Médicos?|médicos?|Historia\s+clínica|[Ee]ntradas?\s+de\s+historia|Sin\s+entradas|Guardar\s+entrada)\b/;
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
