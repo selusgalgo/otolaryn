@@ -134,6 +134,7 @@ export default async function DashboardPage() {
           initialAppointments={monthAppointments}
           practitioners={practitioners}
           schedule={schedule}
+          canStartConsultation={me.role !== "recepcion"}
         />
       )}
 

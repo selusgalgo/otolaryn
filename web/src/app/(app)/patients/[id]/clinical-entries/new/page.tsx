@@ -11,6 +11,8 @@ import {
 import { getClinicConsultationConfig } from "@/lib/clinic-consultation-template";
 import { visibleFields } from "@/lib/consultation-template";
 import { getCurrentUser } from "@/lib/auth";
+import { decodeJwtClaims } from "@/lib/jwt";
+import { getSessionToken } from "@/lib/session";
 import { getResponsibleField } from "@/lib/responsible-options";
 import { getPatientClinicalSummary } from "@/lib/patient-clinical-summary-server";
 import { PatientClinicalHeader } from "@/components/patients/patient-clinical-header";
@@ -43,6 +45,9 @@ export default async function NewClinicalEntryPage({
   }
 
   const boundAction = createClinicalEntryAction.bind(null, id);
+  // Para saber si quien escribe es el responsable elegido (firma solo él).
+  // Leído del JWT sin verificar: solo decide qué se muestra; la API lo exige.
+  const meId = decodeJwtClaims(await getSessionToken())?.sub ?? null;
   const [responsible, clinicalSummary] = await Promise.all([
     getResponsibleField(id),
     getPatientClinicalSummary(patient),
@@ -82,6 +87,7 @@ export default async function NewClinicalEntryPage({
         attachmentsPatientId={id}
         cancelHref={`/patients/${id}`}
         responsible={responsible}
+        signing={{ currentUserId: meId }}
         serverDraft={{
           save: saveClinicalEntryDraftAction.bind(null, id),
           finalize: finalizeClinicalEntryDraftAction.bind(null, id),

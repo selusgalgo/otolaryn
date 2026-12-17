@@ -15,6 +15,8 @@ import { SigningCertificate } from '../pdf/entities/signing-certificate.entity';
 import { ClinicalEntry } from '../clinical-entries/entities/clinical-entry.entity';
 import { ClinicalEntryAttachment } from '../clinical-entries/entities/clinical-entry-attachment.entity';
 import { ClinicalEntryRevision } from '../clinical-entries/entities/clinical-entry-revision.entity';
+import { ClinicalEntryAddendum } from '../clinical-entries/entities/clinical-entry-addendum.entity';
+import { ClinicalEntryReassignment } from '../clinical-entries/entities/clinical-entry-reassignment.entity';
 import { ImportJob } from '../import-jobs/entities/import-job.entity';
 import { CreditorProfile } from '../sepa/entities/creditor-profile.entity';
 import { SepaMandate } from '../sepa/entities/sepa-mandate.entity';
@@ -41,6 +43,8 @@ import { SepaMandate } from '../sepa/entities/sepa-mandate.entity';
           ClinicalEntry,
           ClinicalEntryAttachment,
           ClinicalEntryRevision,
+          ClinicalEntryAddendum,
+          ClinicalEntryReassignment,
           ClinicHour,
           PractitionerHour,
           ScheduleAbsence,

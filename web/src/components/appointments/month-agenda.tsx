@@ -27,6 +27,8 @@ interface MonthAgendaProps {
   durationOptions: number[];
   todayKey: string;
   canDelete: boolean;
+  // «Iniciar consulta» en cada cita: profesionales y administradores.
+  canStartConsultation?: boolean;
 }
 
 // El día activo vive en la URL (?date=) para sobrevivir a recargar, a volver
@@ -54,6 +56,7 @@ export function MonthAgenda({
   durationOptions,
   todayKey,
   canDelete,
+  canStartConsultation = false,
 }: MonthAgendaProps) {
   const activeKey = useAgendaAnchor(todayKey);
   const [duration, setDuration] = useState(defaultDurationMinutes);
@@ -103,6 +106,7 @@ export function MonthAgenda({
         practitionerId={practitionerId}
         durationOptions={durationOptions}
         canDelete={canDelete}
+        canStartConsultation={canStartConsultation}
       />
 
       {booking && (

@@ -31,6 +31,10 @@ interface AttachmentsPanelProps {
   ensureEntryId?: () => Promise<string | null>;
   // Quien puede añadir y quitar archivos; el resto solo los ve.
   canManage: boolean;
+  // Quitar, aparte: una consulta cerrada (firmada o anterior a la firma)
+  // admite archivos nuevos, pero no pierde ninguno (la API responde 409). Por
+  // defecto, lo mismo que canManage.
+  canRemove?: boolean;
 }
 
 // Archivos (PDF e imágenes) adjuntos a una consulta. Las fotos se reducen en el
@@ -40,6 +44,7 @@ export function AttachmentsPanel({
   entryId,
   ensureEntryId,
   canManage,
+  canRemove = canManage,
 }: AttachmentsPanelProps) {
   const [currentId, setCurrentId] = useState(entryId);
   const [items, setItems] = useState<ClinicalEntryAttachment[]>([]);
@@ -206,7 +211,7 @@ export function AttachmentsPanel({
                   </a>
                 </div>
               </div>
-              {canManage && (
+              {canRemove && (
                 <Button
                   type="button"
                   size="icon"

@@ -170,9 +170,27 @@ describe('Consultation templates and new patient/consulta fields', () => {
       expect(entryWithReport.referringDoctor).toBe('Dr. Pérez Gómez');
     });
 
-    it('edits and clears the new fields with PATCH', async () => {
-      const res = await request(server)
+    // Fase 2: una consulta firmada ya no se edita (los cambios van en
+    // adendas); los campos nuevos se editan y vacían en el borrador.
+    it('edits and clears the new fields in a draft; a signed one rejects PATCH', async () => {
+      const signedPatch = await request(server)
         .patch(`/clinical-entries/${entryWithReport.id}`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ evolution: '' });
+      expect(signedPatch.status).toBe(409);
+
+      const draft = await request(server)
+        .post(`/patients/${tenantA.patientId}/clinical-entry-drafts`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          evolution: '<p>Crece</p>',
+          report: '<p><strong>Se propone</strong> exéresis</p>',
+        });
+      expect(draft.status).toBe(201);
+      const res = await request(server)
+        .patch(
+          `/clinical-entry-drafts/${(draft.body as ClinicalEntryResponse).id}`,
+        )
         .set('Authorization', `Bearer ${tokenA}`)
         .send({ evolution: '', referringDoctor: 'Dr. Pérez Gómez' });
       expect(res.status).toBe(200);
