@@ -14,7 +14,7 @@ import { AppointmentForm } from "@/components/appointments/appointment-form";
 import { updateAppointmentAction } from "@/lib/actions/appointments";
 import type { PractitionerOption } from "@/lib/practitioners";
 import type { Appointment, AppointmentType } from "@/lib/types";
-import { confirmDiscardUnsavedChanges } from "@/lib/unsaved-changes";
+import { whenDiscardConfirmed } from "@/lib/unsaved-changes";
 
 export function EditAppointmentDialog({
   appointment,
@@ -34,9 +34,14 @@ export function EditAppointmentDialog({
   const boundAction = updateAppointmentAction.bind(null, appointment.id);
 
   function handleOpenChange(next: boolean) {
-    if (!next && !confirmDiscardUnsavedChanges(dirtyRef.current)) return;
-    if (!next) dirtyRef.current = false;
-    setOpen(next);
+    if (next) {
+      setOpen(true);
+      return;
+    }
+    whenDiscardConfirmed(dirtyRef.current, () => {
+      dirtyRef.current = false;
+      setOpen(false);
+    });
   }
 
   return (

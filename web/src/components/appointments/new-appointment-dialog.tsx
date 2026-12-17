@@ -20,7 +20,7 @@ import {
 import type { Booking } from "@/lib/booking";
 import { clinicDateInputValue } from "@/lib/clinic-time";
 import type { PractitionerOption } from "@/lib/practitioners";
-import { confirmDiscardUnsavedChanges } from "@/lib/unsaved-changes";
+import { whenDiscardConfirmed } from "@/lib/unsaved-changes";
 import { cn } from "@/lib/utils";
 
 interface NewAppointmentDialogProps {
@@ -50,10 +50,11 @@ export function NewAppointmentDialog({
   const dirtyRef = useRef(false);
 
   function handleOpenChange(next: boolean) {
-    if (!next && !confirmDiscardUnsavedChanges(dirtyRef.current)) return;
-    dirtyRef.current = false;
-    setStep("slot");
-    setOpen(next);
+    whenDiscardConfirmed(!next && dirtyRef.current, () => {
+      dirtyRef.current = false;
+      setStep("slot");
+      setOpen(next);
+    });
   }
 
   return (

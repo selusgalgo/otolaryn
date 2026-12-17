@@ -6,6 +6,7 @@ import { MaintenanceScreen } from "@/components/maintenance/maintenance-screen";
 import { SessionGuard } from "@/components/layout/session-guard";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Toaster } from "@/components/ui/sonner";
+import { UnsavedChangesDialog } from "@/components/layout/unsaved-changes-dialog";
 import { getCurrentUser } from "@/lib/auth";
 import { decodeJwtClaims } from "@/lib/jwt";
 import { getMaintenanceNotice } from "@/lib/maintenance-server";
@@ -67,6 +68,7 @@ export default async function AppLayout({
         </main>
         <SessionGuard />
         <Toaster position="top-center" />
+        <UnsavedChangesDialog />
       </div>
     </DraftScopeProvider>
   );

@@ -22,7 +22,7 @@ import { cn, formatDateOnly, formatDocumentId } from "@/lib/utils";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
 import { focusFirstFieldError } from "@/lib/form-errors";
 import {
-  confirmDiscardUnsavedChanges,
+  whenDiscardConfirmed,
   useFormDirtyState,
   useUnsavedChangesWarning,
 } from "@/lib/unsaved-changes";
@@ -160,9 +160,10 @@ export function PatientDataCard({
   }, [state, formRef]);
 
   function cancelEditing() {
-    if (!confirmDiscardUnsavedChanges(dirtyRef.current)) return;
-    captureBaseline();
-    setEditing(false);
+    whenDiscardConfirmed(dirtyRef.current, () => {
+      captureBaseline();
+      setEditing(false);
+    });
   }
 
   return (

@@ -18,7 +18,7 @@ import {
 } from "@/lib/types";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
 import {
-  confirmDiscardUnsavedChanges,
+  whenDiscardConfirmed,
   useFormDirtyState,
   useUnsavedChangesWarning,
 } from "@/lib/unsaved-changes";
@@ -121,9 +121,10 @@ export function PatientForm({
   }, [state, formRef]);
 
   function cancelForm() {
-    if (!confirmDiscardUnsavedChanges(dirtyRef.current)) return;
-    captureBaseline();
-    onCancel?.();
+    whenDiscardConfirmed(dirtyRef.current, () => {
+      captureBaseline();
+      onCancel?.();
+    });
   }
 
   return (

@@ -212,7 +212,8 @@ describe("AppointmentForm al editar una cita confirmada", () => {
       "true",
     );
     fireEvent.click(screen.getByRole("button", { name: "45 min" }));
-    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    // Se marca al comparar los valores, no por el clic en sí.
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
     submit();
     await waitFor(() => expect(action).toHaveBeenCalled());
     expect((action.mock.calls[0][1] as FormData).get("durationMinutes")).toBe(

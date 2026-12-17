@@ -12,7 +12,7 @@ import {
 } from "@/lib/actions/patients";
 import { toast } from "sonner";
 import {
-  confirmDiscardUnsavedChanges,
+  whenDiscardConfirmed,
   useUnsavedChangesWarning,
 } from "@/lib/unsaved-changes";
 
@@ -43,9 +43,9 @@ export function PatientNotesCard({ patientId, notes }: PatientNotesCardProps) {
   }, [state]);
 
   function cancelEditing() {
-    if (!confirmDiscardUnsavedChanges(draftRef.current !== (notes ?? "")))
-      return;
-    setEditing(false);
+    whenDiscardConfirmed(draftRef.current !== (notes ?? ""), () =>
+      setEditing(false),
+    );
   }
 
   return (

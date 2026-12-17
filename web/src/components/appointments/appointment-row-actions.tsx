@@ -28,7 +28,7 @@ import {
 } from "@/lib/actions/appointments";
 import type { PractitionerOption } from "@/lib/practitioners";
 import type { Appointment, AppointmentType } from "@/lib/types";
-import { confirmDiscardUnsavedChanges } from "@/lib/unsaved-changes";
+import { whenDiscardConfirmed } from "@/lib/unsaved-changes";
 
 interface AppointmentRowActionsProps {
   appointment: Appointment;
@@ -70,9 +70,14 @@ export function AppointmentRowActions({
   const boundUpdate = updateAppointmentAction.bind(null, appointment.id);
 
   function handleEditOpenChange(next: boolean) {
-    if (!next && !confirmDiscardUnsavedChanges(editDirtyRef.current)) return;
-    if (!next) editDirtyRef.current = false;
-    setEditOpen(next);
+    if (next) {
+      setEditOpen(true);
+      return;
+    }
+    whenDiscardConfirmed(editDirtyRef.current, () => {
+      editDirtyRef.current = false;
+      setEditOpen(false);
+    });
   }
 
   function runAction(

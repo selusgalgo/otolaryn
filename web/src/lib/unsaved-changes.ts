@@ -1,17 +1,17 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type MouseEvent as ReactMouseEvent,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export const UNSAVED_CHANGES_MESSAGE =
   "Tienes cambios sin guardar. Si sales ahora, se perderán. ¿Quieres continuar?";
 
 const activeGuards = new Set<symbol>();
+// El diálogo de la app que pregunta (UnsavedChangesDialog, montado una vez en
+// el layout). Sin él (fuera de la zona de la clínica), el del navegador.
+let discardDialog: (() => Promise<boolean>) | null = null;
+// Para dejar pasar el clic o el «atrás» que se repite tras decir que sí.
+let bypassNextClick = false;
+let bypassNextPop = false;
 let restoringHistory = false;
 let restoreTimeout: number | undefined;
 let allowNextNavigation = false;
@@ -40,7 +40,39 @@ function handleBeforeUnload(event: BeforeUnloadEvent): void {
   event.returnValue = "";
 }
 
+export function registerDiscardDialog(ask: () => Promise<boolean>): () => void {
+  discardDialog = ask;
+  return () => {
+    if (discardDialog === ask) discardDialog = null;
+  };
+}
+
+function askToDiscard(): Promise<boolean> {
+  return discardDialog
+    ? discardDialog()
+    : Promise.resolve(window.confirm(UNSAVED_CHANGES_MESSAGE));
+}
+
+// Sigue en el acto si no hay cambios; si los hay, solo si se confirma en el
+// diálogo de la app.
+export function whenDiscardConfirmed(
+  isDirty: boolean,
+  proceed: () => void,
+): void {
+  if (!isDirty) {
+    proceed();
+    return;
+  }
+  void askToDiscard().then((discard) => {
+    if (discard) proceed();
+  });
+}
+
 function handleDocumentClick(event: MouseEvent): void {
+  if (bypassNextClick) {
+    bypassNextClick = false;
+    return;
+  }
   if (!hasUnsavedChanges() || event.defaultPrevented || event.button !== 0)
     return;
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -63,14 +95,17 @@ function handleDocumentClick(event: MouseEvent): void {
     return;
   }
 
-  if (!window.confirm(UNSAVED_CHANGES_MESSAGE)) {
-    event.preventDefault();
-    event.stopPropagation();
-    event.stopImmediatePropagation();
-    return;
-  }
-
-  allowNavigationOnce();
+  // Se para el clic y, si se confirma, se repite: el diálogo de la app no
+  // bloquea como el del navegador.
+  event.preventDefault();
+  event.stopPropagation();
+  event.stopImmediatePropagation();
+  void askToDiscard().then((discard) => {
+    if (!discard) return;
+    allowNavigationOnce();
+    bypassNextClick = true;
+    anchor.click();
+  });
 }
 
 function handlePopState(event: PopStateEvent): void {
@@ -80,15 +115,15 @@ function handlePopState(event: PopStateEvent): void {
     event.stopImmediatePropagation();
     return;
   }
-  if (!hasUnsavedChanges()) return;
-
-  if (window.confirm(UNSAVED_CHANGES_MESSAGE)) {
-    allowNavigationOnce();
+  if (bypassNextPop) {
+    bypassNextPop = false;
     return;
   }
+  if (!hasUnsavedChanges()) return;
 
   // The browser has already moved one entry back when popstate fires. Stop
-  // Next.js from processing that route change and return to the current one.
+  // Next.js from processing that route change and return to the current one;
+  // if the person confirms, go back again for real.
   event.stopImmediatePropagation();
   restoringHistory = true;
   window.clearTimeout(restoreTimeout);
@@ -96,6 +131,12 @@ function handlePopState(event: PopStateEvent): void {
     restoringHistory = false;
   }, 2000);
   window.history.forward();
+  void askToDiscard().then((discard) => {
+    if (!discard) return;
+    allowNavigationOnce();
+    bypassNextPop = true;
+    window.history.back();
+  });
 }
 
 function installNavigationGuards(): void {
@@ -110,6 +151,8 @@ function removeNavigationGuards(): void {
   window.removeEventListener("popstate", handlePopState, true);
   restoringHistory = false;
   allowNextNavigation = false;
+  bypassNextClick = false;
+  bypassNextPop = false;
   window.clearTimeout(restoreTimeout);
   window.clearTimeout(allowNavigationTimeout);
 }
@@ -131,10 +174,6 @@ export function useUnsavedChangesWarning(isDirty: boolean): void {
     if (!isDirty) return;
     return registerUnsavedChangesGuard();
   }, [isDirty]);
-}
-
-export function confirmDiscardUnsavedChanges(isDirty: boolean): boolean {
-  return !isDirty || window.confirm(UNSAVED_CHANGES_MESSAGE);
 }
 
 type FormValues = Record<string, string[]>;
@@ -233,23 +272,13 @@ export function useFormDirtyState(onDirtyChange?: (dirty: boolean) => void) {
 
   const onChangeCapture = onInputCapture;
 
-  const onClickCapture = useCallback(
-    (event: ReactMouseEvent<HTMLFormElement>) => {
-      if (
-        event.target instanceof Element &&
-        event.target.closest(
-          "button:not([type='submit']):not([data-ignore-dirty])",
-        )
-      ) {
-        // Some composite fields update hidden values after their button
-        // handler runs (patient pickers and rich-text controls). Mark the
-        // form immediately, then compare values after React commits.
-        setDirty(true);
-      }
-      scheduleRefresh();
-    },
-    [scheduleRefresh, setDirty],
-  );
+  // Some composite fields update hidden values after their button handler
+  // runs (patient pickers, duration buttons): compare values after React
+  // commits. A click alone never marks the form — a button that changes
+  // nothing (Cancelar, abrir un desplegable) must not make it look edited.
+  const onClickCapture = useCallback(() => {
+    scheduleRefresh();
+  }, [scheduleRefresh]);
 
   useEffect(() => {
     captureBaseline();
