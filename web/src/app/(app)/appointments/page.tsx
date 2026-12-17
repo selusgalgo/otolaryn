@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { AgendaViewSwitch } from "@/components/appointments/agenda-view-switch";
 import { MonthAgenda } from "@/components/appointments/month-agenda";
+import { TimeAgenda } from "@/components/appointments/time-agenda";
 import { OutsideScheduleNotice } from "@/components/appointments/outside-schedule-notice";
 import { UnclosedAppointmentsNotice } from "@/components/appointments/unclosed-appointments-notice";
 import {
@@ -8,13 +10,21 @@ import {
   fetchAppointmentTypes,
 } from "@/lib/appointment-defaults";
 import { apiFetch } from "@/lib/api";
-import { monthRange, resolveActiveDay } from "@/lib/agenda-period";
+import {
+  isAgendaView,
+  monthRange,
+  resolveActiveDay,
+  weekDays,
+  type AgendaView,
+} from "@/lib/agenda-period";
 import { fetchAllAppointments } from "@/lib/appointments-range";
 import { getCurrentUser } from "@/lib/auth";
 import { parseDateKey } from "@/lib/calendar-grid";
 import { clinicDateInputValue, clinicLocalToUtcIso } from "@/lib/clinic-time";
+import { withHonorific } from "@/lib/doctor-name";
 import { getPractitionerOptions } from "@/lib/practitioners";
 import type {
+  AccountProfile,
   AppointmentOutsideSchedule,
   Schedule,
   UnclosedAppointments,
@@ -38,6 +48,7 @@ export default async function AppointmentsPage({
     from?: string;
     date?: string;
     practitionerId?: string;
+    view?: string;
   }>;
 }) {
   const me = await getCurrentUser();
@@ -55,8 +66,27 @@ export default async function AppointmentsPage({
 
   const params = await searchParams;
   const todayKey = clinicDateInputValue(new Date().toISOString());
-  const { from, to } = monthRange(resolveActiveDay(params, todayKey));
-  const monthStart = parseDateKey(from);
+  // La de la URL. Al entrar en la Agenda sin día (desde el menú), la que se
+  // dejó elegida la última vez; los enlaces de dentro siempre llevan el día,
+  // y sin vista son del mes.
+  const view: AgendaView = isAgendaView(params.view)
+    ? params.view
+    : params.date || params.from
+      ? "month"
+      : await apiFetch<AccountProfile>("/account").then(
+          (profile) =>
+            isAgendaView(profile.agendaView) ? profile.agendaView : "month",
+          () => "month" as const,
+        );
+  const activeKey = resolveActiveDay(params, todayKey);
+  const week = weekDays(activeKey);
+  const { from, to } =
+    view === "month"
+      ? monthRange(activeKey)
+      : view === "week"
+        ? { from: week[0], to: week[6] }
+        : { from: activeKey, to: activeKey };
+  const monthStart = parseDateKey(monthRange(activeKey).from);
   // "" (un filtro vacío en la URL) es lo mismo que no filtrar.
   const practitionerId = params.practitionerId || undefined;
 
@@ -95,25 +125,42 @@ export default async function AppointmentsPage({
             </Link>
           )
         }
+        actions={<AgendaViewSwitch current={view} todayKey={todayKey} />}
       />
 
       <OutsideScheduleNotice appointments={outsideSchedule} />
       <UnclosedAppointmentsNotice unclosed={unclosed} />
 
-      <MonthAgenda
-        year={monthStart.getFullYear()}
-        month={monthStart.getMonth()}
-        appointments={appointments}
-        schedule={schedule}
-        practitioners={practitioners}
-        practitionerId={practitionerId}
-        defaultDurationMinutes={appointmentDefaults.defaultDurationMinutes}
-        durationOptions={appointmentDefaults.durationOptions}
-        appointmentTypes={appointmentTypes}
-        todayKey={todayKey}
-        canDelete={managesAgenda}
-        canStartConsultation={me.role !== "recepcion"}
-      />
+      {view === "month" ? (
+        <MonthAgenda
+          year={monthStart.getFullYear()}
+          month={monthStart.getMonth()}
+          appointments={appointments}
+          schedule={schedule}
+          practitioners={practitioners}
+          practitionerId={practitionerId}
+          defaultDurationMinutes={appointmentDefaults.defaultDurationMinutes}
+          durationOptions={appointmentDefaults.durationOptions}
+          appointmentTypes={appointmentTypes}
+          todayKey={todayKey}
+          canDelete={managesAgenda}
+          canStartConsultation={me.role !== "recepcion"}
+        />
+      ) : (
+        <TimeAgenda
+          view={view}
+          activeKey={activeKey}
+          appointments={appointments}
+          schedule={schedule}
+          practitioners={practitioners}
+          practitionerId={practitionerId}
+          ownLabel={withHonorific(
+            `${me.firstName} ${me.lastName}`,
+            me.honorific,
+          )}
+          todayKey={todayKey}
+        />
+      )}
     </div>
   );
 }

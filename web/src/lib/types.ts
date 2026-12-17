@@ -321,6 +321,8 @@ export interface AccountProfile {
   username: string | null;
   email: string;
   role: Role;
+  // La vista de la Agenda que dejó elegida.
+  agendaView: "month" | "week" | "day";
 }
 
 // Weekly recurring, whole-clinic schedule — index 0=Monday..6=Sunday. A day

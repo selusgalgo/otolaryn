@@ -4,7 +4,7 @@ import type { AppointmentStatus } from "@/lib/types";
 
 // Semantic color rule: 700 for the text, 100 for the background — same tag
 // format as RoleBadge, one hue per status.
-const STATUS_STYLES: Record<AppointmentStatus, string> = {
+export const STATUS_STYLES: Record<AppointmentStatus, string> = {
   scheduled: "bg-blue-100 text-blue-700",
   confirmed: "bg-violet-100 text-violet-700",
   arrived: "bg-amber-100 text-amber-700",

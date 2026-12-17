@@ -14,7 +14,7 @@ export interface OccupancyAppointment {
   practitionerId?: string | null;
 }
 
-interface MinuteRange {
+export interface MinuteRange {
   start: number;
   end: number;
 }
@@ -107,6 +107,17 @@ function workingHours(
         !absent.some((a) => a.start <= range.start && range.end <= a.end),
     );
   return { open, absent };
+}
+
+// El horario de un día de alguien, en minutos desde medianoche: cuándo pasa
+// consulta y cuándo está ausente (festivos y cierres de la clínica incluidos).
+// Para dibujar la Agenda por horas con las mismas reglas que las horas libres.
+export function practitionerDayHours(
+  date: Date,
+  schedule: Schedule,
+  practitionerId?: string,
+): { open: MinuteRange[]; absent: MinuteRange[] } {
+  return workingHours(date, schedule, practitionerId);
 }
 
 // Several practitioners work *in parallel* — one calendar each, not one shared
