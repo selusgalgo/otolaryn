@@ -64,7 +64,7 @@ describe("PatientPicker", () => {
       screen.getByText("12345678Z · Tel. +34 600 111 222"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("87654321X · Tel. +34 699 333 444 / 911 000 000"),
+      screen.getByText("87654321X · Tel. +34 699 333 444 / +34 911 000 000"),
     ).toBeInTheDocument();
   });
 
@@ -89,7 +89,7 @@ describe("PatientPicker", () => {
     ]);
     render(<PatientPicker />);
     await typeAndWait("ana");
-    expect(screen.getByText("- · Tel. 600000000")).toBeInTheDocument();
+    expect(screen.getByText("- · Tel. +34 600 000 000")).toBeInTheDocument();
   });
 
   it("si no existe, lleva lo escrito a la ficha nueva y permite volver", async () => {

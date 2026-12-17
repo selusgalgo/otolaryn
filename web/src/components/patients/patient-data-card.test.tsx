@@ -61,7 +61,8 @@ describe("PatientDataCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Editar" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     expect(screen.getByRole("button", { name: "Editar" })).toBeTruthy();
-    expect(screen.getByText("+34600000000")).toBeTruthy();
+    // Una ficha antigua se ve en el formato único de teléfono.
+    expect(screen.getByText("+34 600 000 000")).toBeTruthy();
   });
 
   // Fase 4 · punto 9: el error de un campo se va al corregirlo.

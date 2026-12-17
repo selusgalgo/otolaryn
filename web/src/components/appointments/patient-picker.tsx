@@ -9,6 +9,7 @@ import {
   listInsuranceOptionsAction,
   searchPatientsAction,
 } from "@/lib/actions/patients";
+import { formatPhone } from "@/lib/phone";
 import type { InsuranceOption } from "@/lib/insurance";
 import { PossibleDuplicateWarning } from "@/components/patients/possible-duplicate-warning";
 import { usePatientFields } from "@/components/appointments/appointment-form";
@@ -23,7 +24,10 @@ type Mode = "existing" | "new";
 function patientContactLine(
   p: Pick<Patient, "documentId" | "phone" | "phone2">,
 ): string {
-  const phones = [p.phone, p.phone2].filter(Boolean).join(" / ");
+  const phones = [p.phone, p.phone2]
+    .filter((phone): phone is string => !!phone)
+    .map(formatPhone)
+    .join(" / ");
   return [formatDocumentId(p.documentId), phones && `Tel. ${phones}`]
     .filter(Boolean)
     .join(" · ");

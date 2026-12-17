@@ -40,6 +40,7 @@ import type {
   SortDirection,
 } from './dto/list-patients-query.dto';
 import { compactDocumentId, documentIdLetterError } from './document-id.util';
+import { formatPhone } from '../shared/phone.util';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -252,6 +253,8 @@ export class PatientsService {
     const { drugAllergiesStatus, ...fields } = dto;
     const patient = this.repo.create({
       ...fields,
+      // Ya viene así desde los DTO; WhatsApp llama aquí sin pasar por ellos.
+      ...(dto.phone ? { phone: formatPhone(dto.phone) } : {}),
       creationSource,
       legacyId,
       // Notas is edited as rich text (Tiptap) — sanitized here, not just

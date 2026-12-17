@@ -452,7 +452,8 @@ describe('Patients CRUD', () => {
       .send({ phone: '+34699999999' });
 
     expect(res.status).toBe(200);
-    expect((res.body as PatientResponse).phone).toBe('+34699999999');
+    // Guardado en el formato único de teléfono.
+    expect((res.body as PatientResponse).phone).toBe('+34 699 999 999');
     expect((res.body as PatientResponse).lastName).toBe('Patient update');
   });
 
@@ -551,6 +552,32 @@ describe('Patients CRUD', () => {
       .send({ documentId: '22222222J' })
       .expect(200);
     expect((fixed.body as PatientResponse).documentId).toBe('22222222J');
+  });
+
+  // Fase 4 · punto 9: un único formato de teléfono, se escriba como se
+  // escriba; lo que no es un teléfono claro se guarda como llega.
+  it('stores phones in a single format on create and on update', async () => {
+    const created = await request(server)
+      .post('/patients')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        ...samplePatient('phone-format'),
+        phone: '600-12-31-23',
+        phone2: '0044 7700 900123',
+      })
+      .expect(201);
+    const body = created.body as PatientResponse & { phone2: string | null };
+    expect(body.phone).toBe('+34 600 123 123');
+    expect(body.phone2).toBe('+447700900123');
+
+    const updated = await request(server)
+      .patch(`/patients/${body.id}`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ phone: '954.123.456', phone2: '645575702/955761278' })
+      .expect(200);
+    const after = updated.body as PatientResponse & { phone2: string | null };
+    expect(after.phone).toBe('+34 954 123 456');
+    expect(after.phone2).toBe('645575702/955761278');
   });
 
   it('sanitizes rich text in Notas: keeps the allowed formatting tags, strips everything else', async () => {
@@ -652,7 +679,8 @@ describe('Patients CRUD', () => {
     expect(res.status).toBe(201);
     const body = res.body as PatientResponse;
     expect(body.firstName).toBe(payload.firstName);
-    expect(body.phone).toBe(payload.phone);
+    // Sin espacios a los lados y en el formato único de teléfono.
+    expect(body.phone).toBe('+34 611 111 111');
   });
 
   it('allows the same document_id to be reused across different tenants', async () => {

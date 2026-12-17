@@ -566,7 +566,7 @@ describe('WhatsApp booking isolation and booking', () => {
       const booking = await client.query(
         `SELECT p.creation_source, a.booking_source, a.notes, a.status
          FROM public.patients p JOIN public.appointments a ON a.patient_id = p.id
-         WHERE p.phone = $1`,
+         WHERE regexp_replace(p.phone, '[^0-9]', '', 'g') = regexp_replace($1, '[^0-9]', '', 'g')`,
         [phone],
       );
       expect(booking.rows).toEqual([
@@ -601,7 +601,7 @@ describe('WhatsApp booking isolation and booking', () => {
         tenants[0].id,
       ]);
       const rows = await verifyReuse.query(
-        'SELECT p.id, count(a.id)::int AS appointments FROM public.patients p JOIN public.appointments a ON a.patient_id = p.id WHERE p.phone = $1 GROUP BY p.id',
+        `SELECT p.id, count(a.id)::int AS appointments FROM public.patients p JOIN public.appointments a ON a.patient_id = p.id WHERE regexp_replace(p.phone, '[^0-9]', '', 'g') = regexp_replace($1, '[^0-9]', '', 'g') GROUP BY p.id`,
         [phone],
       );
       expect(rows.rows).toHaveLength(1);
@@ -1412,7 +1412,7 @@ describe('WhatsApp booking isolation and booking', () => {
           tenants[0].id,
         ]);
         const result = await client.query(
-          "SELECT count(DISTINCT p.id)::int AS patients, count(a.id)::int AS appointments FROM public.patients p JOIN public.appointments a ON a.patient_id = p.id WHERE p.phone = $1 AND p.first_name IN ('Primera', 'Segunda') AND p.last_name = 'Persona'",
+          "SELECT count(DISTINCT p.id)::int AS patients, count(a.id)::int AS appointments FROM public.patients p JOIN public.appointments a ON a.patient_id = p.id WHERE regexp_replace(p.phone, '[^0-9]', '', 'g') = regexp_replace($1, '[^0-9]', '', 'g') AND p.first_name IN ('Primera', 'Segunda') AND p.last_name = 'Persona'",
           [phone],
         );
         expect(result.rows[0]).toEqual({ patients: 2, appointments: 2 });

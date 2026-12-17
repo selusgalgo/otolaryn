@@ -8,9 +8,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { CreatePatientDto } from './create-patient.dto';
-
-const trim = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.trim() : value;
+import { toPhoneFormat } from '../../shared/phone.util';
 
 // Lo que valida una fila de un fichero legado. Es CreatePatientDto menos
 // la obligatoriedad de fecha de nacimiento y teléfono: un fichero real trae
@@ -30,7 +28,7 @@ export class ImportPatientDto extends OmitType(CreatePatientDto, [
   dateOfBirth?: string;
 
   @IsOptional()
-  @Transform(trim)
+  @Transform(toPhoneFormat)
   @IsString()
   @MinLength(1)
   @MaxLength(30)

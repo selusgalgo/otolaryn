@@ -8,6 +8,7 @@ import {
 import { DeleteAppointmentButton } from "@/components/appointments/delete-appointment-button";
 import { EditAppointmentDialog } from "@/components/appointments/edit-appointment-dialog";
 import { StartConsultationButton } from "@/components/appointments/start-consultation-button";
+import { formatPhone } from "@/lib/phone";
 import { canStartConsultation } from "@/lib/start-consultation";
 import { ApiError, apiFetch } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
@@ -55,9 +56,9 @@ export default async function AppointmentDetailPage({
       fetchAppointmentTypes(),
     ]);
 
-  const phones = [patient.phone, patient.phone2].filter(
-    (phone): phone is string => !!phone,
-  );
+  const phones = [patient.phone, patient.phone2]
+    .filter((phone): phone is string => !!phone)
+    .map(formatPhone);
 
   return (
     <div className="space-y-4">

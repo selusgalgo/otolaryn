@@ -365,8 +365,9 @@ describe('Patients — export/import CSV/XLSX', () => {
       .get('/patients?search=DosTelefonos')
       .set('Authorization', `Bearer ${tokenA}`);
     const patient = (list.body as PaginatedPatients).data[0];
-    expect(patient.phone).toBe('645575702');
-    expect(patient.phone2).toBe('955761278');
+    // Separados y cada uno en el formato único de teléfono.
+    expect(patient.phone).toBe('+34 645 575 702');
+    expect(patient.phone2).toBe('+34 955 761 278');
   });
 
   it('splits an unambiguous "calle - PROVINCIA" Dirección into address/province', async () => {
@@ -589,7 +590,7 @@ describe('Patients — export/import CSV/XLSX', () => {
     };
     const sinFecha = await byName('VacioFecha');
     expect(sinFecha.dateOfBirth).toBeNull();
-    expect(sinFecha.phone).toBe('+34600000000');
+    expect(sinFecha.phone).toBe('+34 600 000 000');
     const sinTel = await byName('VacioTel');
     expect(sinTel.phone).toBeNull();
     expect(sinTel.dateOfBirth).toBe('1990-01-01');
@@ -1226,7 +1227,7 @@ describe('Patients — export/import CSV/XLSX', () => {
       expect(body.firstConsultationOverride).toBe('2010-03-15');
       // El resto de la ficha, intacto.
       expect(body.firstName).toBe('ActualizaUno');
-      expect(body.phone).toBe('+34600000040');
+      expect(body.phone).toBe('+34 600 000 040');
 
       const antecedentes = await request(server)
         .get(`/patients/${patient.id}/antecedentes`)
@@ -1297,9 +1298,9 @@ describe('Patients — export/import CSV/XLSX', () => {
         .get(`/patients/${id}`)
         .set('Authorization', `Bearer ${tokenA}`);
       expect(full.body).toMatchObject({
-        phone: '622222222',
+        phone: '+34 622 222 222',
         // Segundo número del mismo Teléfono, sin columna Teléfono 2 propia.
-        phone2: '633333333',
+        phone2: '+34 633 333 333',
         gender: 'mujer',
         dateOfBirth: '1985-03-02',
         insuranceNumber: 'POL-123',

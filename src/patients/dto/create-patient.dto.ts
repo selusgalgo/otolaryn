@@ -1,4 +1,5 @@
 import { Transform } from 'class-transformer';
+import { toPhoneFormat } from '../../shared/phone.util';
 import {
   IsDateString,
   IsEmail,
@@ -59,7 +60,9 @@ export class CreatePatientDto {
   @IsDateString()
   dateOfBirth?: string;
 
-  @Transform(trim)
+  // En un único formato (ver shared/phone.util.ts), que también quita los
+  // espacios de los lados.
+  @Transform(toPhoneFormat)
   @IsString()
   @MinLength(1)
   @MaxLength(30)
@@ -70,7 +73,7 @@ export class CreatePatientDto {
   // aquí (ver patients-csv.util.ts), pero el campo en sí es un teléfono
   // secundario normal, igual de editable a mano que el primero.
   @IsOptional()
-  @Transform(trim)
+  @Transform(toPhoneFormat)
   @IsString()
   @MaxLength(30)
   phone2?: string;

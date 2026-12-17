@@ -22,6 +22,7 @@ import { cn, formatDateOnly, formatDocumentId } from "@/lib/utils";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
 import { focusFirstFieldError } from "@/lib/form-errors";
 import { useFieldErrors } from "@/lib/use-field-errors";
+import { formatPhone } from "@/lib/phone";
 import {
   whenDiscardConfirmed,
   useFormDirtyState,
@@ -492,9 +493,13 @@ export function PatientDataCard({
           </InfoGroup>
 
           <InfoGroup>
-            <InfoRow label="Teléfono">{patient.phone}</InfoRow>
+            <InfoRow label="Teléfono">
+              {patient.phone && formatPhone(patient.phone)}
+            </InfoRow>
             {patient.phone2 && (
-              <InfoRow label="Teléfono 2">{patient.phone2}</InfoRow>
+              <InfoRow label="Teléfono 2">
+                {formatPhone(patient.phone2)}
+              </InfoRow>
             )}
             <InfoRow label="Email">
               {patient.email && (

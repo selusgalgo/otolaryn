@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { searchPatientsAction } from "@/lib/actions/patients";
 import type { Patient } from "@/lib/types";
-import { phoneKey } from "@/lib/phone";
+import { formatPhone, phoneKey } from "@/lib/phone";
 import { formatDateOnly, formatDocumentId } from "@/lib/utils";
 
 interface IdentityValues {
@@ -160,7 +160,7 @@ export function PossibleDuplicateWarning({
             patient.dateOfBirth
               ? `Nac. ${formatDateOnly(patient.dateOfBirth)}`
               : null,
-            patient.phone ? `Tel. ${patient.phone}` : null,
+            patient.phone ? `Tel. ${formatPhone(patient.phone)}` : null,
           ]
             .filter(Boolean)
             .join(" · ");
