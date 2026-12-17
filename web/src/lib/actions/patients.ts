@@ -100,7 +100,12 @@ function patientPayloadFromFormData(formData: FormData) {
     insuranceEntityId: insuranceEntityId || null,
     insuranceNumber: insuranceNumber || null,
     gender: gender || null,
-    firstConsultationOverride: firstConsultationOverride || null,
+    // Solo si el formulario la pinta («Datos del paciente» de la ficha): el
+    // de alta y el de edición del listado no la llevan, y mandar null ahí
+    // borraba la fecha puesta a mano.
+    ...(formData.has("firstConsultationOverride")
+      ? { firstConsultationOverride: firstConsultationOverride || null }
+      : {}),
     // Titular/parentesco solo si el formulario los pinta (la ficha): el
     // formulario de alta no los tiene, y mandar null ahí no debe borrar un
     // vínculo existente.
