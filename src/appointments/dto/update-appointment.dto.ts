@@ -6,6 +6,8 @@ import { CreateAppointmentDto } from './create-appointment.dto';
 const STATUSES: AppointmentStatus[] = [
   'scheduled',
   'confirmed',
+  'arrived',
+  'in_consultation',
   'completed',
   'cancelled',
   'no_show',

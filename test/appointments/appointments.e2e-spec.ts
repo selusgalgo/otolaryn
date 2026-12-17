@@ -350,6 +350,34 @@ describe('Agenda (appointments)', () => {
       expect(moved.status).toBe('completed');
     });
 
+    // Fase 4 · «Ha llegado» y «En consulta», con un clic desde Inicio y Agenda.
+    it('marks arrival and consultation, and both keep occupying the slot', async () => {
+      const created = await create('2029-06-05T09:00:00.000Z');
+      expect((await patch(created.id, { status: 'arrived' })).status).toBe(
+        'arrived',
+      );
+      expect(
+        (await patch(created.id, { status: 'in_consultation' })).status,
+      ).toBe('in_consultation');
+      const overlapping = await request(server)
+        .post(`/patients/${tenantA.patientId}/appointments`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send(slot('2029-06-05T09:15:00.000Z', 30, practitionerA));
+      expect(overlapping.status).toBe(409);
+      expect((await patch(created.id, { status: 'completed' })).status).toBe(
+        'completed',
+      );
+    });
+
+    it('rejects an unknown status', async () => {
+      const created = await create('2029-06-06T09:00:00.000Z');
+      const res = await request(server)
+        .patch(`/appointments/${created.id}`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ status: 'waiting' });
+      expect(res.status).toBe(400);
+    });
+
     it('stays confirmed when only notes, duration or the same time change', async () => {
       const created = await create('2029-06-04T09:00:00.000Z');
       await patch(created.id, { status: 'confirmed' });

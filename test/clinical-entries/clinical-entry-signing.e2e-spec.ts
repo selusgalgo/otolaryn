@@ -492,6 +492,23 @@ describe('Consultas — firma, adendas y reasignación', () => {
         .post(`/appointments/${appointmentId}/consultation`)
         .set(as(tag));
 
+    // Fase 4: una cita «En consulta» también se completa al firmar.
+    it('al firmar completa la cita aunque esté «En consulta»', async () => {
+      const appointmentId = await book('12:00');
+      const patched = await request(server)
+        .patch(`/appointments/${appointmentId}`)
+        .set(as('recepcion'))
+        .send({ status: 'in_consultation' });
+      expect(patched.status).toBe(200);
+      const draft = (await start('profesional', appointmentId))
+        .body as EntryResponse;
+      expect((await finalize('profesional', draft.id)).status).toBe(200);
+      const appt = await request(server)
+        .get(`/appointments/${appointmentId}`)
+        .set(as('recepcion'));
+      expect((appt.body as { status: string }).status).toBe('completed');
+    });
+
     it('precarga profesional y motivo, reabre el mismo borrador y al firmar completa la cita', async () => {
       const appointmentId = await book('09:00', 'Revisión de oído');
       const first = await start('profesional', appointmentId);

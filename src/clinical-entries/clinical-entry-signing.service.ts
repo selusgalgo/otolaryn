@@ -1,6 +1,9 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { In } from 'typeorm';
-import { Appointment } from '../appointments/entities/appointment.entity';
+import {
+  Appointment,
+  OPEN_APPOINTMENT_STATUSES,
+} from '../appointments/entities/appointment.entity';
 import type { CurrentUserPayload } from '../iam/current-user.decorator';
 import { passesConsultation } from '../iam/practitioner.util';
 import { TenancyContext } from '../tenancy/tenancy-context';
@@ -46,12 +49,12 @@ export class ClinicalEntrySigningService {
     entry.signedByUserId = signer.userId;
     entry.draftUpdatedAt = null;
     if (entry.appointmentId) {
-      // Solo una cita pendiente pasa a completada: si mientras tanto se
+      // Solo una cita sin cerrar pasa a completada: si mientras tanto se
       // canceló o se marcó como no presentada, se respeta.
       await this.tenancyContext.manager
         .getRepository(Appointment)
         .update(
-          { id: entry.appointmentId, status: In(['scheduled', 'confirmed']) },
+          { id: entry.appointmentId, status: In(OPEN_APPOINTMENT_STATUSES) },
           { status: 'completed' },
         );
     }

@@ -23,7 +23,10 @@ import { TenancyContext } from '../tenancy/tenancy-context';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { ListAppointmentsQueryDto } from './dto/list-appointments-query.dto';
 import { UpdateAppointmentDto } from './dto/update-appointment.dto';
-import { Appointment } from './entities/appointment.entity';
+import {
+  Appointment,
+  OPEN_APPOINTMENT_STATUSES,
+} from './entities/appointment.entity';
 
 const EXCLUSION_VIOLATION = '23P01';
 
@@ -463,8 +466,7 @@ export class AppointmentsService {
     // llevar notas, aunque el formulario reenvíe su misma hora.
     const reactivated =
       before.status === 'cancelled' &&
-      (appointment.status === 'scheduled' ||
-        appointment.status === 'confirmed');
+      OPEN_APPOINTMENT_STATUSES.includes(appointment.status);
     if (
       reactivated ||
       appointment.scheduledAt.getTime() !== before.scheduledAt.getTime() ||
