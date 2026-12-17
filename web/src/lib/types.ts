@@ -92,12 +92,6 @@ export interface WhatsappBookingSettings {
     reminderHours: number;
     reminderTemplateName: string;
     reminderTemplateLanguage: string;
-    visitTypes: {
-      id: string;
-      name: string;
-      durationMinutes: number;
-      practitionerIds: string[];
-    }[];
     restrictHours: boolean;
     hours: { weekday: number; start: string; end: string }[];
   };
@@ -239,7 +233,21 @@ export interface Appointment {
   notes: string | null;
   // Dada a propósito fuera del horario de quien atiende.
   outOfHoursUrgent: boolean;
+  // Del catálogo de tipos de cita; puede estar ya fuera de él.
+  appointmentTypeId: string | null;
+  // Su nombre, resuelto por el backend en la lista y el detalle.
+  appointmentTypeName?: string | null;
   createdAt: string;
+}
+
+// Catálogo de tipos de cita (Configuración → Citas), el mismo para la Agenda y
+// WhatsApp. practitionerIds vacío: lo atiende cualquiera que pase consulta.
+export interface AppointmentType {
+  id: string;
+  name: string;
+  durationMinutes: number;
+  practitionerIds: string[];
+  whatsapp: boolean;
 }
 
 export interface Paginated<T> {

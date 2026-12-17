@@ -4,13 +4,17 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { apiFetch, ApiError } from "@/lib/api";
 import { toDateKey } from "@/lib/calendar-grid";
-import { fetchAppointmentDefaults } from "@/lib/appointment-defaults";
+import {
+  fetchAppointmentDefaults,
+  fetchAppointmentTypes,
+} from "@/lib/appointment-defaults";
 import { QUICK_STATUSES } from "@/lib/appointment-status";
 import { fetchAllAppointments } from "@/lib/appointments-range";
 import { clinicLocalToUtcIso } from "@/lib/clinic-time";
 import type { OccupancyAppointment } from "@/lib/occupancy";
 import { mapFormError } from "@/lib/form-errors";
 import type {
+  AppointmentType,
   Appointment,
   AppointmentDefaults,
   AppointmentStatus,
@@ -50,6 +54,7 @@ function appointmentFormError(
       time: [],
       durationMinutes: ["duración", "duracion"],
       practitionerId: ["profesional"],
+      appointmentTypeId: ["tipo de cita", "appointmentTypeId"],
       status: ["estado"],
       notes: ["notas"],
       patientFirstName: ["firstName", "nombre"],
@@ -71,6 +76,7 @@ function appointmentFormError(
       time: "Hora",
       durationMinutes: "Duración",
       practitionerId: "Profesional",
+      appointmentTypeId: "Tipo de cita",
       status: "Estado",
       notes: "Notas",
       patientFirstName: "Nombre",
@@ -169,6 +175,7 @@ export async function getMonthAppointmentsAction(
 export interface BookingMonth extends AppointmentDefaults {
   appointments: OccupancyAppointment[];
   schedule: Schedule;
+  appointmentTypes: AppointmentType[];
 }
 
 // Todo lo que el modal de «Nueva cita» necesita para ofrecer las horas de un
@@ -178,11 +185,13 @@ export async function getBookingMonthAction(
   year: number,
   month: number,
 ): Promise<BookingMonth> {
-  const [appointments, schedule, defaults] = await Promise.all([
-    getMonthAppointmentsAction(year, month),
-    apiFetch<Schedule>("/settings/schedule"),
-    fetchAppointmentDefaults(),
-  ]);
+  const [appointments, schedule, defaults, appointmentTypes] =
+    await Promise.all([
+      getMonthAppointmentsAction(year, month),
+      apiFetch<Schedule>("/settings/schedule"),
+      fetchAppointmentDefaults(),
+      fetchAppointmentTypes(),
+    ]);
   return {
     appointments: appointments.map((a) => ({
       scheduledAt: a.scheduledAt,
@@ -191,6 +200,7 @@ export async function getBookingMonthAction(
       practitionerId: a.practitionerId,
     })),
     schedule,
+    appointmentTypes,
     ...defaults,
   };
 }
@@ -201,6 +211,7 @@ function newAppointmentBody(formData: FormData): {
   notes?: string;
   practitionerId?: string;
   outOfHoursUrgent?: true;
+  appointmentTypeId?: string;
 } | null {
   const date = String(formData.get("date") ?? "").trim();
   const time = String(formData.get("time") ?? "").trim();
@@ -209,6 +220,9 @@ function newAppointmentBody(formData: FormData): {
   // Absent entirely for a profesional (the field isn't rendered — the
   // backend auto-assigns them); present and required for admin/recepcion.
   const practitionerId = String(formData.get("practitionerId") ?? "").trim();
+  const appointmentTypeId = String(
+    formData.get("appointmentTypeId") ?? "",
+  ).trim();
 
   if (!date || !time) {
     return null;
@@ -223,6 +237,7 @@ function newAppointmentBody(formData: FormData): {
     ...(formData.get("outOfHoursUrgent") === "true"
       ? { outOfHoursUrgent: true as const }
       : {}),
+    ...(appointmentTypeId ? { appointmentTypeId } : {}),
   };
 }
 
@@ -394,6 +409,13 @@ export async function updateAppointmentAction(
     notes: notes || null,
     ...(status ? { status } : {}),
     ...(practitionerId ? { practitionerId } : {}),
+    // Solo si el formulario lo trae: vacío es quitarle el tipo.
+    ...(formData.has("appointmentTypeId")
+      ? {
+          appointmentTypeId:
+            String(formData.get("appointmentTypeId")).trim() || null,
+        }
+      : {}),
   };
 
   let appointment: Appointment;

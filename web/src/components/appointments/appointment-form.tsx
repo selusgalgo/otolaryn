@@ -30,7 +30,7 @@ import {
   formatInClinicTimeZone,
 } from "@/lib/clinic-time";
 import type { PractitionerOption } from "@/lib/practitioners";
-import type { Appointment } from "@/lib/types";
+import type { Appointment, AppointmentType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
 import {
@@ -59,6 +59,9 @@ interface AppointmentFormProps {
   practitioners?: PractitionerOption[] | null;
   // Las duraciones de Configuración → Citas. Solo al editar, como el anterior.
   durationOptions?: number[];
+  // El catálogo de tipos de cita. Solo al editar: una cita nueva lo trae en
+  // booking.
+  appointmentTypes?: AppointmentType[];
   // Una cita nueva: el día, la hora y la duración ya están elegidos en
   // SlotPicker, así que se enseñan como resumen (y viajan en campos ocultos)
   // junto a los datos del paciente. Solo puede faltar el profesional, cuando
@@ -91,7 +94,13 @@ export function usePatientFields() {
 }
 
 // Los errores que dependen de la hora elegida: al elegir otra ya no valen.
-const SLOT_FIELDS = ["date", "time", "durationMinutes", "practitionerId"];
+const SLOT_FIELDS = [
+  "date",
+  "time",
+  "durationMinutes",
+  "practitionerId",
+  "appointmentTypeId",
+];
 
 // Clinic-timezone getters, not the viewer's/process's own — the create/
 // update actions parse "<date>T<time>" as clinic-local (Europe/Madrid)
@@ -109,6 +118,7 @@ export function AppointmentForm({
   showStatus,
   practitioners: editPractitioners,
   durationOptions = [],
+  appointmentTypes = [],
   booking,
   children,
   onSuccess,
@@ -345,6 +355,50 @@ export function AppointmentForm({
     </fieldset>
   );
 
+  // El tipo de la cita. Elegir uno propone su duración, que se puede cambiar.
+  // Uno que ya salió del catálogo se conserva.
+  const currentTypeRetired =
+    !!initialValues?.appointmentTypeId &&
+    !appointmentTypes.some((t) => t.id === initialValues.appointmentTypeId);
+  const typeField = (appointmentTypes.length > 0 ||
+    !!initialValues?.appointmentTypeId) && (
+    <div className="space-y-2">
+      <Label htmlFor="appointmentTypeId">Tipo de cita</Label>
+      <select
+        id="appointmentTypeId"
+        name="appointmentTypeId"
+        defaultValue={initialValues?.appointmentTypeId ?? ""}
+        onChange={(e) => {
+          const chosen = appointmentTypes.find((t) => t.id === e.target.value);
+          if (chosen) setDuration(chosen.durationMinutes);
+        }}
+        disabled={pending}
+        className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
+        aria-invalid={!!fieldErrors.appointmentTypeId}
+        aria-describedby={
+          fieldErrors.appointmentTypeId ? "appointmentTypeId-error" : undefined
+        }
+      >
+        <option value="">Sin tipo</option>
+        {currentTypeRetired && (
+          <option value={initialValues.appointmentTypeId!}>
+            {initialValues.appointmentTypeName ?? "Tipo retirado"}
+          </option>
+        )}
+        {appointmentTypes.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.name} · {t.durationMinutes} min
+          </option>
+        ))}
+      </select>
+      {fieldErrors.appointmentTypeId && (
+        <p id="appointmentTypeId-error" className="text-xs text-destructive">
+          {fieldErrors.appointmentTypeId}
+        </p>
+      )}
+    </div>
+  );
+
   const statusField = showStatus && (
     <div className="space-y-2">
       <Label htmlFor="status">Estado</Label>
@@ -452,6 +506,9 @@ export function AppointmentForm({
         }),
       ],
       ["Hora", `${booking.time} – ${endTime}`],
+      ...(booking.appointmentTypeName
+        ? [["Tipo de cita", booking.appointmentTypeName] as [string, string]]
+        : []),
       ["Duración", `${booking.durationMinutes} min`],
       ...(booking.outOfHoursUrgent
         ? [["Tipo", "Urgencia fuera de horario"] as [string, string]]
@@ -472,6 +529,7 @@ export function AppointmentForm({
         fieldErrors.date,
         fieldErrors.time,
         fieldErrors.durationMinutes,
+        fieldErrors.appointmentTypeId,
         choosesPractitioner ? undefined : fieldErrors.practitionerId,
       ].filter(Boolean),
     );
@@ -508,6 +566,13 @@ export function AppointmentForm({
         )}
         {booking.outOfHoursUrgent && (
           <input type="hidden" name="outOfHoursUrgent" value="true" />
+        )}
+        {booking.appointmentTypeId && (
+          <input
+            type="hidden"
+            name="appointmentTypeId"
+            value={booking.appointmentTypeId}
+          />
         )}
         <div className="grid flex-1 gap-5 overflow-y-auto px-1 pt-1 pb-4 sm:grid-cols-12">
           <div className="h-fit min-w-0 space-y-3 rounded-lg bg-muted p-4 text-sm sm:col-span-4">
@@ -552,6 +617,7 @@ export function AppointmentForm({
     >
       {practitionerField}
       {dateTimeField}
+      {typeField}
       {durationField}
       {statusField}
       {notesField}

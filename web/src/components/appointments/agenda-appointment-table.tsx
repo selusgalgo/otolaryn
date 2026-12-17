@@ -24,7 +24,7 @@ import {
 } from "@/lib/clinic-time";
 import { withHonorific } from "@/lib/doctor-name";
 import type { PractitionerOption } from "@/lib/practitioners";
-import type { Appointment } from "@/lib/types";
+import type { Appointment, AppointmentType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 // Las citas guardadas, debajo del calendario: las del día activo o, si se
@@ -37,6 +37,7 @@ export function AgendaAppointmentTable({
   practitioners,
   practitionerId,
   durationOptions,
+  appointmentTypes,
   canDelete,
   canStartConsultation = false,
 }: {
@@ -47,6 +48,7 @@ export function AgendaAppointmentTable({
   practitioners?: PractitionerOption[] | null;
   practitionerId?: string;
   durationOptions: number[];
+  appointmentTypes?: AppointmentType[];
   canDelete: boolean;
   canStartConsultation?: boolean;
 }) {
@@ -156,6 +158,7 @@ export function AgendaAppointmentTable({
                       patientName={appointment.patientName ?? undefined}
                       practitioners={practitioners}
                       durationOptions={durationOptions}
+                      appointmentTypes={appointmentTypes}
                       canDelete={canDelete}
                       canStartConsultation={canStartConsultation}
                     />

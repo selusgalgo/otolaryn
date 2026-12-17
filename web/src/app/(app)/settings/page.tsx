@@ -5,6 +5,7 @@ import { AbsencesList } from "@/components/settings/absences-list";
 import { AntecedenteCategoryCard } from "@/components/settings/antecedente-category-card";
 import { AntecedenteTypesForm } from "@/components/settings/antecedente-types-form";
 import { AppointmentDefaultsForm } from "@/components/settings/appointment-defaults-form";
+import { AppointmentTypesList } from "@/components/settings/appointment-types-list";
 import { ClinicProfileForm } from "@/components/settings/clinic-profile-form";
 import { DeviceLockForm } from "@/components/settings/device-lock-form";
 import { HolidaysList } from "@/components/settings/holidays-list";
@@ -27,6 +28,7 @@ import type {
   AntecedenteType,
   AppointmentDefaults,
   AppointmentOutsideSchedule,
+  AppointmentType,
   ClinicProfile,
   DeviceLock,
   HolidaySettings,
@@ -60,6 +62,7 @@ export default async function SettingsPage() {
     practitionerSchedules,
     outsideSchedule,
     holidays,
+    appointmentTypes,
   ] = await Promise.all([
     apiFetch<ClinicProfile>("/settings/clinic-profile"),
     apiFetch<Schedule>("/settings/schedule"),
@@ -72,6 +75,7 @@ export default async function SettingsPage() {
     apiFetch<PractitionerSchedules>("/settings/practitioner-schedules"),
     apiFetch<AppointmentOutsideSchedule[]>("/appointments/outside-schedule"),
     apiFetch<HolidaySettings>("/settings/holidays"),
+    apiFetch<AppointmentType[]>("/settings/appointment-types"),
   ]);
   const todayKey = clinicDateInputValue(new Date().toISOString());
   const practitionerNames = practitioners.map((u) => ({
@@ -151,6 +155,17 @@ export default async function SettingsPage() {
       </SettingsSection>
 
       <SettingsSection id="appointments">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Tipos de cita</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <AppointmentTypesList
+              types={appointmentTypes}
+              practitioners={practitionerNames}
+            />
+          </CardContent>
+        </Card>
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Duración de las citas</CardTitle>

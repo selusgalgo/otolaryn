@@ -12,7 +12,10 @@ import { canStartConsultation } from "@/lib/start-consultation";
 import { ApiError, apiFetch } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
 import { formatInClinicTimeZone } from "@/lib/clinic-time";
-import { fetchAppointmentDefaults } from "@/lib/appointment-defaults";
+import {
+  fetchAppointmentDefaults,
+  fetchAppointmentTypes,
+} from "@/lib/appointment-defaults";
 import { getPractitionerOptions } from "@/lib/practitioners";
 import { withHonorific } from "@/lib/doctor-name";
 import type { Appointment, Patient } from "@/lib/types";
@@ -44,11 +47,13 @@ export default async function AppointmentDetailPage({
     throw err;
   }
 
-  const [patient, practitioners, { durationOptions }] = await Promise.all([
-    apiFetch<Patient>(`/patients/${appointment.patientId}`),
-    getPractitionerOptions(),
-    fetchAppointmentDefaults(),
-  ]);
+  const [patient, practitioners, { durationOptions }, appointmentTypes] =
+    await Promise.all([
+      apiFetch<Patient>(`/patients/${appointment.patientId}`),
+      getPractitionerOptions(),
+      fetchAppointmentDefaults(),
+      fetchAppointmentTypes(),
+    ]);
 
   const phones = [patient.phone, patient.phone2].filter(
     (phone): phone is string => !!phone,
@@ -77,6 +82,7 @@ export default async function AppointmentDetailPage({
               patientName={`${patient.firstName} ${patient.lastName}`}
               practitioners={practitioners}
               durationOptions={durationOptions}
+              appointmentTypes={appointmentTypes}
             />
             {appointment.status !== "cancelled" && (
               <CancelAppointmentButton id={appointment.id} />
@@ -120,6 +126,10 @@ export default async function AppointmentDetailPage({
                   ))
                 : "—"}
             </div>
+          </div>
+          <div className="col-span-12 min-w-0 sm:col-span-6">
+            <div className="text-muted-foreground">Tipo de cita</div>
+            <div>{appointment.appointmentTypeName ?? "—"}</div>
           </div>
           <div className="col-span-6 min-w-0">
             <div className="text-muted-foreground">Duración</div>

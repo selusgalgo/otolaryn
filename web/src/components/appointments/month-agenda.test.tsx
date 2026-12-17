@@ -37,6 +37,7 @@ vi.mock("@/components/appointments/book-slot-dialog", () => ({
       data-practitioner={booking.practitionerId}
       data-options={booking.practitioners?.map((p) => p.id).join(",")}
       data-urgent={String(booking.outOfHoursUrgent ?? false)}
+      data-type={booking.appointmentTypeId ?? ""}
     >
       <button type="button" onClick={onClose}>
         cerrar
@@ -88,6 +89,7 @@ function cita(
     status: "scheduled",
     notes: null,
     outOfHoursUrgent: false,
+    appointmentTypeId: null,
     createdAt: "2030-01-01T00:00:00Z",
     ...overrides,
   };
@@ -705,5 +707,57 @@ describe("horario propio de un profesional", () => {
     expect(
       screen.getByText("Ningún profesional pasa consulta este día."),
     ).toBeInTheDocument();
+  });
+});
+
+describe("tipo de cita", () => {
+  const types = [
+    {
+      id: "rev",
+      name: "Revisión",
+      durationMinutes: 15,
+      practitionerIds: ["otro"],
+      whatsapp: false,
+    },
+  ];
+
+  it("sin catálogo no se pregunta", () => {
+    renderAgenda([], { practitioners });
+    expect(screen.queryByLabelText("Tipo de cita")).not.toBeInTheDocument();
+  });
+
+  it("propone su duración, deja solo a quien lo atiende y llega a la cita", () => {
+    renderAgenda([], { practitioners, appointmentTypes: types });
+    fireEvent.change(screen.getByLabelText("Tipo de cita"), {
+      target: { value: "rev" },
+    });
+    expect(screen.getByRole("button", { name: "15 min" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(
+      screen.queryByRole("link", { name: /Ana Pérez/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Luis Gil/ })).toBeInTheDocument();
+    fireEvent.click(slot("10:00"));
+    const nueva = screen.getByTestId("nueva-cita");
+    expect(nueva).toHaveAttribute("data-type", "rev");
+    expect(nueva).toHaveAttribute("data-duration", "15");
+    expect(nueva).toHaveAttribute("data-options", "otro");
+  });
+
+  it("con un profesional que no lo atiende, lo dice en vez de dar horas", () => {
+    renderAgenda([], {
+      practitioners,
+      practitionerId: "doc",
+      appointmentTypes: types,
+    });
+    fireEvent.change(screen.getByLabelText("Tipo de cita"), {
+      target: { value: "rev" },
+    });
+    expect(
+      screen.getByText("Este profesional no atiende «Revisión»."),
+    ).toBeInTheDocument();
+    expect(slotTimes()).toEqual([]);
   });
 });

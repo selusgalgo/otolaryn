@@ -40,6 +40,7 @@ function appt(
     status,
     notes: null,
     outOfHoursUrgent: false,
+    appointmentTypeId: null,
     createdAt: scheduledAt,
   };
 }

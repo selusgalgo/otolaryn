@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { InitialsAvatar } from "@/components/ui/initials-avatar";
 import {
   DayFreeSlots,
@@ -24,7 +24,7 @@ import {
   type OccupancyAppointment,
 } from "@/lib/occupancy";
 import type { PractitionerOption } from "@/lib/practitioners";
-import type { Schedule } from "@/lib/types";
+import type { AppointmentType, Schedule } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 interface SlotPickerProps {
@@ -40,6 +40,11 @@ interface SlotPickerProps {
   duration: number;
   onDurationChange: (minutes: number) => void;
   durationOptions: number[];
+  // El catálogo de tipos de cita. Elegir uno propone su duración (se puede
+  // cambiar) y deja solo a quien lo atiende.
+  appointmentTypes?: AppointmentType[];
+  appointmentTypeId?: string;
+  onAppointmentTypeChange?: (id: string) => void;
   todayKey: string;
   activeKey: string;
   // Marca un día del mes visible.
@@ -64,6 +69,9 @@ export function SlotPicker({
   duration,
   onDurationChange,
   durationOptions,
+  appointmentTypes = [],
+  appointmentTypeId,
+  onAppointmentTypeChange,
   todayKey,
   activeKey,
   onSelectDay,
@@ -71,7 +79,24 @@ export function SlotPicker({
   onPick,
   hoursStatus,
 }: SlotPickerProps) {
+  const typeFieldId = useId();
   const activeDate = parseDateKey(activeKey);
+  const appointmentType = appointmentTypes.find(
+    (t) => t.id === appointmentTypeId,
+  );
+  // Con un tipo elegido, solo quien lo atiende (vacío: cualquiera).
+  const roster =
+    practitioners && appointmentType?.practitionerIds.length
+      ? practitioners.filter((p) =>
+          appointmentType.practitionerIds.includes(p.id),
+        )
+      : practitioners;
+  // El profesional filtrado no atiende el tipo elegido.
+  const typeExcludes =
+    !!appointmentType &&
+    !!practitionerId &&
+    !!roster &&
+    !roster.some((p) => p.id === practitionerId);
   const appointmentsByDay = groupByClinicDay(
     practitionerId
       ? allAppointments.filter((a) => a.practitionerId === practitionerId)
@@ -82,13 +107,11 @@ export function SlotPicker({
     ? (groupByClinicDay(allAppointments).get(activeKey) ?? [])
     : dayAppointments;
   // Solo con "Todos": hay varias agendas en paralelo que sumar.
-  const rosterIds = practitionerId
-    ? undefined
-    : practitioners?.map((p) => p.id);
+  const rosterIds = practitionerId ? undefined : roster?.map((p) => p.id);
   // De quién son el horario y las ausencias que cuentan. Un profesional no
   // elige a nadie: `schedule` ya es el suyo.
   const calendarIds = practitionerId ? [practitionerId] : rosterIds;
-  const nobodyToBook = rosterIds?.length === 0;
+  const nobodyToBook = rosterIds?.length === 0 || typeExcludes;
 
   const isClosed =
     computeDayOccupancy(activeDate, [], schedule, calendarIds) === "closed";
@@ -117,9 +140,13 @@ export function SlotPicker({
     ? `${closedDayMessage(activeDate, schedule, calendarIds)}.`
     : activeKey < todayKey
       ? "Este día ya ha pasado."
-      : nobodyToBook
-        ? "No hay profesionales a los que dar cita."
-        : "No quedan huecos libres este día.";
+      : typeExcludes
+        ? `Este profesional no atiende «${appointmentType?.name}».`
+        : nobodyToBook
+          ? appointmentType
+            ? `Nadie atiende «${appointmentType.name}».`
+            : "No hay profesionales a los que dar cita."
+          : "No quedan huecos libres este día.";
 
   // Una hora escrita a mano, con las mismas reglas que las de la lista; si no
   // se puede dar, por qué. Si solo falla el horario (no un solape), con quién
@@ -203,7 +230,7 @@ export function SlotPicker({
   // libres. Si solo hay uno, ya está elegido.
   function pick(slot: FreeSlot) {
     const bookable =
-      practitioners?.filter((p) =>
+      roster?.filter((p) =>
         slot.practitionerIds
           ? slot.practitionerIds.includes(p.id)
           : p.id === practitionerId,
@@ -215,6 +242,12 @@ export function SlotPicker({
       practitioners: bookable,
       practitionerId: bookable?.length === 1 ? bookable[0].id : undefined,
       ...(slot.outOfHoursUrgent ? { outOfHoursUrgent: true } : {}),
+      ...(appointmentType
+        ? {
+            appointmentTypeId: appointmentType.id,
+            appointmentTypeName: appointmentType.name,
+          }
+        : {}),
     });
   }
 
@@ -240,45 +273,83 @@ export function SlotPicker({
               >
                 Todos los profesionales
               </NavItem>
-              {practitioners.map((p) => {
-                const selected = practitionerId === p.id;
-                const status = computeDayOccupancy(
-                  activeDate,
-                  allDayAppointments,
-                  schedule,
-                  [p.id],
-                );
-                const dot =
-                  status === "closed"
-                    ? { label: "No pasa consulta este día", dot: "bg-gray-300" }
-                    : OCCUPANCY_DOTS[status];
-                return (
-                  <NavItem
-                    key={p.id}
-                    to={navigate(activeKey, p.id)}
-                    aria-current={selected ? "true" : undefined}
-                    className={cn(
-                      "flex min-h-10 w-full items-center gap-2 rounded-lg border py-1 pr-3 pl-2 text-left text-sm transition-colors",
-                      selected
-                        ? "border-primary bg-primary/5 text-primary"
-                        : "border-input bg-background hover:bg-muted",
-                    )}
-                  >
-                    <InitialsAvatar
-                      firstName={p.firstName}
-                      lastName={p.lastName}
-                      size="sm"
-                      variant="doctor"
-                    />
-                    <span className="min-w-0 flex-1 truncate">{p.label}</span>
-                    <span
-                      title={dot.label}
-                      className={cn("size-2.5 shrink-0 rounded-full", dot.dot)}
-                    />
-                  </NavItem>
-                );
-              })}
+              {practitioners
+                .filter(
+                  (p) =>
+                    p.id === practitionerId ||
+                    roster?.some((r) => r.id === p.id),
+                )
+                .map((p) => {
+                  const selected = practitionerId === p.id;
+                  const status = computeDayOccupancy(
+                    activeDate,
+                    allDayAppointments,
+                    schedule,
+                    [p.id],
+                  );
+                  const dot =
+                    status === "closed"
+                      ? {
+                          label: "No pasa consulta este día",
+                          dot: "bg-gray-300",
+                        }
+                      : OCCUPANCY_DOTS[status];
+                  return (
+                    <NavItem
+                      key={p.id}
+                      to={navigate(activeKey, p.id)}
+                      aria-current={selected ? "true" : undefined}
+                      className={cn(
+                        "flex min-h-10 w-full items-center gap-2 rounded-lg border py-1 pr-3 pl-2 text-left text-sm transition-colors",
+                        selected
+                          ? "border-primary bg-primary/5 text-primary"
+                          : "border-input bg-background hover:bg-muted",
+                      )}
+                    >
+                      <InitialsAvatar
+                        firstName={p.firstName}
+                        lastName={p.lastName}
+                        size="sm"
+                        variant="doctor"
+                      />
+                      <span className="min-w-0 flex-1 truncate">{p.label}</span>
+                      <span
+                        title={dot.label}
+                        className={cn(
+                          "size-2.5 shrink-0 rounded-full",
+                          dot.dot,
+                        )}
+                      />
+                    </NavItem>
+                  );
+                })}
             </div>
+          </section>
+        )}
+        {appointmentTypes.length > 0 && (
+          <section className="space-y-2">
+            <h2 className="text-sm font-semibold">
+              <label htmlFor={typeFieldId}>Tipo de cita</label>
+            </h2>
+            <select
+              id={typeFieldId}
+              value={appointmentType?.id ?? ""}
+              onChange={(e) => {
+                onAppointmentTypeChange?.(e.target.value);
+                const chosen = appointmentTypes.find(
+                  (t) => t.id === e.target.value,
+                );
+                if (chosen) onDurationChange(chosen.durationMinutes);
+              }}
+              className="h-10 w-full rounded-lg border border-input bg-background px-2 text-sm lg:h-9"
+            >
+              <option value="">Sin tipo</option>
+              {appointmentTypes.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name} · {t.durationMinutes} min
+                </option>
+              ))}
+            </select>
           </section>
         )}
         <section className="space-y-2">

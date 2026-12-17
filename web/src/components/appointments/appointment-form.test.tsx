@@ -167,6 +167,7 @@ describe("AppointmentForm al editar una cita confirmada", () => {
     status: "confirmed",
     notes: null,
     outOfHoursUrgent: false,
+    appointmentTypeId: null,
     createdAt: "2030-01-01T00:00:00Z",
   };
 
@@ -225,5 +226,97 @@ describe("AppointmentForm al editar una cita confirmada", () => {
     expect(await save({ Hora: "11:00", Estado: "completed" })).not.toMatch(
       /Programada/,
     );
+  });
+});
+
+describe("AppointmentForm: tipo de cita", () => {
+  const types = [
+    {
+      id: "t1",
+      name: "Revisión",
+      durationMinutes: 15,
+      practitionerIds: [],
+      whatsapp: false,
+    },
+  ];
+  const base: Appointment = {
+    id: "c2",
+    tenantId: "t",
+    patientId: "p1",
+    practitionerId: "doc",
+    practitionerName: "Ana Ruiz",
+    practitionerHonorific: "Dr.",
+    patientName: "Marta Gil",
+    scheduledAt: "2030-01-07T09:00:00.000Z",
+    durationMinutes: 30,
+    status: "scheduled",
+    notes: null,
+    outOfHoursUrgent: false,
+    appointmentTypeId: null,
+    createdAt: "2030-01-01T00:00:00Z",
+  };
+
+  it("al darla, lo resume y lo envía", async () => {
+    const action = vi.fn().mockResolvedValue({});
+    render(
+      form({
+        action,
+        booking: {
+          ...booking,
+          appointmentTypeId: "t1",
+          appointmentTypeName: "Revisión",
+        },
+      }),
+    );
+    expect(screen.getByText("Tipo de cita")).toBeInTheDocument();
+    expect(screen.getByText("Revisión")).toBeInTheDocument();
+    submit();
+    await waitFor(() => expect(action).toHaveBeenCalled());
+    expect((action.mock.calls[0][1] as FormData).get("appointmentTypeId")).toBe(
+      "t1",
+    );
+  });
+
+  it("al editarla, elegir uno propone su duración, que se puede cambiar", async () => {
+    const action = vi.fn().mockResolvedValue({});
+    render(
+      form({
+        action,
+        initialValues: base,
+        practitioners,
+        durationOptions: [15, 30, 45],
+        appointmentTypes: types,
+      }),
+    );
+    fireEvent.change(screen.getByLabelText("Tipo de cita"), {
+      target: { value: "t1" },
+    });
+    expect(screen.getByRole("button", { name: "15 min" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "45 min" }));
+    submit();
+    await waitFor(() => expect(action).toHaveBeenCalled());
+    const data = action.mock.calls[0][1] as FormData;
+    expect(data.get("appointmentTypeId")).toBe("t1");
+    expect(data.get("durationMinutes")).toBe("45");
+  });
+
+  it("conserva uno que ya salió del catálogo", () => {
+    render(
+      form({
+        initialValues: {
+          ...base,
+          appointmentTypeId: "viejo",
+          appointmentTypeName: "Cura",
+        },
+        practitioners,
+        appointmentTypes: types,
+      }),
+    );
+    const select = screen.getByLabelText("Tipo de cita");
+    expect(select).toHaveValue("viejo");
+    expect(select).toHaveTextContent("Cura");
   });
 });

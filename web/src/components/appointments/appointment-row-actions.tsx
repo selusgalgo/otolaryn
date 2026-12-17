@@ -27,7 +27,7 @@ import {
   type AppointmentFormState,
 } from "@/lib/actions/appointments";
 import type { PractitionerOption } from "@/lib/practitioners";
-import type { Appointment } from "@/lib/types";
+import type { Appointment, AppointmentType } from "@/lib/types";
 import { confirmDiscardUnsavedChanges } from "@/lib/unsaved-changes";
 
 interface AppointmentRowActionsProps {
@@ -35,6 +35,7 @@ interface AppointmentRowActionsProps {
   patientName?: string;
   practitioners?: PractitionerOption[] | null;
   durationOptions: number[];
+  appointmentTypes?: AppointmentType[];
   // admin/recepcion (el backend ya devuelve 403 a cualquier otro rol) —
   // ver AppointmentsController.remove.
   canDelete: boolean;
@@ -55,6 +56,7 @@ export function AppointmentRowActions({
   patientName,
   practitioners,
   durationOptions,
+  appointmentTypes,
   canDelete,
   canStartConsultation: canStart = false,
 }: AppointmentRowActionsProps) {
@@ -158,6 +160,7 @@ export function AppointmentRowActions({
             showStatus
             practitioners={practitioners}
             durationOptions={durationOptions}
+            appointmentTypes={appointmentTypes}
             confirmationPatientName={patientName}
             onDirtyChange={(dirty) => {
               editDirtyRef.current = dirty;

@@ -125,17 +125,6 @@ export async function updateWhatsappBookingAction(
             formData.get("reminderTemplateLanguage") ?? "es_ES",
           ).trim(),
           restrictHours: formData.has("restrictHours"),
-          visitTypes: formData
-            .getAll("visitTypeId")
-            .map(String)
-            .map((id) => ({
-              id,
-              name: String(formData.get(`typeName-${id}`) ?? "").trim(),
-              durationMinutes: Number(formData.get(`typeDuration-${id}`)),
-              practitionerIds: formData
-                .getAll(`typePractitioner-${id}`)
-                .map(String),
-            })),
           hours: formData
             .getAll("rangeId")
             .map(String)
@@ -534,4 +523,62 @@ export async function deleteInsuranceEntityAction(
   }
   revalidatePath("/settings");
   return {};
+}
+
+// Catálogo de tipos de cita (Configuración → Citas).
+export async function saveAppointmentTypeAction(
+  id: string | null,
+  _prevState: ScheduleFormState,
+  formData: FormData,
+): Promise<ScheduleFormState> {
+  const name = String(formData.get("name") ?? "").trim();
+  const durationMinutes = Number(formData.get("durationMinutes"));
+  if (!name) return { error: "Indica el nombre del tipo de cita." };
+  if (!Number.isInteger(durationMinutes) || durationMinutes < 5) {
+    return { error: "Indica la duración en minutos (5 como mínimo)." };
+  }
+  const body = {
+    name,
+    durationMinutes,
+    practitionerIds: formData.getAll("practitionerIds").map(String),
+    whatsapp: formData.has("whatsapp"),
+  };
+  try {
+    await apiFetch(
+      id
+        ? `/settings/appointment-types/${encodeURIComponent(id)}`
+        : "/settings/appointment-types",
+      { method: id ? "PATCH" : "POST", body },
+    );
+  } catch (err) {
+    return {
+      error:
+        err instanceof ApiError
+          ? err.message
+          : "No se pudo guardar el tipo de cita.",
+    };
+  }
+  revalidatePath("/settings");
+  revalidatePath("/appointments");
+  return { success: true };
+}
+
+export async function archiveAppointmentTypeAction(
+  id: string,
+): Promise<ScheduleFormState> {
+  try {
+    await apiFetch(`/settings/appointment-types/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  } catch (err) {
+    return {
+      error:
+        err instanceof ApiError
+          ? err.message
+          : "No se pudo quitar el tipo de cita.",
+    };
+  }
+  revalidatePath("/settings");
+  revalidatePath("/appointments");
+  return { success: true };
 }

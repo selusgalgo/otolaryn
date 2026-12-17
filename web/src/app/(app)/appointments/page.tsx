@@ -3,7 +3,10 @@ import { redirect } from "next/navigation";
 import { MonthAgenda } from "@/components/appointments/month-agenda";
 import { OutsideScheduleNotice } from "@/components/appointments/outside-schedule-notice";
 import { UnclosedAppointmentsNotice } from "@/components/appointments/unclosed-appointments-notice";
-import { fetchAppointmentDefaults } from "@/lib/appointment-defaults";
+import {
+  fetchAppointmentDefaults,
+  fetchAppointmentTypes,
+} from "@/lib/appointment-defaults";
 import { apiFetch } from "@/lib/api";
 import { monthRange, resolveActiveDay } from "@/lib/agenda-period";
 import { fetchAllAppointments } from "@/lib/appointments-range";
@@ -64,6 +67,7 @@ export default async function AppointmentsPage({
     appointmentDefaults,
     outsideSchedule,
     unclosed,
+    appointmentTypes,
   ] = await Promise.all([
     fetchAllAppointments(periodStartIso(from), periodEndIso(to)),
     apiFetch<Schedule>("/settings/schedule"),
@@ -73,6 +77,7 @@ export default async function AppointmentsPage({
       ? apiFetch<AppointmentOutsideSchedule[]>("/appointments/outside-schedule")
       : [],
     apiFetch<UnclosedAppointments>("/appointments/unclosed"),
+    fetchAppointmentTypes(),
   ]);
 
   return (
@@ -104,6 +109,7 @@ export default async function AppointmentsPage({
         practitionerId={practitionerId}
         defaultDurationMinutes={appointmentDefaults.defaultDurationMinutes}
         durationOptions={appointmentDefaults.durationOptions}
+        appointmentTypes={appointmentTypes}
         todayKey={todayKey}
         canDelete={managesAgenda}
         canStartConsultation={me.role !== "recepcion"}

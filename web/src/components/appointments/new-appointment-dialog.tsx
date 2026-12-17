@@ -121,6 +121,7 @@ function Steps({
   const [practitionerId, setPractitionerId] = useState<string>();
   // null: la que la clínica tenga configurada.
   const [duration, setDuration] = useState<number | null>(null);
+  const [appointmentTypeId, setAppointmentTypeId] = useState("");
   const [booking, setBooking] = useState<Booking | null>(null);
   const monthKey = activeKey.slice(0, 7);
   const [year, month] = monthKey.split("-").map(Number); // month is 1-12
@@ -173,6 +174,9 @@ function Steps({
             duration={duration ?? data.defaultDurationMinutes}
             onDurationChange={setDuration}
             durationOptions={data.durationOptions}
+            appointmentTypes={data.appointmentTypes}
+            appointmentTypeId={appointmentTypeId}
+            onAppointmentTypeChange={setAppointmentTypeId}
             todayKey={todayKey}
             activeKey={activeKey}
             onSelectDay={setActiveKey}

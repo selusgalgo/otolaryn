@@ -13,7 +13,7 @@ import {
 import { AppointmentForm } from "@/components/appointments/appointment-form";
 import { updateAppointmentAction } from "@/lib/actions/appointments";
 import type { PractitionerOption } from "@/lib/practitioners";
-import type { Appointment } from "@/lib/types";
+import type { Appointment, AppointmentType } from "@/lib/types";
 import { confirmDiscardUnsavedChanges } from "@/lib/unsaved-changes";
 
 export function EditAppointmentDialog({
@@ -21,11 +21,13 @@ export function EditAppointmentDialog({
   patientName,
   practitioners,
   durationOptions,
+  appointmentTypes,
 }: {
   appointment: Appointment;
   patientName?: string;
   practitioners?: PractitionerOption[] | null;
   durationOptions: number[];
+  appointmentTypes?: AppointmentType[];
 }) {
   const [open, setOpen] = useState(false);
   const dirtyRef = useRef(false);
@@ -56,6 +58,7 @@ export function EditAppointmentDialog({
           showStatus
           practitioners={practitioners}
           durationOptions={durationOptions}
+          appointmentTypes={appointmentTypes}
           confirmationPatientName={patientName}
           onDirtyChange={(dirty) => {
             dirtyRef.current = dirty;

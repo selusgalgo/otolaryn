@@ -14,6 +14,9 @@ export interface Booking {
   practitionerId?: string;
   // «Urgencia fuera de horario», pedida desde «Otra hora».
   outOfHoursUrgent?: boolean;
+  // El tipo elegido del catálogo, si se eligió uno.
+  appointmentTypeId?: string;
+  appointmentTypeName?: string;
 }
 
 export function groupByClinicDay<T extends { scheduledAt: string }>(
