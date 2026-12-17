@@ -28,6 +28,8 @@ export interface Absence {
   endsOn: string;
   startTime: string | null;
   endTime: string | null;
+  // Nombre del festivo, si lo es. La Agenda lo enseña en ese día.
+  holiday?: string | null;
 }
 
 export interface Availability {
@@ -115,6 +117,7 @@ export async function loadAvailability(
       endsOn: a.endsOn,
       startTime: a.startTime && toHHMM(a.startTime),
       endTime: a.endTime && toHHMM(a.endTime),
+      ...(a.holidayScope ? { holiday: a.reason } : {}),
     })),
   };
 }

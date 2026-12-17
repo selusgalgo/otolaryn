@@ -9,6 +9,7 @@ import { randomBytes } from 'crypto';
 import {
   DataSource,
   EntityManager,
+  IsNull,
   MoreThanOrEqual,
   Repository,
 } from 'typeorm';
@@ -317,10 +318,12 @@ export class SettingsService {
     manager = this.tenants.manager,
   ): Promise<PractitionerSchedules> {
     const { practitionerDays } = await loadAvailability(manager, tenantId);
+    // Los festivos tienen su propia lista (HolidaysService).
     const absences = await manager.find(ScheduleAbsence, {
       where: {
         tenantId,
         endsOn: MoreThanOrEqual(clinicLocalTime(new Date()).dateKey),
+        holidayScope: IsNull(),
       },
       order: { startsOn: 'ASC', startTime: 'ASC' },
     });
@@ -433,6 +436,7 @@ export class SettingsService {
       const { affected } = await manager.delete(ScheduleAbsence, {
         id,
         tenantId,
+        holidayScope: IsNull(),
       });
       if (!affected) throw new NotFoundException('Ausencia no encontrada');
       return this.getPractitionerSchedules(tenantId, manager);

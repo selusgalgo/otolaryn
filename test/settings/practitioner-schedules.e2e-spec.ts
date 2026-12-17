@@ -616,6 +616,43 @@ describe('Horario por profesional y ausencias', () => {
     expect(dates.body).toContain(dayKey(7));
   });
 
+  // Fase 4 · un festivo cierra el día a todos: API, Agenda y WhatsApp.
+  it('un festivo cierra el día en la API, la Agenda y WhatsApp', async () => {
+    const slots = async (date: string) => {
+      const res = await request(server)
+        .get('/integrations/whatsapp-booking/slots')
+        .query({ practitionerId: colleague, date })
+        .set('Authorization', `Bearer ${WHATSAPP_TOKEN}`)
+        .expect(200);
+      return res.body as unknown[];
+    };
+    expect(await slots(dayKey(1))).toHaveLength(30);
+    await call('post', '/settings/holidays')
+      .send({ date: dayKey(1), name: 'Fiesta local' })
+      .expect(201);
+
+    expect(await slots(dayKey(1))).toEqual([]);
+    const booked = await book(colleague, dayKey(1), '10:00');
+    expect(booked.status).toBe(400);
+    expect(message(booked)).toContain('cerrada');
+
+    const agenda = await call('get', '/settings/schedule', doctorToken).expect(
+      200,
+    );
+    expect((agenda.body as Schedules).absences).toContainEqual(
+      expect.objectContaining({
+        startsOn: dayKey(1),
+        practitionerId: null,
+        holiday: 'Fiesta local',
+      }),
+    );
+    // No sale entre las vacaciones y ausencias, que tienen su lista.
+    const own = await call('get', '/settings/practitioner-schedules').expect(
+      200,
+    );
+    expect((own.body as Schedules).absences).toEqual([]);
+  });
+
   it('eliminar a un profesional se lleva su horario y sus ausencias', async () => {
     const { rows } = await owner.query<{ id: string }>(
       `INSERT INTO iam.users (tenant_id, email, password_hash, role, first_name, last_name)

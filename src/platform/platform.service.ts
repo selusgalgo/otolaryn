@@ -13,6 +13,8 @@ import {
 } from 'typeorm';
 import { AntecedenteType } from '../antecedentes/entities/antecedente-type.entity';
 import { defaultAntecedenteTypeRows } from '../antecedentes/default-antecedente-types';
+import { ScheduleAbsence } from '../iam/entities/schedule-absence.entity';
+import { nationalHolidayRows } from '../settings/holidays/holidays.service';
 import { ClinicHour } from '../iam/entities/clinic-hour.entity';
 import { Tenant } from '../iam/entities/tenant.entity';
 import { User } from '../iam/entities/user.entity';
@@ -135,6 +137,13 @@ export class PlatformService {
       await manager
         .getRepository(ClinicHour)
         .insert(defaultScheduleRows(tenant.id));
+
+      // Los festivos nacionales, ya cargados; los autonómicos, al elegir la
+      // comunidad en Configuración.
+      const holidays = nationalHolidayRows(tenant.id);
+      if (holidays.length > 0) {
+        await manager.getRepository(ScheduleAbsence).insert(holidays);
+      }
 
       // Same idea for antecedente_types (see PatientAntecedentes1733900000000,
       // which did this same seeding for every tenant that already existed
