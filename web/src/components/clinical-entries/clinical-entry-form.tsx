@@ -362,6 +362,15 @@ export function ClinicalEntryForm({
   );
   const practitionerIdRef = useRef(practitionerId);
   practitionerIdRef.current = practitionerId;
+  // Si el responsable cambia en el servidor (un administrador reasigna y la
+  // página se refresca), el formulario lo adopta: si no, el siguiente
+  // autoguardado mandaría el anterior.
+  const serverPractitionerId = initialValues?.practitionerUserId;
+  useEffect(() => {
+    if (!serverPractitionerId) return;
+    practitionerIdRef.current = serverPractitionerId;
+    setPractitionerId(serverPractitionerId);
+  }, [serverPractitionerId]);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [savingDraft, setSavingDraft] = useState(false);
   const lastSyncedRef = useRef<string | null>(null);

@@ -3,8 +3,11 @@ import { ApiError } from "@/lib/api";
 
 const apiFetch = vi.fn();
 const redirect = vi.fn();
+const revalidatePath = vi.fn();
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({
+  revalidatePath: (...args: unknown[]) => revalidatePath(...args),
+}));
 vi.mock("next/navigation", () => ({
   redirect: (...args: unknown[]) => redirect(...args),
 }));
@@ -42,6 +45,20 @@ describe("firmar lleva a la consulta con el aviso de «firmada»", () => {
     expect((await createClinicalEntryAction("p1", {}, fields)).redirectTo).toBe(
       "/patients/p1/clinical-entries/e1?firmada=1",
     );
+  });
+
+  // Revalidar desde la acción hace que Next vuelva a pintar en la misma
+  // respuesta la página del borrador, que ya sale cerrada: el formulario se
+  // desmonta antes de navegar y el aviso de «Dar la próxima cita» no aparece.
+  it("firmar un borrador no revalida: navega el formulario", async () => {
+    apiFetch.mockResolvedValue({ id: "d1", patientId: "p1" });
+    await finalizeClinicalEntryDraftAction(
+      "p1",
+      "d1",
+      {},
+      form({ chiefComplaint: "Otalgia" }),
+    );
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
 

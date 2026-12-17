@@ -201,3 +201,42 @@ describe("ClinicalEntryForm — Finalizar y firmar", () => {
     );
   });
 });
+
+// Visto en el navegador: tras «Reasignar» (router.refresh) el selector seguía
+// con el responsable anterior y el siguiente autoguardado deshacía la
+// reasignación.
+describe("responsable cambiado desde fuera (reasignación)", () => {
+  it("el formulario adopta el nuevo responsable al refrescarse la página", () => {
+    const form = (practitionerUserId: string) => (
+      <DraftScopeProvider scope="t1:u1">
+        <ClinicalEntryForm
+          action={vi.fn<Action>()}
+          draftKey="draft:d1"
+          initialValues={
+            {
+              visitDate: "2026-12-17T09:30:00.000Z",
+              practitionerUserId,
+            } as ClinicalEntry
+          }
+          responsible={RESPONSIBLE}
+          signing={{ currentUserId: "u2" }}
+          serverDraft={{
+            draftId: "d1",
+            save: vi
+              .fn<() => Promise<DraftSaveResult>>()
+              .mockResolvedValue({ id: "d1" }),
+          }}
+        />
+      </DraftScopeProvider>
+    );
+    const { rerender } = render(form("u1"));
+    const select = screen.getByLabelText(
+      "Profesional responsable",
+    ) as HTMLSelectElement;
+    expect(select.value).toBe("u1");
+    rerender(form("u2"));
+    expect(select.value).toBe("u2");
+    // Y ahora puede firmar quien pasó a ser responsable.
+    expect(signButton()).toBeEnabled();
+  });
+});

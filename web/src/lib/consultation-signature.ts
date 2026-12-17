@@ -34,3 +34,31 @@ export function signatureLabel(entry: Signable): string | null {
   });
   return `Firmada por ${who} el ${day} a las ${time}`;
 }
+
+// Quién puede cambiar el profesional responsable de un borrador desde el
+// formulario (la API aplica la misma regla): quien lo escribe, mientras no se
+// haya reasignado. Reasignado, solo cambia con otra reasignación, que queda
+// registrada. Devuelve el porqué cuando el selector va bloqueado.
+export function responsibleLockHint(
+  draft: Pick<ClinicalEntry, "practitionerUserId" | "authorUserId">,
+  { meId, reassigned }: { meId: string | null; reassigned: boolean },
+): string | undefined {
+  if (!draft.practitionerUserId) return undefined;
+  if (reassigned) {
+    return "Un administrador la reasignó: para cambiar otra vez el responsable, hay que volver a reasignarla.";
+  }
+  if (draft.authorUserId !== meId) {
+    return "Lo eligió quien escribe la consulta. Si tiene que firmarla otra persona, un administrador puede reasignarla.";
+  }
+  return undefined;
+}
+
+// Tras firmar se ofrece dar la próxima cita, a quien firma sea cual sea su
+// rol: un profesional no recibe lista de profesionales (se cita consigo
+// mismo), así que eso no puede decidir si sale el aviso.
+export function offerNextAppointment(
+  justSigned: string | undefined,
+  entry: Pick<ClinicalEntry, "status">,
+): boolean {
+  return justSigned === "1" && entry.status === "firmada";
+}

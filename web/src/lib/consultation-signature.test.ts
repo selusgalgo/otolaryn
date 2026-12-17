@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { signatureLabel } from "./consultation-signature";
+import {
+  offerNextAppointment,
+  responsibleLockHint,
+  signatureLabel,
+} from "./consultation-signature";
 
 const base = {
   authorUserId: "u9",
@@ -35,5 +39,42 @@ describe("signatureLabel", () => {
     expect(
       signatureLabel({ ...base, status: "borrador", signedAt: null }),
     ).toBeNull();
+  });
+});
+
+describe("responsibleLockHint: quién puede cambiar el responsable del borrador", () => {
+  const draft = { practitionerUserId: "u1", authorUserId: "u9" };
+
+  it("quien lo escribe lo cambia", () => {
+    expect(
+      responsibleLockHint(draft, { meId: "u9", reassigned: false }),
+    ).toBeUndefined();
+  });
+
+  it("su responsable (otra persona) no lo cambia", () => {
+    expect(
+      responsibleLockHint(draft, { meId: "u1", reassigned: false }),
+    ).toMatch(/Lo eligió quien escribe la consulta/);
+  });
+
+  // Visto en el navegador: tras reasignar, el autor seguía pudiendo tocar el
+  // selector (y su autoguardado deshacía la reasignación).
+  it("reasignado, tampoco quien lo escribe: solo otra reasignación", () => {
+    expect(
+      responsibleLockHint(draft, { meId: "u9", reassigned: true }),
+    ).toMatch(/reasignó/);
+  });
+});
+
+describe("offerNextAppointment: el aviso de «Dar la próxima cita»", () => {
+  // Visto en el navegador: al profesional que firmaba no le salía, porque el
+  // aviso dependía de la lista de profesionales (que él no recibe).
+  it("sale al volver de firmar, sin depender de quién firma", () => {
+    expect(offerNextAppointment("1", { status: "firmada" })).toBe(true);
+  });
+
+  it("no sale sin acabar de firmar ni en una anterior a la firma", () => {
+    expect(offerNextAppointment(undefined, { status: "firmada" })).toBe(false);
+    expect(offerNextAppointment("1", { status: "historica" })).toBe(false);
   });
 });

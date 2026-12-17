@@ -226,7 +226,10 @@ export async function finalizeClinicalEntryDraftAction(
     return clinicalEntryErrorState(err);
   }
 
-  revalidatePath(`/patients/${patientId}`);
+  // Sin revalidatePath: revalidar aquí hace que Next devuelva ya pintada la
+  // página del borrador (ahora cerrada), el formulario se desmonta antes de
+  // navegar y se pierde el «?firmada=1» que ofrece la próxima cita. La
+  // navegación del formulario vuelve a pedir la página al servidor.
   return {
     success: true,
     redirectTo: `/patients/${patientId}/clinical-entries/${draftId}?firmada=1`,

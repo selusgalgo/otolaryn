@@ -24,7 +24,11 @@ import {
   responsibleLabel,
   writtenByLabel,
 } from "@/lib/consultation-people";
-import { signatureLabel } from "@/lib/consultation-signature";
+import {
+  offerNextAppointment,
+  responsibleLockHint,
+  signatureLabel,
+} from "@/lib/consultation-signature";
 import { getPractitionerOptions } from "@/lib/practitioners";
 import {
   FIELD_KIND,
@@ -193,12 +197,12 @@ export default async function ClinicalEntryDetailPage({
     );
 
     if (isOwnDraft) {
-      // El responsable lo elige quien escribe el borrador; si lo continúa su
-      // responsable (otra persona), no puede cambiarlo.
-      const locked =
-        !!entry.practitionerUserId && entry.authorUserId !== meId
-          ? "Lo eligió quien escribe la consulta. Si tiene que firmarla otra persona, un administrador puede reasignarla."
-          : undefined;
+      // El responsable lo elige quien escribe el borrador; ni su responsable
+      // (otra persona) ni, una vez reasignado, nadie lo cambia desde aquí.
+      const locked = responsibleLockHint(entry, {
+        meId,
+        reassigned: reassignments.length > 0,
+      });
       return (
         <div className="space-y-4">
           <PageHeader
@@ -306,6 +310,8 @@ export default async function ClinicalEntryDetailPage({
 
   // Consulta cerrada (firmada o anterior a la firma): no se edita, no se
   // reasigna ni se elimina. Los cambios van en adendas.
+  // Recién firmada: se ofrece dar la próxima cita.
+  const offerNext = Boolean(patient) && offerNextAppointment(firmada, entry);
   const [revisions, addenda, practitioners] = await Promise.all([
     // Historial de cambios de antes de la fase 2 (cuando aún se editaban).
     // Solo para administradores (la API responde 403 al resto).
@@ -319,10 +325,7 @@ export default async function ClinicalEntryDetailPage({
           `/clinical-entries/${encodeURIComponent(entryId)}/addenda`,
         )
       : null,
-    // Recién firmada: se ofrece dar la próxima cita.
-    firmada === "1" && entry.status === "firmada" && patient
-      ? getPractitionerOptions()
-      : null,
+    offerNext ? getPractitionerOptions() : null,
   ]);
 
   return (
@@ -347,7 +350,7 @@ export default async function ClinicalEntryDetailPage({
         }
       />
 
-      {practitioners && patient && (
+      {offerNext && patient && (
         <div
           role="status"
           className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm"
