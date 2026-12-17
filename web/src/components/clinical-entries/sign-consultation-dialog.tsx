@@ -1,0 +1,97 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+export interface SignSummaryItem {
+  label: string;
+  text: string;
+}
+
+// Resumen previo a «Finalizar y firmar» (fase 2): qué se va a firmar, con
+// qué fecha y a nombre de quién. Al confirmar, la consulta queda cerrada con
+// la firma (autor, fecha y hora) y la cita de la que sale pasa a
+// «Completada». Después ya no se edita: los cambios se añaden como adenda.
+export function SignConsultationDialog({
+  open,
+  onOpenChange,
+  visitDate,
+  responsible,
+  items,
+  fromAppointment,
+  pending,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  // Ya formateada para leer («17/12/2026 a las 10:30»).
+  visitDate: string;
+  responsible: string;
+  items: SignSummaryItem[];
+  fromAppointment: boolean;
+  pending: boolean;
+  onConfirm: () => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>¿Finalizar y firmar la consulta?</DialogTitle>
+          <DialogDescription>
+            Revisa el resumen. Una vez firmada no se puede editar ni eliminar:
+            cualquier cambio se añade como adenda, con su motivo.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="-mx-1 flex-1 space-y-3 overflow-y-auto px-1 text-sm">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+            <dt className="text-muted-foreground">Fecha</dt>
+            <dd>{visitDate}</dd>
+            <dt className="text-muted-foreground">Firma</dt>
+            <dd className="font-medium">{responsible}</dd>
+          </dl>
+          {fromAppointment && (
+            <p className="text-muted-foreground">
+              La cita de la que sale pasará a «Completada».
+            </p>
+          )}
+          {items.length > 0 ? (
+            <ul className="space-y-2 border-t pt-3">
+              {items.map((item) => (
+                <li key={item.label}>
+                  <p className="font-medium">{item.label}</p>
+                  <p className="line-clamp-4 whitespace-pre-wrap text-muted-foreground">
+                    {item.text}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="border-t pt-3 text-muted-foreground">
+              La consulta no tiene texto todavía.
+            </p>
+          )}
+        </div>
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={pending}
+          >
+            Seguir editando
+          </Button>
+          <Button type="button" onClick={onConfirm} disabled={pending}>
+            {pending ? "Firmando..." : "Firmar"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

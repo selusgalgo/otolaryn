@@ -21,8 +21,8 @@ vi.mock("@/lib/api", async (importOriginal) => ({
 
 import {
   createClinicalEntryAction,
+  finalizeClinicalEntryDraftAction,
   saveClinicalEntryDraftAction,
-  updateClinicalEntryAction,
 } from "./clinical-entries";
 
 function form(fields: Record<string, string>): FormData {
@@ -73,8 +73,8 @@ describe("las acciones envían la hora tecleada en la clínica", () => {
     expect(sentVisitDate()).toBe("2026-12-16T21:35:00.000Z");
   });
 
-  it("al editar", async () => {
-    await updateClinicalEntryAction("p1", "e1", {}, form(fields));
+  it("al firmar un borrador", async () => {
+    await finalizeClinicalEntryDraftAction("p1", "e1", {}, form(fields));
     expect(sentVisitDate()).toBe("2026-12-16T21:35:00.000Z");
   });
 

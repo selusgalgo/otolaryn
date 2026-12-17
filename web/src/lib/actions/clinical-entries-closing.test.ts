@@ -1,0 +1,168 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/lib/api";
+
+const apiFetch = vi.fn();
+const redirect = vi.fn();
+
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  redirect: (...args: unknown[]) => redirect(...args),
+}));
+vi.mock("@/lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api")>()),
+  apiFetch: (...args: unknown[]) => apiFetch(...args),
+}));
+
+import {
+  addClinicalEntryAddendumAction,
+  createClinicalEntryAction,
+  finalizeClinicalEntryDraftAction,
+  reassignClinicalEntryAction,
+  startConsultationFromAppointmentAction,
+} from "./clinical-entries";
+
+function form(fields: Record<string, string>): FormData {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(fields)) data.append(key, value);
+  return data;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("firmar lleva a la consulta con el aviso de «firmada»", () => {
+  it("al firmar un borrador y al guardar directamente", async () => {
+    apiFetch.mockResolvedValue({ id: "e1", patientId: "p1" });
+    const fields = form({ chiefComplaint: "Otalgia" });
+    expect(
+      (await finalizeClinicalEntryDraftAction("p1", "d1", {}, fields))
+        .redirectTo,
+    ).toBe("/patients/p1/clinical-entries/d1?firmada=1");
+    expect((await createClinicalEntryAction("p1", {}, fields)).redirectTo).toBe(
+      "/patients/p1/clinical-entries/e1?firmada=1",
+    );
+  });
+});
+
+describe("adendas", () => {
+  it("exige motivo y contenido antes de llamar a la API", async () => {
+    expect(
+      await addClinicalEntryAddendumAction(
+        "p1",
+        "e1",
+        {},
+        form({ reason: "  ", content: "Texto" }),
+      ),
+    ).toEqual({ error: "Indica el motivo de la adenda." });
+    expect(
+      await addClinicalEntryAddendumAction(
+        "p1",
+        "e1",
+        {},
+        form({ reason: "Error de lado", content: "" }),
+      ),
+    ).toEqual({ error: "Escribe el contenido de la adenda." });
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("envía motivo y contenido recortados y devuelve la adenda", async () => {
+    const added = {
+      id: "a1",
+      reason: "Error de lado",
+      content: "Oído izquierdo",
+    };
+    apiFetch.mockResolvedValue(added);
+    const res = await addClinicalEntryAddendumAction(
+      "p1",
+      "e1",
+      {},
+      form({ reason: " Error de lado ", content: " Oído izquierdo " }),
+    );
+    expect(apiFetch).toHaveBeenCalledWith("/clinical-entries/e1/addenda", {
+      method: "POST",
+      body: { reason: "Error de lado", content: "Oído izquierdo" },
+    });
+    expect(res.addendum).toBe(added);
+  });
+
+  it("muestra el rechazo del servidor", async () => {
+    apiFetch.mockRejectedValue(
+      new ApiError(403, "Forbidden resource", undefined),
+    );
+    const res = await addClinicalEntryAddendumAction(
+      "p1",
+      "e1",
+      {},
+      form({ reason: "Motivo", content: "Texto" }),
+    );
+    expect(res.error).toBe("Forbidden resource");
+  });
+});
+
+describe("reasignar", () => {
+  it("exige profesional y motivo", async () => {
+    expect(
+      (
+        await reassignClinicalEntryAction(
+          "p1",
+          "e1",
+          {},
+          form({ practitionerId: "", reason: "Baja" }),
+        )
+      ).error,
+    ).toBe("Elige el nuevo profesional.");
+    expect(
+      (
+        await reassignClinicalEntryAction(
+          "p1",
+          "e1",
+          {},
+          form({ practitionerId: "u2", reason: "" }),
+        )
+      ).error,
+    ).toBe("Indica el motivo de la reasignación.");
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("envía el nuevo profesional y el motivo", async () => {
+    apiFetch.mockResolvedValue({});
+    const res = await reassignClinicalEntryAction(
+      "p1",
+      "e1",
+      {},
+      form({ practitionerId: "u2", reason: "Baja de la doctora" }),
+    );
+    expect(apiFetch).toHaveBeenCalledWith("/clinical-entries/e1/reassign", {
+      method: "POST",
+      body: { practitionerId: "u2", reason: "Baja de la doctora" },
+    });
+    expect(res).toEqual({ success: true });
+  });
+});
+
+describe("iniciar consulta desde una cita", () => {
+  it("lleva a la consulta (nueva o la que ya tenía la cita)", async () => {
+    apiFetch.mockResolvedValue({ id: "e9", patientId: "p7" });
+    await startConsultationFromAppointmentAction("a1");
+    expect(apiFetch).toHaveBeenCalledWith("/appointments/a1/consultation", {
+      method: "POST",
+    });
+    expect(redirect).toHaveBeenCalledWith("/patients/p7/clinical-entries/e9");
+  });
+
+  it("devuelve el motivo si no se puede (cita cancelada, borrador ajeno)", async () => {
+    apiFetch.mockRejectedValue(
+      new ApiError(
+        409,
+        "No se puede iniciar la consulta de una cita cancelada o no presentada",
+        undefined,
+      ),
+    );
+    expect(await startConsultationFromAppointmentAction("a1")).toEqual({
+      error:
+        "No se puede iniciar la consulta de una cita cancelada o no presentada",
+    });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+});

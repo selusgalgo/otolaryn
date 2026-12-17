@@ -3,6 +3,10 @@
 import { AttachmentsPanel } from "@/components/clinical-entries/attachments-panel";
 import { CancelConsultaDialog } from "@/components/clinical-entries/cancel-consulta-dialog";
 import {
+  SignConsultationDialog,
+  type SignSummaryItem,
+} from "@/components/clinical-entries/sign-consultation-dialog";
+import {
   startTransition,
   useActionState,
   useCallback,
@@ -38,6 +42,7 @@ import {
   formatInClinicTimeZone,
 } from "@/lib/clinic-time";
 import type { ClinicalEntry } from "@/lib/types";
+import { stripHtml } from "@/lib/utils";
 import {
   ALL_CONSULTATION_FIELDS,
   DEFAULT_CONSULTATION_TEMPLATE,
@@ -60,8 +65,8 @@ interface ClinicalEntryFormProps {
     prevState: ClinicalEntryFormState,
     formData: FormData,
   ) => Promise<ClinicalEntryFormState>;
-  // Presente = modo edición (PATCH, ver EditClinicalEntryDialog); ausente
-  // = modo creación, igual que antes.
+  // Valores de partida: el borrador que se sigue escribiendo. Ausente en el
+  // alta.
   initialValues?: ClinicalEntry;
   submitLabel?: string;
   // Llamado tras un guardado correcto — lo usa el diálogo de edición para
@@ -121,6 +126,11 @@ interface ClinicalEntryFormProps {
   // contenedor aún no está montado. El botón de guardar sigue enviando este
   // formulario por su atributo `form`.
   actionsContainer?: HTMLElement | null;
+  // Firma (fase 2): con ella el botón principal es «Finalizar y firmar», pide
+  // confirmar con un resumen y solo se ofrece si el responsable elegido es
+  // quien está usando el formulario (firma solo el responsable, con su propia
+  // cuenta); si no, explica quién firma. La API vuelve a comprobarlo.
+  signing?: { currentUserId: string | null };
 }
 
 const initialState: ClinicalEntryFormState = {};
@@ -130,9 +140,14 @@ export interface ResponsibleField {
   defaultId: string | null;
   // Por qué está elegido el que está: la cita del paciente o el propio usuario.
   source: "cita" | "usuario" | null;
+  // Con él, el selector no se puede cambiar y se explica por qué: el borrador
+  // ya tiene responsable y quien lo usa no es quien lo escribe (solo un
+  // administrador lo reasigna).
+  lockedHint?: string;
 }
 
 function responsibleHint(field: ResponsibleField, chosen: string): string {
+  if (field.lockedHint) return field.lockedHint;
   if (!chosen) {
     return "No hay cita de este paciente hoy y tú no pasas consulta: elige quién es el profesional responsable.";
   }
@@ -219,6 +234,28 @@ function toDateTimeInputValue(d: Date): string {
   return clinicDateTimeInputValue(d.toISOString());
 }
 
+// «2026-12-17T10:30» (lo que guarda el input) → «17/12/2026 a las 10:30».
+function readableVisitDate(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/.exec(value);
+  if (!match) return value;
+  const [, year, month, day, time] = match;
+  return `${day}/${month}/${year} a las ${time}`;
+}
+
+// Lo que se va a firmar: los campos con texto, en el orden del formulario.
+function signSummary(
+  template: ConsultationTemplate,
+  fields: ConsultationField[],
+  values: Record<ConsultationField, string>,
+): SignSummaryItem[] {
+  return fields.flatMap((field) => {
+    const text = (
+      FIELD_KIND[field] === "rich" ? stripHtml(values[field]) : values[field]
+    ).trim();
+    return text ? [{ label: fieldLabel(template, field), text }] : [];
+  });
+}
+
 export function ClinicalEntryForm({
   template = DEFAULT_CONSULTATION_TEMPLATE,
   enabledFields,
@@ -234,6 +271,7 @@ export function ClinicalEntryForm({
   onCancel,
   actionsContainer,
   responsible,
+  signing,
 }: ClinicalEntryFormProps) {
   const formId = useId();
   // Id del borrador en el servidor: el de la página del borrador, o el que crea
@@ -591,12 +629,9 @@ export function ClinicalEntryForm({
   // formulario al terminar, aunque el guardado falle (ver el comentario sobre
   // los campos controlados). Se guarda un borrador justo antes de enviar —
   // si el envío muere por la sesión, la red o el servidor, ya está a salvo.
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function submitData(data: FormData) {
     if (pending || submittingRef.current) return;
     submittingRef.current = true;
-    // Antes de esperar nada: currentTarget deja de existir tras un await.
-    const data = new FormData(event.currentTarget);
     try {
       saveDraftNow();
       // Si el autoguardado está creando el borrador justo ahora, hay que
@@ -608,6 +643,38 @@ export function ClinicalEntryForm({
       submittingRef.current = false;
     }
   }
+
+  // Con firma, enviar abre antes el resumen (SignConsultationDialog) y se
+  // envía al confirmar.
+  const [signData, setSignData] = useState<FormData | null>(null);
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || submittingRef.current) return;
+    // Antes de esperar nada: currentTarget deja de existir tras un await.
+    const data = new FormData(event.currentTarget);
+    if (signing) {
+      if (!canSign) return;
+      setSignData(data);
+      return;
+    }
+    void submitData(data);
+  }
+
+  // Firma solo el responsable elegido, con su propia cuenta.
+  const responsibleName =
+    responsible?.options.find((o) => o.id === practitionerId)?.label ?? null;
+  const canSign =
+    !signing ||
+    (practitionerId !== "" && practitionerId === signing.currentUserId);
+  const signerNoteId = `${formId}-signer`;
+  const signerNote = !signing
+    ? null
+    : !practitionerId
+      ? "Elige el profesional responsable: es quien firma la consulta."
+      : !canSign
+        ? `La firma ${responsibleName ?? "su profesional responsable"} con su propia cuenta. Guarda el borrador y avísale.`
+        : null;
 
   const loginHref = `/session/expired?reason=SESSION_EXPIRED&redirect=${encodeURIComponent(pathname)}`;
 
@@ -637,8 +704,20 @@ export function ClinicalEntryForm({
 
   const actionsBar = (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <Button type="submit" form={formId} disabled={pending} className="w-fit">
-        {pending ? "Guardando..." : submitLabel}
+      <Button
+        type="submit"
+        form={formId}
+        disabled={pending || !canSign}
+        aria-describedby={signerNote ? signerNoteId : undefined}
+        className="w-fit"
+      >
+        {pending
+          ? signing
+            ? "Firmando..."
+            : "Guardando..."
+          : signing
+            ? "Finalizar y firmar"
+            : submitLabel}
       </Button>
       {serverDraft && (
         <Button
@@ -664,6 +743,11 @@ export function ClinicalEntryForm({
         </Button>
       )}
       {draftStatus}
+      {signerNote && (
+        <p id={signerNoteId} className="w-full text-sm text-muted-foreground">
+          {signerNote}
+        </p>
+      )}
     </div>
   );
 
@@ -755,7 +839,7 @@ export function ClinicalEntryForm({
               lastSyncedRef.current = null;
               void syncToServer();
             }}
-            disabled={pending}
+            disabled={pending || !!responsible.lockedHint}
             aria-describedby="practitionerId-hint"
             className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
           >
@@ -865,6 +949,24 @@ export function ClinicalEntryForm({
       {actionsContainer === undefined
         ? actionsBar
         : actionsContainer && createPortal(actionsBar, actionsContainer)}
+      {signing && (
+        <SignConsultationDialog
+          open={signData !== null}
+          onOpenChange={(open) => {
+            if (!open) setSignData(null);
+          }}
+          visitDate={readableVisitDate(values.visitDate)}
+          responsible={responsibleName ?? "Su profesional responsable"}
+          items={signSummary(template, fields, values)}
+          fromAppointment={!!initialValues?.appointmentId}
+          pending={pending}
+          onConfirm={() => {
+            const data = signData;
+            setSignData(null);
+            if (data) void submitData(data);
+          }}
+        />
+      )}
       {cancelHref && !onCancel && (
         <CancelConsultaDialog
           open={cancelOpen}
