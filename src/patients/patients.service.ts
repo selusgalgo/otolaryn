@@ -39,6 +39,7 @@ import type {
   PatientSortBy,
   SortDirection,
 } from './dto/list-patients-query.dto';
+import { compactDocumentId, documentIdLetterError } from './document-id.util';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -240,6 +241,9 @@ export class PatientsService {
     // NUMHISTORIA) se respeta tal cual; si no, se asigna el siguiente de la
     // secuencia del tenant — cubre tanto el alta normal como una fila
     // importada sin NUMHISTORIA en el legado.
+    // Las fichas importadas entran como vinieran: el legado trae DNI con la
+    // letra mal y no se pueden dejar fuera por eso.
+    if (creationSource !== 'import') assertDocumentLetter(dto.documentId);
     await this.assertHolder(null, dto);
     if (dto.insuranceEntityId) {
       await this.insurance.assertInOwnTenant(dto.insuranceEntityId);
@@ -677,6 +681,15 @@ export class PatientsService {
     reviewerId: string | null = null,
   ): Promise<Patient> {
     const patient = await this.findOne(id);
+    // Solo si cambia: una ficha antigua con la letra mal se sigue pudiendo
+    // editar sin tocar su documento.
+    if (
+      dto.documentId !== undefined &&
+      compactDocumentId(dto.documentId) !==
+        compactDocumentId(patient.documentId)
+    ) {
+      assertDocumentLetter(dto.documentId);
+    }
     await this.assertHolder(patient, dto);
     if (dto.insuranceEntityId) {
       await this.insurance.assertInOwnTenant(dto.insuranceEntityId);
@@ -846,4 +859,9 @@ export class PatientsService {
     }
     return err instanceof Error ? err : new Error(String(err));
   }
+}
+
+function assertDocumentLetter(documentId: string | null | undefined): void {
+  const error = documentIdLetterError(documentId);
+  if (error) throw new BadRequestException(error);
 }

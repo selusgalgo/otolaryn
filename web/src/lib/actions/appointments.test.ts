@@ -142,6 +142,18 @@ describe("createAppointmentFromAgendaAction con paciente nuevo", () => {
     expect(result.fieldErrors).not.toHaveProperty("date");
     expect(apiFetch).toHaveBeenCalledTimes(1);
   });
+
+  it("pinta junto al documento el rechazo por la letra del DNI", async () => {
+    const message =
+      "La letra del documento no corresponde a ese DNI. Revisa el número y la letra.";
+    apiFetch.mockRejectedValueOnce(new ApiError(400, message));
+    const result = await createAppointmentFromAgendaAction(
+      {},
+      form({ patientDocumentId: "12345678A" }),
+    );
+    expect(result.fieldErrors).toEqual({ patientDocumentId: message });
+    expect(result.error).toBeUndefined();
+  });
 });
 
 // Simula GET /appointments (pageSize máximo 100) y /settings/schedule sobre

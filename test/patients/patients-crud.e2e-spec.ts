@@ -478,6 +478,81 @@ describe('Patients CRUD', () => {
     expect((res.body as PatientResponse).documentId).toBeNull();
   });
 
+  // Fase 4 · punto 9: la letra del DNI/NIE se comprueba al dar de alta o al
+  // cambiarlo, sin bloquear pasaportes ni las fichas que ya la tienen mal.
+  it('rejects a DNI or NIE with the wrong letter, but not passports', async () => {
+    const wrongDni = await request(server)
+      .post('/patients')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ ...samplePatient('dni-wrong'), documentId: '87654321A' })
+      .expect(400);
+    expect((wrongDni.body as { message: string }).message).toBe(
+      'La letra del documento no corresponde a ese DNI. Revisa el número y la letra.',
+    );
+    await request(server)
+      .post('/patients')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ ...samplePatient('nie-wrong'), documentId: 'X1234567A' })
+      .expect(400);
+
+    await request(server)
+      .post('/patients')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ ...samplePatient('dni-ok'), documentId: '87654321X' })
+      .expect(201);
+    await request(server)
+      .post('/patients')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ ...samplePatient('passport'), documentId: 'PAA123456' })
+      .expect(201);
+  });
+
+  it('still lets an old record with a wrong DNI letter be edited, unless the document changes', async () => {
+    const created = await request(server)
+      .post('/patients')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ ...samplePatient('legacy-dni'), documentId: '11111111H' })
+      .expect(201);
+    const id = (created.body as PatientResponse).id;
+    // Una ficha del legado con la letra mal.
+    const client = await owner.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`SELECT set_config('app.tenant_id', $1, true)`, [
+        tenantA.id,
+      ]);
+      await client.query(
+        `UPDATE public.patients SET document_id = '11111111A' WHERE id = $1`,
+        [id],
+      );
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+
+    // La ficha reenvía el documento tal cual (con otro formato, incluso).
+    await request(server)
+      .patch(`/patients/${id}`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ documentId: '11.111.111-a', phone: '+34622222222' })
+      .expect(200);
+
+    await request(server)
+      .patch(`/patients/${id}`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ documentId: '22222222A' })
+      .expect(400);
+    const fixed = await request(server)
+      .patch(`/patients/${id}`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ documentId: '22222222J' })
+      .expect(200);
+    expect((fixed.body as PatientResponse).documentId).toBe('22222222J');
+  });
+
   it('sanitizes rich text in Notas: keeps the allowed formatting tags, strips everything else', async () => {
     const created = await request(server)
       .post('/patients')
