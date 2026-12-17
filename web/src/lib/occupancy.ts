@@ -204,6 +204,21 @@ export function computeDayOccupancy(
   if (calendars.length === 0) {
     return "closed";
   }
+  // Hoy solo cuenta lo que queda: lo mismo que ofrece computeDayFreeSlots. Un
+  // tramo que ya terminó no tiene hueco, y del que está en curso solo queda
+  // desde ahora. La hora de cierre sigue valiendo mientras no haya pasado.
+  const now = new Date().toISOString();
+  if (toDateKey(date) === clinicDateInputValue(now)) {
+    const nowMinutes = clinicMinutesOfDay(now);
+    for (const calendar of calendars) {
+      calendar.open = calendar.open
+        .filter((range) => range.end >= nowMinutes)
+        .map((range) => ({
+          start: Math.max(range.start, nowMinutes),
+          end: range.end,
+        }));
+    }
+  }
 
   let openMinutes = 0;
   let busyMinutes = 0;
@@ -217,7 +232,7 @@ export function computeDayOccupancy(
       busyMinutes += within(taken) - within(absent);
     }
   }
-  const occupied = busyMinutes / openMinutes;
+  const occupied = openMinutes > 0 ? busyMinutes / openMinutes : 1;
   if (occupied >= 1) {
     const closingTimeFree = calendars.some((calendar) =>
       calendar.open.some(({ end }) => canStart(calendar, end, 1)),

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   canBookAt,
   closedDayMessage,
@@ -184,6 +184,44 @@ describe("ausencias", () => {
     expect(occupancy([])).toBe("free");
     expect(occupancy([cita("luis", "09:00", 120)])).toBe("partial");
     expect(occupancy([cita("luis", "09:00", 270)])).toBe("full");
+  });
+});
+
+// Fase 4 · el color de hoy tiene que decir lo mismo que «Horas libres»: solo
+// cuenta lo que queda del día, no las horas que ya han pasado.
+describe("hoy", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const at = (time: string) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`2030-01-15T${time}:00+01:00`));
+  };
+
+  it("pasada la hora de cierre ya no queda hueco", () => {
+    at("21:00");
+    expect(computeDayFreeSlots(TUESDAY, [], schedule(), 30, ["luis"])).toEqual(
+      [],
+    );
+    expect(computeDayOccupancy(TUESDAY, [], schedule(), ["luis"])).toBe("full");
+  });
+
+  it("con la mañana pasada, la tarde libre es poco hueco si se llena", () => {
+    at("13:30");
+    // Mañana vacía (ya pasada) y tarde con tres de sus cuatro horas ocupadas.
+    const tarde = [cita("luis", "16:00", 180)];
+    expect(computeDayOccupancy(TUESDAY, tarde, schedule(), ["luis"])).toBe(
+      "partial",
+    );
+    expect(computeDayOccupancy(TUESDAY, [], schedule(), ["luis"])).toBe("free");
+  });
+
+  it("lo que ya pasó no cierra el día: lo completa", () => {
+    at("21:00");
+    expect(computeDayOccupancy(TUESDAY, [], schedule(), ["ana"])).toBe("full");
+    expect(computeDayOccupancy(TUESDAY, [], schedule([{}]), ["luis"])).toBe(
+      "closed",
+    );
   });
 });
 
