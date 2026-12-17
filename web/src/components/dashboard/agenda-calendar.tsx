@@ -6,6 +6,8 @@ import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AppointmentStatusBadge } from "@/components/appointments/appointment-status-badge";
 import { NewAppointmentDialog } from "@/components/appointments/new-appointment-dialog";
+import { StartConsultationButton } from "@/components/appointments/start-consultation-button";
+import { canStartConsultation } from "@/lib/start-consultation";
 import { getMonthAppointmentsAction } from "@/lib/actions/appointments";
 import type { CalendarAppointment } from "@/lib/actions/appointments";
 import {
@@ -39,12 +41,20 @@ function formatTime(iso: string): string {
 // list into "Mañana"/"Tarde" without needing per-day schedule lookups here.
 const AFTERNOON_START_HOUR = 14;
 
-function AppointmentRow({ appointment }: { appointment: CalendarAppointment }) {
+function AppointmentRow({
+  appointment,
+  canStart,
+}: {
+  appointment: CalendarAppointment;
+  // «Iniciar consulta» (profesionales y administradores).
+  canStart: boolean;
+}) {
   return (
     // Toda la fila abre la cita, salvo el nombre, que lleva a la ficha del
-    // paciente. Dos enlaces anidados no son HTML válido, así que el de la cita
-    // cubre la fila con un pseudo-elemento y el del nombre va por encima (z-10).
-    <div className="relative flex items-center justify-between gap-4 rounded-lg border p-3 text-sm hover:bg-muted/50">
+    // paciente, e «Iniciar consulta». Dos enlaces anidados no son HTML válido,
+    // así que el de la cita cubre la fila con un pseudo-elemento y lo demás va
+    // por encima (z-10).
+    <div className="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border p-3 text-sm hover:bg-muted/50">
       <Link
         href={`/patients/${appointment.patientId}`}
         className="relative z-10 font-medium hover:underline"
@@ -61,6 +71,12 @@ function AppointmentRow({ appointment }: { appointment: CalendarAppointment }) {
         </span>
         <AppointmentStatusBadge status={appointment.status} />
       </Link>
+      {canStart && canStartConsultation(appointment) && (
+        <StartConsultationButton
+          appointmentId={appointment.id}
+          className="relative z-10"
+        />
+      )}
     </div>
   );
 }
@@ -71,6 +87,8 @@ interface AgendaCalendarProps {
   initialAppointments: CalendarAppointment[];
   practitioners?: PractitionerOption[] | null;
   schedule: Schedule;
+  // Profesionales y administradores: «Iniciar consulta» en cada cita.
+  canStartConsultation?: boolean;
 }
 
 // Escritorio's agenda widget: a navigable mini-calendar next to a
@@ -90,6 +108,7 @@ export function AgendaCalendar({
   initialAppointments,
   practitioners,
   schedule,
+  canStartConsultation: canStart = false,
 }: AgendaCalendarProps) {
   // Derived from the clinic's own calendar day, not the viewer's/process's
   // — see clinic-time.ts.
@@ -274,6 +293,7 @@ export function AgendaCalendar({
                       <AppointmentRow
                         key={appointment.id}
                         appointment={appointment}
+                        canStart={canStart}
                       />
                     ))}
                   </div>
@@ -289,6 +309,7 @@ export function AgendaCalendar({
                       <AppointmentRow
                         key={appointment.id}
                         appointment={appointment}
+                        canStart={canStart}
                       />
                     ))}
                   </div>

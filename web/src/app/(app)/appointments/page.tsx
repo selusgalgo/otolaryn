@@ -98,6 +98,7 @@ export default async function AppointmentsPage({
         durationOptions={appointmentDefaults.durationOptions}
         todayKey={todayKey}
         canDelete={managesAgenda}
+        canStartConsultation={me.role !== "recepcion"}
       />
     </div>
   );
