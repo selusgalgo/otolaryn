@@ -377,7 +377,6 @@ export function PatientPicker() {
               )}
             </div>
           </div>
-          <PossibleDuplicateWarning values={newIdentity} />
           <div className="grid grid-cols-12 gap-4">
             <div className="col-span-6 min-w-0 space-y-2">
               <Label htmlFor="patientPhone" required>
@@ -455,6 +454,7 @@ export function PatientPicker() {
               </p>
             )}
           </div>
+          <PossibleDuplicateWarning values={newIdentity} />
         </div>
       )}
     </div>

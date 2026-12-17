@@ -88,6 +88,7 @@ export function PatientForm({
     lastName: initialValues?.lastName ?? "",
     dateOfBirth: initialValues?.dateOfBirth?.slice(0, 10) ?? "",
     documentId: initialValues?.documentId ?? "",
+    phone: initialValues?.phone ?? "",
   });
   const onSuccessRef = useRef(onSuccess);
   useEffect(() => {
@@ -339,7 +340,6 @@ export function PatientForm({
             />
           </div>
         </div>
-        {!initialValues && <PossibleDuplicateWarning values={identity} />}
       </div>
 
       <details open className="group rounded-lg border p-4">
@@ -376,6 +376,12 @@ export function PatientForm({
               id="phone"
               name="phone"
               defaultValue={initialValues?.phone ?? ""}
+              onChange={(event) =>
+                setIdentity((current) => ({
+                  ...current,
+                  phone: event.target.value,
+                }))
+              }
               required={!initialValues || !!initialValues.phone}
               disabled={pending}
               aria-invalid={!!fieldErrors.phone}
@@ -435,6 +441,8 @@ export function PatientForm({
           </div>
         </div>
       </details>
+      {/* Tras el teléfono, que también puede delatar una ficha repetida. */}
+      {!initialValues && <PossibleDuplicateWarning values={identity} />}
 
       {beforeNotes}
 

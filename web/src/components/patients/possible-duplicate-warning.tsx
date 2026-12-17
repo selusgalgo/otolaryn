@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { searchPatientsAction } from "@/lib/actions/patients";
 import type { Patient } from "@/lib/types";
+import { phoneKey } from "@/lib/phone";
 import { formatDateOnly, formatDocumentId } from "@/lib/utils";
 
 interface IdentityValues {
@@ -11,6 +12,7 @@ interface IdentityValues {
   lastName: string;
   dateOfBirth: string;
   documentId: string;
+  phone: string;
 }
 
 function normalize(value: string): string {
@@ -39,6 +41,25 @@ function sameDocument(patient: Patient, documentId: string): boolean {
   );
 }
 
+// Un teléfono completo (9 cifras o más): con menos, cualquier número se
+// parecería a otro.
+function samePhone(patient: Patient, key: string): boolean {
+  return (
+    key.length >= 9 &&
+    [patient.phone, patient.phone2].some((phone) => phoneKey(phone) === key)
+  );
+}
+
+// Por qué se enseña: el documento es casi seguro la misma persona; el
+// teléfono, no (los familiares lo comparten).
+function matchReason(patient: Patient, values: IdentityValues): string {
+  if (values.documentId.trim() && sameDocument(patient, values.documentId))
+    return "Coincide el documento";
+  if (sameNameAndBirthDate(patient, values))
+    return "Coinciden el nombre y la fecha de nacimiento";
+  return "Coincide el teléfono (puede ser de un familiar)";
+}
+
 export function PossibleDuplicateWarning({
   values,
   excludePatientId,
@@ -54,12 +75,14 @@ export function PossibleDuplicateWarning({
     const lastName = values.lastName.trim();
     const documentId = values.documentId.trim();
     const hasDocument = normalize(documentId).length >= 5;
+    const phone = phoneKey(values.phone);
+    const hasPhone = phone.length >= 9;
     const hasNameAndBirthDate =
       firstName.length >= 2 &&
       lastName.length >= 2 &&
       Boolean(values.dateOfBirth);
 
-    if (!hasDocument && !hasNameAndBirthDate) {
+    if (!hasDocument && !hasNameAndBirthDate && !hasPhone) {
       setMatches([]);
       setChecking(false);
       return;
@@ -74,6 +97,9 @@ export function PossibleDuplicateWarning({
         ...(hasNameAndBirthDate
           ? [searchPatientsAction(`${firstName} ${lastName}`, 50)]
           : []),
+        // Las 9 últimas cifras: la búsqueda compara solo cifras y así
+        // encuentra el número se guardara con prefijo o sin él.
+        ...(hasPhone ? [searchPatientsAction(phone.slice(-9), 50)] : []),
       ];
       Promise.all(queries.map((query) => query.catch(() => [])))
         .then((results) => {
@@ -87,7 +113,8 @@ export function PossibleDuplicateWarning({
                 patient.id !== excludePatientId &&
                 ((hasDocument && sameDocument(patient, documentId)) ||
                   (hasNameAndBirthDate &&
-                    sameNameAndBirthDate(patient, values))),
+                    sameNameAndBirthDate(patient, values)) ||
+                  (hasPhone && samePhone(patient, phone))),
             ),
           );
         })
@@ -127,10 +154,7 @@ export function PossibleDuplicateWarning({
       </div>
       <ul className="divide-y">
         {matches.map((patient) => {
-          const reason =
-            values.documentId.trim() && sameDocument(patient, values.documentId)
-              ? "Coincide el documento"
-              : "Coinciden el nombre y la fecha de nacimiento";
+          const reason = matchReason(patient, values);
           const contact = [
             patient.documentId ? formatDocumentId(patient.documentId) : null,
             patient.dateOfBirth
