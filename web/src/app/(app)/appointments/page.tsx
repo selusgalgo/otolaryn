@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MonthAgenda } from "@/components/appointments/month-agenda";
 import { OutsideScheduleNotice } from "@/components/appointments/outside-schedule-notice";
+import { UnclosedAppointmentsNotice } from "@/components/appointments/unclosed-appointments-notice";
 import { fetchAppointmentDefaults } from "@/lib/appointment-defaults";
 import { apiFetch } from "@/lib/api";
 import { monthRange, resolveActiveDay } from "@/lib/agenda-period";
@@ -10,7 +11,11 @@ import { getCurrentUser } from "@/lib/auth";
 import { parseDateKey } from "@/lib/calendar-grid";
 import { clinicDateInputValue, clinicLocalToUtcIso } from "@/lib/clinic-time";
 import { getPractitionerOptions } from "@/lib/practitioners";
-import type { AppointmentOutsideSchedule, Schedule } from "@/lib/types";
+import type {
+  AppointmentOutsideSchedule,
+  Schedule,
+  UnclosedAppointments,
+} from "@/lib/types";
 import { PageHeader } from "@/components/layout/page-header";
 
 function periodStartIso(dateKey: string): string {
@@ -58,6 +63,7 @@ export default async function AppointmentsPage({
     practitioners,
     appointmentDefaults,
     outsideSchedule,
+    unclosed,
   ] = await Promise.all([
     fetchAllAppointments(periodStartIso(from), periodEndIso(to)),
     apiFetch<Schedule>("/settings/schedule"),
@@ -66,6 +72,7 @@ export default async function AppointmentsPage({
     managesAgenda
       ? apiFetch<AppointmentOutsideSchedule[]>("/appointments/outside-schedule")
       : [],
+    apiFetch<UnclosedAppointments>("/appointments/unclosed"),
   ]);
 
   return (
@@ -86,6 +93,7 @@ export default async function AppointmentsPage({
       />
 
       <OutsideScheduleNotice appointments={outsideSchedule} />
+      <UnclosedAppointmentsNotice unclosed={unclosed} />
 
       <MonthAgenda
         year={monthStart.getFullYear()}

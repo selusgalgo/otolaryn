@@ -372,6 +372,23 @@ export interface AppointmentOutsideSchedule {
   reason: "practitioner-hours" | "absence" | "closure";
 }
 
+// «Citas sin cerrar»: ya pasaron y siguen pendientes o con el paciente en la
+// clínica. GET /appointments/unclosed lista las más recientes y da el total.
+export interface UnclosedAppointment {
+  id: string;
+  scheduledAt: string;
+  durationMinutes: number;
+  status: AppointmentStatus;
+  patientName: string | null;
+  practitionerName: string | null;
+  practitionerHonorific: Honorific | null;
+}
+
+export interface UnclosedAppointments {
+  total: number;
+  data: UnclosedAppointment[];
+}
+
 export interface TenantSchedule extends Schedule {
   tenantName: string;
 }

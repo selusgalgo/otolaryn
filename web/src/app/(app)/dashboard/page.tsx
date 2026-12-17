@@ -4,6 +4,7 @@ import { DraftBadge } from "@/components/clinical-entries/draft-badge";
 import { decodeJwtClaims } from "@/lib/jwt";
 import { getSessionToken } from "@/lib/session";
 import { AgendaCalendar } from "@/components/dashboard/agenda-calendar";
+import { UnclosedAppointmentsNotice } from "@/components/appointments/unclosed-appointments-notice";
 import { getMonthAppointmentsAction } from "@/lib/actions/appointments";
 import { apiFetch } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
@@ -23,6 +24,7 @@ import type {
   Patient,
   Schedule,
   TodayDashboard,
+  UnclosedAppointments,
 } from "@/lib/types";
 import { stripHtml, truncateText } from "@/lib/utils";
 import { PageHeader } from "@/components/layout/page-header";
@@ -56,7 +58,7 @@ export default async function DashboardPage() {
   // so this skips ever calling it instead of letting Promise.all below
   // reject and take the whole page down with it.
   const canSeeAgenda = me.role !== "profesional" || me.agendaAccess;
-  const [dashboard, monthAppointments, practitioners, schedule] =
+  const [dashboard, monthAppointments, practitioners, schedule, unclosed] =
     await Promise.all([
       apiFetch<TodayDashboard>(`/dashboard/today?date=${date}`),
       // Feeds the calendar's initial month — see AgendaCalendar, which takes
@@ -68,6 +70,9 @@ export default async function DashboardPage() {
       // Read-only for every tenant role here too (see SettingsController) —
       // needed to color each day by occupancy, same as Agenda's calendar.
       apiFetch<Schedule>("/settings/schedule"),
+      canSeeAgenda
+        ? apiFetch<UnclosedAppointments>("/appointments/unclosed")
+        : Promise.resolve({ total: 0, data: [] }),
     ]);
 
   // clinicalEntries is null (not just empty) for recepcion — that widget
@@ -126,6 +131,8 @@ export default async function DashboardPage() {
           </>
         }
       />
+
+      <UnclosedAppointmentsNotice unclosed={unclosed} />
 
       {canSeeAgenda && (
         <AgendaCalendar
