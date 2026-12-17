@@ -200,6 +200,7 @@ function newAppointmentBody(formData: FormData): {
   durationMinutes?: number;
   notes?: string;
   practitionerId?: string;
+  outOfHoursUrgent?: true;
 } | null {
   const date = String(formData.get("date") ?? "").trim();
   const time = String(formData.get("time") ?? "").trim();
@@ -218,6 +219,10 @@ function newAppointmentBody(formData: FormData): {
     ...(durationMinutes ? { durationMinutes: Number(durationMinutes) } : {}),
     ...(notes ? { notes } : {}),
     ...(practitionerId ? { practitionerId } : {}),
+    // «Urgencia fuera de horario», elegida en «Otra hora».
+    ...(formData.get("outOfHoursUrgent") === "true"
+      ? { outOfHoursUrgent: true as const }
+      : {}),
   };
 }
 

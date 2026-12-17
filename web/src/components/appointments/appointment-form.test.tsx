@@ -166,6 +166,7 @@ describe("AppointmentForm al editar una cita confirmada", () => {
     durationMinutes: 30,
     status: "confirmed",
     notes: null,
+    outOfHoursUrgent: false,
     createdAt: "2030-01-01T00:00:00Z",
   };
 

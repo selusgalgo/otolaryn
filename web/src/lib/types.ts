@@ -237,6 +237,8 @@ export interface Appointment {
   durationMinutes: number;
   status: AppointmentStatus;
   notes: string | null;
+  // Dada a propósito fuera del horario de quien atiende.
+  outOfHoursUrgent: boolean;
   createdAt: string;
 }
 

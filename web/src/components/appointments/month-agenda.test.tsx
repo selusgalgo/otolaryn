@@ -36,6 +36,7 @@ vi.mock("@/components/appointments/book-slot-dialog", () => ({
       data-duration={booking.durationMinutes}
       data-practitioner={booking.practitionerId}
       data-options={booking.practitioners?.map((p) => p.id).join(",")}
+      data-urgent={String(booking.outOfHoursUrgent ?? false)}
     >
       <button type="button" onClick={onClose}>
         cerrar
@@ -86,6 +87,7 @@ function cita(
     durationMinutes: 30,
     status: "scheduled",
     notes: null,
+    outOfHoursUrgent: false,
     createdAt: "2030-01-01T00:00:00Z",
     ...overrides,
   };
@@ -380,6 +382,102 @@ describe("horas libres", () => {
       "data-time",
       "10:40",
     );
+  });
+
+  // Fase 4 · «Otra hora»: urgencias fuera de horario y horas ya pasadas.
+  describe("otra hora: urgencias y horas pasadas", () => {
+    const write = (time: string) => {
+      fireEvent.change(screen.getByLabelText("Otra hora"), {
+        target: { value: time },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Elegir" }));
+    };
+
+    it("fuera de horario deja darla como urgencia", () => {
+      renderAgenda([cita("1", "17")], { practitioners, practitionerId: "doc" });
+      press(17);
+      fireEvent.click(screen.getByRole("button", { name: "Otra hora" }));
+      write("08:00");
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "La clínica no atiende a esa hora.",
+      );
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "quedará registrada como urgencia",
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "Dar como urgencia" }),
+      );
+      const booking = screen.getByTestId("nueva-cita");
+      expect(booking).toHaveAttribute("data-time", "08:00");
+      expect(booking).toHaveAttribute("data-urgent", "true");
+      expect(booking).toHaveAttribute("data-practitioner", "doc");
+    });
+
+    it("una urgencia no salta el solape con otra cita", () => {
+      renderAgenda([cita("1", "17", { durationMinutes: 600 })], {
+        practitioners,
+        practitionerId: "doc",
+      });
+      press(17);
+      fireEvent.click(screen.getByRole("button", { name: "Otra hora" }));
+      write("18:30");
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Dar como urgencia" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("con «Todos», la urgencia es con quien no tiene cita a esa hora", () => {
+      renderAgenda(
+        [
+          cita("1", "17", {
+            scheduledAt: "2030-01-17T07:45:00+01:00",
+            durationMinutes: 60,
+          }),
+        ],
+        { practitioners },
+      );
+      press(17);
+      fireEvent.click(screen.getByRole("button", { name: "Otra hora" }));
+      write("08:00");
+      fireEvent.click(
+        screen.getByRole("button", { name: "Dar como urgencia" }),
+      );
+      const booking = screen.getByTestId("nueva-cita");
+      expect(booking).toHaveAttribute("data-options", "otro");
+      expect(booking).toHaveAttribute("data-urgent", "true");
+    });
+
+    it("en un día cerrado también se puede dar una urgencia", () => {
+      renderAgenda([], { practitioners, practitionerId: "doc" });
+      press(19);
+      fireEvent.click(screen.getByRole("button", { name: "Otra hora" }));
+      write("10:00");
+      fireEvent.click(
+        screen.getByRole("button", { name: "Dar como urgencia" }),
+      );
+      expect(screen.getByTestId("nueva-cita")).toHaveAttribute(
+        "data-urgent",
+        "true",
+      );
+    });
+
+    it("avisa si la hora ya ha pasado y deja darla igualmente", () => {
+      renderAgenda([], { practitioners, practitionerId: "doc" });
+      press(14);
+      fireEvent.click(screen.getByRole("button", { name: "Otra hora" }));
+      write("10:40");
+      expect(screen.queryByTestId("nueva-cita")).not.toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Esa hora ya ha pasado.",
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "Dar la cita igualmente" }),
+      );
+      const booking = screen.getByTestId("nueva-cita");
+      expect(booking).toHaveAttribute("data-time", "10:40");
+      expect(booking).toHaveAttribute("data-urgent", "false");
+    });
   });
 
   it("con todos, otra hora solo ofrece a quien esté libre", () => {

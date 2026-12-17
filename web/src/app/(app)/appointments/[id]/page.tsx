@@ -1,7 +1,10 @@
 import { notFound, redirect } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CancelAppointmentButton } from "@/components/appointments/cancel-appointment-button";
-import { AppointmentStatusBadge } from "@/components/appointments/appointment-status-badge";
+import {
+  AppointmentStatusBadge,
+  UrgentTag,
+} from "@/components/appointments/appointment-status-badge";
 import { DeleteAppointmentButton } from "@/components/appointments/delete-appointment-button";
 import { EditAppointmentDialog } from "@/components/appointments/edit-appointment-dialog";
 import { StartConsultationButton } from "@/components/appointments/start-consultation-button";
@@ -124,8 +127,9 @@ export default async function AppointmentDetailPage({
           </div>
           <div className="col-span-6 min-w-0">
             <div className="text-muted-foreground">Estado</div>
-            <div>
+            <div className="flex flex-wrap gap-1">
               <AppointmentStatusBadge status={appointment.status} />
+              {appointment.outOfHoursUrgent && <UrgentTag />}
             </div>
           </div>
           <div className="col-span-12 min-w-0">

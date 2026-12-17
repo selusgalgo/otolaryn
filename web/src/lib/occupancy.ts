@@ -374,6 +374,20 @@ export function canBookAt(
   );
 }
 
+// Si una cita de esa duración a esa hora se solapa con alguna de las dadas,
+// sin mirar el horario: lo único que una urgencia fuera de horario no salta.
+export function overlapsAppointments(
+  time: string,
+  durationMinutes: number,
+  appointmentsThatDay: OccupancyAppointment[],
+): boolean {
+  const start = timeToMinutes(time);
+  const candidate = { start, end: start + durationMinutes };
+  return busyRangesFor(appointmentsThatDay).some(
+    (busy) => overlapMinutes(candidate, busy) > 0,
+  );
+}
+
 // Which of `practitionerIds` can take a cita of that length at that time —
 // for "Todos los profesionales", where a free hour only says that *someone*
 // is free.

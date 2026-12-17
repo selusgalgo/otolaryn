@@ -30,3 +30,12 @@ export function AppointmentStatusBadge({
     </span>
   );
 }
+
+// Una cita dada a propósito fuera de horario: se ve siempre junto al estado.
+export function UrgentTag() {
+  return (
+    <span className="inline-flex items-center rounded-full bg-amber-100 px-3 py-1 font-button text-button font-medium text-amber-800">
+      Urgencia fuera de horario
+    </span>
+  );
+}

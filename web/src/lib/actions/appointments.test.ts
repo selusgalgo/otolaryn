@@ -274,6 +274,30 @@ describe("cancelar y eliminar sin redirigir", () => {
   });
 });
 
+describe("urgencia fuera de horario", () => {
+  it("solo la pide si el formulario la marca", async () => {
+    apiFetch
+      .mockResolvedValueOnce({ id: "p1" })
+      .mockResolvedValueOnce({ id: "a1" });
+    await createAppointmentFromAgendaAction(
+      {},
+      form({ outOfHoursUrgent: "true" }),
+    );
+    expect(apiFetch.mock.calls[1][1].body).toMatchObject({
+      outOfHoursUrgent: true,
+    });
+
+    apiFetch.mockClear();
+    apiFetch
+      .mockResolvedValueOnce({ id: "p1" })
+      .mockResolvedValueOnce({ id: "a1" });
+    await createAppointmentFromAgendaAction({}, form());
+    expect(apiFetch.mock.calls[1][1].body).not.toHaveProperty(
+      "outOfHoursUrgent",
+    );
+  });
+});
+
 describe("cambio de estado de un clic", () => {
   it("cambia el estado y refresca Agenda, la cita e Inicio", async () => {
     apiFetch.mockResolvedValue({});

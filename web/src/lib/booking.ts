@@ -12,6 +12,8 @@ export interface Booking {
   practitioners: PractitionerOption[] | null;
   // Sin definir si hay varios libres y falta elegir.
   practitionerId?: string;
+  // «Urgencia fuera de horario», pedida desde «Otra hora».
+  outOfHoursUrgent?: boolean;
 }
 
 export function groupByClinicDay<T extends { scheduledAt: string }>(

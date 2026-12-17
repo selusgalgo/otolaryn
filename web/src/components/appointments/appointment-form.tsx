@@ -453,6 +453,9 @@ export function AppointmentForm({
       ],
       ["Hora", `${booking.time} – ${endTime}`],
       ["Duración", `${booking.durationMinutes} min`],
+      ...(booking.outOfHoursUrgent
+        ? [["Tipo", "Urgencia fuera de horario"] as [string, string]]
+        : []),
       ...(practitioners != null
         ? [
             ["Profesional", practitionerLabel ?? "Por elegir"] as [
@@ -502,6 +505,9 @@ export function AppointmentForm({
         />
         {practitioners != null && !choosesPractitioner && (
           <input type="hidden" name="practitionerId" value={practitionerId} />
+        )}
+        {booking.outOfHoursUrgent && (
+          <input type="hidden" name="outOfHoursUrgent" value="true" />
         )}
         <div className="grid flex-1 gap-5 overflow-y-auto px-1 pt-1 pb-4 sm:grid-cols-12">
           <div className="h-fit min-w-0 space-y-3 rounded-lg bg-muted p-4 text-sm sm:col-span-4">

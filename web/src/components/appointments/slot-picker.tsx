@@ -5,18 +5,21 @@ import { InitialsAvatar } from "@/components/ui/initials-avatar";
 import {
   DayFreeSlots,
   type FreeSlot,
+  type TimeCheck,
 } from "@/components/appointments/day-free-slots";
 import { DurationPicker } from "@/components/appointments/duration-picker";
 import { NavItem, type NavTarget } from "@/components/appointments/nav-item";
 import { OccupancyCalendar } from "@/components/appointments/occupancy-calendar";
 import { groupByClinicDay, type Booking } from "@/lib/booking";
 import { parseDateKey } from "@/lib/calendar-grid";
+import { clinicTimeInputValue } from "@/lib/clinic-time";
 import {
   OCCUPANCY_DOTS,
   canBookAt,
   closedDayMessage,
   computeDayFreeSlots,
   computeDayOccupancy,
+  overlapsAppointments,
   practitionersFreeAt,
   type OccupancyAppointment,
 } from "@/lib/occupancy";
@@ -119,12 +122,38 @@ export function SlotPicker({
         : "No quedan huecos libres este día.";
 
   // Una hora escrita a mano, con las mismas reglas que las de la lista; si no
-  // se puede dar, por qué.
-  function checkTime(time: string): FreeSlot | string {
+  // se puede dar, por qué. Si solo falla el horario (no un solape), con quién
+  // se podría dar como urgencia fuera de horario. Y si ya ha pasado.
+  function checkTime(time: string): TimeCheck {
+    const past =
+      activeKey < todayKey ||
+      (activeKey === todayKey &&
+        time < clinicTimeInputValue(new Date().toISOString()));
+    const urgentFor = (ids: string[] | null): FreeSlot | undefined => {
+      if (!ids) {
+        return overlapsAppointments(time, duration, dayAppointments)
+          ? undefined
+          : { time, practitionerIds: null };
+      }
+      const free = ids.filter(
+        (id) =>
+          !overlapsAppointments(
+            time,
+            duration,
+            dayAppointments.filter((a) => a.practitionerId === id),
+          ),
+      );
+      return free.length > 0 ? { time, practitionerIds: free } : undefined;
+    };
+
     if (!canBookAt(activeDate, time, 1, [], schedule)) {
-      return practitioners
-        ? "La clínica no atiende a esa hora."
-        : "No hay consulta a esa hora.";
+      return {
+        error: practitioners
+          ? "La clínica no atiende a esa hora."
+          : "No hay consulta a esa hora.",
+        urgent: urgentFor(rosterIds ?? null),
+        past,
+      };
     }
     if (!rosterIds) {
       const bookable = (appointments: OccupancyAppointment[]) =>
@@ -136,12 +165,22 @@ export function SlotPicker({
           schedule,
           practitionerId,
         );
-      if (bookable(dayAppointments)) return { time, practitionerIds: null };
-      return bookable([])
-        ? `Una cita de ${duration} min a esa hora se solapa con otra.`
-        : practitioners
+      if (bookable(dayAppointments)) {
+        return { slot: { time, practitionerIds: null }, past };
+      }
+      if (bookable([])) {
+        return {
+          error: `Una cita de ${duration} min a esa hora se solapa con otra.`,
+          past,
+        };
+      }
+      return {
+        error: practitioners
           ? "Este profesional no está disponible a esa hora."
-          : `Una cita de ${duration} min a esa hora coincide con una ausencia.`;
+          : `Una cita de ${duration} min a esa hora coincide con una ausencia.`,
+        urgent: urgentFor(null),
+        past,
+      };
     }
     const free = practitionersFreeAt(
       activeDate,
@@ -152,8 +191,12 @@ export function SlotPicker({
       rosterIds,
     );
     return free.length > 0
-      ? { time, practitionerIds: free }
-      : `Nadie tiene libres ${duration} min a esa hora.`;
+      ? { slot: { time, practitionerIds: free }, past }
+      : {
+          error: `Nadie tiene libres ${duration} min a esa hora.`,
+          urgent: urgentFor(rosterIds),
+          past,
+        };
   }
 
   // Con quién puede ser la cita: el filtrado o, con "Todos", los que están
@@ -171,6 +214,7 @@ export function SlotPicker({
       durationMinutes: duration,
       practitioners: bookable,
       practitionerId: bookable?.length === 1 ? bookable[0].id : undefined,
+      ...(slot.outOfHoursUrgent ? { outOfHoursUrgent: true } : {}),
     });
   }
 
@@ -268,7 +312,8 @@ export function SlotPicker({
           emptyMessage={emptyMessage}
           durationMinutes={duration}
           onPick={pick}
-          checkTime={isClosed || nobodyToBook ? undefined : checkTime}
+          // También en un día cerrado: una urgencia se puede dar igual.
+          checkTime={nobodyToBook ? undefined : checkTime}
           status={hoursStatus}
         />
       </div>

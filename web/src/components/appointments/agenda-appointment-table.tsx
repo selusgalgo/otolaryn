@@ -13,7 +13,10 @@ import {
 } from "@/components/ui/table";
 import { AppointmentRowActions } from "@/components/appointments/appointment-row-actions";
 import { AppointmentStatusActions } from "@/components/appointments/appointment-status-actions";
-import { AppointmentStatusBadge } from "@/components/appointments/appointment-status-badge";
+import {
+  AppointmentStatusBadge,
+  UrgentTag,
+} from "@/components/appointments/appointment-status-badge";
 import { parseDateKey } from "@/lib/calendar-grid";
 import {
   clinicTimeInputValue,
@@ -137,7 +140,10 @@ export function AgendaAppointmentTable({
                     </TableCell>
                   )}
                   <TableCell className="space-y-2">
-                    <AppointmentStatusBadge status={appointment.status} />
+                    <div className="flex flex-wrap gap-1">
+                      <AppointmentStatusBadge status={appointment.status} />
+                      {appointment.outOfHoursUrgent && <UrgentTag />}
+                    </div>
                     <AppointmentStatusActions
                       appointmentId={appointment.id}
                       status={appointment.status}
