@@ -397,32 +397,24 @@ export function practitionersFreeAt(
   );
 }
 
-// Shared by both calendars that color days by occupancy (Agenda's
-// OccupancyCalendar and Escritorio's AgendaCalendar) — one source of truth
-// for the verde/rojo/gris palette and its legend labels, so the two
-// calendars can't drift out of sync with each other.
-export const OCCUPANCY_STYLES: Record<DayOccupancy, string> = {
-  // Same emerald/orange/red/gray families as the legend's swatch dots
-  // below, but as a pale tint (100 bg / 700 text) rather than a solid
-  // 400 fill — a whole calendar cell filled solid read as too heavy, a
-  // small legend dot doesn't have that problem.
-  free: "bg-emerald-100 text-emerald-700 hover:bg-emerald-200",
-  partial: "bg-orange-100 text-orange-700 hover:bg-orange-200",
-  full: "bg-red-100 text-red-700 hover:bg-red-200",
-  closed: "bg-gray-100 text-gray-700 hover:bg-gray-200",
-};
-
-export const OCCUPANCY_LEGEND: {
-  key: DayOccupancy;
-  label: string;
-  swatch: string;
-}[] = [
-  { key: "free", label: "Disponible", swatch: "bg-emerald-400" },
-  {
-    key: "partial",
-    label: "Poco hueco",
-    swatch: "bg-orange-400",
+// Una sola leyenda para todo lo que pinta la ocupación (el calendario de la
+// Agenda, el de Inicio y los puntos de cada profesional): el color lo da un
+// punto, y `onActive` es el mismo color en un tono que se lee sobre el gris
+// oscuro del día marcado. "closed" no tiene punto de color: ese día no se
+// puede dar cita.
+export const OCCUPANCY_DOTS: Record<
+  Exclude<DayOccupancy, "closed">,
+  { label: string; dot: string; onActive: string }
+> = {
+  free: {
+    label: "Bastante hueco",
+    dot: "bg-emerald-600",
+    onActive: "bg-emerald-400",
   },
-  { key: "full", label: "Completo", swatch: "bg-red-400" },
-  { key: "closed", label: "Cerrado", swatch: "bg-gray-300" },
-];
+  partial: {
+    label: "Poco hueco",
+    dot: "bg-orange-500",
+    onActive: "bg-orange-400",
+  },
+  full: { label: "Completo", dot: "bg-red-600", onActive: "bg-red-400" },
+};

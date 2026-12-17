@@ -12,7 +12,7 @@ import { OccupancyCalendar } from "@/components/appointments/occupancy-calendar"
 import { groupByClinicDay, type Booking } from "@/lib/booking";
 import { parseDateKey } from "@/lib/calendar-grid";
 import {
-  OCCUPANCY_LEGEND,
+  OCCUPANCY_DOTS,
   canBookAt,
   closedDayMessage,
   computeDayFreeSlots,
@@ -204,7 +204,10 @@ export function SlotPicker({
                   schedule,
                   [p.id],
                 );
-                const dot = OCCUPANCY_LEGEND.find((l) => l.key === status);
+                const dot =
+                  status === "closed"
+                    ? { label: "No pasa consulta este día", dot: "bg-gray-300" }
+                    : OCCUPANCY_DOTS[status];
                 return (
                   <NavItem
                     key={p.id}
@@ -225,11 +228,8 @@ export function SlotPicker({
                     />
                     <span className="min-w-0 flex-1 truncate">{p.label}</span>
                     <span
-                      title={dot?.label}
-                      className={cn(
-                        "size-2.5 shrink-0 rounded-full",
-                        dot?.swatch,
-                      )}
+                      title={dot.label}
+                      className={cn("size-2.5 shrink-0 rounded-full", dot.dot)}
                     />
                   </NavItem>
                 );

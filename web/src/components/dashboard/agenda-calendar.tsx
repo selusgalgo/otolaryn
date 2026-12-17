@@ -6,7 +6,12 @@ import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AppointmentStatusBadge } from "@/components/appointments/appointment-status-badge";
 import { NewAppointmentDialog } from "@/components/appointments/new-appointment-dialog";
+import {
+  OccupancyDayButton,
+  OccupancyLegend,
+} from "@/components/appointments/occupancy-day";
 import { StartConsultationButton } from "@/components/appointments/start-consultation-button";
+import { withHonorific } from "@/lib/doctor-name";
 import { canStartConsultation } from "@/lib/start-consultation";
 import { getMonthAppointmentsAction } from "@/lib/actions/appointments";
 import type { CalendarAppointment } from "@/lib/actions/appointments";
@@ -23,11 +28,6 @@ import {
   clinicMinutesOfDay,
   formatInClinicTimeZone,
 } from "@/lib/clinic-time";
-import {
-  OCCUPANCY_LEGEND,
-  OCCUPANCY_STYLES,
-  computeDayOccupancy,
-} from "@/lib/occupancy";
 import type { PractitionerOption } from "@/lib/practitioners";
 import type { Schedule } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -55,12 +55,32 @@ function AppointmentRow({
     // así que el de la cita cubre la fila con un pseudo-elemento y lo demás va
     // por encima (z-10).
     <div className="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border p-3 text-sm hover:bg-muted/50">
-      <Link
-        href={`/patients/${appointment.patientId}`}
-        className="relative z-10 font-medium hover:underline"
-      >
-        {appointment.patientName}
-      </Link>
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <Link
+          href={`/patients/${appointment.patientId}`}
+          className="relative z-10 font-medium hover:underline"
+        >
+          {appointment.patientName}
+        </Link>
+        <p className="truncate text-xs text-muted-foreground">
+          <span>
+            {appointment.practitionerName
+              ? withHonorific(
+                  appointment.practitionerName,
+                  appointment.practitionerHonorific,
+                )
+              : "Sin profesional asignado"}
+          </span>
+          {appointment.notes?.trim() && (
+            <>
+              {" · "}
+              <span title={appointment.notes.trim()}>
+                Motivo: {appointment.notes.trim()}
+              </span>
+            </>
+          )}
+        </p>
+      </div>
       <Link
         href={`/appointments/${appointment.id}`}
         aria-label={`Ver la cita de ${appointment.patientName}`}
@@ -95,13 +115,13 @@ interface AgendaCalendarProps {
 // "Programado para <día>" list for whichever day is selected. Only the
 // visible month's appointments are ever fetched — see
 // getMonthAppointmentsAction — so switching months is one round trip, not a
-// full page reload. Days are colored by occupancy exactly like Agenda's
-// OccupancyCalendar (same verde/amarillo/naranja/rojo/gris palette, same
-// computeDayOccupancy) — see lib/occupancy.ts, the shared source of truth
-// for both. Past days are additionally disabled here (not just muted): this
-// widget's whole purpose is picking a day to book, and a day that's already
-// gone isn't a valid pick — Agenda's calendar keeps past days clickable
-// instead, since it's used to browse history too.
+// full page reload. Each day is the same OccupancyDayButton as Agenda's
+// OccupancyCalendar, with the same legend (see occupancy-day.tsx), so both
+// calendars say the same thing about the same day. Past days are additionally
+// disabled here (not just muted): this widget's whole purpose is picking a
+// day to book, and a day that's already gone isn't a valid pick — Agenda's
+// calendar keeps past days clickable instead, since it's used to browse
+// history too.
 export function AgendaCalendar({
   initialYear,
   initialMonth,
@@ -214,56 +234,42 @@ export function AgendaCalendar({
           >
             {grid.map((cell) => {
               const key = toDateKey(cell.date);
-              const isSelected = key === selectedDateKey;
-              const isToday = key === todayKey;
               const isPast = cell.date < todayStart;
-              const showOccupancy = cell.inMonth && !isPast;
-              const occupancy = computeDayOccupancy(
-                cell.date,
-                appointmentsByDay.get(key) ?? [],
-                schedule,
-                // No per-practitioner filter here — this widget always
-                // shows either "everyone" (admin/recepcion) or is already
-                // auto-scoped to just themselves (profesional, in which
-                // case practitioners is null and there's nothing to
-                // union: their own appointments are all there is).
-                practitioners?.map((p) => p.id),
-              );
+              if (!cell.inMonth) {
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    disabled={isPast}
+                    onClick={() => selectDay(cell)}
+                    className="flex h-10 items-center justify-center rounded-lg text-sm text-muted-foreground/40 transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                  >
+                    {cell.date.getDate()}
+                  </button>
+                );
+              }
               return (
-                <button
+                <OccupancyDayButton
                   key={key}
-                  type="button"
+                  date={cell.date}
+                  appointments={appointmentsByDay.get(key) ?? []}
+                  schedule={schedule}
+                  // Sin filtro por profesional: "Todos" para administración y
+                  // recepción; un profesional ya recibe solo lo suyo.
+                  practitionerIds={practitioners?.map((p) => p.id)}
+                  isActive={key === selectedDateKey}
+                  isToday={key === todayKey}
+                  isPast={isPast}
+                  // Este calendario sirve para dar cita: un día pasado no se
+                  // elige (la Agenda sí los deja ver).
                   disabled={isPast}
                   onClick={() => selectDay(cell)}
-                  title={
-                    showOccupancy
-                      ? OCCUPANCY_LEGEND.find((l) => l.key === occupancy)?.label
-                      : undefined
-                  }
-                  className={cn(
-                    "rounded-md py-2 text-sm transition-colors",
-                    isPast && "cursor-not-allowed text-muted-foreground/30",
-                    !isPast && !showOccupancy && "text-muted-foreground/40",
-                    showOccupancy && OCCUPANCY_STYLES[occupancy],
-                    isSelected && "ring-2 ring-inset ring-primary",
-                    !isSelected &&
-                      isToday &&
-                      "ring-1 ring-inset ring-primary/60",
-                  )}
-                >
-                  {cell.date.getDate()}
-                </button>
+                  className="h-10"
+                />
               );
             })}
           </div>
-          <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            {OCCUPANCY_LEGEND.map((item) => (
-              <span key={item.key} className="flex items-center gap-2">
-                <span className={cn("size-2.5 rounded-full", item.swatch)} />
-                {item.label}
-              </span>
-            ))}
-          </div>
+          <OccupancyLegend />
         </CardContent>
       </Card>
 

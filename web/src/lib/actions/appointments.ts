@@ -13,6 +13,7 @@ import type {
   Appointment,
   AppointmentDefaults,
   AppointmentStatus,
+  Honorific,
   Patient,
   Schedule,
 } from "@/lib/types";
@@ -118,6 +119,10 @@ export interface CalendarAppointment {
   patientId: string;
   patientName: string;
   practitionerId: string | null;
+  // Para Inicio: quién atiende y el motivo (las notas de la cita).
+  practitionerName: string | null;
+  practitionerHonorific: Honorific | null;
+  notes: string | null;
 }
 
 // Backs the Escritorio's mini-calendar: one call per visible month, called
@@ -154,6 +159,9 @@ export async function getMonthAppointmentsAction(
     patientId: a.patientId,
     patientName: a.patientName ?? "—",
     practitionerId: a.practitionerId,
+    practitionerName: a.practitionerName,
+    practitionerHonorific: a.practitionerHonorific,
+    notes: a.notes,
   }));
 }
 

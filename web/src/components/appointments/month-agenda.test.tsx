@@ -502,10 +502,10 @@ describe("lista de profesionales", () => {
         .getByRole("link", { name })
         .querySelector("span[title]")
         ?.getAttribute("title");
-    expect(status(/Ana Pérez/)).toBe("Disponible");
+    expect(status(/Ana Pérez/)).toBe("Bastante hueco");
     press(17);
     expect(status(/Ana Pérez/)).toBe("Completo");
-    expect(status(/Luis Gil/)).toBe("Disponible");
+    expect(status(/Luis Gil/)).toBe("Bastante hueco");
   });
 
   it("sus enlaces conservan el día activo", () => {
@@ -602,7 +602,7 @@ describe("horario propio de un profesional", () => {
       screen
         .getByRole("link", { name: /Ana Pérez/ })
         .querySelector("span[title]"),
-    ).toHaveAttribute("title", "Cerrado");
+    ).toHaveAttribute("title", "No pasa consulta este día");
     press(18);
     expect(
       screen.getByText("Ningún profesional pasa consulta este día."),
