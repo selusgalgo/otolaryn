@@ -77,7 +77,7 @@ export class WhatsappBookingService {
     };
   }
 
-  private async recordActivity(
+  async recordActivity(
     appointmentId: string,
     kind: 'booked' | 'cancelled' | 'rescheduled',
   ) {
@@ -395,6 +395,16 @@ export class WhatsappBookingService {
     return rows;
   }
 
+  /** Every free slot of a practitioner within the booking horizon. */
+  async upcomingSlots(practitionerId: string, visitTypeId?: string) {
+    const rows = await this.candidates(practitionerId, null, visitTypeId);
+    return rows.map(({ scheduledAt, durationMinutes, day }) => ({
+      scheduledAt,
+      durationMinutes,
+      day,
+    }));
+  }
+
   async availableDates(
     practitionerId: string,
     visitTypeId?: string,
@@ -422,7 +432,7 @@ export class WhatsappBookingService {
     }));
   }
 
-  private async bookingCandidate(
+  async bookingCandidate(
     practitionerId: string,
     instant: Date,
     visitTypeId?: string,
