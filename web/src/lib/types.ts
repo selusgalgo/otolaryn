@@ -356,11 +356,28 @@ export interface Absence {
   holiday?: string | null;
 }
 
+// Un turno por fechas: del primer al último día, ambos incluidos, esa semana
+// sustituye a su horario de siempre.
+export interface SchedulePeriod {
+  // null solo en lo que recibe un profesional: es su propio turno.
+  practitionerId: string | null;
+  startsOn: string;
+  endsOn: string;
+  days: DaySchedule[];
+}
+
+export interface SchedulePeriodDetail extends SchedulePeriod {
+  id: string;
+  practitionerId: string;
+}
+
 export interface Schedule {
   days: DaySchedule[];
   // Solo en GET /settings/schedule. A un profesional le llega su propio horario
-  // en `days` y sus ausencias como si fueran de la clínica.
+  // en `days`, sus turnos por fechas y sus ausencias como si fueran de la
+  // clínica.
   practitioners?: PractitionerSchedule[];
+  periods?: SchedulePeriod[];
   absences?: Absence[];
 }
 
@@ -369,10 +386,44 @@ export interface AbsenceDetail extends Absence {
   reason: string | null;
 }
 
-// Configuración: los horarios propios tal como se guardaron.
+// Configuración: los horarios propios y los turnos por fechas tal como se
+// guardaron.
 export interface PractitionerSchedules {
   practitioners: PractitionerSchedule[];
+  periods: SchedulePeriodDetail[];
   absences: AbsenceDetail[];
+}
+
+// Un tramo de ausencia o de cierre en un día: sin horas, el día entero.
+export interface RosterBlock {
+  startTime: string | null;
+  endTime: string | null;
+}
+
+export interface RosterPractitionerDay {
+  date: string;
+  // Cuándo pasa consulta ese día, ya recortado al horario de la clínica.
+  slots: TimeSlot[];
+  // Si ese día manda un turno por fechas.
+  period: boolean;
+  absences: RosterBlock[];
+}
+
+// GET /settings/roster y /settings/my-schedule: el mes de cada profesional,
+// sin motivos.
+export interface Roster {
+  month: string;
+  days: {
+    date: string;
+    closures: (RosterBlock & { holiday: string | null })[];
+  }[];
+  practitioners: {
+    practitionerId: string;
+    firstName: string;
+    lastName: string;
+    honorific: string | null;
+    days: RosterPractitionerDay[];
+  }[];
 }
 
 // Una cita futura que ya no cabe en el horario de quien la atiende.

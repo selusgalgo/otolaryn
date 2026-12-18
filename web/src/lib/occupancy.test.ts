@@ -106,6 +106,38 @@ describe("horario por profesional", () => {
     expect(occupancy([], WEDNESDAY, "luis")).toBe("free");
   });
 
+  it("un turno por fechas manda sobre su horario solo esos días", () => {
+    const withPeriod = (practitionerId: string | null): Schedule => ({
+      ...schedule(),
+      periods: [
+        {
+          practitionerId,
+          startsOn: "2030-01-15",
+          endsOn: "2030-01-15",
+          days: week({ 1: "16:00-18:00" }),
+        },
+      ],
+    });
+    const free = (s: Schedule, id: string | undefined, date = TUESDAY) =>
+      computeDayFreeSlots(date, [], s, 60, id ? [id] : undefined);
+    expect(free(withPeriod("ana"), "ana")).toEqual(["16:00", "17:00", "18:00"]);
+    // Fuera de esas fechas, el de siempre.
+    const nextTuesday = new Date(2030, 0, 22);
+    expect(free(withPeriod("ana"), "ana", nextTuesday)).toEqual([
+      "09:00",
+      "10:00",
+      "11:00",
+    ]);
+    // No afecta a los demás.
+    expect(free(withPeriod("ana"), "luis")).toContain("09:00");
+    // Lo que recibe un profesional: su turno, sin su id.
+    expect(free(withPeriod(null), undefined)).toEqual([
+      "16:00",
+      "17:00",
+      "18:00",
+    ]);
+  });
+
   it("un día libre de alguien no resta hueco al día de los demás", () => {
     expect(
       computeDayOccupancy(

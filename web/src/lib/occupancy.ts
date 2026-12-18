@@ -72,9 +72,11 @@ interface DayCalendar {
   absent: MinuteRange[];
 }
 
-// Cuándo atiende alguien un día: su horario propio o, si no tiene, el de la
-// clínica, sin los tramos en los que está ausente del todo. Misma regla que
-// settings/availability.ts en la API. Sin practitionerId, el de la clínica.
+// Cuándo atiende alguien un día: el de su turno por fechas si ese día cae en
+// uno, si no su horario propio o, si no tiene, el de la clínica, sin los tramos
+// en los que está ausente del todo. Misma regla que settings/availability.ts
+// en la API. Sin practitionerId, el de la clínica (o, para un profesional, el
+// suyo).
 function workingHours(
   date: Date,
   schedule: Schedule,
@@ -94,9 +96,18 @@ function workingHours(
         end: a.endTime ? timeToMinutes(a.endTime) : 24 * 60,
       })),
   );
+  // A un profesional sus turnos le llegan con practitionerId null.
+  const period = schedule.periods?.find(
+    (p) =>
+      (p.practitionerId === null || p.practitionerId === practitionerId) &&
+      p.startsOn <= dateKey &&
+      dateKey <= p.endsOn,
+  );
   const days =
+    period?.days ??
     schedule.practitioners?.find((p) => p.practitionerId === practitionerId)
-      ?.days ?? schedule.days;
+      ?.days ??
+    schedule.days;
   const open = (days.find((d) => d.weekday === weekdayOf(date))?.slots ?? [])
     .map((slot) => ({
       start: timeToMinutes(slot.startTime),
