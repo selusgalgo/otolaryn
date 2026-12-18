@@ -6,21 +6,37 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProfileForm } from "@/components/account/profile-form";
 import { PasswordForm } from "@/components/account/password-form";
+import { MySchedule } from "@/components/account/my-schedule";
 import { logoutAction } from "@/lib/actions/auth";
 import { apiFetch } from "@/lib/api";
 import { getCurrentUser, homeForRole } from "@/lib/auth";
-import type { AccountProfile } from "@/lib/types";
+import { clinicDateInputValue } from "@/lib/clinic-time";
+import { practicesMedicine } from "@/lib/roles";
+import type { AccountProfile, Roster } from "@/lib/types";
 import { PageHeader } from "@/components/layout/page-header";
 import { Container } from "@/components/layout/container";
 
 // Deliberately outside both (app) and (platform) — every role, including
 // superadmin (who has no tenant and never enters (app)), lands here the
 // same way, so this page can't depend on either group's chrome/layout.
-export default async function AccountPage() {
-  const [me, profile] = await Promise.all([
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+export default async function AccountPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ month?: string }>;
+}) {
+  const [me, profile, { month }] = await Promise.all([
     getCurrentUser(),
     apiFetch<AccountProfile>("/account"),
+    searchParams,
   ]);
+  // Solo quien pasa consulta tiene horario propio (la API lo comprueba).
+  const schedule = practicesMedicine(me.role, me.staffFunction)
+    ? await apiFetch<Roster>(
+        `/settings/my-schedule${month && MONTH.test(month) ? `?month=${month}` : ""}`,
+      )
+    : null;
 
   return (
     <div className="min-h-screen bg-surface">
@@ -55,6 +71,20 @@ export default async function AccountPage() {
               <ProfileForm profile={profile} />
             </CardContent>
           </Card>
+
+          {schedule && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Mi horario</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <MySchedule
+                  roster={schedule}
+                  todayKey={clinicDateInputValue(new Date().toISOString())}
+                />
+              </CardContent>
+            </Card>
+          )}
 
           <Card>
             <CardHeader>
