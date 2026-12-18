@@ -33,6 +33,17 @@ PATHS = frozenset({
     "/integrations/whatsapp-booking/messages",
     "/integrations/whatsapp-booking/delivery/claim",
     "/integrations/whatsapp-booking/delivery/result",
+    "/integrations/whatsapp-tenant-router/messages",
+    # Herramientas del asistente «Verania IA» (n8n + Gemini).
+    "/integrations/verania-ia/profesionales",
+    "/integrations/verania-ia/aseguradoras",
+    "/integrations/verania-ia/paciente",
+    "/integrations/verania-ia/huecos",
+    "/integrations/verania-ia/citas",
+    "/integrations/verania-ia/citas/consultar",
+    "/integrations/verania-ia/citas/cancelar",
+    "/integrations/verania-ia/responder",
+    "/integrations/verania-ia/escribiendo",
 })
 BACKEND_TOKEN = Path(os.environ.get("WHATSAPP_GATEWAY_BACKEND_TOKEN_FILE", "/tmp/mederi-whatsapp-local/token")).read_text().strip()
 GATEWAY_DIGEST = Path(os.environ.get("WHATSAPP_GATEWAY_DIGEST_FILE", "/tmp/mederi-whatsapp-local/gateway-token.sha256")).read_text().strip()
