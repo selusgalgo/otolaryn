@@ -2,6 +2,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { isUUID } from 'class-validator';
@@ -19,8 +20,10 @@ import {
   VeraniaBookingDto,
   VeraniaCancelDto,
   VeraniaPractitionersDto,
+  VeraniaReplyDto,
   VeraniaSenderDto,
   VeraniaSlotsDto,
+  VeraniaTypingDto,
 } from './verania-ia.dto';
 import {
   appointmentNote,
@@ -38,6 +41,9 @@ import {
   VisitKind,
 } from './verania-ia.helpers';
 import { WhatsappBookingService } from './whatsapp-booking.service';
+import { WhatsappCredentialCrypto } from './whatsapp-credential-crypto';
+import { sendGraphMessage, showTyping } from './whatsapp-graph';
+import { whatsappMetaPayload } from './whatsapp-meta-payload';
 
 const failure = (error: string, mensaje: string, extra = {}) => ({
   ok: false as const,
@@ -546,5 +552,46 @@ export class VeraniaIaService {
       await this.booking.recordActivity(dto.citaId, 'cancelled');
       return { ok: true as const };
     });
+  }
+
+  /** The clinic's own WhatsApp access token, stored encrypted in Mederi. */
+  private async clinicToken(phoneNumberId: string): Promise<string> {
+    const key = this.config.get<string>('WHATSAPP_CREDENTIAL_KEY') ?? '';
+    if (!/^[0-9a-f]{64}$/i.test(key)) throw new ServiceUnavailableException();
+    return this.inClinic(phoneNumberId, async (tenantId) => {
+      const rows = await this.tenancy.manager.query<
+        { encrypted_access_token: string }[]
+      >(
+        `SELECT encrypted_access_token FROM public.whatsapp_tenant_connections
+         WHERE tenant_id = $1 AND phone_number_id = $2 AND status = 'ready'`,
+        [tenantId, phoneNumberId],
+      );
+      if (!rows.length) throw new ForbiddenException();
+      return new WhatsappCredentialCrypto(key).decrypt(
+        tenantId,
+        rows[0].encrypted_access_token,
+      );
+    });
+  }
+
+  /**
+   * Sends Verania's reply with the clinic's token, like the tenant router does,
+   * so n8n never needs a copy of it.
+   */
+  async reply(dto: VeraniaReplyDto) {
+    const token = await this.clinicToken(dto.phoneNumberId);
+    const result = await sendGraphMessage(
+      dto.phoneNumberId,
+      token,
+      whatsappMetaPayload(dto.telefonoWhatsapp.slice(1), dto.texto.trim()),
+    );
+    return { ok: result === 'sent', estado: result };
+  }
+
+  /** Marks the patient's message as read and shows «escribiendo…». */
+  async typing(dto: VeraniaTypingDto) {
+    const token = await this.clinicToken(dto.phoneNumberId);
+    showTyping(dto.phoneNumberId, token, dto.messageId);
+    return { ok: true as const };
   }
 }

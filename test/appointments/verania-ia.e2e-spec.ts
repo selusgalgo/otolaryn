@@ -10,6 +10,9 @@ import {
   type TestTenant,
 } from '../rls/support/fixtures';
 import { ownerPool } from '../rls/support/pools';
+import { WhatsappCredentialCrypto } from '../../src/whatsapp-booking/whatsapp-credential-crypto';
+
+const credentialKey = 'cd'.repeat(32);
 
 const routerToken = `test_${'v'.repeat(48)}`;
 const CLINIC_NUMBER = '888001';
@@ -107,8 +110,15 @@ describe('Verania IA (asistente de WhatsApp con IA)', () => {
       insuranceId = row.id;
       await client.query(
         `INSERT INTO public.whatsapp_tenant_connections (tenant_id, waba_id, phone_number_id, encrypted_access_token, status)
-         VALUES ($1, '555001', $2, 'unused', 'ready')`,
-        [clinic.id, CLINIC_NUMBER],
+         VALUES ($1, '555001', $2, $3, 'ready')`,
+        [
+          clinic.id,
+          CLINIC_NUMBER,
+          new WhatsappCredentialCrypto(credentialKey).encrypt(
+            clinic.id,
+            'clinic-token',
+          ),
+        ],
       );
     });
     await asTenant(owner, other.id, (client) =>
@@ -122,6 +132,7 @@ describe('Verania IA (asistente de WhatsApp con IA)', () => {
     );
     Object.assign(process.env, {
       WHATSAPP_ROUTER_DEMO_TENANT_ID: clinic.id,
+      WHATSAPP_CREDENTIAL_KEY: credentialKey,
       WHATSAPP_ROUTER_TOKEN_SHA256: createHash('sha256')
         .update(routerToken)
         .digest('hex'),
@@ -151,6 +162,8 @@ describe('Verania IA (asistente de WhatsApp con IA)', () => {
     await owner?.end();
     delete process.env.WHATSAPP_ROUTER_DEMO_TENANT_ID;
     delete process.env.WHATSAPP_ROUTER_TOKEN_SHA256;
+    delete process.env.WHATSAPP_CREDENTIAL_KEY;
+    jest.restoreAllMocks();
   });
 
   it('exige la credencial de la pasarela y solo atiende a la clínica de la demo', async () => {
@@ -357,5 +370,41 @@ describe('Verania IA (asistente de WhatsApp con IA)', () => {
     await post('citas/consultar', { telefonoWhatsapp: SENDER })
       .expect(200)
       .expect({ ok: true, citas: [] });
+  });
+
+  it('envía la respuesta de Verania con el token de la clínica guardado en Mederi', async () => {
+    const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ messages: [{ id: 'wamid.ok' }] }), {
+        status: 200,
+      }),
+    );
+    await post('responder', {
+      telefonoWhatsapp: SENDER,
+      texto: '¡Hola! Soy Verania 😊',
+    })
+      .expect(200)
+      .expect({ ok: true, estado: 'sent' });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(
+      `https://graph.facebook.com/v25.0/${CLINIC_NUMBER}/messages`,
+    );
+    expect((init.headers as Record<string, string>).Authorization).toBe(
+      'Bearer clinic-token',
+    );
+    expect(JSON.parse(init.body as string)).toEqual({
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: '34611000001',
+      type: 'text',
+      text: { body: '¡Hola! Soy Verania 😊' },
+    });
+    await post('responder', {
+      phoneNumberId: OTHER_CLINIC_NUMBER,
+      telefonoWhatsapp: SENDER,
+      texto: 'x',
+    }).expect(403);
+    await post('responder', { telefonoWhatsapp: SENDER, texto: '  ' }).expect(
+      400,
+    );
   });
 });

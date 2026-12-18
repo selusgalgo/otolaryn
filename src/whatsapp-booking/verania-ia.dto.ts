@@ -60,3 +60,11 @@ export class VeraniaBookingDto extends VeraniaSenderDto {
 export class VeraniaCancelDto extends VeraniaSenderDto {
   @IsString() @MaxLength(40) citaId: string;
 }
+
+export class VeraniaReplyDto extends VeraniaSenderDto {
+  @IsString() @Matches(/\S/) @MaxLength(4000) texto: string;
+}
+
+export class VeraniaTypingDto extends VeraniaClinicDto {
+  @IsString() @MaxLength(320) messageId: string;
+}

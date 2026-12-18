@@ -4,8 +4,10 @@ import {
   VeraniaCancelDto,
   VeraniaClinicDto,
   VeraniaPractitionersDto,
+  VeraniaReplyDto,
   VeraniaSenderDto,
   VeraniaSlotsDto,
+  VeraniaTypingDto,
 } from './verania-ia.dto';
 import { VeraniaIaService } from './verania-ia.service';
 import { WhatsappTenantRouterGuard } from './whatsapp-tenant-router.controller';
@@ -60,5 +62,17 @@ export class VeraniaIaController {
   @HttpCode(200)
   cancel(@Body() body: VeraniaCancelDto) {
     return this.verania.cancel(body);
+  }
+
+  @Post('responder')
+  @HttpCode(200)
+  reply(@Body() body: VeraniaReplyDto) {
+    return this.verania.reply(body);
+  }
+
+  @Post('escribiendo')
+  @HttpCode(200)
+  typing(@Body() body: VeraniaTypingDto) {
+    return this.verania.typing(body);
   }
 }

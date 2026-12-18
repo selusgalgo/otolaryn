@@ -42,6 +42,8 @@ PATHS = frozenset({
     "/integrations/verania-ia/citas",
     "/integrations/verania-ia/citas/consultar",
     "/integrations/verania-ia/citas/cancelar",
+    "/integrations/verania-ia/responder",
+    "/integrations/verania-ia/escribiendo",
 })
 BACKEND_TOKEN = Path(os.environ.get("WHATSAPP_GATEWAY_BACKEND_TOKEN_FILE", "/tmp/mederi-whatsapp-local/token")).read_text().strip()
 GATEWAY_DIGEST = Path(os.environ.get("WHATSAPP_GATEWAY_DIGEST_FILE", "/tmp/mederi-whatsapp-local/gateway-token.sha256")).read_text().strip()

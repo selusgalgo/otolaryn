@@ -10,10 +10,12 @@ profesionales, huecos libres, creación y cancelación de citas.
 Meta (webhook) → n8n «Mederi · Verania IA (Gemini) · WhatsApp»
   → Normalizar mensaje → Agente Verania (Gemini + memoria por teléfono)
       └─ herramientas → pasarela 172.18.0.1:31093 → backend /integrations/verania-ia/*
-  → WhatsApp Send (n8n responde al paciente)
+  → backend /integrations/verania-ia/responder (envía con el token de la clínica)
 ```
 
-A diferencia del router, aquí **responde n8n**, no el backend.
+El texto lo decide Gemini, pero **lo envía Mederi** con el token de WhatsApp de la
+clínica guardado cifrado (`whatsapp_tenant_connections`), como el router. n8n no
+necesita ninguna credencial de envío de Meta.
 
 ## Endpoints (`src/whatsapp-booking/verania-ia.*`)
 
@@ -30,6 +32,8 @@ como `{ ok: false, error, mensaje }` para que el modelo los lea.
 | `citas` | Crea la cita y, si hace falta, el paciente |
 | `citas/consultar` | Próximas citas del número que escribe |
 | `citas/cancelar` | Cancela una cita de ese número, según las reglas de la clínica |
+| `responder` | Envía al paciente la respuesta de Verania con el token de la clínica |
+| `escribiendo` | Marca el mensaje como leído y muestra «escribiendo…» mientras Gemini piensa |
 
 La clínica se resuelve por `phoneNumberId` (`iam.whatsapp_connection_tenant`).
 Si `WHATSAPP_ROUTER_DEMO_TENANT_ID` está definido, solo se atiende a esa clínica.
@@ -69,7 +73,7 @@ Si `WHATSAPP_ROUTER_DEMO_TENANT_ID` está definido, solo se atiende a esa clíni
    systemctl restart mederi-backend.service
    ```
    No hay migraciones nuevas.
-2. Pasarela `mederi-whatsapp-demo-router.service` (puerto 31093): añadir las 7
+2. Pasarela `mederi-whatsapp-demo-router.service` (puerto 31093): añadir las 9
    rutas `/integrations/verania-ia/...` a su lista `PATHS` (ver
    `scripts/whatsapp_demo_gateway.py`) y reiniciarla con
    `systemctl restart mederi-whatsapp-demo-router`.
