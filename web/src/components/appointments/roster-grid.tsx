@@ -49,7 +49,7 @@ export function RosterMonthNav({
       <Link
         href={href(-1)}
         aria-label="Mes anterior"
-        className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <ChevronLeftIcon className="size-4" />
       </Link>
@@ -59,7 +59,7 @@ export function RosterMonthNav({
       <Link
         href={href(1)}
         aria-label="Mes siguiente"
-        className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <ChevronRightIcon className="size-4" />
       </Link>
@@ -79,10 +79,10 @@ function Swatch({ state }: { state: Exclude<HalfState, "off"> }) {
 export function RosterLegend() {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
-      <span className="flex items-center gap-1.5">
+      <span className="flex items-center gap-2">
         <span
           aria-hidden="true"
-          className="flex h-4 w-3 flex-col gap-px overflow-hidden rounded-sm border bg-border"
+          className="flex h-4 w-3 flex-col divide-y overflow-hidden rounded-sm border"
         >
           <span className="flex-1 bg-sky-600" />
           <span className="flex-1 bg-background" />
@@ -91,13 +91,13 @@ export function RosterLegend() {
       </span>
       {(Object.keys(HALF_STYLES) as (keyof typeof HALF_STYLES)[]).map(
         (state) => (
-          <span key={state} className="flex items-center gap-1.5">
+          <span key={state} className="flex items-center gap-2">
             <Swatch state={state} />
             {HALF_STYLES[state].label}
           </span>
         ),
       )}
-      <span className="flex items-center gap-1.5">
+      <span className="flex items-center gap-2">
         <span
           aria-hidden="true"
           className="size-3 rounded-sm border border-sky-900 ring-1 ring-sky-900/40"
@@ -134,7 +134,7 @@ export function DayHalves({
     <span
       aria-hidden="true"
       className={cn(
-        "flex flex-col gap-px overflow-hidden rounded-sm border bg-border",
+        "flex flex-col divide-y overflow-hidden rounded-sm border",
         day.period && "border-sky-900 ring-1 ring-sky-900/40",
         className,
       )}
@@ -183,7 +183,7 @@ export function RosterGrid({
                   key={date}
                   scope="col"
                   className={cn(
-                    "min-w-7 border-b px-0.5 py-1 text-center font-medium",
+                    "min-w-7 border-b py-1 text-center font-medium",
                     weekday >= 5 && "bg-muted/50 text-muted-foreground",
                   )}
                 >
@@ -211,7 +211,7 @@ export function RosterGrid({
             <tr key={p.practitionerId} className="border-b last:border-b-0">
               <th
                 scope="row"
-                className="sticky left-0 z-10 max-w-44 truncate bg-background px-3 py-1.5 text-left text-sm font-medium"
+                className="sticky left-0 z-10 max-w-44 truncate bg-background px-3 py-2 text-left text-sm font-medium"
               >
                 {withHonorific(`${p.firstName} ${p.lastName}`, p.honorific)}
               </th>
@@ -223,7 +223,7 @@ export function RosterGrid({
                     key={day.date}
                     title={`${dayLabel(day.date)}: ${description}`}
                     className={cn(
-                      "px-0.5 py-1",
+                      "py-1",
                       weekdayOf(day.date) >= 5 && "bg-muted/50",
                     )}
                   >
