@@ -22,7 +22,7 @@ import {
 import { getCurrentUser } from "@/lib/auth";
 import { getSessionToken } from "@/lib/session";
 import { decodeJwtClaims } from "@/lib/jwt";
-import { STAFF_FUNCTION_LABELS } from "@/lib/roles";
+import { practicesMedicine, STAFF_FUNCTION_LABELS } from "@/lib/roles";
 import type { AppUser } from "@/lib/types";
 import { PageHeader } from "@/components/layout/page-header";
 
@@ -120,6 +120,12 @@ export default async function UsersPage() {
                   <UserRowActions
                     user={user}
                     isSelf={user.id === meId}
+                    scheduleHref={
+                      user.active &&
+                      practicesMedicine(user.role, user.staffFunction)
+                        ? `/users/${user.id}/schedule`
+                        : undefined
+                    }
                     updateAction={updateUserAction.bind(null, user.id)}
                     resetPasswordAction={resetUserPasswordAction.bind(
                       null,

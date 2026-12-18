@@ -227,6 +227,28 @@ describe("vacaciones, ausencias y festivos", () => {
       />,
     );
 
+  it("en la página de un usuario no pregunta quién y guarda la suya", async () => {
+    render(
+      <AbsencesList
+        practitioners={[practitioners[0]]}
+        absences={[]}
+        todayKey="2030-01-01"
+        fixedPractitioner={practitioners[0]}
+      />,
+    );
+    press("Añadir");
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("Vacaciones o ausencia de Dra. Ana Pérez");
+    expect(within(dialog).queryByLabelText("Quién")).not.toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText("Primer día"), {
+      target: { value: "2030-02-03" },
+    });
+    press("Guardar");
+    await vi.waitFor(() => expect(actions.create).toHaveBeenCalled());
+    const [, formData] = actions.create.mock.lastCall!;
+    expect(formData.get("practitionerId")).toBe("ana");
+  });
+
   it("dice quién, cuándo y por qué", () => {
     renderList([
       absence,
