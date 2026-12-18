@@ -128,7 +128,9 @@ export default async function SettingsPage() {
             <PractitionerSchedulesList
               practitioners={practitionerNames}
               schedules={practitionerSchedules.practitioners}
+              periods={practitionerSchedules.periods}
               clinicDays={schedule.days}
+              todayKey={todayKey}
             />
           </CardContent>
         </Card>

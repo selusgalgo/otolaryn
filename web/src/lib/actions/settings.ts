@@ -183,6 +183,8 @@ async function saveSchedules(
     return { error: err instanceof ApiError ? err.message : fallback };
   }
   revalidatePath("/settings");
+  // El horario de cada uno también se edita desde su usuario.
+  revalidatePath("/users", "layout");
   return { success: true };
 }
 
@@ -205,6 +207,54 @@ export async function resetPractitionerScheduleAction(
     `/settings/practitioner-schedules/${encodeURIComponent(practitionerId)}`,
     { method: "DELETE" },
     "No se pudo quitar el horario propio.",
+  );
+}
+
+function periodBody(formData: FormData) {
+  return {
+    startsOn: String(formData.get("startsOn") ?? ""),
+    endsOn: String(formData.get("endsOn") ?? ""),
+    days: scheduleFromFormData(formData),
+  };
+}
+
+export async function createSchedulePeriodAction(
+  practitionerId: string,
+  _prevState: ScheduleFormState,
+  formData: FormData,
+): Promise<ScheduleFormState> {
+  if (!formData.get("startsOn") || !formData.get("endsOn")) {
+    return { error: "Indica el primer y el último día del turno." };
+  }
+  return saveSchedules(
+    `/settings/practitioner-schedules/${encodeURIComponent(practitionerId)}/periods`,
+    { method: "POST", body: periodBody(formData) },
+    "No se pudo guardar el turno.",
+  );
+}
+
+export async function updateSchedulePeriodAction(
+  id: string,
+  _prevState: ScheduleFormState,
+  formData: FormData,
+): Promise<ScheduleFormState> {
+  if (!formData.get("startsOn") || !formData.get("endsOn")) {
+    return { error: "Indica el primer y el último día del turno." };
+  }
+  return saveSchedules(
+    `/settings/schedule-periods/${encodeURIComponent(id)}`,
+    { method: "PUT", body: periodBody(formData) },
+    "No se pudo guardar el turno.",
+  );
+}
+
+export async function deleteSchedulePeriodAction(
+  id: string,
+): Promise<ScheduleFormState> {
+  return saveSchedules(
+    `/settings/schedule-periods/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+    "No se pudo quitar el turno.",
   );
 }
 
