@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -21,10 +22,14 @@ import {
 import { ClinicHour } from '../iam/entities/clinic-hour.entity';
 import type { CurrentUserPayload } from '../iam/current-user.decorator';
 import { PractitionerHour } from '../iam/entities/practitioner-hour.entity';
+import { PractitionerSchedulePeriod } from '../iam/entities/practitioner-schedule-period.entity';
+import { User } from '../iam/entities/user.entity';
 import { ScheduleAbsence } from '../iam/entities/schedule-absence.entity';
 import { Tenant } from '../iam/entities/tenant.entity';
 import {
   isActivePractitioner,
+  passesConsultation,
+  passesConsultationQb,
   passesConsultationSql,
 } from '../iam/practitioner.util';
 import {
@@ -34,10 +39,15 @@ import {
 } from './appointment-defaults';
 import {
   clinicLocalTime,
+  clipToClinic,
   effectiveDays,
   loadAvailability,
+  periodOn,
   type Absence,
+  type Availability,
+  type SchedulePeriod,
 } from './availability';
+import { SchedulePeriodDto } from './dto/schedule-period.dto';
 import { CreateAbsenceDto } from './dto/create-absence.dto';
 import { UpdateAppointmentDefaultsDto } from './dto/update-appointment-defaults.dto';
 import { UpdateDeviceLockDto } from './dto/update-device-lock.dto';
@@ -50,6 +60,7 @@ import {
   assertWithinClinic,
   DaySchedule,
   groupByWeekday,
+  type TimeSlot,
   toHHMM,
   toRows,
 } from './schedule.util';
@@ -63,12 +74,51 @@ export interface PractitionerSchedule {
   days: DaySchedule[];
 }
 
+// Un turno por fechas, sin su id: lo que necesita la Agenda.
+export type AgendaSchedulePeriod = Omit<SchedulePeriod, 'id'>;
+
 // Lo que necesita la Agenda para saber a qué horas se puede dar cita.
 export interface AgendaSchedule extends Schedule {
   // Solo quien tiene horario propio, ya recortado al de la clínica.
   practitioners: PractitionerSchedule[];
+  // Los turnos por fechas que no han terminado, también recortados. Esos
+  // días mandan sobre `practitioners`.
+  periods: AgendaSchedulePeriod[];
   // Las que no han terminado, sin el motivo.
   absences: Absence[];
+}
+
+// Un tramo de ausencia o de cierre en un día: sin horas, el día entero.
+export interface RosterBlock {
+  startTime: string | null;
+  endTime: string | null;
+}
+
+export interface RosterPractitionerDay {
+  date: string;
+  // Cuándo pasa consulta ese día, ya recortado al horario de la clínica.
+  slots: TimeSlot[];
+  // Si ese día manda un turno por fechas.
+  period: boolean;
+  // Sus ausencias ese día, sin el motivo.
+  absences: RosterBlock[];
+}
+
+// El cuadrante de un mes: qué días y horas pasa consulta cada profesional, sus
+// ausencias y los festivos y cierres de la clínica. Sin motivos.
+export interface Roster {
+  month: string;
+  days: {
+    date: string;
+    closures: (RosterBlock & { holiday: string | null })[];
+  }[];
+  practitioners: {
+    practitionerId: string;
+    firstName: string;
+    lastName: string;
+    honorific: string | null;
+    days: RosterPractitionerDay[];
+  }[];
 }
 
 export interface AbsenceDetail extends Absence {
@@ -76,10 +126,11 @@ export interface AbsenceDetail extends Absence {
   reason: string | null;
 }
 
-// Lo que se edita en Configuración: los horarios propios tal como se
-// guardaron y las ausencias con su motivo.
+// Lo que se edita en Configuración: los horarios propios y los turnos por
+// fechas tal como se guardaron y las ausencias con su motivo.
 export interface PractitionerSchedules {
   practitioners: PractitionerSchedule[];
+  periods: SchedulePeriod[];
   absences: AbsenceDetail[];
 }
 
@@ -123,6 +174,8 @@ export interface UpdateClinicProfileInput {
 // clinic's schedule by guessing an id. iam.clinic_hours/iam.tenants carry
 // no RLS (same as iam.users), so this is a direct repo access, no
 // TenancyContext.
+const EXCLUSION_VIOLATION = '23P01';
+
 @Injectable()
 export class SettingsService {
   constructor(
@@ -281,10 +334,22 @@ export class SettingsService {
     user: CurrentUserPayload,
   ): Promise<AgendaSchedule> {
     const availability = await loadAvailability(this.tenants.manager, tenantId);
+    const periods = (practitionerId: string | null) =>
+      availability.periods
+        .filter(
+          (p) => practitionerId === null || p.practitionerId === practitionerId,
+        )
+        .map(({ practitionerId: id, startsOn, endsOn, days }) => ({
+          practitionerId: id,
+          startsOn,
+          endsOn,
+          days: clipToClinic(availability.clinicDays, days),
+        }));
     if (user.role === 'profesional') {
       return {
         days: effectiveDays(availability, user.userId),
         practitioners: [],
+        periods: periods(user.userId),
         absences: availability.absences
           .filter(
             (a) =>
@@ -299,6 +364,7 @@ export class SettingsService {
         practitionerId: id,
         days: effectiveDays(availability, id),
       })),
+      periods: periods(null),
       absences: availability.absences,
     };
   }
@@ -307,7 +373,10 @@ export class SettingsService {
     tenantId: string,
     manager = this.tenants.manager,
   ): Promise<PractitionerSchedules> {
-    const { practitionerDays } = await loadAvailability(manager, tenantId);
+    const { practitionerDays, periods } = await loadAvailability(
+      manager,
+      tenantId,
+    );
     // Los festivos tienen su propia lista (HolidaysService).
     const absences = await manager.find(ScheduleAbsence, {
       where: {
@@ -322,6 +391,7 @@ export class SettingsService {
         practitionerId,
         days,
       })),
+      periods,
       absences: absences.map((a) => ({
         id: a.id,
         practitionerId: a.userId,
@@ -351,9 +421,11 @@ export class SettingsService {
       assertWithinClinic(dto.days, clinicDays);
 
       await manager.transaction(async (transaction) => {
+        // Solo el horario de siempre: los turnos por fechas se quedan.
         await transaction.delete(PractitionerHour, {
           tenantId,
           userId: practitionerId,
+          periodId: IsNull(),
         });
         await transaction.insert(
           PractitionerHour,
@@ -367,7 +439,7 @@ export class SettingsService {
     });
   }
 
-  // Vuelve a seguir el horario de la clínica.
+  // Vuelve a seguir el horario de la clínica fuera de sus turnos por fechas.
   async resetPractitionerSchedule(
     tenantId: string,
     practitionerId: string,
@@ -376,9 +448,215 @@ export class SettingsService {
       await manager.delete(PractitionerHour, {
         tenantId,
         userId: practitionerId,
+        periodId: IsNull(),
       });
       return this.getPractitionerSchedules(tenantId, manager);
     });
+  }
+
+  async createSchedulePeriod(
+    tenantId: string,
+    practitionerId: string,
+    dto: SchedulePeriodDto,
+  ): Promise<PractitionerSchedules> {
+    return withTenantSharedLock(this.dataSource, tenantId, async (manager) => {
+      await this.assertPractitioner(manager, tenantId, practitionerId);
+      await this.assertPeriod(manager, tenantId, dto);
+      await this.savePeriod(manager, tenantId, practitionerId, dto);
+      return this.getPractitionerSchedules(tenantId, manager);
+    });
+  }
+
+  async updateSchedulePeriod(
+    tenantId: string,
+    id: string,
+    dto: SchedulePeriodDto,
+  ): Promise<PractitionerSchedules> {
+    return withTenantSharedLock(this.dataSource, tenantId, async (manager) => {
+      const period = await manager.findOne(PractitionerSchedulePeriod, {
+        where: { id, tenantId },
+      });
+      if (!period) throw new NotFoundException('Turno no encontrado');
+      await this.assertPractitioner(manager, tenantId, period.userId);
+      await this.assertPeriod(manager, tenantId, dto);
+      await this.savePeriod(manager, tenantId, period.userId, dto, id);
+      return this.getPractitionerSchedules(tenantId, manager);
+    });
+  }
+
+  async deleteSchedulePeriod(
+    tenantId: string,
+    id: string,
+  ): Promise<PractitionerSchedules> {
+    return withTenantSharedLock(this.dataSource, tenantId, async (manager) => {
+      // Sus tramos se van con él (ON DELETE CASCADE).
+      const { affected } = await manager.delete(PractitionerSchedulePeriod, {
+        id,
+        tenantId,
+      });
+      if (!affected) throw new NotFoundException('Turno no encontrado');
+      return this.getPractitionerSchedules(tenantId, manager);
+    });
+  }
+
+  // Las mismas reglas que el horario de siempre, más las de las fechas.
+  private async assertPeriod(
+    manager: EntityManager,
+    tenantId: string,
+    dto: SchedulePeriodDto,
+  ): Promise<void> {
+    if (dto.endsOn < dto.startsOn) {
+      throw new BadRequestException(
+        'El último día no puede ser anterior al primero',
+      );
+    }
+    if (dto.endsOn < clinicLocalTime(new Date()).dateKey) {
+      throw new BadRequestException('Esas fechas ya han pasado');
+    }
+    assertNoOverlap(dto.days);
+    // Para no pasar consulta unos días ya están las ausencias.
+    if (dto.days.every((day) => day.slots.length === 0)) {
+      throw new BadRequestException('Marca al menos un día de consulta');
+    }
+    const { days: clinicDays } = await this.getSchedule(tenantId, manager);
+    assertWithinClinic(dto.days, clinicDays);
+  }
+
+  // Crea el turno o, con `id`, lo sustituye. Si se solapa con otro suyo, lo
+  // rechaza la restricción de la base de datos.
+  private async savePeriod(
+    manager: EntityManager,
+    tenantId: string,
+    practitionerId: string,
+    dto: SchedulePeriodDto,
+    id?: string,
+  ): Promise<void> {
+    try {
+      await manager.transaction(async (transaction) => {
+        let periodId = id;
+        if (periodId) {
+          await transaction.update(
+            PractitionerSchedulePeriod,
+            { id: periodId, tenantId },
+            { startsOn: dto.startsOn, endsOn: dto.endsOn },
+          );
+          await transaction.delete(PractitionerHour, { tenantId, periodId });
+        } else {
+          const inserted = await transaction.insert(
+            PractitionerSchedulePeriod,
+            {
+              tenantId,
+              userId: practitionerId,
+              startsOn: dto.startsOn,
+              endsOn: dto.endsOn,
+            },
+          );
+          periodId = (inserted.identifiers[0] as { id: string }).id;
+        }
+        await transaction.insert(
+          PractitionerHour,
+          toRows(tenantId, dto.days).map((row) => ({
+            ...row,
+            userId: practitionerId,
+            periodId,
+          })),
+        );
+      });
+    } catch (err) {
+      if ((err as { code?: string }).code === EXCLUSION_VIOLATION) {
+        throw new BadRequestException(
+          'Ya tiene otro turno por fechas que coincide con esos días',
+        );
+      }
+      throw err;
+    }
+  }
+
+  // El cuadrante de todos los que pasan consulta, para Administración y
+  // Recepción.
+  async getRoster(tenantId: string, month?: string): Promise<Roster> {
+    const practitioners = await this.tenants.manager
+      .getRepository(User)
+      .createQueryBuilder('u')
+      .select(['u.id', 'u.firstName', 'u.lastName', 'u.honorific'])
+      .where('u.tenantId = :tenantId', { tenantId })
+      .andWhere('u.active = true')
+      .andWhere(passesConsultationQb('u'))
+      .orderBy('u.firstName', 'ASC')
+      .addOrderBy('u.lastName', 'ASC')
+      .getMany();
+    return this.buildRoster(tenantId, month, practitioners);
+  }
+
+  // El suyo, en «Mi cuenta». Solo para quien pasa consulta: el servidor lo
+  // comprueba, no solo la web.
+  async getMySchedule(
+    tenantId: string,
+    user: CurrentUserPayload,
+    month?: string,
+  ): Promise<Roster> {
+    if (!passesConsultation(user)) {
+      throw new ForbiddenException('Solo para quien pasa consulta');
+    }
+    return this.buildRoster(tenantId, month, [
+      {
+        id: user.userId,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        honorific: user.honorific,
+      },
+    ]);
+  }
+
+  private async buildRoster(
+    tenantId: string,
+    month: string | undefined,
+    practitioners: Pick<User, 'id' | 'firstName' | 'lastName' | 'honorific'>[],
+  ): Promise<Roster> {
+    const key = month ?? clinicLocalTime(new Date()).dateKey.slice(0, 7);
+    const [year, monthNumber] = key.split('-').map(Number);
+    const total = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+    const dates = Array.from(
+      { length: total },
+      (_, i) => `${key}-${String(i + 1).padStart(2, '0')}`,
+    );
+    const availability = await loadAvailability(
+      this.tenants.manager,
+      tenantId,
+      dates[0],
+    );
+    return {
+      month: key,
+      days: dates.map((date) => ({
+        date,
+        closures: blocksOn(availability, null, date).map((a) => ({
+          startTime: a.startTime,
+          endTime: a.endTime,
+          holiday: a.holiday ?? null,
+        })),
+      })),
+      practitioners: practitioners.map((p) => ({
+        practitionerId: p.id,
+        firstName: p.firstName,
+        lastName: p.lastName,
+        honorific: p.honorific ?? null,
+        days: dates.map((date) => {
+          const weekday = (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
+          return {
+            date,
+            slots:
+              effectiveDays(availability, p.id, date).find(
+                (day) => day.weekday === weekday,
+              )?.slots ?? [],
+            period: periodOn(availability, p.id, date) !== undefined,
+            absences: blocksOn(availability, p.id, date).map((a) => ({
+              startTime: a.startTime,
+              endTime: a.endTime,
+            })),
+          };
+        }),
+      })),
+    };
   }
 
   async createAbsence(
@@ -583,4 +861,19 @@ export class SettingsService {
       };
     });
   }
+}
+
+// Las ausencias de alguien (o, con null, los cierres de la clínica) que
+// cubren ese día.
+function blocksOn(
+  availability: Availability,
+  practitionerId: string | null,
+  date: string,
+): Absence[] {
+  return availability.absences.filter(
+    (a) =>
+      a.practitionerId === practitionerId &&
+      a.startsOn <= date &&
+      date <= a.endsOn,
+  );
 }
