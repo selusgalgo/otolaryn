@@ -6,6 +6,7 @@ import { PatientAntecedente } from '../antecedentes/entities/patient-antecedente
 import { AppointmentType } from '../iam/entities/appointment-type.entity';
 import { ClinicHour } from '../iam/entities/clinic-hour.entity';
 import { PractitionerHour } from '../iam/entities/practitioner-hour.entity';
+import { PractitionerSchedulePeriod } from '../iam/entities/practitioner-schedule-period.entity';
 import { ScheduleAbsence } from '../iam/entities/schedule-absence.entity';
 import { Tenant } from '../iam/entities/tenant.entity';
 import { User } from '../iam/entities/user.entity';
@@ -48,6 +49,7 @@ import { SepaMandate } from '../sepa/entities/sepa-mandate.entity';
           ClinicalEntryReassignment,
           ClinicHour,
           PractitionerHour,
+          PractitionerSchedulePeriod,
           ScheduleAbsence,
           AppointmentType,
           InsuranceEntity,

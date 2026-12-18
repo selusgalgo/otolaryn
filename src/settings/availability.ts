@@ -1,11 +1,13 @@
 import { EntityManager, MoreThanOrEqual } from 'typeorm';
 import { ClinicHour } from '../iam/entities/clinic-hour.entity';
 import { PractitionerHour } from '../iam/entities/practitioner-hour.entity';
+import { PractitionerSchedulePeriod } from '../iam/entities/practitioner-schedule-period.entity';
 import { ScheduleAbsence } from '../iam/entities/schedule-absence.entity';
 import { DaySchedule, groupByWeekday, toHHMM } from './schedule.util';
 
 // Cuándo se puede dar cita con alguien: el horario de la clínica, recortado al
-// suyo si tiene uno propio, menos las ausencias. La misma regla está en la web
+// suyo si tiene uno propio (el del turno por fechas que cubre ese día o, si no,
+// el de siempre), menos las ausencias. La misma regla está en la web
 // (web/src/lib/occupancy.ts), que la usa para ofrecer las horas, y en la
 // consulta de huecos de WhatsApp (WhatsappBookingService.candidates).
 
@@ -32,10 +34,23 @@ export interface Absence {
   holiday?: string | null;
 }
 
+// Un turno por fechas: del primer al último día, ambos incluidos, esa semana
+// sustituye a su horario de siempre.
+export interface SchedulePeriod {
+  id: string;
+  practitionerId: string;
+  startsOn: string;
+  endsOn: string;
+  days: DaySchedule[];
+}
+
 export interface Availability {
   clinicDays: DaySchedule[];
-  // Solo quien tiene horario propio, tal como se guardó (sin recortar).
+  // Solo quien tiene horario de siempre propio, tal como se guardó (sin
+  // recortar).
   practitionerDays: Map<string, DaySchedule[]>;
+  // Los turnos por fechas que no han terminado, por orden de fecha.
+  periods: SchedulePeriod[];
   absences: Absence[];
 }
 
@@ -87,7 +102,8 @@ function timeToMinutes(time: string): number {
 export async function loadAvailability(
   manager: EntityManager,
   tenantId: string,
-  // Por defecto, las ausencias que aún no han terminado.
+  // Por defecto, las ausencias y los turnos por fechas que aún no han
+  // terminado.
   absencesFrom = clinicLocalTime(new Date()).dateKey,
 ): Promise<Availability> {
   // Una detrás de otra: comparten la conexión de la petición.
@@ -95,22 +111,38 @@ export async function loadAvailability(
   const practitionerHours = await manager.find(PractitionerHour, {
     where: { tenantId },
   });
+  const periods = await manager.find(PractitionerSchedulePeriod, {
+    where: { tenantId, endsOn: MoreThanOrEqual(absencesFrom) },
+    order: { startsOn: 'ASC' },
+  });
   const absences = await manager.find(ScheduleAbsence, {
     where: { tenantId, endsOn: MoreThanOrEqual(absencesFrom) },
     order: { startsOn: 'ASC', startTime: 'ASC' },
   });
 
-  const rowsByPractitioner = new Map<string, PractitionerHour[]>();
+  // Por profesional (horario de siempre) o por turno por fechas.
+  const baseRows = new Map<string, PractitionerHour[]>();
+  const periodRows = new Map<string, PractitionerHour[]>();
   for (const row of practitionerHours) {
-    const rows = rowsByPractitioner.get(row.userId);
+    const [map, key] = row.periodId
+      ? [periodRows, row.periodId]
+      : [baseRows, row.userId];
+    const rows = map.get(key);
     if (rows) rows.push(row);
-    else rowsByPractitioner.set(row.userId, [row]);
+    else map.set(key, [row]);
   }
   return {
     clinicDays: groupByWeekday(clinicHours),
     practitionerDays: new Map(
-      [...rowsByPractitioner].map(([id, rows]) => [id, groupByWeekday(rows)]),
+      [...baseRows].map(([id, rows]) => [id, groupByWeekday(rows)]),
     ),
+    periods: periods.map((period) => ({
+      id: period.id,
+      practitionerId: period.userId,
+      startsOn: period.startsOn,
+      endsOn: period.endsOn,
+      days: groupByWeekday(periodRows.get(period.id) ?? []),
+    })),
     absences: absences.map((a) => ({
       practitionerId: a.userId,
       startsOn: a.startsOn,
@@ -122,13 +154,41 @@ export async function loadAvailability(
   };
 }
 
-// La semana en la que de verdad se le puede dar cita: si la clínica recorta su
-// horario después de configurar el de alguien, manda el de la clínica.
-export function effectiveDays(
-  { clinicDays, practitionerDays }: Availability,
+// El turno por fechas de alguien que cubre ese día, si lo hay.
+export function periodOn(
+  { periods }: Pick<Availability, 'periods'>,
   practitionerId: string | null,
+  dateKey: string,
+): SchedulePeriod | undefined {
+  return periods.find(
+    (period) =>
+      period.practitionerId === practitionerId &&
+      period.startsOn <= dateKey &&
+      dateKey <= period.endsOn,
+  );
+}
+
+// La semana en la que de verdad se le puede dar cita: si la clínica recorta su
+// horario después de configurar el de alguien, manda el de la clínica. Con
+// `dateKey`, la de ese día: la de su turno por fechas si cae en uno.
+export function effectiveDays(
+  availability: Availability,
+  practitionerId: string | null,
+  dateKey?: string,
 ): DaySchedule[] {
-  const own = practitionerId && practitionerDays.get(practitionerId);
+  const { clinicDays, practitionerDays } = availability;
+  return clipToClinic(
+    clinicDays,
+    (dateKey && periodOn(availability, practitionerId, dateKey)?.days) ||
+      (practitionerId ? practitionerDays.get(practitionerId) : undefined),
+  );
+}
+
+// Un horario propio recortado al de la clínica; sin él, el de la clínica.
+export function clipToClinic(
+  clinicDays: DaySchedule[],
+  own: DaySchedule[] | undefined,
+): DaySchedule[] {
   if (!own) return clinicDays;
   return clinicDays.map(({ weekday, slots }) => ({
     weekday,
@@ -198,7 +258,10 @@ export function findUnavailability(
   if (!startsWithin(minutes, rangesOn(availability.clinicDays, weekday))) {
     return 'clinic-hours';
   }
-  const own = rangesOn(effectiveDays(availability, practitionerId), weekday);
+  const own = rangesOn(
+    effectiveDays(availability, practitionerId, dateKey),
+    weekday,
+  );
   if (!startsWithin(minutes, own)) return 'practitioner-hours';
 
   // La hora de cierre solo vale si se sigue atendiendo hasta ella: quien se va

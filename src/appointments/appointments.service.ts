@@ -389,6 +389,7 @@ export class AppointmentsService {
     );
     if (
       availability.practitionerDays.size === 0 &&
+      availability.periods.length === 0 &&
       availability.absences.length === 0
     ) {
       return [];
