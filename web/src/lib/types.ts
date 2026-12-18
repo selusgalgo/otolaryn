@@ -421,7 +421,7 @@ export interface Roster {
     practitionerId: string;
     firstName: string;
     lastName: string;
-    honorific: string | null;
+    honorific: Honorific | null;
     days: RosterPractitionerDay[];
   }[];
 }

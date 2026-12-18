@@ -115,14 +115,24 @@ export default async function AppointmentsPage({
       <PageHeader
         title="Agenda"
         description={
-          whatsapp && (
-            <Link
-              href="/appointments/whatsapp"
-              className="text-sm font-medium underline"
-            >
-              Actividad de WhatsApp
-              {whatsapp.count > 0 ? ` · ${whatsapp.count} sin leer` : ""}
-            </Link>
+          managesAgenda && (
+            <span className="flex flex-wrap gap-x-4 gap-y-1">
+              <Link
+                href="/appointments/roster"
+                className="text-sm font-medium underline"
+              >
+                Cuadrante de profesionales
+              </Link>
+              {whatsapp && (
+                <Link
+                  href="/appointments/whatsapp"
+                  className="text-sm font-medium underline"
+                >
+                  Actividad de WhatsApp
+                  {whatsapp.count > 0 ? ` · ${whatsapp.count} sin leer` : ""}
+                </Link>
+              )}
+            </span>
           )
         }
         actions={<AgendaViewSwitch current={view} todayKey={todayKey} />}
