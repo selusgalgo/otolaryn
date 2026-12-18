@@ -1,4 +1,12 @@
-import { Body, Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  Post,
+  UseFilters,
+  UseGuards,
+} from '@nestjs/common';
+import { VeraniaToolErrorFilter } from './verania-ia.filter';
 import {
   VeraniaBookingDto,
   VeraniaCancelDto,
@@ -19,6 +27,7 @@ import { WhatsappTenantRouterGuard } from './whatsapp-tenant-router.controller';
  */
 @Controller('integrations/verania-ia')
 @UseGuards(WhatsappTenantRouterGuard)
+@UseFilters(VeraniaToolErrorFilter)
 export class VeraniaIaController {
   constructor(private readonly verania: VeraniaIaService) {}
 

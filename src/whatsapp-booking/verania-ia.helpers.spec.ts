@@ -6,6 +6,7 @@ import {
   isValidSpanishPhone,
   madridIso,
   matchVisitType,
+  parseSlotStart,
   pickSlots,
   sameName,
   splitFullName,
@@ -104,6 +105,19 @@ describe('Verania IA helpers', () => {
     expect(madridIso(new Date('2027-07-01T08:00:00Z'))).toBe(
       '2027-07-01T10:00:00+02:00',
     );
+  });
+
+  it('lee una hora sin zona horaria como hora de Madrid', () => {
+    expect(parseSlotStart('2026-12-21T17:00:00').toISOString()).toBe(
+      '2026-12-21T16:00:00.000Z',
+    );
+    expect(parseSlotStart('2027-07-05T17:00').toISOString()).toBe(
+      '2027-07-05T15:00:00.000Z',
+    );
+    expect(parseSlotStart('2026-12-21T17:00:00+01:00').toISOString()).toBe(
+      '2026-12-21T16:00:00.000Z',
+    );
+    expect(Number.isNaN(parseSlotStart('lunes 17:00').getTime())).toBe(true);
   });
 
   describe('pickSlots', () => {

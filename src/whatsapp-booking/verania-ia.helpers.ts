@@ -219,3 +219,18 @@ export function pickSlots(
 
 /** The Madrid calendar date of an instant, YYYY-MM-DD. */
 export const madridDate = (instant: Date) => madridParts(instant).date;
+
+/**
+ * Parses a slot start. With Z or an offset it is taken as is; without one it
+ * is read as Madrid local time, because that is how the patient and the model
+ * speak about it.
+ */
+export function parseSlotStart(value: string): Date {
+  if (/(Z|[+-]\d{2}:\d{2})$/.test(value)) return new Date(value);
+  const local = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?/.exec(value)?.[0];
+  if (!local) return new Date(NaN);
+  const withSeconds = local.length === 16 ? `${local}:00` : local;
+  // The offset Madrid has around that moment (+01:00 or +02:00).
+  const offset = madridIso(new Date(`${withSeconds}Z`)).slice(19);
+  return new Date(`${withSeconds}${offset}`);
+}

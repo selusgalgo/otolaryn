@@ -403,8 +403,59 @@ describe('Verania IA (asistente de WhatsApp con IA)', () => {
       telefonoWhatsapp: SENDER,
       texto: 'x',
     }).expect(403);
-    await post('responder', { telefonoWhatsapp: SENDER, texto: '  ' }).expect(
-      400,
+    await post('responder', { telefonoWhatsapp: SENDER, texto: '  ' })
+      .expect(200)
+      .expect((res) =>
+        expect(res.body).toMatchObject({
+          ok: false,
+          error: 'DATOS_NO_VALIDOS',
+        }),
+      );
+  });
+
+  it('acepta la hora sin zona horaria y explica los datos no válidos sin dar error HTTP', async () => {
+    const slots = await post('huecos', {
+      profesionalId: practitionerId,
+      desde: monday,
+      dias: 1,
+      hora: '10:00',
+      tipo: 'revision',
+    }).expect(200);
+    const slot = (
+      slots.body as { huecos: { inicio: string; hora: string }[] }
+    ).huecos.find((h) => h.hora === '10:00')!;
+    const booked = await post('citas', {
+      telefonoWhatsapp: '+34611000003',
+      ultimoMensajePaciente: 'Sí',
+      profesionalId: practitionerId,
+      inicio: slot.inicio.slice(0, 19),
+      tipo: 'revision',
+      nombre: 'Ana Ruiz',
+      telefono: '+34611000003',
+      aseguradoraId: 'NINGUNA',
+      motivo: 'Control',
+    }).expect(200);
+    expect(booked.body).toMatchObject({
+      ok: true,
+      cita: { inicio: slot.inicio, hora: '10:00' },
+    });
+    const invalid = await post('citas', {
+      telefonoWhatsapp: '+34611000003',
+      ultimoMensajePaciente: 'Sí',
+      profesionalId: practitionerId,
+      inicio: 'lunes a las 10',
+      tipo: 'Revisión',
+      nombre: 'Ana Ruiz',
+      telefono: '+34611000003',
+      aseguradoraId: 'NINGUNA',
+      motivo: 'Control',
+    }).expect(200);
+    expect(invalid.body).toMatchObject({
+      ok: false,
+      error: 'DATOS_NO_VALIDOS',
+    });
+    expect((invalid.body as { mensaje: string }).mensaje).toContain(
+      'NO se ha creado',
     );
   });
 });

@@ -45,8 +45,9 @@ export class VeraniaBookingDto extends VeraniaSenderDto {
   @IsOptional() @IsString() @MaxLength(1000) confirmacionPaciente?: string;
   @IsString() @MaxLength(40) profesionalId: string;
   @IsString()
+  // Madrid local time if it comes without an offset (the model often drops it).
   @Matches(
-    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/,
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})?$/,
   )
   inicio: string;
   @IsIn(['primera_visita', 'revision']) tipo: 'primera_visita' | 'revision';

@@ -35,6 +35,7 @@ import {
   madridDate,
   madridIso,
   matchVisitType,
+  parseSlotStart,
   pickSlots,
   sameName,
   splitFullName,
@@ -313,7 +314,7 @@ export class VeraniaIaService {
     const reason = dto.motivo.trim();
     if (!reason)
       return failure('FALTA_MOTIVO', 'Pide el motivo de la consulta.');
-    const instant = new Date(dto.inicio);
+    const instant = parseSlotStart(dto.inicio);
     if (Number.isNaN(instant.getTime()))
       return failure('HORA_NO_VALIDA', 'Usa un hueco de buscar_huecos.');
 
