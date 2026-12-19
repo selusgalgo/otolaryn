@@ -233,7 +233,11 @@ export function ScheduleForm({
           );
         })}
       </div>
-      {state.error && <p className="text-sm text-destructive">{state.error}</p>}
+      {state.error && (
+        <p role="alert" className="text-sm text-destructive">
+          {state.error}
+        </p>
+      )}
       {state.success && (
         <p className="text-sm text-success">Horario guardado.</p>
       )}

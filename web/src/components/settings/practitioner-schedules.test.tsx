@@ -180,6 +180,26 @@ describe("turnos por fechas", () => {
     expect(JSON.parse(formData.get("day1"))).toEqual([]);
   });
 
+  it("si no se puede guardar el turno, lo anuncia y deja el diálogo abierto", async () => {
+    actions.createPeriod.mockResolvedValueOnce({
+      error: "Ya tiene otro turno por fechas que coincide con esos días",
+    });
+    renderList();
+    press("Añadir un turno por fechas a Dr. Luis Gómez");
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Primer día*"), {
+      target: { value: "2030-03-01" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Último día*"), {
+      target: { value: "2030-03-31" },
+    });
+    press("Guardar horario");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Ya tiene otro turno por fechas que coincide con esos días",
+    );
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
   it("cambia y quita un turno que ya existe", async () => {
     renderList();
     press(/Cambiar el turno de Dra. Ana Pérez/);
