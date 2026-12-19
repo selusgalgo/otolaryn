@@ -685,6 +685,8 @@ export interface AntecedenteType {
   category: AntecedenteCategory;
   active: boolean;
   displayOrder: number;
+  // En cuántos pacientes está marcado (GET /antecedente-types).
+  inUse?: number;
 }
 
 // The row's mere presence in a patient's list means "marcado" — see the
@@ -702,5 +704,9 @@ export interface InsuranceEntity {
   id: string;
   tenantId: string;
   name: string;
+  // Desactivada: no se ofrece en fichas nuevas y sigue en las que la tienen.
+  active: boolean;
+  // En cuántas fichas y consultas está (GET /insurance-entities).
+  inUse?: number;
   createdAt: string;
 }

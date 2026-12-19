@@ -476,9 +476,8 @@ export interface CatalogActionState {
   error?: string;
 }
 
-// Called imperatively from AntecedenteTypesForm (a client component), not
-// bound to a <form> — each row's own add/rename/toggle/delete is its own
-// small mutation, not one big submit like ScheduleForm's whole week.
+// Called from CatalogList's dialogs (antecedentes and aseguradoras): each
+// save, (de)activation or deletion is confirmed there first.
 export async function createAntecedenteTypeAction(
   name: string,
   category: AntecedenteCategory,
@@ -547,19 +546,38 @@ export async function createInsuranceEntityAction(
 
 export async function updateInsuranceEntityAction(
   id: string,
-  name: string,
+  patch: { name?: string; active?: boolean },
 ): Promise<CatalogActionState> {
   try {
     await apiFetch<InsuranceEntity>(`/insurance-entities/${id}`, {
       method: "PATCH",
-      body: { name },
+      body: patch,
     });
   } catch (err) {
     if (err instanceof ApiError) return { error: err.message };
-    return { error: "No se pudo renombrar la aseguradora." };
+    return { error: "No se pudo guardar la aseguradora." };
   }
   revalidatePath("/settings");
   return {};
+}
+
+// Unifica `id` en `targetId`: sus pacientes y consultas pasan a `targetId`
+// y `id` desaparece. Para las duplicadas por erratas de una importación.
+export async function mergeInsuranceEntityAction(
+  id: string,
+  targetId: string,
+): Promise<{ error?: string; patients?: number; clinicalEntries?: number }> {
+  try {
+    const moved = await apiFetch<{ patients: number; clinicalEntries: number }>(
+      `/insurance-entities/${id}/merge`,
+      { method: "POST", body: { targetId } },
+    );
+    revalidatePath("/settings");
+    return moved;
+  } catch (err) {
+    if (err instanceof ApiError) return { error: err.message };
+    return { error: "No se pudo unificar la aseguradora." };
+  }
 }
 
 export async function deleteInsuranceEntityAction(
