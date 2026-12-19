@@ -162,7 +162,7 @@ export function RosterGrid({
     );
   }
   return (
-    <div className="overflow-x-auto rounded-lg border bg-background">
+    <div className="relative overflow-x-auto rounded-lg border bg-background">
       <table className="w-full border-collapse text-xs">
         <caption className="sr-only">
           Cuadrante de {monthTitle(roster.month)}: arriba la mañana y abajo la

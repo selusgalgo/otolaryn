@@ -76,6 +76,15 @@ describe("cuadrante del mes", () => {
     expect(within(ana).getAllByRole("cell")).toHaveLength(31);
   });
 
+  it("el texto oculto de cada día no se sale de la caja que desplaza en el móvil", () => {
+    // El texto para el lector de pantalla va en posición absoluta: si la caja
+    // que desplaza la tabla no está posicionada, ese texto se sale de ella y
+    // toda la página se mueve de lado en el móvil.
+    render(<RosterGrid roster={roster} todayKey="2027-01-04" />);
+    const scroller = screen.getByRole("table").parentElement;
+    expect(scroller).toHaveClass("overflow-x-auto", "relative");
+  });
+
   it("sin profesionales lo dice en vez de enseñar una tabla vacía", () => {
     render(
       <RosterGrid
