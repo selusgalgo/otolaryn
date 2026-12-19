@@ -67,9 +67,7 @@ describe("cuadrante del mes", () => {
     expect(ana).toHaveTextContent(
       "martes, 5 de enero: Tarde de 16:00 a 20:00 · Turno por fechas",
     );
-    expect(ana).toHaveTextContent(
-      "miércoles, 6 de enero: Mañana de 9:00 a 14:00 · Festivo: Reyes",
-    );
+    expect(ana).toHaveTextContent("miércoles, 6 de enero: Festivo: Reyes");
     const luis = within(table).getByRole("row", { name: /Dr\. Luis Gómez/ });
     expect(luis).toHaveTextContent(
       "lunes, 4 de enero: Tarde de 16:00 a 20:00 · Ausente todo el día",

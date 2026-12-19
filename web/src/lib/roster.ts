@@ -114,6 +114,14 @@ export function describeDay(
   day: RosterPractitionerDay,
   closures: ClosureBlock[],
 ): string {
+  // Si la clínica cierra todo el día no hay horas que contar: solo el cierre.
+  const wholeDay = closures.find((closure) => !closure.startTime);
+  if (wholeDay) {
+    const what = wholeDay.holiday
+      ? `Festivo: ${wholeDay.holiday}`
+      : "Clínica cerrada";
+    return day.period ? `${what} · Turno por fechas` : what;
+  }
   const parts: string[] = [];
   for (const half of ["morning", "afternoon"] as const) {
     const ranges = workIn(day, half);

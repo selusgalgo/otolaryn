@@ -74,11 +74,30 @@ describe("describeDay", () => {
       "Mañana de 9:00 a 14:00 · Tarde de 16:00 a 20:00 · Turno por fechas · Ausente de 16:00 a 18:00",
     );
     expect(describeDay(day(""), [{ ...wholeDay, holiday: "Año Nuevo" }])).toBe(
-      "No pasa consulta · Festivo: Año Nuevo",
+      "Festivo: Año Nuevo",
     );
     expect(describeDay(day("09:00-13:00", { absences: [wholeDay] }), [])).toBe(
       "Mañana de 9:00 a 13:00 · Ausente todo el día",
     );
+  });
+});
+
+describe("describeDay en un festivo", () => {
+  it("no da horas de consulta si la clínica cierra todo el día", () => {
+    expect(
+      describeDay(day("16:00-20:00", { period: true }), [
+        { ...wholeDay, holiday: "Año Nuevo" },
+      ]),
+    ).toBe("Festivo: Año Nuevo · Turno por fechas");
+    expect(
+      describeDay(day("09:00-14:00"), [{ ...wholeDay, holiday: null }]),
+    ).toBe("Clínica cerrada");
+    // Un cierre de unas horas sí deja ver el resto del día.
+    expect(
+      describeDay(day("09:00-14:00"), [
+        { startTime: "12:00", endTime: "14:00", holiday: null },
+      ]),
+    ).toBe("Mañana de 9:00 a 14:00 · Clínica cerrada de 12:00 a 14:00");
   });
 });
 
