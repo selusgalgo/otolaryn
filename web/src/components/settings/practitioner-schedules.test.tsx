@@ -345,6 +345,7 @@ describe("aviso de citas por recolocar", () => {
             scheduledAt: "2030-08-05T08:00:00.000Z",
             durationMinutes: 30,
             patientName: "Eva Ruiz",
+            practitionerId: "ana",
             practitionerName: "Ana Pérez",
             practitionerHonorific: "Dra.",
             reason: "absence",
@@ -354,6 +355,7 @@ describe("aviso de citas por recolocar", () => {
             scheduledAt: "2030-08-06T08:00:00.000Z",
             durationMinutes: 30,
             patientName: null,
+            practitionerId: "ana",
             practitionerName: "Ana Pérez",
             practitionerHonorific: "Dra.",
             reason: "closure",
@@ -376,5 +378,33 @@ describe("aviso de citas por recolocar", () => {
     expect(
       screen.getByRole("link", { name: /dado de baja/, hidden: true }),
     ).toHaveAttribute("href", "/appointments?date=2030-08-06");
+  });
+
+  it("en la página de un profesional solo cuenta las suyas", () => {
+    const appointment = {
+      scheduledAt: "2030-08-05T08:00:00.000Z",
+      durationMinutes: 30,
+      patientName: "Eva Ruiz",
+      practitionerName: "Ana Pérez",
+      practitionerHonorific: "Dra." as const,
+      reason: "absence" as const,
+    };
+    const { container, rerender } = render(
+      <OutsideScheduleNotice
+        practitionerId="luis"
+        appointments={[{ ...appointment, id: "c1", practitionerId: "ana" }]}
+      />,
+    );
+    expect(container).toBeEmptyDOMElement();
+    rerender(
+      <OutsideScheduleNotice
+        practitionerId="ana"
+        appointments={[
+          { ...appointment, id: "c1", practitionerId: "ana" },
+          { ...appointment, id: "c2", practitionerId: "luis" },
+        ]}
+      />,
+    );
+    expect(screen.getByText("Hay 1 cita por recolocar")).toBeInTheDocument();
   });
 });

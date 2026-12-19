@@ -432,6 +432,7 @@ export interface AppointmentOutsideSchedule {
   scheduledAt: string;
   durationMinutes: number;
   patientName: string | null;
+  practitionerId: string | null;
   practitionerName: string | null;
   practitionerHonorific: Honorific | null;
   reason: "practitioner-hours" | "absence" | "closure";

@@ -572,6 +572,7 @@ describe('Horario por profesional y ausencias', () => {
     ]);
     expect(rows[0]).toMatchObject({
       patientName: tenantA.patientName,
+      practitionerId: doctor,
       practitionerName: 'doctora Horarios',
     });
     expect(

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { OutsideScheduleNotice } from "@/components/appointments/outside-schedule-notice";
 import { PageHeader } from "@/components/layout/page-header";
 import { AbsencesList } from "@/components/settings/absences-list";
 import { PractitionerSchedulesList } from "@/components/settings/practitioner-schedules-list";
@@ -8,7 +9,12 @@ import { apiFetch } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
 import { clinicDateInputValue } from "@/lib/clinic-time";
 import { withHonorific } from "@/lib/doctor-name";
-import type { AppUser, PractitionerSchedules, Schedule } from "@/lib/types";
+import type {
+  AppointmentOutsideSchedule,
+  AppUser,
+  PractitionerSchedules,
+  Schedule,
+} from "@/lib/types";
 
 // El horario, los turnos por fechas y las ausencias de una sola persona, con
 // el mismo editor que Configuración. Solo administración (la API también lo
@@ -23,12 +29,15 @@ export default async function UserSchedulePage({
     redirect("/dashboard");
   }
   const { id } = await params;
-  const [practitioners, schedule, schedules] = await Promise.all([
-    // Los activos que pasan consulta: los mismos a los que se da cita.
-    apiFetch<AppUser[]>("/users?bookable=true"),
-    apiFetch<Schedule>("/settings/schedule"),
-    apiFetch<PractitionerSchedules>("/settings/practitioner-schedules"),
-  ]);
+  const [practitioners, schedule, schedules, outsideSchedule] =
+    await Promise.all([
+      // Los activos que pasan consulta: los mismos a los que se da cita.
+      apiFetch<AppUser[]>("/users?bookable=true"),
+      apiFetch<Schedule>("/settings/schedule"),
+      apiFetch<PractitionerSchedules>("/settings/practitioner-schedules"),
+      // Las que quedan fuera al cambiar su horario, sus turnos o sus ausencias.
+      apiFetch<AppointmentOutsideSchedule[]>("/appointments/outside-schedule"),
+    ]);
   const user = practitioners.find((u) => u.id === id);
   if (!user) notFound();
   const practitioner = {
@@ -50,6 +59,10 @@ export default async function UserSchedulePage({
             Ver el cuadrante del mes
           </Link>
         }
+      />
+      <OutsideScheduleNotice
+        appointments={outsideSchedule}
+        practitionerId={user.id}
       />
       <Card>
         <CardHeader>

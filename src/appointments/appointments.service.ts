@@ -68,6 +68,8 @@ export interface AppointmentOutsideSchedule {
   scheduledAt: Date;
   durationMinutes: number;
   patientName: string | null;
+  // Para enseñar en la página de cada profesional solo las suyas.
+  practitionerId: string | null;
   practitionerName: string | null;
   practitionerHonorific: Honorific | null;
   reason: Exclude<Unavailability, 'clinic-hours'>;
@@ -421,6 +423,7 @@ export class AppointmentsService {
           durationMinutes: appointment.durationMinutes,
           patientName: raw[i].patientName,
           appointmentTypeName: raw[i].appointmentTypeName,
+          practitionerId: appointment.practitionerId,
           practitionerName: raw[i].practitionerName,
           practitionerHonorific: raw[i].practitionerHonorific,
           reason,
