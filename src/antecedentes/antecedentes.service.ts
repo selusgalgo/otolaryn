@@ -36,8 +36,20 @@ export class AntecedentesService {
     return this.tenancyContext.manager.getRepository(PatientAntecedente);
   }
 
-  async findAllTypes(): Promise<AntecedenteType[]> {
-    return this.typesRepo.find({ order: { displayOrder: 'ASC' } });
+  // Con `inUse`: en cuántos pacientes está marcado. Configuración lo usa
+  // para ofrecer «Desactivar» en vez de «Eliminar».
+  async findAllTypes(): Promise<(AntecedenteType & { inUse: number })[]> {
+    const [types, usage] = await Promise.all([
+      this.typesRepo.find({ order: { displayOrder: 'ASC' } }),
+      this.patientAntecedentesRepo
+        .createQueryBuilder('pa')
+        .select('pa.antecedenteTypeId', 'id')
+        .addSelect('COUNT(*)::int', 'count')
+        .groupBy('pa.antecedenteTypeId')
+        .getRawMany<{ id: string; count: number }>(),
+    ]);
+    const byId = new Map(usage.map((row) => [row.id, Number(row.count)]));
+    return types.map((type) => ({ ...type, inUse: byId.get(type.id) ?? 0 }));
   }
 
   async createType(dto: CreateAntecedenteTypeDto): Promise<AntecedenteType> {

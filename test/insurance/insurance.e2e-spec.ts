@@ -18,6 +18,8 @@ interface LoginResponse {
 interface InsuranceEntityResponse {
   id: string;
   name: string;
+  active: boolean;
+  inUse: number;
 }
 
 const RECEPCION_PASSWORD = 'InsuranceTest-Recepcion1!';
@@ -137,6 +139,52 @@ describe('Insurance entities', () => {
       .delete(`/insurance-entities/${inUseId}`)
       .set('Authorization', `Bearer ${tokenA}`);
     expect(blocked.status).toBe(409);
+    expect((blocked.body as { message: string }).message).toMatch(
+      /desactívala/,
+    );
+  });
+
+  it('deactivates an entity in use instead: it stays on the patient and counts its uses', async () => {
+    const created = await request(server)
+      .post('/insurance-entities')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ name: 'Axa Desactivable' });
+    const id = (created.body as InsuranceEntityResponse).id;
+    expect((created.body as InsuranceEntityResponse).active).toBe(true);
+
+    await request(server)
+      .patch(`/patients/${tenantA.patientId}`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ insuranceEntityId: id })
+      .expect(200);
+
+    const list = await request(server)
+      .get('/insurance-entities')
+      .set('Authorization', `Bearer ${tokenA}`);
+    const listed = (list.body as InsuranceEntityResponse[]).find(
+      (e) => e.id === id,
+    );
+    expect(listed).toMatchObject({ active: true, inUse: 1 });
+
+    const off = await request(server)
+      .patch(`/insurance-entities/${id}`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ active: false });
+    expect(off.status).toBe(200);
+    expect((off.body as InsuranceEntityResponse).active).toBe(false);
+
+    const patient = await request(server)
+      .get(`/patients/${tenantA.patientId}`)
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(
+      (patient.body as { insuranceEntityId: string | null }).insuranceEntityId,
+    ).toBe(id);
+
+    const recepcion = await request(server)
+      .patch(`/insurance-entities/${id}`)
+      .set('Authorization', `Bearer ${tokenRecepcion}`)
+      .send({ active: true });
+    expect(recepcion.status).toBe(403);
   });
 
   // Lee/escribe como el tenant (RLS forzado también para el owner), igual
