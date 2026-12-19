@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -84,6 +85,47 @@ export class InsuranceService {
       );
     }
     await this.repo.delete({ id });
+  }
+
+  // Unificar: para las duplicadas por erratas de una importación
+  // (SANYTAS/SANITAS), que no se pueden renombrar (chocan con el índice
+  // único) ni borrar (las usan pacientes o consultas). Pasa todo lo que
+  // apuntaba a `id` a `targetId` y borra `id`, en una sola transacción.
+  // Las dos se buscan con el repositorio del tenant, así que el RLS impide
+  // unificar con una aseguradora de otro centro (sale 404).
+  async merge(
+    id: string,
+    targetId: string,
+  ): Promise<{ patients: number; clinicalEntries: number }> {
+    if (id === targetId) {
+      throw new BadRequestException(
+        'Elige otra aseguradora con la que unificar',
+      );
+    }
+    const [source, target] = await Promise.all([
+      this.repo.findOne({ where: { id } }),
+      this.repo.findOne({ where: { id: targetId } }),
+    ]);
+    if (!source || !target) {
+      throw new NotFoundException('Aseguradora no encontrada');
+    }
+    return this.tenancyContext.manager.transaction(async (manager) => {
+      const patients = await manager.update(
+        Patient,
+        { insuranceEntityId: id },
+        { insuranceEntityId: targetId },
+      );
+      const entries = await manager.update(
+        ClinicalEntry,
+        { insuranceEntityId: id },
+        { insuranceEntityId: targetId },
+      );
+      await manager.delete(InsuranceEntity, { id });
+      return {
+        patients: patients.affected ?? 0,
+        clinicalEntries: entries.affected ?? 0,
+      };
+    });
   }
 
   // Shared by the Pacientes/Consultas importers: resolves an ENTIDAD name
