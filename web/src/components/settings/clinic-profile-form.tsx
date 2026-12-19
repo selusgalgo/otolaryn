@@ -19,7 +19,7 @@ interface ClinicProfileFormProps {
 
 const initialState: ClinicProfileFormState = {};
 
-// name/address/phone/logo shown on every exported PDF (ficha de paciente,
+// name/address/phone/email/web/CIF/registro/logo shown on every exported PDF (ficha de paciente,
 // tratamiento) — see Configuración → Perfil de la clínica and
 // clinic-header.util.ts on the backend. The logo preview is purely local
 // state (FileReader → a data: URI) so a newly picked file shows immediately
@@ -105,6 +105,61 @@ export function ClinicProfileForm({
       </div>
 
       <div className="space-y-2">
+        <Label htmlFor="email">Email</Label>
+        <Input
+          id="email"
+          name="email"
+          defaultValue={initialProfile.email ?? ""}
+          disabled={pending}
+          placeholder="recepcion@clinica.es"
+          type="email"
+          autoComplete="email"
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="website">Web</Label>
+        <Input
+          id="website"
+          name="website"
+          defaultValue={initialProfile.website ?? ""}
+          disabled={pending}
+          placeholder="www.clinica.es"
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="taxId">CIF</Label>
+        <Input
+          id="taxId"
+          name="taxId"
+          defaultValue={initialProfile.taxId ?? ""}
+          disabled={pending}
+          placeholder="B12345674"
+          autoComplete="off"
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="healthRegistryNumber">N.º de registro sanitario</Label>
+        <Input
+          id="healthRegistryNumber"
+          name="healthRegistryNumber"
+          defaultValue={initialProfile.healthRegistryNumber ?? ""}
+          disabled={pending}
+          placeholder="p. ej. NICA 12345"
+          aria-describedby="healthRegistryNumber-hint"
+        />
+        <p
+          id="healthRegistryNumber-hint"
+          className="text-xs text-muted-foreground"
+        >
+          El que da la consejería de sanidad de tu comunidad. Como el resto de
+          estos datos, solo sale en los PDF si lo rellenas.
+        </p>
+      </div>
+
+      <div className="space-y-2">
         <Label htmlFor="logo">Logotipo</Label>
         {logoPreview && (
           // A data: URI (the stored logo or a freshly-picked file) isn't
@@ -151,8 +206,16 @@ export function ClinicProfileForm({
         </p>
       </div>
 
-      {state.error && <p className="text-sm text-destructive">{state.error}</p>}
-      {state.success && <p className="text-sm text-success">Guardado.</p>}
+      {state.error && (
+        <p role="alert" className="text-sm text-destructive">
+          {state.error}
+        </p>
+      )}
+      {state.success && (
+        <p role="status" className="text-sm text-success">
+          Guardado.
+        </p>
+      )}
       <Button type="submit" disabled={pending} className="w-fit">
         {pending ? "Guardando..." : "Guardar"}
       </Button>

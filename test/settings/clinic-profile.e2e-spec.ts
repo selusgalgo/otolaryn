@@ -19,6 +19,10 @@ interface ClinicProfileResponse {
   name: string;
   address: string | null;
   phone: string | null;
+  taxId: string | null;
+  email: string | null;
+  website: string | null;
+  healthRegistryNumber: string | null;
   logo: string | null;
 }
 
@@ -157,6 +161,42 @@ describe('Clinic profile (Configuración → Perfil de la clínica)', () => {
     expect((otherTenant.body as ClinicProfileResponse).name).toBe(tenantB.name);
   });
 
+  it('saves CIF, email, web and health registry number, and rejects an invalid CIF', async () => {
+    const res = await request(server)
+      .patch('/settings/clinic-profile')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .field('name', 'Clínica Actualizada')
+      .field('taxId', 'b-12345674')
+      .field('email', 'Recepcion@Clinica.test')
+      .field('website', 'www.clinica.test')
+      .field('healthRegistryNumber', 'NICA 12345');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      taxId: 'B12345674',
+      email: 'recepcion@clinica.test',
+      website: 'www.clinica.test',
+      healthRegistryNumber: 'NICA 12345',
+    });
+
+    const invalid = await request(server)
+      .patch('/settings/clinic-profile')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .field('name', 'Clínica Actualizada')
+      .field('taxId', 'B12345675');
+    expect(invalid.status).toBe(400);
+
+    const read = await request(server)
+      .get('/settings/clinic-profile')
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect((read.body as ClinicProfileResponse).taxId).toBe('B12345674');
+
+    const otherTenant = await request(server)
+      .get('/settings/clinic-profile')
+      .set('Authorization', `Bearer ${tokenB}`);
+    expect((otherTenant.body as ClinicProfileResponse).taxId).toBeNull();
+  });
+
   it('uploads a logo, then removes it', async () => {
     const withLogo = await request(server)
       .patch('/settings/clinic-profile')
@@ -216,12 +256,14 @@ describe('Clinic profile (Configuración → Perfil de la clínica)', () => {
       .patch(`/platform/tenants/${tenantB.id}/clinic-profile`)
       .set('Authorization', `Bearer ${superadminToken}`)
       .field('name', 'Clínica B Renombrada')
-      .field('phone', '954 111 111');
+      .field('phone', '954 111 111')
+      .field('email', 'b@clinica.test');
 
     expect(res.status).toBe(200);
     const body = res.body as ClinicProfileResponse;
     expect(body.name).toBe('Clínica B Renombrada');
     expect(body.phone).toBe('954 111 111');
+    expect(body.email).toBe('b@clinica.test');
 
     const get = await request(server)
       .get(`/platform/tenants/${tenantB.id}/clinic-profile`)

@@ -64,6 +64,12 @@ import {
   toHHMM,
   toRows,
 } from './schedule.util';
+import {
+  applyClinicProfile,
+  toClinicProfile,
+  type ClinicProfile,
+  type UpdateClinicProfileInput,
+} from './clinic-profile.util';
 
 export interface Schedule {
   days: DaySchedule[];
@@ -150,24 +156,10 @@ export interface ConsultationTemplateSetting {
   fields: ConsultationField[];
 }
 
-export interface ClinicProfile {
-  name: string;
-  tagline: string | null;
-  address: string | null;
-  phone: string | null;
-  logo: string | null;
-}
-
-// logo: undefined leaves the stored logo untouched (no new file was
-// uploaded), null clears it (the "Quitar logo" action), a string replaces
-// it with that data: URI — see UpdateClinicProfile's own comment on Tenant.
-export interface UpdateClinicProfileInput {
-  name: string;
-  tagline: string | null;
-  address: string | null;
-  phone: string | null;
-  logo?: string | null;
-}
+export type {
+  ClinicProfile,
+  UpdateClinicProfileInput,
+} from './clinic-profile.util';
 
 // admin's own clinic only — tenantId always comes from the caller's JWT
 // (@CurrentUser), never from the body, so admin can't reach another
@@ -829,13 +821,7 @@ export class SettingsService {
 
   async getClinicProfile(tenantId: string): Promise<ClinicProfile> {
     const tenant = await this.findTenant(tenantId);
-    return {
-      name: tenant.name,
-      tagline: tenant.tagline,
-      address: tenant.address,
-      phone: tenant.phone,
-      logo: tenant.logo,
-    };
+    return toClinicProfile(tenant);
   }
 
   async updateClinicProfile(
@@ -844,21 +830,9 @@ export class SettingsService {
   ): Promise<ClinicProfile> {
     return withTenantSharedLock(this.dataSource, tenantId, async (manager) => {
       const tenant = await this.findTenant(tenantId, manager);
-      tenant.name = input.name;
-      tenant.tagline = input.tagline;
-      tenant.address = input.address;
-      tenant.phone = input.phone;
-      if (input.logo !== undefined) {
-        tenant.logo = input.logo;
-      }
+      applyClinicProfile(tenant, input);
       await manager.save(tenant);
-      return {
-        name: tenant.name,
-        tagline: tenant.tagline,
-        address: tenant.address,
-        phone: tenant.phone,
-        logo: tenant.logo,
-      };
+      return toClinicProfile(tenant);
     });
   }
 }

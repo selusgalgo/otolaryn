@@ -23,7 +23,7 @@ export const SETTINGS_SECTIONS: {
     id: "clinic-profile",
     title: "Perfil de la clínica",
     description:
-      "Nombre, dirección, teléfono y logotipo que aparecen en los PDF exportados.",
+      "Nombre, dirección, contacto, CIF, registro sanitario y logotipo que aparecen en los PDF exportados.",
     icon: BuildingOffice2Icon,
   },
   {

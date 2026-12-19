@@ -494,6 +494,12 @@ export interface ClinicProfile {
   tagline: string | null;
   address: string | null;
   phone: string | null;
+  // CIF, email, web y nº de registro sanitario: opcionales, y en los PDF
+  // solo salen si están rellenos.
+  taxId: string | null;
+  email: string | null;
+  website: string | null;
+  healthRegistryNumber: string | null;
   logo: string | null;
 }
 
