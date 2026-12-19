@@ -33,10 +33,6 @@ const NAV_ITEMS: {
   label: string;
   icon: typeof HomeIcon;
   roles: Role[];
-  // Configuración lives in the ⋮ menu (UserMenu) on desktop now, not
-  // repeated in the sidebar list too. Mobile's bottom nav has no ⋮ menu
-  // though, so it still needs its own entry here to stay reachable there.
-  hideFromDesktopNav?: boolean;
   // Narrower than `roles` — a profesional an admin has turned Agenda
   // access off for still has role "profesional", so the roles list alone
   // can't hide this one for them; see AgendaAccessGuard on the backend.
@@ -72,17 +68,13 @@ const NAV_ITEMS: {
     label: "Configuración",
     icon: Cog6ToothIcon,
     roles: ["admin"],
-    hideFromDesktopNav: true,
   },
 ];
 
 function NavLinks({ me }: { me: Me }) {
   const pathname = usePathname();
   const items = NAV_ITEMS.filter(
-    (item) =>
-      item.roles.includes(me.role) &&
-      !item.hideFromDesktopNav &&
-      !item.hidden?.(me),
+    (item) => item.roles.includes(me.role) && !item.hidden?.(me),
   );
 
   return (
@@ -147,7 +139,7 @@ function MobileBottomNav({ me }: { me: Me }) {
 }
 
 // Desktop sidebar footer: avatar + name + role, with a ⋮ menu (Perfil,
-// Configuración for admin, Cerrar sesión) instead of the previous two
+// Cerrar sesión) instead of the previous two
 // separately-spelled-out links. logoutAction takes no form to submit here —
 // it's called directly (Server Actions are plain async functions, callable
 // outside a <form> too), which sidesteps DropdownMenuContent's portal ever
@@ -188,14 +180,6 @@ function UserMenu({ me }: { me: Me }) {
               Perfil
             </Link>
           </DropdownMenuItem>
-          {me.role === "admin" && (
-            <DropdownMenuItem asChild>
-              <Link href="/settings">
-                <Cog6ToothIcon className="size-4" />
-                Configuración
-              </Link>
-            </DropdownMenuItem>
-          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => void logoutAction()}>
             <ArrowLeftOnRectangleIcon className="size-4" />
