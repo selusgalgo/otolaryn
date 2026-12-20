@@ -5,6 +5,7 @@ import {
   ChatBubbleLeftRightIcon,
   ClockIcon,
   LockClosedIcon,
+  RocketLaunchIcon,
   ShieldCheckIcon,
 } from "@heroicons/react/24/outline";
 
@@ -19,6 +20,13 @@ export const SETTINGS_SECTIONS: {
   description: string;
   icon: typeof ClockIcon;
 }[] = [
+  {
+    id: "setup",
+    title: "Puesta en marcha",
+    description:
+      "Lo que falta para dar citas y pasar consulta. Se hace en cualquier orden y se puede dejar a medias.",
+    icon: RocketLaunchIcon,
+  },
   {
     id: "clinic-profile",
     title: "Perfil de la clínica",

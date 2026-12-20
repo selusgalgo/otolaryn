@@ -103,6 +103,34 @@ export interface WhatsappBookingSettings {
   clinicContact?: { phone: string; hours: string };
 }
 
+// Puesta en marcha por hitos (GET /settings/setup-status, solo administración).
+export interface SetupItem {
+  key: string;
+  label: string;
+  done: boolean;
+  required: boolean;
+  // La sección exacta de Configuración donde se resuelve.
+  href: string;
+  hint?: string;
+  // Se marca a mano: la revisión de antecedentes o de aseguradoras.
+  manual?: boolean;
+  reviewedAt?: string;
+  reviewedBy?: string;
+}
+
+export interface SetupMilestone {
+  key: "agenda" | "consultation" | "whatsapp";
+  title: string;
+  optional: boolean;
+  status: "pending" | "in_progress" | "done" | "attention";
+  items: SetupItem[];
+}
+
+export interface SetupState {
+  milestones: SetupMilestone[];
+  showOnDashboard: boolean;
+}
+
 // La conexión de WhatsApp de la clínica (Configuración). «unavailable»: la API
 // no la deja consultar a esta clínica.
 export interface WhatsappConnection {

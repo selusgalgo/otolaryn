@@ -63,6 +63,29 @@ export async function completeWhatsappConnection(input: {
   }
 }
 
+// Marca (o desmarca) a mano la revisión de antecedentes o de aseguradoras.
+export async function setSetupReviewAction(
+  kind: "antecedentes" | "insurers",
+  reviewed: boolean,
+): Promise<{ error?: string }> {
+  try {
+    await apiFetch("/settings/setup-status/reviews", {
+      method: "PATCH",
+      body: { [kind]: reviewed },
+    });
+  } catch (err) {
+    return {
+      error:
+        err instanceof ApiError
+          ? err.message
+          : "No se ha podido guardar la revisión.",
+    };
+  }
+  revalidatePath("/settings");
+  revalidatePath("/dashboard");
+  return {};
+}
+
 // Solo comprueba la conexión ya activa: no activa nada.
 export async function checkWhatsappConnection(): Promise<{
   connection?: WhatsappConnection;

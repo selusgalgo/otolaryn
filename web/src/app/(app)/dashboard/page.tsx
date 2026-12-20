@@ -23,11 +23,13 @@ import type {
   ClinicalEntry,
   Patient,
   Schedule,
+  SetupState,
   TodayDashboard,
   UnclosedAppointments,
 } from "@/lib/types";
 import { stripHtml, truncateText } from "@/lib/utils";
 import { PageHeader } from "@/components/layout/page-header";
+import { SetupMilestones } from "@/components/settings/setup-milestones";
 
 // Mismo tope que la columna Motivo de la tabla de Consultas — esta tarjeta
 // es más estrecha que esa tabla, pero vive al lado del calendario, no sola
@@ -58,22 +60,33 @@ export default async function DashboardPage() {
   // so this skips ever calling it instead of letting Promise.all below
   // reject and take the whole page down with it.
   const canSeeAgenda = me.role !== "profesional" || me.agendaAccess;
-  const [dashboard, monthAppointments, practitioners, schedule, unclosed] =
-    await Promise.all([
-      apiFetch<TodayDashboard>(`/dashboard/today?date=${date}`),
-      // Feeds the calendar's initial month — see AgendaCalendar, which takes
-      // over with its own fetches (getMonthAppointmentsAction) on navigation.
-      canSeeAgenda
-        ? getMonthAppointmentsAction(todayYear, todayMonth - 1)
-        : Promise.resolve([]),
-      getPractitionerOptions(),
-      // Read-only for every tenant role here too (see SettingsController) —
-      // needed to color each day by occupancy, same as Agenda's calendar.
-      apiFetch<Schedule>("/settings/schedule"),
-      canSeeAgenda
-        ? apiFetch<UnclosedAppointments>("/appointments/unclosed")
-        : Promise.resolve({ total: 0, data: [] }),
-    ]);
+  const [
+    dashboard,
+    monthAppointments,
+    practitioners,
+    schedule,
+    unclosed,
+    setup,
+  ] = await Promise.all([
+    apiFetch<TodayDashboard>(`/dashboard/today?date=${date}`),
+    // Feeds the calendar's initial month — see AgendaCalendar, which takes
+    // over with its own fetches (getMonthAppointmentsAction) on navigation.
+    canSeeAgenda
+      ? getMonthAppointmentsAction(todayYear, todayMonth - 1)
+      : Promise.resolve([]),
+    getPractitionerOptions(),
+    // Read-only for every tenant role here too (see SettingsController) —
+    // needed to color each day by occupancy, same as Agenda's calendar.
+    apiFetch<Schedule>("/settings/schedule"),
+    canSeeAgenda
+      ? apiFetch<UnclosedAppointments>("/appointments/unclosed")
+      : Promise.resolve({ total: 0, data: [] }),
+    // La puesta en marcha solo la ve el administrador. Si falla, Inicio
+    // sigue sin ella.
+    me.role === "admin"
+      ? apiFetch<SetupState>("/settings/setup-status").catch(() => null)
+      : Promise.resolve(null),
+  ]);
 
   // clinicalEntries is null (not just empty) for recepcion — that widget
   // doesn't render for that role at all, see below. The API only returns
@@ -133,6 +146,27 @@ export default async function DashboardPage() {
       />
 
       <UnclosedAppointmentsNotice unclosed={unclosed} />
+
+      {setup?.showOnDashboard && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              Puesta en marcha de la clínica
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Lo que falta para dar citas y pasar consulta. Puedes hacerlo en
+              cualquier orden y dejarlo a medias; también está en{" "}
+              <Link href="/settings#setup" className="text-primary underline">
+                Configuración
+              </Link>
+              .
+            </p>
+            <SetupMilestones state={setup} compact />
+          </CardContent>
+        </Card>
+      )}
 
       {canSeeAgenda && (
         <AgendaCalendar

@@ -13,6 +13,7 @@ import { InsuranceEntitiesForm } from "@/components/settings/insurance-entities-
 import { PractitionerSchedulesList } from "@/components/settings/practitioner-schedules-list";
 import { ScheduleForm } from "@/components/settings/schedule-form";
 import { WhatsappSetupWizard } from "@/components/settings/whatsapp-setup-wizard";
+import { SetupMilestones } from "@/components/settings/setup-milestones";
 import { SettingsSection } from "@/components/settings/settings-section";
 import {
   updateAppointmentDefaultsAction,
@@ -37,6 +38,7 @@ import type {
   Schedule,
   AppUser,
   WhatsappBookingSettings,
+  SetupState,
   WhatsappConnection,
 } from "@/lib/types";
 
@@ -64,6 +66,7 @@ export default async function SettingsPage() {
     outsideSchedule,
     holidays,
     appointmentTypes,
+    setup,
   ] = await Promise.all([
     apiFetch<ClinicProfile>("/settings/clinic-profile"),
     apiFetch<Schedule>("/settings/schedule"),
@@ -77,6 +80,7 @@ export default async function SettingsPage() {
     apiFetch<AppointmentOutsideSchedule[]>("/appointments/outside-schedule"),
     apiFetch<HolidaySettings>("/settings/holidays"),
     apiFetch<AppointmentType[]>("/settings/appointment-types"),
+    apiFetch<SetupState>("/settings/setup-status"),
   ]);
   // Solo si la plataforma le ha habilitado WhatsApp. Si la API no deja
   // consultarla (p. ej. un entorno limitado a otra clínica), no se rompe la
@@ -100,6 +104,10 @@ export default async function SettingsPage() {
 
   return (
     <div className="space-y-12">
+      <SettingsSection id="setup">
+        <SetupMilestones state={setup} />
+      </SettingsSection>
+
       <SettingsSection id="clinic-profile">
         <Card>
           <CardHeader>
@@ -118,7 +126,7 @@ export default async function SettingsPage() {
 
       <SettingsSection id="schedule">
         <OutsideScheduleNotice appointments={outsideSchedule} />
-        <Card>
+        <Card id="clinic-hours" className="scroll-mt-20 lg:scroll-mt-6">
           <CardHeader>
             <CardTitle className="text-base">Horario de la clínica</CardTitle>
           </CardHeader>
@@ -129,7 +137,10 @@ export default async function SettingsPage() {
             />
           </CardContent>
         </Card>
-        <Card>
+        <Card
+          id="practitioner-schedules"
+          className="scroll-mt-20 lg:scroll-mt-6"
+        >
           <CardHeader>
             <CardTitle className="text-base">Horario por profesional</CardTitle>
           </CardHeader>
@@ -143,7 +154,7 @@ export default async function SettingsPage() {
             />
           </CardContent>
         </Card>
-        <Card>
+        <Card id="holidays" className="scroll-mt-20 lg:scroll-mt-6">
           <CardHeader>
             <CardTitle className="text-base">Festivos</CardTitle>
           </CardHeader>
@@ -166,7 +177,7 @@ export default async function SettingsPage() {
       </SettingsSection>
 
       <SettingsSection id="appointments">
-        <Card>
+        <Card id="appointment-types" className="scroll-mt-20 lg:scroll-mt-6">
           <CardHeader>
             <CardTitle className="text-base">Tipos de cita</CardTitle>
           </CardHeader>
