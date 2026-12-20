@@ -135,3 +135,33 @@ describe("festivos", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("diálogo de festivo con cambios sin guardar", () => {
+  it("al cerrarlo pregunta antes de perder lo escrito, y sin cambios cierra sin preguntar", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderList();
+    press("Añadir festivo local");
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(confirm).not.toHaveBeenCalled();
+
+    press("Añadir festivo local");
+    const name = within(screen.getByRole("dialog")).getByLabelText("Nombre");
+    fireEvent.input(name, { target: { value: "Fiesta del barrio" } });
+    fireEvent.change(name, { target: { value: "Fiesta del barrio" } });
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(confirm).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    confirm.mockReturnValue(true);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(actions.save).not.toHaveBeenCalled();
+    confirm.mockRestore();
+  });
+});

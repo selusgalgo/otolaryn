@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
+import { useSavedFormGuard } from "@/lib/unsaved-changes";
 import type { AppUser, WhatsappBookingSettings } from "@/lib/types";
 
 type State = { error?: string; success?: boolean };
@@ -21,8 +22,13 @@ export function WhatsappBookingForm({
   practitioners: AppUser[];
 }) {
   const [state, submit, pending] = useActionState(action, {});
+  const guard = useSavedFormGuard(state.success ? state : null);
   return (
-    <form onSubmit={keepValuesOnSubmit(submit)} className="grid max-w-lg gap-4">
+    <form
+      {...guard.formProps}
+      onSubmit={keepValuesOnSubmit(submit)}
+      className="grid max-w-lg gap-4"
+    >
       <p className="text-sm text-muted-foreground">
         {settings.platformEnabled
           ? "Habilitado por la plataforma."
@@ -123,8 +129,16 @@ export function WhatsappBookingForm({
         </p>
       </fieldset>
       <WhatsappFeaturesFields settings={settings.features} pending={pending} />
-      {state.error && <p className="text-sm text-destructive">{state.error}</p>}
-      {state.success && <p className="text-sm text-success">Guardado.</p>}
+      {state.error && (
+        <p role="alert" className="text-sm text-destructive">
+          {state.error}
+        </p>
+      )}
+      {state.success && (
+        <p role="status" className="text-sm text-success">
+          Guardado.
+        </p>
+      )}
       <Button type="submit" disabled={pending} className="w-fit">
         {pending ? "Guardando..." : "Guardar"}
       </Button>
@@ -151,8 +165,16 @@ export function WhatsappPlatformForm({
         />{" "}
         Habilitar reservas por WhatsApp para esta clínica
       </label>
-      {state.error && <p className="text-sm text-destructive">{state.error}</p>}
-      {state.success && <p className="text-sm text-success">Guardado.</p>}
+      {state.error && (
+        <p role="alert" className="text-sm text-destructive">
+          {state.error}
+        </p>
+      )}
+      {state.success && (
+        <p role="status" className="text-sm text-success">
+          Guardado.
+        </p>
+      )}
       <Button type="submit" disabled={pending} className="w-fit">
         {pending ? "Guardando..." : "Guardar"}
       </Button>

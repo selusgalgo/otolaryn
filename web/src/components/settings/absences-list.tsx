@@ -28,6 +28,7 @@ import {
 } from "@/lib/actions/settings";
 import { parseDateKey } from "@/lib/calendar-grid";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
+import { useGuardedDialog, useSavedFormGuard } from "@/lib/unsaved-changes";
 import type { AbsenceDetail } from "@/lib/types";
 import type { PractitionerName } from "./practitioner-schedules-list";
 
@@ -61,7 +62,7 @@ export function AbsencesList({
   // En la página de un usuario: todas son suyas y no se pregunta quién.
   fixedPractitioner?: PractitionerName;
 }) {
-  const [adding, setAdding] = useState(false);
+  const adding = useGuardedDialog();
   const who = (id: string | null) =>
     id === null
       ? "Toda la clínica"
@@ -99,7 +100,7 @@ export function AbsencesList({
           ))}
         </ul>
       )}
-      <Dialog open={adding} onOpenChange={setAdding}>
+      <Dialog open={adding.open} onOpenChange={adding.onOpenChange}>
         <DialogTrigger asChild>
           <Button variant="outline">Añadir</Button>
         </DialogTrigger>
@@ -118,8 +119,9 @@ export function AbsencesList({
             practitioners={practitioners}
             fixedPractitioner={fixedPractitioner}
             todayKey={todayKey}
+            onDirtyChange={adding.setDirty}
             onSuccess={() => {
-              setAdding(false);
+              adding.close();
               toast.success("Ausencia guardada.");
             }}
           />
@@ -134,17 +136,21 @@ function AbsenceForm({
   fixedPractitioner,
   todayKey,
   onSuccess,
+  onDirtyChange,
 }: {
   practitioners: PractitionerName[];
   fixedPractitioner?: PractitionerName;
   todayKey: string;
   onSuccess: () => void;
+  onDirtyChange: (dirty: boolean) => void;
 }) {
   const [state, formAction, pending] = useActionState(createAbsenceAction, {});
   const [startsOn, setStartsOn] = useState("");
   const [endsOn, setEndsOn] = useState("");
   const [partial, setPartial] = useState(false);
   const id = useId();
+
+  const guard = useSavedFormGuard(state.success ? state : null, onDirtyChange);
 
   useEffect(() => {
     if (state.success) onSuccess();
@@ -153,7 +159,11 @@ function AbsenceForm({
   }, [state]);
 
   return (
-    <form onSubmit={keepValuesOnSubmit(formAction)} className="grid gap-4">
+    <form
+      {...guard.formProps}
+      onSubmit={keepValuesOnSubmit(formAction)}
+      className="grid gap-4"
+    >
       {fixedPractitioner ? (
         <input
           type="hidden"

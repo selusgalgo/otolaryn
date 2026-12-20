@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import type { ClinicProfileFormState } from "@/lib/actions/settings";
 import type { ClinicProfile } from "@/lib/types";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
+import { useSavedFormGuard } from "@/lib/unsaved-changes";
 
 interface ClinicProfileFormProps {
   action: (
@@ -30,6 +31,7 @@ export function ClinicProfileForm({
   initialProfile,
 }: ClinicProfileFormProps) {
   const [state, formAction, pending] = useActionState(action, initialState);
+  const guard = useSavedFormGuard(state.success ? state : null);
   const [logoPreview, setLogoPreview] = useState<string | null>(
     initialProfile.logo,
   );
@@ -53,6 +55,7 @@ export function ClinicProfileForm({
 
   return (
     <form
+      {...guard.formProps}
       onSubmit={keepValuesOnSubmit(formAction)}
       className="grid max-w-md gap-4"
     >

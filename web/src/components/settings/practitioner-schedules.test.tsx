@@ -106,13 +106,12 @@ describe("horario por profesional", () => {
 
     actions.reset.mockResolvedValueOnce({ error: "No se pudo." });
     press("Cambiar el horario de Dra. Ana Pérez");
+    press("Volver al horario de la clínica: Dra. Ana Pérez");
+    // Antes de borrar su horario propio, lo pregunta.
+    expect(actions.reset).not.toHaveBeenCalled();
     press("Volver al horario de la clínica");
     expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo.");
-    fireEvent.click(
-      await screen.findByRole("button", {
-        name: "Volver al horario de la clínica",
-      }),
-    );
+    press("Volver al horario de la clínica");
     await vi.waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
@@ -165,7 +164,7 @@ describe("turnos por fechas", () => {
       target: { value: "2030-03-31" },
     });
     fireEvent.click(screen.getByRole("checkbox", { name: "Martes" }));
-    press("Guardar horario");
+    press("Guardar turno");
     await vi.waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
@@ -193,11 +192,30 @@ describe("turnos por fechas", () => {
     fireEvent.change(within(dialog).getByLabelText("Último día*"), {
       target: { value: "2030-03-31" },
     });
-    press("Guardar horario");
+    press("Guardar turno");
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Ya tiene otro turno por fechas que coincide con esos días",
     );
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("con cambios sin guardar, cerrar el turno pregunta antes de perderlos", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderList();
+    press("Añadir un turno por fechas a Dr. Luis Gómez");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Martes" }));
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(confirm).toHaveBeenCalled();
+    await Promise.resolve();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    confirm.mockReturnValue(true);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(actions.createPeriod).not.toHaveBeenCalled();
+    confirm.mockRestore();
   });
 
   it("cambia y quita un turno que ya existe", async () => {
@@ -208,7 +226,7 @@ describe("turnos por fechas", () => {
       "2030-02-01",
     );
     expect(screen.getByLabelText("Miércoles, desde")).toHaveValue("10:00");
-    press("Guardar horario");
+    press("Guardar turno");
     await vi.waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
@@ -216,11 +234,13 @@ describe("turnos por fechas", () => {
 
     actions.deletePeriod.mockResolvedValueOnce({ error: "No se pudo." });
     press(/Cambiar el turno de Dra. Ana Pérez/);
-    press("Quitar este turno");
+    press("Quitar este turno de Dra. Ana Pérez");
+    // Quitarlo pide confirmación; hasta entonces no se toca.
+    expect(screen.getByText("¿Quitar este turno por fechas?")).toBeVisible();
+    expect(actions.deletePeriod).not.toHaveBeenCalled();
+    press("Quitar");
     expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo.");
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Quitar este turno" }),
-    );
+    press("Quitar");
     await vi.waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );

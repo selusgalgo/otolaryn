@@ -26,6 +26,7 @@ export function ConfirmActionButton({
   confirm,
   done,
   destructive,
+  variant = "ghost",
   onConfirm,
 }: {
   icon?: React.ReactNode;
@@ -36,6 +37,8 @@ export function ConfirmActionButton({
   confirm: string;
   done: string;
   destructive?: boolean;
+  // Del botón que abre la confirmación cuando no es un icono.
+  variant?: "ghost" | "outline";
   onConfirm: () => Promise<{ error?: string }>;
 }) {
   const [open, setOpen] = useState(false);
@@ -73,7 +76,11 @@ export function ConfirmActionButton({
             {icon}
           </Button>
         ) : (
-          <Button variant="ghost" size="sm" aria-label={accessibleLabel}>
+          <Button
+            variant={variant}
+            size={variant === "ghost" ? "sm" : "default"}
+            aria-label={accessibleLabel}
+          >
             {label}
           </Button>
         )}

@@ -333,3 +333,31 @@ export function useGuardedDialog() {
 
   return { open, onOpenChange, close, setDirty };
 }
+
+// Un formulario con «Guardar» (useActionState): avisa al salir de la página
+// —o, con onDirtyChange, al cerrar el diálogo que lo contiene— si hay
+// cambios, y deja de avisar en cuanto el servidor confirma que se guardó.
+// `saved` cambia con cada respuesta correcta (p. ej. state.success ? state
+// : null). Se reparte formProps en el <form>.
+export function useSavedFormGuard(
+  saved: unknown,
+  onDirtyChange?: (dirty: boolean) => void,
+) {
+  const dirty = useFormDirtyState(onDirtyChange);
+  const { captureBaseline } = dirty;
+  useUnsavedChangesWarning(dirty.isDirty);
+
+  useEffect(() => {
+    if (saved) captureBaseline();
+  }, [saved, captureBaseline]);
+
+  return {
+    isDirty: dirty.isDirty,
+    formProps: {
+      ref: dirty.formRef,
+      onInputCapture: dirty.onInputCapture,
+      onChangeCapture: dirty.onChangeCapture,
+      onClickCapture: dirty.onClickCapture,
+    },
+  };
+}

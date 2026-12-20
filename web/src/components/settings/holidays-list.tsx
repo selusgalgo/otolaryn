@@ -28,6 +28,7 @@ import {
 } from "@/lib/actions/settings";
 import { parseDateKey } from "@/lib/calendar-grid";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
+import { useGuardedDialog, useSavedFormGuard } from "@/lib/unsaved-changes";
 import type { Holiday, HolidaySettings } from "@/lib/types";
 
 const SCOPE_LABEL: Record<Holiday["scope"], string> = {
@@ -63,7 +64,7 @@ export function HolidaysList({
   settings: HolidaySettings;
   todayKey: string;
 }) {
-  const [adding, setAdding] = useState(false);
+  const adding = useGuardedDialog();
   const groups = byYear(settings.holidays);
 
   return (
@@ -107,7 +108,7 @@ export function HolidaysList({
           </section>
         ))
       )}
-      <Dialog open={adding} onOpenChange={setAdding}>
+      <Dialog open={adding.open} onOpenChange={adding.onOpenChange}>
         <DialogTrigger asChild>
           <Button variant="outline">Añadir festivo local</Button>
         </DialogTrigger>
@@ -121,8 +122,9 @@ export function HolidaysList({
           </DialogHeader>
           <HolidayForm
             todayKey={todayKey}
+            onDirtyChange={adding.setDirty}
             onSuccess={() => {
-              setAdding(false);
+              adding.close();
               toast.success("Festivo añadido.");
             }}
           />
@@ -189,16 +191,20 @@ function HolidayForm({
   holiday,
   todayKey,
   onSuccess,
+  onDirtyChange,
 }: {
   holiday?: Holiday;
   todayKey: string;
   onSuccess: () => void;
+  onDirtyChange: (dirty: boolean) => void;
 }) {
   const [state, formAction, pending] = useActionState(
     saveHolidayAction.bind(null, holiday?.id ?? null),
     {},
   );
   const id = useId();
+
+  const guard = useSavedFormGuard(state.success ? state : null, onDirtyChange);
 
   useEffect(() => {
     if (state.success) onSuccess();
@@ -207,7 +213,11 @@ function HolidayForm({
   }, [state]);
 
   return (
-    <form onSubmit={keepValuesOnSubmit(formAction)} className="grid gap-4">
+    <form
+      {...guard.formProps}
+      onSubmit={keepValuesOnSubmit(formAction)}
+      className="grid gap-4"
+    >
       <div className="space-y-2">
         <Label htmlFor={`${id}-date`}>Día</Label>
         <Input
@@ -250,9 +260,9 @@ function EditHolidayButton({
   holiday: Holiday;
   todayKey: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const dialog = useGuardedDialog();
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
       <DialogTrigger asChild>
         <Button
           variant="ghost"
@@ -274,8 +284,9 @@ function EditHolidayButton({
         <HolidayForm
           holiday={holiday}
           todayKey={todayKey}
+          onDirtyChange={dialog.setDirty}
           onSuccess={() => {
-            setOpen(false);
+            dialog.close();
             toast.success("Festivo guardado.");
           }}
         />
