@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import {
   BadRequestException,
   ForbiddenException,
@@ -55,6 +56,7 @@ import { UpdateScheduleDto } from './dto/update-schedule.dto';
 import { UpdateWhatsappSettingsDto } from './dto/update-whatsapp-settings.dto';
 import { withTenantSharedLock } from '../tenancy/tenant-operation-lock';
 import { defaultWhatsappFeatures } from './dto/whatsapp-features.dto';
+import { clinicContact } from './whatsapp-reception.util';
 import {
   assertNoOverlap,
   assertWithinClinic,
@@ -174,6 +176,7 @@ export class SettingsService {
     @InjectRepository(Tenant)
     private readonly tenants: Repository<Tenant>,
     private readonly dataSource: DataSource,
+    private readonly config: ConfigService,
   ) {}
 
   async getWhatsappSettings(tenantId: string, manager = this.tenants.manager) {
@@ -196,9 +199,11 @@ export class SettingsService {
       cancellationNoticeHours: 0,
       practitionerIds: [],
     };
+    // Lo que WhatsApp toma de la clínica si no se cambia expresamente.
     return {
       ...settings,
       features: { ...defaultWhatsappFeatures, ...settings.features },
+      clinicContact: await clinicContact(manager, tenantId),
     };
   }
 
@@ -215,6 +220,17 @@ export class SettingsService {
       if (rows.length !== dto.practitionerIds.length)
         throw new BadRequestException(
           'Selecciona profesionales activos de esta clínica',
+        );
+      // Las reglas se pueden preparar antes de conectar, pero las reservas
+      // solo se abren con la conexión activa. Quien ya las tenía abiertas
+      // puede seguir guardando (y cerrarlas).
+      if (
+        dto.clinicEnabled &&
+        !(await this.whatsappAlreadyEnabled(manager, tenantId)) &&
+        !(await this.whatsappChannelReady(manager, tenantId))
+      )
+        throw new BadRequestException(
+          'Conecta y activa el WhatsApp de la clínica antes de abrir las reservas',
         );
       if (dto.features) {
         const { hours } = dto.features;
@@ -275,6 +291,41 @@ export class SettingsService {
         ],
       );
       return this.getWhatsappSettings(tenantId, manager);
+    });
+  }
+
+  private async whatsappAlreadyEnabled(
+    manager: EntityManager,
+    tenantId: string,
+  ): Promise<boolean> {
+    const [row] = await manager.query<{ enabled: boolean }[]>(
+      'SELECT clinic_enabled AS enabled FROM iam.whatsapp_booking_settings WHERE tenant_id = $1',
+      [tenantId],
+    );
+    return row?.enabled === true;
+  }
+
+  // Hay por dónde recibir los mensajes: su conexión de WhatsApp activa, o la
+  // integración que la plataforma configura en el servidor para esa clínica.
+  // La conexión vive en una tabla con RLS: se lee dentro de una transacción
+  // con la clínica fijada, como en una petición normal.
+  private async whatsappChannelReady(
+    manager: EntityManager,
+    tenantId: string,
+  ): Promise<boolean> {
+    const integration =
+      this.config.get<string>('WHATSAPP_BOOKING_TENANT_ID')?.trim() ?? '';
+    if (integration && integration.toLowerCase() === tenantId.toLowerCase())
+      return true;
+    return manager.transaction(async (transaction) => {
+      await transaction.query(`SELECT set_config('app.tenant_id', $1, true)`, [
+        tenantId,
+      ]);
+      const [row] = await transaction.query<{ status: string }[]>(
+        'SELECT status FROM public.whatsapp_tenant_connections WHERE tenant_id = $1',
+        [tenantId],
+      );
+      return row?.status === 'ready';
     });
   }
 

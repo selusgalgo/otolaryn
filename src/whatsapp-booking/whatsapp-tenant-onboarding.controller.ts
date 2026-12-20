@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Post,
   UseGuards,
   UseInterceptors,
@@ -52,5 +53,12 @@ export class WhatsappTenantOnboardingController {
   @Post('activate')
   activate() {
     return this.onboarding.activate();
+  }
+
+  // Solo comprueba: no activa ni cambia el estado.
+  @Post('check')
+  @HttpCode(200)
+  check() {
+    return this.onboarding.check();
   }
 }

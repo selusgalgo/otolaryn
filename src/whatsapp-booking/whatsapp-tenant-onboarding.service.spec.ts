@@ -137,4 +137,105 @@ describe('WhatsappTenantOnboardingService', () => {
       subscribe.mockRestore();
     }
   });
+  describe('comprobar la conexión', () => {
+    const tenantId = '2ad1bd62-a965-4b25-860f-120e50a30493';
+    const key = 'ab'.repeat(32);
+    const values: Record<string, string> = {
+      WHATSAPP_CREDENTIAL_KEY: key,
+      WHATSAPP_META_APP_ID: '123',
+      WHATSAPP_META_APP_SECRET: 'secret',
+    };
+    const connection = (status: string) => ({
+      waba_id: '55',
+      phone_number_id: '77',
+      encrypted_access_token: new WhatsappCredentialCrypto(key).encrypt(
+        tenantId,
+        'token',
+      ),
+      status,
+    });
+    const serviceWith = (query: jest.Mock) =>
+      new WhatsappTenantOnboardingService(
+        { get: (k: string) => values[k] } as ConfigService,
+        { tenantId, manager: { query } } as unknown as TenancyContext,
+      );
+
+    it('sin conexión activa no comprueba nada ni llama a Meta', async () => {
+      const subscribed = jest.spyOn(
+        MetaEmbeddedSignup.prototype,
+        'isSubscribed',
+      );
+      try {
+        await expect(
+          serviceWith(jest.fn().mockResolvedValueOnce([])).check(),
+        ).rejects.toThrow('No hay una cuenta de WhatsApp conectada');
+        await expect(
+          serviceWith(
+            jest.fn().mockResolvedValueOnce([connection('pending')]),
+          ).check(),
+        ).rejects.toThrow('Activa la conexión antes de comprobarla');
+        expect(subscribed).not.toHaveBeenCalled();
+      } finally {
+        subscribed.mockRestore();
+      }
+    });
+
+    it('anota el número y la fecha sin activar ni cambiar el estado', async () => {
+      const checkedAt = new Date('2026-12-19T10:00:00Z');
+      const query = jest
+        .fn()
+        .mockResolvedValueOnce([connection('ready')])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          {
+            status: 'ready',
+            display_phone_number: '+34 600 00 00 00',
+            last_checked_at: checkedAt,
+            last_check_error: null,
+          },
+        ]);
+      const subscribed = jest
+        .spyOn(MetaEmbeddedSignup.prototype, 'isSubscribed')
+        .mockResolvedValue(true);
+      const subscribe = jest.spyOn(MetaEmbeddedSignup.prototype, 'subscribe');
+      const number = jest
+        .spyOn(MetaEmbeddedSignup.prototype, 'displayPhoneNumber')
+        .mockResolvedValue('+34 600 00 00 00');
+      try {
+        await expect(serviceWith(query).check()).resolves.toEqual({
+          status: 'ready',
+          displayPhoneNumber: '+34 600 00 00 00',
+          lastCheckedAt: checkedAt.toISOString(),
+        });
+        expect(subscribe).not.toHaveBeenCalled();
+        expect(number).toHaveBeenCalledWith('77', 'token');
+        const [update, parameters] = query.mock.calls[1];
+        expect(update).not.toContain('status=');
+        expect(parameters).toEqual([tenantId, null, '+34 600 00 00 00']);
+      } finally {
+        subscribed.mockRestore();
+        subscribe.mockRestore();
+        number.mockRestore();
+      }
+    });
+
+    it('si Meta ya no envía los mensajes, lo anota como problema y no toca el estado', async () => {
+      const query = jest
+        .fn()
+        .mockResolvedValueOnce([connection('ready')])
+        .mockResolvedValue([]);
+      const subscribed = jest
+        .spyOn(MetaEmbeddedSignup.prototype, 'isSubscribed')
+        .mockResolvedValue(false);
+      try {
+        await serviceWith(query).check();
+        const [update, parameters] = query.mock.calls[1];
+        expect(update).not.toContain('status=');
+        expect(parameters[1]).toContain('Vuelve a conectarla');
+        expect(parameters[2]).toBeNull();
+      } finally {
+        subscribed.mockRestore();
+      }
+    });
+  });
 });

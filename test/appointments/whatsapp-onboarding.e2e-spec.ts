@@ -449,6 +449,64 @@ describe('WhatsApp onboarding isolation', () => {
     }
   });
 
+  it('comprueba la conexión activa sin cambiar su estado y deja a la vista el número y la fecha', async () => {
+    const endpoint = '/settings/whatsapp-connection';
+    await request(server).post(`${endpoint}/check`).expect(401);
+    await request(server)
+      .post(`${endpoint}/check`)
+      .set('Authorization', `Bearer ${tokens[1]}`)
+      .expect(403);
+    const meta = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            data: [{ whatsapp_business_api_data: { id: '123' } }],
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ display_phone_number: '+34 600 00 07 77' }),
+          { status: 200 },
+        ),
+      );
+    try {
+      const checked = await request(server)
+        .post(`${endpoint}/check`)
+        .set('Authorization', `Bearer ${tokens[0]}`)
+        .expect(200);
+      expect(checked.body).toEqual({
+        status: 'ready',
+        displayPhoneNumber: '+34 600 00 07 77',
+        lastCheckedAt: expect.any(String),
+      });
+      // Solo lee de Meta: no suscribe ni cambia nada allí.
+      expect(meta).toHaveBeenCalledTimes(2);
+      for (const [, init] of meta.mock.calls)
+        expect((init as RequestInit).method).toBeUndefined();
+      const status = await request(server)
+        .get(endpoint)
+        .set('Authorization', `Bearer ${tokens[0]}`)
+        .expect(200);
+      expect(status.body).toEqual(checked.body);
+      // Sigue recibiendo mensajes.
+      const restricted = appPool();
+      try {
+        const resolved = await restricted.query(
+          'SELECT iam.whatsapp_connection_tenant($1) AS id',
+          ['777'],
+        );
+        expect(resolved.rows[0].id).toBe(tenants[0].id);
+      } finally {
+        await restricted.end();
+      }
+    } finally {
+      meta.mockRestore();
+    }
+  });
+
   it('impide iniciar sesión o usar un JWT de otra clínica en el backend demo', async () => {
     process.env.MEDERI_DEMO_ONLY_TENANT_ID = tenants[0].id;
     const demoApp = await createTestApp();

@@ -140,13 +140,94 @@ export class WhatsappTenantOnboardingService {
     return result;
   }
 
-  async status() {
+  // Lo que Configuración enseña siempre: si hay conexión, con qué número y
+  // cuándo se comprobó. Solo lleva los datos que hay.
+  async status(): Promise<{
+    status: string;
+    displayPhoneNumber?: string;
+    lastCheckedAt?: string;
+    lastCheckError?: string;
+  }> {
     this.enforceOptionalDemoTenant();
-    const [connection] = await this.tenancy.manager.query<{ status: string }[]>(
-      'SELECT status FROM public.whatsapp_tenant_connections WHERE tenant_id=$1',
+    const [connection] = await this.tenancy.manager.query<
+      {
+        status: string;
+        display_phone_number: string | null;
+        last_checked_at: Date | null;
+        last_check_error: string | null;
+      }[]
+    >(
+      'SELECT status, display_phone_number, last_checked_at, last_check_error FROM public.whatsapp_tenant_connections WHERE tenant_id=$1',
       [this.tenancy.tenantId],
     );
-    return { status: connection?.status ?? 'not_connected' };
+    if (!connection) return { status: 'not_connected' };
+    return {
+      status: connection.status,
+      ...(connection.display_phone_number && {
+        displayPhoneNumber: connection.display_phone_number,
+      }),
+      ...(connection.last_checked_at && {
+        lastCheckedAt: connection.last_checked_at.toISOString(),
+      }),
+      ...(connection.last_check_error && {
+        lastCheckError: connection.last_check_error,
+      }),
+    };
+  }
+
+  // Comprueba con Meta, sin activar nada, que la cuenta sigue suscrita y qué
+  // número ven los pacientes. Solo con la conexión ya activa: antes no hay
+  // nada que comprobar. No cambia el estado (los mensajes siguen llegando
+  // aunque falle): anota cuándo se comprobó y, si falló, por qué.
+  async check() {
+    this.enforceOptionalDemoTenant();
+    const config = this.connectionConfig();
+    const [connection] = await this.tenancy.manager.query<
+      {
+        waba_id: string;
+        phone_number_id: string;
+        encrypted_access_token: string;
+        status: string;
+      }[]
+    >(
+      'SELECT waba_id, phone_number_id, encrypted_access_token, status FROM public.whatsapp_tenant_connections WHERE tenant_id=$1 FOR UPDATE',
+      [this.tenancy.tenantId],
+    );
+    if (!connection)
+      throw new BadRequestException('No hay una cuenta de WhatsApp conectada');
+    if (connection.status !== 'ready')
+      throw new BadRequestException('Activa la conexión antes de comprobarla');
+    const cipher = new WhatsappCredentialCrypto(config.encryptionKey);
+    const meta = new MetaEmbeddedSignup(config.appId, config.appSecret);
+    let problem: string | null = null;
+    let displayPhoneNumber: string | null = null;
+    try {
+      const token = cipher.decrypt(
+        this.tenancy.tenantId,
+        connection.encrypted_access_token,
+      );
+      if (!(await meta.isSubscribed(connection.waba_id, token)))
+        problem =
+          'Meta ya no envía los mensajes de esta cuenta a Mederi. Vuelve a conectarla.';
+      else
+        displayPhoneNumber = await meta.displayPhoneNumber(
+          connection.phone_number_id,
+          token,
+        );
+    } catch (err) {
+      problem =
+        err instanceof Error && err.message.length <= 300
+          ? err.message
+          : 'No se ha podido comprobar la conexión con Meta';
+    }
+    await this.tenancy.manager.query(
+      `UPDATE public.whatsapp_tenant_connections
+       SET last_checked_at=now(), last_check_error=$2,
+           display_phone_number=COALESCE($3, display_phone_number), updated_at=now()
+       WHERE tenant_id=$1`,
+      [this.tenancy.tenantId, problem, displayPhoneNumber],
+    );
+    return this.status();
   }
 
   async activate() {
@@ -192,7 +273,7 @@ export class WhatsappTenantOnboardingService {
         );
     }
     await this.tenancy.manager.query(
-      "UPDATE public.whatsapp_tenant_connections SET status='ready', updated_at=now() WHERE tenant_id=$1",
+      "UPDATE public.whatsapp_tenant_connections SET status='ready', last_checked_at=now(), last_check_error=NULL, updated_at=now() WHERE tenant_id=$1",
       [this.tenancy.tenantId],
     );
     return { status: 'ready' as const };

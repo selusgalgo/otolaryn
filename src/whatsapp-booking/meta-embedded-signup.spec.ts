@@ -51,6 +51,27 @@ describe('MetaEmbeddedSignup', () => {
     await expect(service.isSubscribed('55', 'test-token')).resolves.toBe(true);
     expect(request.mock.calls[0][1].method).toBeUndefined();
   });
+  it('lee el número que ven los pacientes sin modificar Meta', async () => {
+    const request = jest
+      .fn()
+      .mockResolvedValueOnce(json({ display_phone_number: '+34 600 00 00 00' }))
+      .mockResolvedValueOnce(json({}));
+    const service = new MetaEmbeddedSignup(
+      '123',
+      'test-secret',
+      request as typeof fetch,
+    );
+    await expect(service.displayPhoneNumber('77', 'test-token')).resolves.toBe(
+      '+34 600 00 00 00',
+    );
+    expect(request.mock.calls[0][0]).toBe(
+      'https://graph.facebook.com/v25.0/77?fields=display_phone_number',
+    );
+    expect(request.mock.calls[0][1].method).toBeUndefined();
+    await expect(
+      service.displayPhoneNumber('77', 'test-token'),
+    ).rejects.toThrow('Respuesta de Meta no válida');
+  });
   it('solicita la suscripción sin cambiar el webhook y exige confirmación de Meta', async () => {
     const request = jest.fn().mockResolvedValueOnce(json({ success: true }));
     const service = new MetaEmbeddedSignup(
