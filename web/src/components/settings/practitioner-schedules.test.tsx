@@ -111,7 +111,11 @@ describe("horario por profesional", () => {
     expect(actions.reset).not.toHaveBeenCalled();
     press("Volver al horario de la clínica");
     expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo.");
-    press("Volver al horario de la clínica");
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Volver al horario de la clínica",
+      }),
+    );
     await vi.waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
@@ -240,7 +244,7 @@ describe("turnos por fechas", () => {
     expect(actions.deletePeriod).not.toHaveBeenCalled();
     press("Quitar");
     expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo.");
-    press("Quitar");
+    fireEvent.click(await screen.findByRole("button", { name: "Quitar" }));
     await vi.waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );

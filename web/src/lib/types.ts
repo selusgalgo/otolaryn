@@ -85,8 +85,11 @@ export interface WhatsappBookingSettings {
   cancellationNoticeHours: number;
   features: {
     welcome: string;
+    // Vacío: WhatsApp da el de la clínica (clinicContact.phone).
     receptionPhone: string;
+    // Solo se usa con customReceptionHours; si no, el horario real.
     receptionHours: string;
+    customReceptionHours?: boolean;
     reschedule: boolean;
     notifyReception: boolean;
     reminderHours: number;
@@ -96,6 +99,23 @@ export interface WhatsappBookingSettings {
     hours: { weekday: number; start: string; end: string }[];
   };
   practitionerIds: string[];
+  // Lo que WhatsApp toma de la clínica si no se cambia expresamente.
+  clinicContact?: { phone: string; hours: string };
+}
+
+// La conexión de WhatsApp de la clínica (Configuración). «unavailable»: la API
+// no la deja consultar a esta clínica.
+export interface WhatsappConnection {
+  status:
+    | "not_connected"
+    | "pending"
+    | "ready"
+    | "disconnected"
+    | "error"
+    | "unavailable";
+  displayPhoneNumber?: string;
+  lastCheckedAt?: string;
+  lastCheckError?: string;
 }
 
 // Una edición de una consulta firmada: quién, cuándo y cada campo que

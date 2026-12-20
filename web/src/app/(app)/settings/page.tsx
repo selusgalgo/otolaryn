@@ -37,6 +37,7 @@ import type {
   Schedule,
   AppUser,
   WhatsappBookingSettings,
+  WhatsappConnection,
 } from "@/lib/types";
 
 // Every Configuración block on one scrolling page (the side menu in
@@ -77,6 +78,14 @@ export default async function SettingsPage() {
     apiFetch<HolidaySettings>("/settings/holidays"),
     apiFetch<AppointmentType[]>("/settings/appointment-types"),
   ]);
+  // Solo si la plataforma le ha habilitado WhatsApp. Si la API no deja
+  // consultarla (p. ej. un entorno limitado a otra clínica), no se rompe la
+  // página: se dice que no está disponible.
+  const whatsappConnection: WhatsappConnection = whatsapp.platformEnabled
+    ? await apiFetch<WhatsappConnection>("/settings/whatsapp-connection").catch(
+        () => ({ status: "unavailable" as const }),
+      )
+    : { status: "not_connected" };
   const todayKey = clinicDateInputValue(new Date().toISOString());
   const practitionerNames = practitioners.map((u) => ({
     id: u.id,
@@ -192,6 +201,8 @@ export default async function SettingsPage() {
                 action={updateWhatsappBookingAction}
                 settings={whatsapp}
                 practitioners={practitioners}
+                connection={whatsappConnection}
+                appointmentTypes={appointmentTypes}
               />
             </CardContent>
           </Card>

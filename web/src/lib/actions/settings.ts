@@ -14,6 +14,7 @@ import type {
   InsuranceEntity,
   PractitionerSchedules,
   Schedule,
+  WhatsappConnection,
 } from "@/lib/types";
 
 export interface ScheduleFormState {
@@ -62,29 +63,18 @@ export async function completeWhatsappConnection(input: {
   }
 }
 
+// Solo comprueba la conexión ya activa: no activa nada.
 export async function checkWhatsappConnection(): Promise<{
-  status?: string;
+  connection?: WhatsappConnection;
   error?: string;
-  warning?: string;
 }> {
   try {
-    const current = await apiFetch<{ status: string }>(
-      "/settings/whatsapp-connection",
+    const connection = await apiFetch<WhatsappConnection>(
+      "/settings/whatsapp-connection/check",
+      { method: "POST" },
     );
-    if (current.status !== "pending") return current;
-    try {
-      return await apiFetch("/settings/whatsapp-connection/activate", {
-        method: "POST",
-      });
-    } catch (err) {
-      return {
-        status: "pending",
-        warning:
-          err instanceof ApiError
-            ? err.message
-            : "No se ha podido comprobar la activación.",
-      };
-    }
+    revalidatePath("/settings");
+    return { connection };
   } catch (err) {
     return {
       error:
@@ -93,6 +83,29 @@ export async function checkWhatsappConnection(): Promise<{
           : "No se ha podido comprobar la conexión.",
     };
   }
+}
+
+// Activa una cuenta ya vinculada (Meta empieza a enviar sus mensajes) y la
+// comprueba para conocer su número.
+export async function activateWhatsappConnection(): Promise<{
+  connection?: WhatsappConnection;
+  error?: string;
+}> {
+  try {
+    await apiFetch("/settings/whatsapp-connection/activate", {
+      method: "POST",
+    });
+  } catch (err) {
+    return {
+      error:
+        err instanceof ApiError
+          ? err.message
+          : "No se ha podido activar la conexión.",
+    };
+  }
+  const checked = await checkWhatsappConnection();
+  revalidatePath("/settings");
+  return checked.connection ? checked : { connection: { status: "ready" } };
 }
 
 export async function updateWhatsappBookingAction(
@@ -113,8 +126,12 @@ export async function updateWhatsappBookingAction(
         ),
         features: {
           welcome: String(formData.get("welcome") ?? "").trim(),
-          receptionPhone: String(formData.get("receptionPhone") ?? "").trim(),
+          // Otro teléfono u otro horario solo si se marca expresamente.
+          receptionPhone: formData.has("ownReceptionPhone")
+            ? String(formData.get("receptionPhone") ?? "").trim()
+            : "",
           receptionHours: String(formData.get("receptionHours") ?? "").trim(),
+          customReceptionHours: formData.has("customReceptionHours"),
           reschedule: formData.has("reschedule"),
           notifyReception: formData.has("notifyReception"),
           reminderHours: Number(formData.get("reminderHours")),
