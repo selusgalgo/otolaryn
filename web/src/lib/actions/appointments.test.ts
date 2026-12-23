@@ -21,6 +21,7 @@ import {
   getBookingMonthAction,
   getMonthAppointmentsAction,
   setAppointmentStatusAction,
+  undoAppointmentStatusAction,
 } from "./appointments";
 
 function form(overrides: Record<string, string> = {}): FormData {
@@ -341,5 +342,32 @@ describe("cambio de estado de un clic", () => {
       error: "No tienes permiso.",
     });
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+// «Deshacer» en el aviso de un cambio de un clic.
+describe("deshacer un cambio de un clic", () => {
+  it("vuelve al estado de antes y refresca lo mismo", async () => {
+    apiFetch.mockResolvedValue({});
+    expect(await undoAppointmentStatusAction("abc-123", "confirmed")).toEqual({
+      success: true,
+    });
+    expect(apiFetch).toHaveBeenCalledWith("/appointments/abc-123", {
+      method: "PATCH",
+      body: { status: "confirmed" },
+    });
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("solo a un estado desde el que se ofrece un cambio de un clic", async () => {
+    for (const status of ["completed", "cancelled", "no_show"] as const) {
+      expect(
+        await undoAppointmentStatusAction("abc-123", status),
+      ).toHaveProperty("error");
+    }
+    expect(
+      await undoAppointmentStatusAction("a/b", "scheduled"),
+    ).toHaveProperty("error");
+    expect(apiFetch).not.toHaveBeenCalled();
   });
 });

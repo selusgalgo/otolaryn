@@ -1,8 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { setAppointmentStatusAction } from "@/lib/actions/appointments";
+import {
+  setAppointmentStatusAction,
+  undoAppointmentStatusAction,
+} from "@/lib/actions/appointments";
 import {
   APPOINTMENT_STATUS_LABELS,
   quickNextStatuses,
@@ -20,8 +24,14 @@ interface AppointmentStatusActionsProps {
   className?: string;
 }
 
+// Cuánto se queda el aviso con «Deshacer».
+const UNDO_TOAST_MS = 10_000;
+
 // Los siguientes pasos de una cita, cada uno a un clic: «Ha llegado», «En
-// consulta», «Completada» y «No presentado», según dónde esté.
+// consulta», «Completada» y «No presentado», según dónde esté. Con «Marcar
+// como:» delante y del tamaño de un botón normal, para que no se confundan
+// con la etiqueta del estado. Sin confirmar, pero con un aviso que permite
+// deshacerlo: equivocarse de botón no deja la cita mal.
 export function AppointmentStatusActions({
   appointmentId,
   status,
@@ -30,19 +40,42 @@ export function AppointmentStatusActions({
   className,
 }: AppointmentStatusActionsProps) {
   const [pending, startTransition] = useTransition();
+  const [saving, setSaving] = useState<AppointmentStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const next = quickNextStatuses(status);
   if (next.length === 0) return null;
 
+  async function undo(previous: AppointmentStatus) {
+    const result = await undoAppointmentStatusAction(appointmentId, previous);
+    if (result.error) {
+      toast.error(result.error);
+      return;
+    }
+    onChanged?.(previous);
+    toast.success(
+      `Deshecho: la cita vuelve a estar «${APPOINTMENT_STATUS_LABELS[previous]}».`,
+    );
+  }
+
   function change(to: AppointmentStatus) {
+    const previous = status;
     setError(null);
+    setSaving(to);
     startTransition(async () => {
       const result = await setAppointmentStatusAction(appointmentId, to);
+      setSaving(null);
       if (result.error) {
         setError(result.error);
-      } else {
-        onChanged?.(to);
+        return;
       }
+      onChanged?.(to);
+      toast.success(
+        `${patientName ? `Cita de ${patientName}` : "Cita"}: ${APPOINTMENT_STATUS_LABELS[to]}.`,
+        {
+          duration: UNDO_TOAST_MS,
+          action: { label: "Deshacer", onClick: () => void undo(previous) },
+        },
+      );
     });
   }
 
@@ -55,18 +88,19 @@ export function AppointmentStatusActions({
             ? `Cambiar el estado de la cita de ${patientName}`
             : "Cambiar el estado de la cita"
         }
-        className="flex flex-wrap gap-1"
+        className="flex flex-wrap items-center gap-1.5"
       >
+        <span className="text-xs text-muted-foreground">Marcar como:</span>
         {next.map((to) => (
           <Button
             key={to}
             type="button"
             variant="outline"
-            size="xs"
+            size="sm"
             disabled={pending}
             onClick={() => change(to)}
           >
-            {APPOINTMENT_STATUS_LABELS[to]}
+            {saving === to ? "Guardando..." : APPOINTMENT_STATUS_LABELS[to]}
           </Button>
         ))}
       </div>
