@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   canBookAt,
   closedDayMessage,
@@ -106,6 +106,38 @@ describe("horario por profesional", () => {
     expect(occupancy([], WEDNESDAY, "luis")).toBe("free");
   });
 
+  it("un turno por fechas manda sobre su horario solo esos días", () => {
+    const withPeriod = (practitionerId: string | null): Schedule => ({
+      ...schedule(),
+      periods: [
+        {
+          practitionerId,
+          startsOn: "2030-01-15",
+          endsOn: "2030-01-15",
+          days: week({ 1: "16:00-18:00" }),
+        },
+      ],
+    });
+    const free = (s: Schedule, id: string | undefined, date = TUESDAY) =>
+      computeDayFreeSlots(date, [], s, 60, id ? [id] : undefined);
+    expect(free(withPeriod("ana"), "ana")).toEqual(["16:00", "17:00", "18:00"]);
+    // Fuera de esas fechas, el de siempre.
+    const nextTuesday = new Date(2030, 0, 22);
+    expect(free(withPeriod("ana"), "ana", nextTuesday)).toEqual([
+      "09:00",
+      "10:00",
+      "11:00",
+    ]);
+    // No afecta a los demás.
+    expect(free(withPeriod("ana"), "luis")).toContain("09:00");
+    // Lo que recibe un profesional: su turno, sin su id.
+    expect(free(withPeriod(null), undefined)).toEqual([
+      "16:00",
+      "17:00",
+      "18:00",
+    ]);
+  });
+
   it("un día libre de alguien no resta hueco al día de los demás", () => {
     expect(
       computeDayOccupancy(
@@ -187,6 +219,44 @@ describe("ausencias", () => {
   });
 });
 
+// Fase 4 · el color de hoy tiene que decir lo mismo que «Horas libres»: solo
+// cuenta lo que queda del día, no las horas que ya han pasado.
+describe("hoy", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const at = (time: string) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`2030-01-15T${time}:00+01:00`));
+  };
+
+  it("pasada la hora de cierre ya no queda hueco", () => {
+    at("21:00");
+    expect(computeDayFreeSlots(TUESDAY, [], schedule(), 30, ["luis"])).toEqual(
+      [],
+    );
+    expect(computeDayOccupancy(TUESDAY, [], schedule(), ["luis"])).toBe("full");
+  });
+
+  it("con la mañana pasada, la tarde libre es poco hueco si se llena", () => {
+    at("13:30");
+    // Mañana vacía (ya pasada) y tarde con tres de sus cuatro horas ocupadas.
+    const tarde = [cita("luis", "16:00", 180)];
+    expect(computeDayOccupancy(TUESDAY, tarde, schedule(), ["luis"])).toBe(
+      "partial",
+    );
+    expect(computeDayOccupancy(TUESDAY, [], schedule(), ["luis"])).toBe("free");
+  });
+
+  it("lo que ya pasó no cierra el día: lo completa", () => {
+    at("21:00");
+    expect(computeDayOccupancy(TUESDAY, [], schedule(), ["ana"])).toBe("full");
+    expect(computeDayOccupancy(TUESDAY, [], schedule([{}]), ["luis"])).toBe(
+      "closed",
+    );
+  });
+});
+
 describe("closedDayMessage", () => {
   it("distingue si cierra la clínica o libra el profesional", () => {
     const s = schedule();
@@ -200,5 +270,14 @@ describe("closedDayMessage", () => {
       "Ningún profesional pasa consulta este día",
     );
     expect(closedDayMessage(WEDNESDAY, s)).toBe("No hay consulta este día");
+  });
+
+  it("un festivo dice cuál es", () => {
+    const s = schedule([{ holiday: "Natividad del Señor" }]);
+    expect(computeDayOccupancy(TUESDAY, [], s, ["luis"])).toBe("closed");
+    expect(closedDayMessage(TUESDAY, s, ["luis"])).toBe(
+      "Festivo: Natividad del Señor",
+    );
+    expect(closedDayMessage(TUESDAY, s)).toBe("Festivo: Natividad del Señor");
   });
 });

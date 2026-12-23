@@ -1,6 +1,13 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useActionState,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { PlusIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -31,6 +38,9 @@ interface ScheduleFormProps {
   // clínica: de ahí salen los tramos al marcar un día y qué días no se pueden.
   clinicDays?: DaySchedule[];
   onSuccess?: () => void;
+  // Campos que van antes de la semana, en el mismo formulario (las fechas de
+  // un turno por fechas).
+  children?: ReactNode;
 }
 
 const initialState: ScheduleFormState = {};
@@ -40,6 +50,7 @@ export function ScheduleForm({
   initialDays,
   clinicDays,
   onSuccess,
+  children,
 }: ScheduleFormProps) {
   const [state, formAction, pending] = useActionState(action, initialState);
   const [days, setDays] = useState(initialDays);
@@ -114,6 +125,7 @@ export function ScheduleForm({
       onSubmit={keepValuesOnSubmit(formAction)}
       className="grid max-w-2xl gap-4"
     >
+      {children}
       <div className="divide-y">
         {days.map((day, dayIndex) => {
           const open = day.slots.length > 0;
@@ -221,7 +233,11 @@ export function ScheduleForm({
           );
         })}
       </div>
-      {state.error && <p className="text-sm text-destructive">{state.error}</p>}
+      {state.error && (
+        <p role="alert" className="text-sm text-destructive">
+          {state.error}
+        </p>
+      )}
       {state.success && (
         <p className="text-sm text-success">Horario guardado.</p>
       )}

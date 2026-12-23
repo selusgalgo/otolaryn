@@ -91,4 +91,9 @@ export class Tenant {
   // that's how "revoke" works, there's no separate revoke-only action).
   @Column({ name: 'device_secret_hash', type: 'text', nullable: true })
   deviceSecretHash: string | null;
+
+  // Comunidad autónoma de la clínica ("MD", "AN"…), de la que salen sus
+  // festivos autonómicos. null: aún no se ha elegido (solo los nacionales).
+  @Column({ name: 'holiday_region', type: 'text', nullable: true })
+  holidayRegion: string | null;
 }

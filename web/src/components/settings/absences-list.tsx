@@ -53,10 +53,13 @@ export function AbsencesList({
   practitioners,
   absences,
   todayKey,
+  fixedPractitioner,
 }: {
   practitioners: PractitionerName[];
   absences: AbsenceDetail[];
   todayKey: string;
+  // En la página de un usuario: todas son suyas y no se pregunta quién.
+  fixedPractitioner?: PractitionerName;
 }) {
   const [adding, setAdding] = useState(false);
   const who = (id: string | null) =>
@@ -102,7 +105,10 @@ export function AbsencesList({
         </DialogTrigger>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Vacaciones, ausencia o festivo</DialogTitle>
+            <DialogTitle>
+              Vacaciones o ausencia
+              {fixedPractitioner && ` de ${fixedPractitioner.name}`}
+            </DialogTitle>
             <DialogDescription>
               Las citas que ya estén dadas no se mueven: te avisaremos de cuáles
               hay que recolocar.
@@ -110,6 +116,7 @@ export function AbsencesList({
           </DialogHeader>
           <AbsenceForm
             practitioners={practitioners}
+            fixedPractitioner={fixedPractitioner}
             todayKey={todayKey}
             onSuccess={() => {
               setAdding(false);
@@ -124,10 +131,12 @@ export function AbsencesList({
 
 function AbsenceForm({
   practitioners,
+  fixedPractitioner,
   todayKey,
   onSuccess,
 }: {
   practitioners: PractitionerName[];
+  fixedPractitioner?: PractitionerName;
   todayKey: string;
   onSuccess: () => void;
 }) {
@@ -145,23 +154,31 @@ function AbsenceForm({
 
   return (
     <form onSubmit={keepValuesOnSubmit(formAction)} className="grid gap-4">
-      <div className="space-y-2">
-        <Label htmlFor={`${id}-who`}>Quién</Label>
-        <select
-          id={`${id}-who`}
+      {fixedPractitioner ? (
+        <input
+          type="hidden"
           name="practitionerId"
-          defaultValue=""
-          disabled={pending}
-          className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
-        >
-          <option value="">Toda la clínica</option>
-          {practitioners.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      </div>
+          value={fixedPractitioner.id}
+        />
+      ) : (
+        <div className="space-y-2">
+          <Label htmlFor={`${id}-who`}>Quién</Label>
+          <select
+            id={`${id}-who`}
+            name="practitionerId"
+            defaultValue=""
+            disabled={pending}
+            className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
+          >
+            <option value="">Toda la clínica</option>
+            {practitioners.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="grid grid-cols-12 gap-4">
         <div className="col-span-6 space-y-2">
           <Label htmlFor={`${id}-from`}>Primer día</Label>

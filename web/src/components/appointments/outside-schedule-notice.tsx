@@ -15,11 +15,17 @@ const REASONS: Record<AppointmentOutsideSchedule["reason"], string> = {
 
 // Cambiar un horario o apuntar unas vacaciones no mueve las citas que ya
 // estaban dadas: se quedan donde están y aquí se dice cuáles hay que recolocar.
+// Con `practitionerId` (la página de un profesional) solo cuenta las suyas.
 export function OutsideScheduleNotice({
-  appointments,
+  appointments: all,
+  practitionerId,
 }: {
   appointments: AppointmentOutsideSchedule[];
+  practitionerId?: string;
 }) {
+  const appointments = practitionerId
+    ? all.filter((a) => a.practitionerId === practitionerId)
+    : all;
   if (appointments.length === 0) return null;
   return (
     <details className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">

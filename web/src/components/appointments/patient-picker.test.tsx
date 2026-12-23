@@ -64,7 +64,7 @@ describe("PatientPicker", () => {
       screen.getByText("12345678Z · Tel. +34 600 111 222"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("87654321X · Tel. +34 699 333 444 / 911 000 000"),
+      screen.getByText("87654321X · Tel. +34 699 333 444 / +34 911 000 000"),
     ).toBeInTheDocument();
   });
 
@@ -89,7 +89,7 @@ describe("PatientPicker", () => {
     ]);
     render(<PatientPicker />);
     await typeAndWait("ana");
-    expect(screen.getByText("- · Tel. 600000000")).toBeInTheDocument();
+    expect(screen.getByText("- · Tel. +34 600 000 000")).toBeInTheDocument();
   });
 
   it("si no existe, lleva lo escrito a la ficha nueva y permite volver", async () => {
@@ -106,8 +106,8 @@ describe("PatientPicker", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Crear paciente nuevo" }),
     );
-    expect(screen.getByLabelText("Nombre")).toHaveValue("Pepe");
-    expect(screen.getByLabelText("Apellidos")).toHaveValue("López Ruiz");
+    expect(screen.getByLabelText("Nombre*")).toHaveValue("Pepe");
+    expect(screen.getByLabelText("Apellidos*")).toHaveValue("López Ruiz");
     expect(
       document.querySelector<HTMLInputElement>('input[name="mode"]')?.value,
     ).toBe("new");
@@ -119,7 +119,7 @@ describe("PatientPicker", () => {
   });
 
   it.each([
-    ["+34 600 111 222", "Teléfono"],
+    ["+34 600 111 222", "Teléfono*"],
     ["12345678Z", "Documento (DNI/NIE/pasaporte)"],
   ])("lleva %s al campo %s", async (text, label) => {
     search.mockResolvedValue([]);
@@ -129,7 +129,7 @@ describe("PatientPicker", () => {
       screen.getByRole("button", { name: "Crear paciente nuevo" }),
     );
     expect(screen.getByLabelText(label)).toHaveValue(text);
-    expect(screen.getByLabelText("Nombre")).toHaveValue("");
+    expect(screen.getByLabelText("Nombre*")).toHaveValue("");
   });
 
   it("el paciente nuevo pide aseguradora y no exige la fecha de nacimiento", async () => {
@@ -148,6 +148,8 @@ describe("PatientPicker", () => {
     });
 
     expect(screen.getByLabelText("Fecha de nacimiento")).not.toBeRequired();
+    // Los mismos obligatorios que «Nuevo paciente» (first-record-form.test).
+    expect(requiredFields()).toEqual(["Nombre", "Apellidos", "Teléfono"]);
     const insurer = screen.getByLabelText("Aseguradora");
     expect(insurer).toHaveValue("");
     expect(screen.getByRole("option", { name: "Sanitas" })).toBeInTheDocument();
@@ -180,3 +182,14 @@ describe("PatientPicker", () => {
     expect(screen.queryByText(/No hay ningún paciente/)).toBeNull();
   });
 });
+
+// Las etiquetas marcadas con * y sus campos, que deben ser obligatorios.
+function requiredFields(): string[] {
+  return Array.from(document.querySelectorAll("label"))
+    .filter((label) => label.textContent?.endsWith("*"))
+    .map((label) => {
+      const field = document.getElementById(label.htmlFor);
+      expect(field).toBeRequired();
+      return label.textContent!.slice(0, -1);
+    });
+}

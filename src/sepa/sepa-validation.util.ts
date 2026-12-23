@@ -36,7 +36,7 @@ export function isValidBic(bic: string): boolean {
 
 const DNI_LETTERS = 'TRWAGMYFPDXBNJZSQVHLCKE';
 
-function isValidDniOrNie(id: string): boolean {
+export function isValidDniOrNie(id: string): boolean {
   const match = /^([XYZ]|\d)(\d{7})([A-Z])$/.exec(id);
   if (!match) return false;
   const nieLead: Record<string, string> = { X: '0', Y: '1', Z: '2' };

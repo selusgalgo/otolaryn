@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -22,6 +23,7 @@ import { Roles } from '../iam/roles.decorator';
 import { RolesGuard } from '../iam/roles.guard';
 import { logoFileToDataUri, MAX_LOGO_UPLOAD_BYTES } from './clinic-logo.util';
 import { CreateAbsenceDto } from './dto/create-absence.dto';
+import { RosterQueryDto, SchedulePeriodDto } from './dto/schedule-period.dto';
 import { UpdateAppointmentDefaultsDto } from './dto/update-appointment-defaults.dto';
 import { UpdateDeviceLockDto } from './dto/update-device-lock.dto';
 import { UpdateScheduleDto } from './dto/update-schedule.dto';
@@ -105,6 +107,66 @@ export class SettingsController {
     return this.settings.resetPractitionerSchedule(
       user.tenantId as string,
       practitionerId,
+    );
+  }
+
+  // Turnos por fechas: esos días sustituyen a su horario de siempre.
+  @Post('practitioner-schedules/:practitionerId/periods')
+  @Roles('admin')
+  createSchedulePeriod(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('practitionerId', ParseUUIDPipe) practitionerId: string,
+    @Body() dto: SchedulePeriodDto,
+  ) {
+    return this.settings.createSchedulePeriod(
+      user.tenantId as string,
+      practitionerId,
+      dto,
+    );
+  }
+
+  @Put('schedule-periods/:id')
+  @Roles('admin')
+  updateSchedulePeriod(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SchedulePeriodDto,
+  ) {
+    return this.settings.updateSchedulePeriod(user.tenantId as string, id, dto);
+  }
+
+  @Delete('schedule-periods/:id')
+  @Roles('admin')
+  deleteSchedulePeriod(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.settings.deleteSchedulePeriod(user.tenantId as string, id);
+  }
+
+  // El cuadrante del mes: quién pasa consulta cada día, de mañana o de tarde,
+  // y sus ausencias, sin motivos. Para quien organiza la agenda; un
+  // profesional solo ve el suyo, en my-schedule.
+  @Get('roster')
+  @Roles('admin', 'recepcion')
+  getRoster(
+    @CurrentUser() user: CurrentUserPayload,
+    @Query() query: RosterQueryDto,
+  ) {
+    return this.settings.getRoster(user.tenantId as string, query.month);
+  }
+
+  // «Mi horario» en Mi cuenta. El servicio comprueba que pase consulta.
+  @Get('my-schedule')
+  @Roles('admin', 'profesional')
+  getMySchedule(
+    @CurrentUser() user: CurrentUserPayload,
+    @Query() query: RosterQueryDto,
+  ) {
+    return this.settings.getMySchedule(
+      user.tenantId as string,
+      user,
+      query.month,
     );
   }
 

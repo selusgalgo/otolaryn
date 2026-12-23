@@ -1,16 +1,24 @@
 import { notFound, redirect } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CancelAppointmentButton } from "@/components/appointments/cancel-appointment-button";
-import { AppointmentStatusBadge } from "@/components/appointments/appointment-status-badge";
+import {
+  AppointmentStatusBadge,
+  UrgentTag,
+} from "@/components/appointments/appointment-status-badge";
 import { DeleteAppointmentButton } from "@/components/appointments/delete-appointment-button";
 import { EditAppointmentDialog } from "@/components/appointments/edit-appointment-dialog";
 import { StartConsultationButton } from "@/components/appointments/start-consultation-button";
+import { formatPhone } from "@/lib/phone";
 import { canStartConsultation } from "@/lib/start-consultation";
 import { ApiError, apiFetch } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
 import { formatInClinicTimeZone } from "@/lib/clinic-time";
-import { fetchAppointmentDefaults } from "@/lib/appointment-defaults";
+import {
+  fetchAppointmentDefaults,
+  fetchAppointmentTypes,
+} from "@/lib/appointment-defaults";
 import { getPractitionerOptions } from "@/lib/practitioners";
+import { withHonorific } from "@/lib/doctor-name";
 import type { Appointment, Patient } from "@/lib/types";
 import { PageHeader } from "@/components/layout/page-header";
 
@@ -40,11 +48,17 @@ export default async function AppointmentDetailPage({
     throw err;
   }
 
-  const [patient, practitioners, { durationOptions }] = await Promise.all([
-    apiFetch<Patient>(`/patients/${appointment.patientId}`),
-    getPractitionerOptions(),
-    fetchAppointmentDefaults(),
-  ]);
+  const [patient, practitioners, { durationOptions }, appointmentTypes] =
+    await Promise.all([
+      apiFetch<Patient>(`/patients/${appointment.patientId}`),
+      getPractitionerOptions(),
+      fetchAppointmentDefaults(),
+      fetchAppointmentTypes(),
+    ]);
+
+  const phones = [patient.phone, patient.phone2]
+    .filter((phone): phone is string => !!phone)
+    .map(formatPhone);
 
   return (
     <div className="space-y-4">
@@ -69,6 +83,7 @@ export default async function AppointmentDetailPage({
               patientName={`${patient.firstName} ${patient.lastName}`}
               practitioners={practitioners}
               durationOptions={durationOptions}
+              appointmentTypes={appointmentTypes}
             />
             {appointment.status !== "cancelled" && (
               <CancelAppointmentButton id={appointment.id} />
@@ -85,14 +100,47 @@ export default async function AppointmentDetailPage({
           <CardTitle className="text-base">Datos de la cita</CardTitle>
         </CardHeader>
         <CardContent className="grid grid-cols-12 gap-4 text-sm">
+          <div className="col-span-12 min-w-0 sm:col-span-6">
+            <div className="text-muted-foreground">Profesional</div>
+            <div>
+              {appointment.practitionerName
+                ? withHonorific(
+                    appointment.practitionerName,
+                    appointment.practitionerHonorific,
+                  )
+                : "—"}
+            </div>
+          </div>
+          <div className="col-span-12 min-w-0 sm:col-span-6">
+            <div className="text-muted-foreground">Teléfono del paciente</div>
+            {/* Enlace tel: para llamar desde el móvil. */}
+            <div className="space-x-3">
+              {phones.length > 0
+                ? phones.map((phone) => (
+                    <a
+                      key={phone}
+                      href={`tel:${phone.replace(/\s+/g, "")}`}
+                      className="text-foreground underline-offset-2 hover:underline"
+                    >
+                      {phone}
+                    </a>
+                  ))
+                : "—"}
+            </div>
+          </div>
+          <div className="col-span-12 min-w-0 sm:col-span-6">
+            <div className="text-muted-foreground">Tipo de cita</div>
+            <div>{appointment.appointmentTypeName ?? "—"}</div>
+          </div>
           <div className="col-span-6 min-w-0">
             <div className="text-muted-foreground">Duración</div>
             <div>{appointment.durationMinutes} minutos</div>
           </div>
           <div className="col-span-6 min-w-0">
             <div className="text-muted-foreground">Estado</div>
-            <div>
+            <div className="flex flex-wrap gap-1">
               <AppointmentStatusBadge status={appointment.status} />
+              {appointment.outOfHoursUrgent && <UrgentTag />}
             </div>
           </div>
           <div className="col-span-12 min-w-0">

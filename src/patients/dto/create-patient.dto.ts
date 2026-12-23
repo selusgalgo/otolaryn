@@ -1,4 +1,5 @@
 import { Transform } from 'class-transformer';
+import { toPhoneFormat } from '../../shared/phone.util';
 import {
   IsDateString,
   IsEmail,
@@ -53,13 +54,15 @@ export class CreatePatientDto {
   documentId?: string;
 
   // Opcional: al dar una cita por teléfono a un paciente nuevo no se pide, y
-  // la columna ya admite NULL por los pacientes importados sin ella. El
-  // formulario de alta de la ficha la sigue pidiendo en la web.
+  // la columna ya admite NULL por los pacientes importados sin ella. Los dos
+  // formularios de alta de la web la dejan opcional.
   @IsOptional()
   @IsDateString()
   dateOfBirth?: string;
 
-  @Transform(trim)
+  // En un único formato (ver shared/phone.util.ts), que también quita los
+  // espacios de los lados.
+  @Transform(toPhoneFormat)
   @IsString()
   @MinLength(1)
   @MaxLength(30)
@@ -70,7 +73,7 @@ export class CreatePatientDto {
   // aquí (ver patients-csv.util.ts), pero el campo en sí es un teléfono
   // secundario normal, igual de editable a mano que el primero.
   @IsOptional()
-  @Transform(trim)
+  @Transform(toPhoneFormat)
   @IsString()
   @MaxLength(30)
   phone2?: string;

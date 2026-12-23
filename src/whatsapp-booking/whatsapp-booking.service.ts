@@ -7,7 +7,9 @@ import { ConfigService } from '@nestjs/config';
 import {
   defaultWhatsappFeatures,
   WhatsappFeaturesDto,
+  type WhatsappVisitType,
 } from '../settings/dto/whatsapp-features.dto';
+import { whatsappVisitTypes } from '../settings/appointment-types/appointment-types.service';
 import { AppointmentsService } from '../appointments/appointments.service';
 import { PENDING_APPOINTMENT_STATUSES } from '../appointments/entities/appointment.entity';
 import type { CurrentUserPayload } from '../iam/current-user.decorator';
@@ -58,9 +60,19 @@ export class WhatsappBookingService {
     horizonDays: number;
     leadMinutes: number;
     practitionerIds: string[];
-    features: WhatsappFeaturesDto;
+    features: WhatsappFeaturesDto & { visitTypes: WhatsappVisitType[] };
   }> {
-    const rows = await this.context.manager.query(
+    const rows = await this.context.manager.query<
+      {
+        platformEnabled: boolean;
+        clinicEnabled: boolean;
+        askReason: boolean;
+        horizonDays: number;
+        leadMinutes: number;
+        practitionerIds: string[];
+        features: Partial<WhatsappFeaturesDto>;
+      }[]
+    >(
       `SELECT platform_enabled AS "platformEnabled", clinic_enabled AS "clinicEnabled", ask_reason AS "askReason", horizon_days AS "horizonDays", lead_minutes AS "leadMinutes", practitioner_ids AS "practitionerIds", features FROM iam.whatsapp_booking_settings WHERE tenant_id = $1`,
       [this.context.tenantId],
     );
@@ -71,10 +83,22 @@ export class WhatsappBookingService {
       horizonDays: 30,
       leadMinutes: 0,
       practitionerIds: [],
+      features: {},
     };
+    // Los tipos salen del catálogo único de la clínica (Configuración →
+    // Citas), no de features.
+    const visitTypes = await whatsappVisitTypes(
+      this.context.manager,
+      this.context.tenantId,
+      settings.practitionerIds,
+    );
     return {
       ...settings,
-      features: { ...defaultWhatsappFeatures, ...settings.features },
+      features: {
+        ...defaultWhatsappFeatures,
+        ...settings.features,
+        visitTypes,
+      },
     };
   }
 
@@ -318,9 +342,28 @@ export class WhatsappBookingService {
       WITH days AS (
         SELECT (now() AT TIME ZONE 'Europe/Madrid')::date + g.day AS day
         FROM generate_series(0, $3::integer) g(day)
+      ), own_days AS (
+        -- Los días en que manda un horario propio: el del turno por fechas que
+        -- cubre ese día (period_id) o, si no hay, el de siempre (NULL), si lo
+        -- tiene. El resto sigue el de la clínica (ver settings/availability.ts).
+        SELECT d.day, sp.id AS period_id
+        FROM days d
+        LEFT JOIN iam.practitioner_schedule_periods sp
+          ON sp.tenant_id = $1::uuid AND sp.user_id = $8::uuid
+          AND d.day BETWEEN sp.starts_on AND sp.ends_on
+        WHERE sp.id IS NOT NULL OR EXISTS (
+          SELECT 1 FROM iam.practitioner_hours base
+          WHERE base.tenant_id = $1::uuid AND base.user_id = $8::uuid
+            AND base.period_id IS NULL
+        )
+      ), own_hours AS (
+        SELECT o.day, p.weekday, p.start_time, p.end_time
+        FROM own_days o
+        JOIN iam.practitioner_hours p ON p.tenant_id = $1::uuid
+          AND p.user_id = $8::uuid
+          AND p.period_id IS NOT DISTINCT FROM o.period_id
       ), clinic_ranges AS (
-        -- El horario de la clínica, recortado al del profesional si tiene uno
-        -- propio (ver settings/availability.ts).
+        -- El horario de la clínica, recortado al propio del profesional ese día.
         SELECT d.day, greatest(h.start_time, p.start_time) AS start_time,
           least(h.end_time, p.end_time) AS end_time,
           COALESCE($5::integer, t.default_appointment_duration_minutes) AS duration
@@ -328,12 +371,10 @@ export class WhatsappBookingService {
         JOIN iam.clinic_hours h ON h.tenant_id = $1::uuid
           AND h.weekday = extract(isodow FROM d.day)::integer - 1
         JOIN iam.tenants t ON t.id = h.tenant_id
-        LEFT JOIN iam.practitioner_hours p ON p.tenant_id = h.tenant_id
-          AND p.user_id = $8::uuid AND p.weekday = h.weekday
+        LEFT JOIN own_hours p ON p.day = d.day AND p.weekday = h.weekday
         WHERE ($2::date IS NULL OR d.day = $2::date)
-          AND (p.id IS NOT NULL OR NOT EXISTS (
-            SELECT 1 FROM iam.practitioner_hours own
-            WHERE own.tenant_id = h.tenant_id AND own.user_id = $8::uuid
+          AND (p.day IS NOT NULL OR NOT EXISTS (
+            SELECT 1 FROM own_days o WHERE o.day = d.day
           ))
       ), ranges AS (
         SELECT day, start_time, end_time, duration FROM clinic_ranges WHERE NOT $6::boolean

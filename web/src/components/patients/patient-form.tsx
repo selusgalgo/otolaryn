@@ -11,6 +11,7 @@ import { PossibleDuplicateWarning } from "@/components/patients/possible-duplica
 import type { PatientFormState } from "@/lib/actions/patients";
 import type { InsuranceOption } from "@/lib/insurance";
 import { focusFirstFieldError } from "@/lib/form-errors";
+import { useFieldErrors } from "@/lib/use-field-errors";
 import {
   PATIENT_GENDER_LABEL,
   type DrugAllergiesStatus,
@@ -18,7 +19,7 @@ import {
 } from "@/lib/types";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
 import {
-  confirmDiscardUnsavedChanges,
+  whenDiscardConfirmed,
   useFormDirtyState,
   useUnsavedChangesWarning,
 } from "@/lib/unsaved-changes";
@@ -87,6 +88,7 @@ export function PatientForm({
     lastName: initialValues?.lastName ?? "",
     dateOfBirth: initialValues?.dateOfBirth?.slice(0, 10) ?? "",
     documentId: initialValues?.documentId ?? "",
+    phone: initialValues?.phone ?? "",
   });
   const onSuccessRef = useRef(onSuccess);
   useEffect(() => {
@@ -103,6 +105,7 @@ export function PatientForm({
     onChangeCapture,
     onClickCapture,
   } = useFormDirtyState(onDirtyChange);
+  const fieldErrors = useFieldErrors(formRef, state.fieldErrors);
   useUnsavedChangesWarning(isDirty);
 
   useEffect(() => {
@@ -121,9 +124,10 @@ export function PatientForm({
   }, [state, formRef]);
 
   function cancelForm() {
-    if (!confirmDiscardUnsavedChanges(dirtyRef.current)) return;
-    captureBaseline();
-    onCancel?.();
+    whenDiscardConfirmed(dirtyRef.current, () => {
+      captureBaseline();
+      onCancel?.();
+    });
   }
 
   return (
@@ -137,9 +141,14 @@ export function PatientForm({
     >
       <div className="space-y-4">
         <h3 className="text-sm font-medium">Datos del paciente</h3>
+        <p className="text-xs text-muted-foreground">
+          Los campos con * son obligatorios.
+        </p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
           <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
-            <Label htmlFor="firstName">Nombre</Label>
+            <Label htmlFor="firstName" required>
+              Nombre
+            </Label>
             <Input
               id="firstName"
               name="firstName"
@@ -152,19 +161,21 @@ export function PatientForm({
               }
               required
               disabled={pending}
-              aria-invalid={!!state.fieldErrors?.firstName}
+              aria-invalid={!!fieldErrors.firstName}
               aria-describedby={
-                state.fieldErrors?.firstName ? "firstName-error" : undefined
+                fieldErrors.firstName ? "firstName-error" : undefined
               }
             />
-            {state.fieldErrors?.firstName && (
+            {fieldErrors.firstName && (
               <p id="firstName-error" className="text-xs text-destructive">
-                {state.fieldErrors.firstName}
+                {fieldErrors.firstName}
               </p>
             )}
           </div>
           <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
-            <Label htmlFor="lastName">Apellidos</Label>
+            <Label htmlFor="lastName" required>
+              Apellidos
+            </Label>
             <Input
               id="lastName"
               name="lastName"
@@ -177,14 +188,14 @@ export function PatientForm({
               }
               required
               disabled={pending}
-              aria-invalid={!!state.fieldErrors?.lastName}
+              aria-invalid={!!fieldErrors.lastName}
               aria-describedby={
-                state.fieldErrors?.lastName ? "lastName-error" : undefined
+                fieldErrors.lastName ? "lastName-error" : undefined
               }
             />
-            {state.fieldErrors?.lastName && (
+            {fieldErrors.lastName && (
               <p id="lastName-error" className="text-xs text-destructive">
-                {state.fieldErrors.lastName}
+                {fieldErrors.lastName}
               </p>
             )}
           </div>
@@ -202,19 +213,24 @@ export function PatientForm({
               }
               maxLength={20}
               disabled={pending}
-              aria-invalid={!!state.fieldErrors?.documentId}
+              aria-invalid={!!fieldErrors.documentId}
               aria-describedby={
-                state.fieldErrors?.documentId ? "documentId-error" : undefined
+                fieldErrors.documentId ? "documentId-error" : undefined
               }
             />
-            {state.fieldErrors?.documentId && (
+            {fieldErrors.documentId && (
               <p id="documentId-error" className="text-xs text-destructive">
-                {state.fieldErrors.documentId}
+                {fieldErrors.documentId}
               </p>
             )}
           </div>
           <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
-            <Label htmlFor="dateOfBirth">Fecha de nacimiento</Label>
+            <Label
+              htmlFor="dateOfBirth"
+              required={!!initialValues?.dateOfBirth}
+            >
+              Fecha de nacimiento
+            </Label>
             <Input
               id="dateOfBirth"
               name="dateOfBirth"
@@ -226,18 +242,18 @@ export function PatientForm({
                   dateOfBirth: event.target.value,
                 }))
               }
-              // Alta: obligatoria. Edición: solo si el paciente ya la tiene,
-              // para poder editar uno importado sin fecha sin inventarla.
-              required={!initialValues || !!initialValues.dateOfBirth}
+              // Opcional, como en el alta desde la cita. Al editar no se puede
+              // borrar la que ya tiene.
+              required={!!initialValues?.dateOfBirth}
               disabled={pending}
-              aria-invalid={!!state.fieldErrors?.dateOfBirth}
+              aria-invalid={!!fieldErrors.dateOfBirth}
               aria-describedby={
-                state.fieldErrors?.dateOfBirth ? "dateOfBirth-error" : undefined
+                fieldErrors.dateOfBirth ? "dateOfBirth-error" : undefined
               }
             />
-            {state.fieldErrors?.dateOfBirth && (
+            {fieldErrors.dateOfBirth && (
               <p id="dateOfBirth-error" className="text-xs text-destructive">
-                {state.fieldErrors.dateOfBirth}
+                {fieldErrors.dateOfBirth}
               </p>
             )}
           </div>
@@ -324,7 +340,6 @@ export function PatientForm({
             />
           </div>
         </div>
-        {!initialValues && <PossibleDuplicateWarning values={identity} />}
       </div>
 
       <details open className="group rounded-lg border p-4">
@@ -341,33 +356,40 @@ export function PatientForm({
               type="email"
               defaultValue={initialValues?.email ?? ""}
               disabled={pending}
-              aria-invalid={!!state.fieldErrors?.email}
-              aria-describedby={
-                state.fieldErrors?.email ? "email-error" : undefined
-              }
+              aria-invalid={!!fieldErrors.email}
+              aria-describedby={fieldErrors.email ? "email-error" : undefined}
             />
-            {state.fieldErrors?.email && (
+            {fieldErrors.email && (
               <p id="email-error" className="text-xs text-destructive">
-                {state.fieldErrors.email}
+                {fieldErrors.email}
               </p>
             )}
           </div>
           <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
-            <Label htmlFor="phone">Teléfono</Label>
+            <Label
+              htmlFor="phone"
+              required={!initialValues || !!initialValues.phone}
+            >
+              Teléfono
+            </Label>
             <Input
               id="phone"
               name="phone"
               defaultValue={initialValues?.phone ?? ""}
+              onChange={(event) =>
+                setIdentity((current) => ({
+                  ...current,
+                  phone: event.target.value,
+                }))
+              }
               required={!initialValues || !!initialValues.phone}
               disabled={pending}
-              aria-invalid={!!state.fieldErrors?.phone}
-              aria-describedby={
-                state.fieldErrors?.phone ? "phone-error" : undefined
-              }
+              aria-invalid={!!fieldErrors.phone}
+              aria-describedby={fieldErrors.phone ? "phone-error" : undefined}
             />
-            {state.fieldErrors?.phone && (
+            {fieldErrors.phone && (
               <p id="phone-error" className="text-xs text-destructive">
-                {state.fieldErrors.phone}
+                {fieldErrors.phone}
               </p>
             )}
           </div>
@@ -419,6 +441,8 @@ export function PatientForm({
           </div>
         </div>
       </details>
+      {/* Tras el teléfono, que también puede delatar una ficha repetida. */}
+      {!initialValues && <PossibleDuplicateWarning values={identity} />}
 
       {beforeNotes}
 
