@@ -28,6 +28,7 @@ import {
   PatientAppointmentsCard,
   PatientNextAppointmentCard,
 } from "@/components/patients/patient-appointments-card";
+import { PatientConsentsCard } from "@/components/patients/patient-consents-card";
 import { PatientDataCard } from "@/components/patients/patient-data-card";
 import { PatientIdentityCard } from "@/components/patients/patient-identity-card";
 import { PrintPatientRecordDialog } from "@/components/patients/print-patient-record-dialog";
@@ -51,6 +52,7 @@ import type {
   Appointment,
   ClinicalEntry,
   Paginated,
+  PatientConsentsView,
   Patient,
   PatientAntecedente,
 } from "@/lib/types";
@@ -116,6 +118,7 @@ export default async function PatientDetailPage({
     antecedentes,
     consultationConfig,
     appointments,
+    consents,
   ] = await Promise.all([
     apiFetch<Paginated<ClinicalEntry>>(
       `/patients/${id}/clinical-entries?page=${entriesPage}&pageSize=${CLINICAL_ENTRIES_PAGE_SIZE}`,
@@ -139,6 +142,7 @@ export default async function PatientDetailPage({
           ),
         ])
       : null,
+    apiFetch<PatientConsentsView>(`/patients/${id}/consents`),
   ]);
   const template = consultationConfig.template;
   const canCreateClinicalEntries = me.role !== "recepcion";
@@ -569,12 +573,20 @@ export default async function PatientDetailPage({
           </div>
 
           <div className="min-w-0 lg:col-span-5 lg:col-start-1 lg:row-start-2 xl:col-span-4 2xl:col-span-3">
-            <PatientDataCard
-              patient={patient}
-              insuranceOptions={insuranceOptions}
-              insuranceName={insuranceName}
-              whatsappEnabled={whatsappEnabled}
-            />
+            <div className="space-y-4">
+              <PatientDataCard
+                patient={patient}
+                insuranceOptions={insuranceOptions}
+                insuranceName={insuranceName}
+                whatsappEnabled={whatsappEnabled}
+              />
+              <PatientConsentsCard
+                patientId={id}
+                patientName={fullName}
+                view={consents}
+                isAdmin={me.role === "admin"}
+              />
+            </div>
           </div>
         </div>
       </div>
