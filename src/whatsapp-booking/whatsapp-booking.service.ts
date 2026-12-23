@@ -12,6 +12,7 @@ import { AppointmentsService } from '../appointments/appointments.service';
 import { PENDING_APPOINTMENT_STATUSES } from '../appointments/entities/appointment.entity';
 import type { CurrentUserPayload } from '../iam/current-user.decorator';
 import { User } from '../iam/entities/user.entity';
+import { passesConsultationQb } from '../iam/practitioner.util';
 import { Patient } from '../patients/entities/patient.entity';
 import { PatientsService } from '../patients/patients.service';
 import { TenancyContext } from '../tenancy/tenancy-context';
@@ -281,9 +282,7 @@ export class WhatsappBookingService {
       .where('u.tenantId = :tenantId', { tenantId: this.context.tenantId })
       .andWhere('u.id IN (:...ids)', { ids })
       .andWhere('u.active = true')
-      .andWhere(
-        "(u.role = 'profesional' OR (u.role = 'admin' AND u.staffFunction = 'profesional'))",
-      )
+      .andWhere(passesConsultationQb('u'))
       .orderBy('u.firstName', 'ASC')
       .getMany();
   }

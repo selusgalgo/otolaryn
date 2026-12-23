@@ -3,6 +3,7 @@ import {
   IsDateString,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   MinLength,
 } from 'class-validator';
@@ -14,6 +15,13 @@ export class CreateClinicalEntryDto {
   @IsOptional()
   @IsDateString()
   visitDate?: string;
+
+  // Profesional responsable elegido en el formulario. Opcional: sin él, la API
+  // aplica la regla de ClinicalEntryPractitionerService (cita del día, o el
+  // usuario actual si pasa consulta) y, si no hay ninguno, rechaza la consulta.
+  @IsOptional()
+  @IsUUID()
+  practitionerId?: string;
 
   // Edited as rich text (Tiptap) — the limit covers the HTML markup
   // overhead (<p>, <strong>, ...) on top of the actual written content,

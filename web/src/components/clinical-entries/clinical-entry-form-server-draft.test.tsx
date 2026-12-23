@@ -8,7 +8,10 @@ import type {
 } from "@/lib/actions/clinical-entries";
 import { buildDraftKey } from "@/lib/drafts";
 import type { ClinicalEntry } from "@/lib/types";
-import { ClinicalEntryForm } from "./clinical-entry-form";
+import {
+  ClinicalEntryForm,
+  type ResponsibleField,
+} from "./clinical-entry-form";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -54,9 +57,11 @@ function renderForm(opts: {
     fd: FormData,
   ) => Promise<ClinicalEntryFormState>;
   draftId?: string;
+  savedAt?: string | null;
   initialValues?: Partial<ClinicalEntry>;
   discard?: Discard;
   cancelHref?: string;
+  responsible?: ResponsibleField;
 }) {
   return render(
     <DraftScopeProvider scope={SCOPE}>
@@ -65,8 +70,10 @@ function renderForm(opts: {
         draftKey="new:p1"
         initialValues={opts.initialValues as ClinicalEntry | undefined}
         cancelHref={opts.cancelHref}
+        responsible={opts.responsible}
         serverDraft={{
           draftId: opts.draftId,
+          savedAt: opts.savedAt,
           save: opts.save,
           finalize: opts.finalize,
           discard: opts.discard,
@@ -226,6 +233,76 @@ describe("ClinicalEntryForm — borrador en el servidor (solo altas)", () => {
     });
     expect(save).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/Borrador guardado a las/)).toBeInTheDocument();
+  });
+
+  // Fase 1 · borradores: la hora del guardado, junto a los botones.
+  it("«Borrador guardado a las HH:MM» está junto a los botones de guardar, en hora de la clínica", async () => {
+    const save = vi.fn<Save>();
+    renderForm({
+      save,
+      draftId: "d1",
+      savedAt: "2026-12-16T09:05:00.000Z",
+    });
+    const status = screen.getByTestId("draft-status");
+    expect(status).toHaveTextContent("Borrador guardado a las 10:05");
+    const saveButton = screen.getByRole("button", { name: "Guardar borrador" });
+    expect(status.parentElement).toBe(saveButton.parentElement);
+  });
+
+  it("no dice en ningún sitio que el borrador vaya a borrarse solo", () => {
+    renderForm({ save: vi.fn<Save>(), draftId: "d1", savedAt: null });
+    expect(document.body.textContent).not.toMatch(/se borra|caduca|10 días/i);
+    expect(screen.getByTestId("draft-status")).toHaveTextContent(
+      "Sin guardar todavía",
+    );
+  });
+});
+
+// Fase 1 · autoría: el profesional responsable se elige en el formulario.
+describe("ClinicalEntryForm — «Profesional responsable»", () => {
+  const RESPONSIBLE: ResponsibleField = {
+    options: [
+      { id: "doc-cita", label: "Dra. Ana Pérez" },
+      { id: "doc-otro", label: "Dr. Luis Gil" },
+    ],
+    defaultId: "doc-cita",
+    source: "cita",
+  };
+
+  it("deja elegido el profesional de la cita y lo explica", () => {
+    renderForm({ save: vi.fn<Save>(), responsible: RESPONSIBLE });
+    const select = screen.getByLabelText("Profesional responsable");
+    expect(select).toHaveValue("doc-cita");
+    expect(select).toBeRequired();
+    expect(
+      screen.getByText(/Es el profesional de la cita de hoy/),
+    ).toBeInTheDocument();
+  });
+
+  it("sin cita y sin pasar consulta, obliga a elegir", () => {
+    renderForm({
+      save: vi.fn<Save>(),
+      responsible: { ...RESPONSIBLE, defaultId: null, source: null },
+    });
+    expect(screen.getByLabelText("Profesional responsable")).toHaveValue("");
+    expect(
+      screen.getByText(/elige quién es el profesional responsable/),
+    ).toBeInTheDocument();
+  });
+
+  it("cambiar el responsable guarda el borrador del servidor con él", async () => {
+    const save = vi.fn<Save>().mockResolvedValue({ id: "d1" });
+    renderForm({ save, responsible: RESPONSIBLE });
+    write("Diagnóstico", "Otitis");
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Profesional responsable"), {
+        target: { value: "doc-otro" },
+      });
+    });
+    expect(save).toHaveBeenLastCalledWith(
+      null,
+      expect.objectContaining({ practitionerId: "doc-otro" }),
+    );
   });
 });
 

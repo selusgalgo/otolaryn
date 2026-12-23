@@ -19,6 +19,11 @@ import {
 } from "@/lib/actions/clinical-entries";
 import { getClinicConsultationConfig } from "@/lib/clinic-consultation-template";
 import {
+  canWriteDraft,
+  responsibleLabel,
+  writtenByLabel,
+} from "@/lib/consultation-people";
+import {
   FIELD_KIND,
   fieldLabel,
   visibleFields,
@@ -26,9 +31,16 @@ import {
 } from "@/lib/consultation-template";
 import { ApiError, apiFetch } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
+import { getResponsibleField } from "@/lib/responsible-options";
 import { decodeJwtClaims } from "@/lib/jwt";
 import { getSessionToken } from "@/lib/session";
-import type { ClinicalEntry, ClinicalEntryRevision } from "@/lib/types";
+import { getPatientClinicalSummary } from "@/lib/patient-clinical-summary-server";
+import { PatientClinicalHeader } from "@/components/patients/patient-clinical-header";
+import type {
+  ClinicalEntry,
+  ClinicalEntryRevision,
+  Patient,
+} from "@/lib/types";
 import { PageHeader } from "@/components/layout/page-header";
 
 // Campos con su propio PDF imprimible (ruta hermana de esta página).
@@ -91,9 +103,21 @@ export default async function ClinicalEntryDetailPage({
   const isDraft = entry.status === "borrador";
   const isOwnDraft =
     isDraft &&
-    entry.authorUserId === decodeJwtClaims(await getSessionToken())?.sub;
+    canWriteDraft(entry, decodeJwtClaims(await getSessionToken())?.sub);
+  const doctor = responsibleLabel(entry);
+  const writtenBy = writtenByLabel(entry);
+
+  // Cabecera con alergias, medicación y antecedentes: para quien ve el
+  // contenido clínico (Recepción no: la API no le da los antecedentes).
+  const clinicalSummary =
+    me.role === "recepcion"
+      ? null
+      : await getPatientClinicalSummary(
+          await apiFetch<Patient>(`/patients/${encodeURIComponent(id)}`),
+        );
 
   if (isOwnDraft) {
+    const responsible = await getResponsibleField(id, entry.visitDate);
     return (
       <div className="space-y-4">
         <PageHeader
@@ -102,9 +126,15 @@ export default async function ClinicalEntryDetailPage({
             label: "Volver a la ficha del paciente",
           }}
           title="Borrador de consulta"
-          description={<DraftBadge expiresAt={entry.draftExpiresAt} />}
+          description={<DraftBadge savedAt={entry.draftUpdatedAt} />}
           actions={<DiscardDraftButton patientId={id} draftId={entry.id} />}
         />
+        {clinicalSummary && (
+          <PatientClinicalHeader
+            summary={clinicalSummary}
+            className="sticky top-0 z-20"
+          />
+        )}
         <ClinicalEntryForm
           template={template}
           enabledFields={enabledFields}
@@ -113,8 +143,10 @@ export default async function ClinicalEntryDetailPage({
           initialValues={entry}
           draftKey={`clinical-entry-draft:draft:${entry.id}`}
           attachmentsPatientId={id}
+          responsible={responsible}
           serverDraft={{
             draftId: entry.id,
+            savedAt: entry.draftUpdatedAt,
             save: saveClinicalEntryDraftAction.bind(null, id),
           }}
         />
@@ -140,20 +172,17 @@ export default async function ClinicalEntryDetailPage({
         }}
         title={formatDateTime(entry.visitDate)}
         description={
-          (entry.authorName || isDraft) && (
+          (doctor || writtenBy || isDraft) && (
             <>
-              {entry.authorName && (
-                <p className="font-medium">
-                  {entry.authorHonorific ?? "Dr."} {entry.authorName}
-                </p>
-              )}
+              {doctor && <p className="font-medium">{doctor}</p>}
+              {writtenBy && <p className="text-xs">{writtenBy}</p>}
               {isDraft && (
                 <div className="mt-1">
-                  <DraftBadge expiresAt={entry.draftExpiresAt} />
+                  <DraftBadge savedAt={entry.draftUpdatedAt} />
                   <p className="mt-1 text-xs">
                     Borrador de otro profesional: solo puedes verlo y
-                    descartarlo. No cuenta en la historia clínica hasta que su
-                    autor lo firme.
+                    descartarlo. No cuenta en la historia clínica hasta que lo
+                    firme quien lo escribe o su profesional responsable.
                   </p>
                 </div>
               )}
@@ -171,6 +200,7 @@ export default async function ClinicalEntryDetailPage({
                   template={template}
                   enabledFields={enabledFields}
                   referringDoctorSuggestions={suggestions}
+                  clinicalSummary={clinicalSummary}
                 />
               )}
               {me.role === "admin" && (
@@ -180,6 +210,8 @@ export default async function ClinicalEntryDetailPage({
           )
         }
       />
+
+      {clinicalSummary && <PatientClinicalHeader summary={clinicalSummary} />}
 
       {me.role === "recepcion" && (
         <Card>

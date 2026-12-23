@@ -11,10 +11,9 @@ import {
   HONORIFICS,
   practicesMedicine,
   ROLE_LABELS,
-  STAFF_FUNCTIONS,
-  STAFF_FUNCTION_LABELS,
 } from "@/lib/roles";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
+import { PassesConsultationField } from "@/components/users/passes-consultation-field";
 
 interface UserFormProps {
   action: (
@@ -117,26 +116,13 @@ export function UserForm({
           ))}
         </select>
       </div>
-      {role === "admin" && (
-        <div className="space-y-2">
-          <Label htmlFor="staffFunction">Función adicional</Label>
-          <select
-            id="staffFunction"
-            name="staffFunction"
-            value={staffFunction}
-            onChange={(e) => setStaffFunction(e.target.value)}
-            disabled={pending}
-            className="h-9 rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
-          >
-            <option value="">Solo administrador</option>
-            {STAFF_FUNCTIONS.map((value) => (
-              <option key={value} value={value}>
-                {STAFF_FUNCTION_LABELS[value]}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
+      <PassesConsultationField
+        id="passesConsultation"
+        role={role}
+        staffFunction={staffFunction}
+        onChange={setStaffFunction}
+        disabled={pending}
+      />
       {state.error && <p className="text-sm text-destructive">{state.error}</p>}
       <Button type="submit" disabled={pending} className="w-fit">
         {pending ? (

@@ -7,9 +7,11 @@ import { AttachmentStorage } from '../attachments/attachment-storage.service';
 import { PatientsService } from '../patients/patients.service';
 import { sanitizeRichText } from '../shared/rich-text.util';
 import { TenancyContext } from '../tenancy/tenancy-context';
+import type { CurrentUserPayload } from '../iam/current-user.decorator';
 import { toVisitDate } from './clinical-entries.service';
+import { canSeeDraft, canWriteDraft } from './clinical-entry-draft.util';
 import { ClinicalEntryAttachmentsService } from './clinical-entry-attachments.service';
-import { draftCutoff, withDraftExpiry } from './clinical-entry-draft.util';
+import { ClinicalEntryPractitionerService } from './clinical-entry-practitioner.service';
 import { CreateClinicalEntryDto } from './dto/create-clinical-entry.dto';
 import { SaveClinicalEntryDraftDto } from './dto/save-clinical-entry-draft.dto';
 import { ClinicalEntry } from './entities/clinical-entry.entity';
@@ -19,12 +21,16 @@ interface Viewer {
   role: string;
 }
 
+type Writer = Pick<CurrentUserPayload, 'userId' | 'role' | 'staffFunction'>;
+
 // Borradores de consulta (solo altas — editar una consulta ya firmada sigue
 // siendo un PATCH directo, con el autoguardado local de la web). Visibles para
-// su autor y para los administradores; solo el autor los edita y los firma,
-// el autor o un administrador pueden descartarlos. Un borrador sin tocar
-// durante DRAFT_TTL_DAYS deja de existir a todos los efectos (aquí se trata
-// como "no encontrado") y lo borra ClinicalEntryDraftsPurgeService.
+// quien lo escribe, su profesional responsable y los administradores; los dos
+// primeros lo continúan y lo firman, y cualquiera de los tres lo descarta. El
+// responsable puede faltar mientras se escribe, pero se exige al firmar (ver
+// ClinicalEntryPractitionerService). Un borrador con contenido
+// no caduca: sigue aquí hasta que se firma o se descarta (solo los vacíos y
+// sin tocar los borra ClinicalEntryDraftsPurgeService).
 @Injectable()
 export class ClinicalEntryDraftsService {
   constructor(
@@ -32,6 +38,7 @@ export class ClinicalEntryDraftsService {
     private readonly patients: PatientsService,
     private readonly attachments: ClinicalEntryAttachmentsService,
     private readonly storage: AttachmentStorage,
+    private readonly practitioners: ClinicalEntryPractitionerService,
   ) {}
 
   private get repo() {
@@ -40,40 +47,62 @@ export class ClinicalEntryDraftsService {
 
   async create(
     patientId: string,
-    authorUserId: string,
+    author: Writer,
     dto: SaveClinicalEntryDraftDto,
   ) {
     // Lanza 404 si el paciente no existe o es de otra clínica (RLS lo oculta).
     await this.patients.findOne(patientId);
 
+    let practitionerUserId: string | null;
+    if (dto.practitionerId) {
+      await this.practitioners.assertCanBeResponsible(dto.practitionerId);
+      practitionerUserId = dto.practitionerId;
+    } else {
+      const visitDate = dto.visitDate ? toVisitDate(dto.visitDate) : new Date();
+      practitionerUserId = (
+        await this.practitioners.suggest(patientId, visitDate, author)
+      ).practitionerId;
+    }
+
     const entry = this.repo.create({
       tenantId: this.tenancyContext.tenantId,
       patientId,
-      authorUserId,
+      authorUserId: author.userId,
+      practitionerUserId,
       status: 'borrador',
       draftUpdatedAt: new Date(),
       chiefComplaint: '',
       visitDate: new Date(),
     });
     this.applyFields(entry, dto, false);
-    return withDraftExpiry(await this.repo.save(entry));
+    return this.repo.save(entry);
   }
 
-  async update(id: string, userId: string, dto: SaveClinicalEntryDraftDto) {
+  async update(id: string, user: Writer, dto: SaveClinicalEntryDraftDto) {
     const entry = await this.findLiveDraft(id);
-    this.assertAuthor(entry, userId);
+    this.assertCanWrite(entry, user.userId);
+    if (dto.practitionerId) {
+      await this.practitioners.assertCanBeResponsible(dto.practitionerId);
+      entry.practitionerUserId = dto.practitionerId;
+    }
     this.applyFields(entry, dto, false);
     entry.draftUpdatedAt = new Date();
-    return withDraftExpiry(await this.repo.save(entry));
+    return this.repo.save(entry);
   }
 
   // Convierte el borrador en una consulta firmada con los valores del
   // formulario. Aquí sí se exige el motivo de consulta (CreateClinicalEntryDto),
   // igual que al crear una consulta directamente.
-  async finalize(id: string, userId: string, dto: CreateClinicalEntryDto) {
+  async finalize(id: string, user: Writer, dto: CreateClinicalEntryDto) {
     const entry = await this.findLiveDraft(id);
-    this.assertAuthor(entry, userId);
+    this.assertCanWrite(entry, user.userId);
     this.applyFields(entry, dto, true);
+    entry.practitionerUserId = await this.practitioners.resolve(
+      entry.patientId,
+      entry.visitDate,
+      user,
+      dto.practitionerId ?? entry.practitionerUserId,
+    );
     entry.status = 'firmada';
     entry.draftUpdatedAt = null;
     return this.repo.save(entry);
@@ -81,9 +110,9 @@ export class ClinicalEntryDraftsService {
 
   async discard(id: string, viewer: Viewer): Promise<void> {
     const entry = await this.findLiveDraft(id);
-    if (entry.authorUserId !== viewer.userId && viewer.role !== 'admin') {
+    if (!canSeeDraft(entry, viewer)) {
       throw new ForbiddenException(
-        'Solo el autor o un administrador pueden descartar este borrador',
+        'Solo quien lo escribe, su profesional responsable o un administrador pueden descartar este borrador',
       );
     }
     // Borrado real, no soft delete: un borrador no es historia clínica. Sus
@@ -95,20 +124,17 @@ export class ClinicalEntryDraftsService {
 
   private async findLiveDraft(id: string): Promise<ClinicalEntry> {
     const entry = await this.repo.findOne({ where: { id } });
-    if (
-      !entry ||
-      entry.status !== 'borrador' ||
-      !entry.draftUpdatedAt ||
-      entry.draftUpdatedAt <= draftCutoff()
-    ) {
+    if (!entry || entry.status !== 'borrador') {
       throw new NotFoundException('Borrador no encontrado');
     }
     return entry;
   }
 
-  private assertAuthor(entry: ClinicalEntry, userId: string): void {
-    if (entry.authorUserId !== userId) {
-      throw new ForbiddenException('Solo el autor puede editar este borrador');
+  private assertCanWrite(entry: ClinicalEntry, userId: string): void {
+    if (!canWriteDraft(entry, userId)) {
+      throw new ForbiddenException(
+        'Solo quien lo escribe o su profesional responsable pueden editar este borrador',
+      );
     }
   }
 

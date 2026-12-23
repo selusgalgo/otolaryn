@@ -178,12 +178,14 @@ export class PdfController {
     if (!entry.report) {
       throw new NotFoundException('Esta consulta no tiene informe redactado');
     }
+    // Firma el informe el profesional responsable de la consulta, no quien la
+    // escribió (ver ClinicalEntryPractitioner1739400000000).
     const [patient, tenant, author, insuranceEntities] = await Promise.all([
       this.patients.findOne(entry.patientId),
       this.currentTenant(),
       this.tenancyContext.manager.findOne(User, {
         where: {
-          id: entry.authorUserId,
+          id: entry.practitionerUserId ?? entry.authorUserId,
           tenantId: this.tenancyContext.tenantId,
         },
       }),

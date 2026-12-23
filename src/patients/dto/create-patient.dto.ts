@@ -15,6 +15,10 @@ import {
   PATIENT_GENDERS,
   type PatientGender,
 } from '../entities/patient.entity';
+import {
+  DRUG_ALLERGIES_STATUSES,
+  type DrugAllergiesStatus,
+} from '../drug-allergies.util';
 
 // Trims whitespace before validation/storage. Without this, " 00000002B"
 // and "00000002B" are different strings as far as the documentId unique
@@ -115,6 +119,13 @@ export class CreatePatientDto {
   // legados, donde estos campos a veces arrastran bastante historia.
   @MaxLength(5000)
   drugAllergies?: string;
+
+  // Solo para marcar «Sin alergias conocidas» o volver a «Sin preguntar»;
+  // escribir alergias ya las deja como registradas. Ver
+  // applyDrugAllergiesChange.
+  @IsOptional()
+  @IsIn(DRUG_ALLERGIES_STATUSES)
+  drugAllergiesStatus?: DrugAllergiesStatus;
 
   @IsOptional()
   @Transform(trim)
