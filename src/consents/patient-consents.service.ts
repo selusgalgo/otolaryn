@@ -100,28 +100,27 @@ export class PatientConsentsService {
     user: CurrentUserPayload,
   ): Promise<PatientConsentsView> {
     await this.patients.findOne(patientId);
-    const [consents, templates] = await Promise.all([
-      this.repo.find({
-        where: { patientId },
-        order: { signedAt: 'DESC' },
-        select: {
-          id: true,
-          kind: true,
-          title: true,
-          templateVersion: true,
-          accepted: true,
-          signerType: true,
-          signerName: true,
-          representativeRelation: true,
-          signatureMethod: true,
-          collectedByName: true,
-          signedAt: true,
-          revokedAt: true,
-          revokedByName: true,
-        },
-      }),
-      this.templates.listActive(),
-    ]);
+    // Misma transacción, misma conexión: las consultas van una detrás de otra.
+    const consents = await this.repo.find({
+      where: { patientId },
+      order: { signedAt: 'DESC' },
+      select: {
+        id: true,
+        kind: true,
+        title: true,
+        templateVersion: true,
+        accepted: true,
+        signerType: true,
+        signerName: true,
+        representativeRelation: true,
+        signatureMethod: true,
+        collectedByName: true,
+        signedAt: true,
+        revokedAt: true,
+        revokedByName: true,
+      },
+    });
+    const templates = await this.templates.listActive();
     const hasNotice = templates.some((t) => t.kind === 'informativa');
     const noticeSigned = consents.some(
       (c) => c.kind === 'informativa' && !c.revokedAt,

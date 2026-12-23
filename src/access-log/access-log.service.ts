@@ -102,10 +102,10 @@ export class AccessLogService {
       filter.patientId ?? null,
       filter.userId ?? null,
     ];
+    // Misma transacción, misma conexión: las consultas van una detrás de otra.
     const manager = this.tenancy.manager;
-    const [data, [{ total }]] = await Promise.all([
-      manager.query<AccessLogRow[]>(
-        `SELECT l.id, l.occurred_at AS "occurredAt", l.user_id AS "userId",
+    const data = await manager.query<AccessLogRow[]>(
+      `SELECT l.id, l.occurred_at AS "occurredAt", l.user_id AS "userId",
                 l.user_name AS "userName", l.user_role AS "userRole",
                 l.patient_id AS "patientId",
                 NULLIF(concat_ws(' ', p.first_name, p.last_name), '') AS "patientName",
@@ -117,13 +117,12 @@ export class AccessLogService {
          WHERE ${where}
          ORDER BY l.occurred_at DESC, l.id DESC
          LIMIT $4 OFFSET $5`,
-        [...params, pageSize, (page - 1) * pageSize],
-      ),
-      manager.query<{ total: number }[]>(
-        `SELECT count(*)::int AS total FROM public.access_log l WHERE ${where}`,
-        params,
-      ),
-    ]);
+      [...params, pageSize, (page - 1) * pageSize],
+    );
+    const [{ total }] = await manager.query<{ total: number }[]>(
+      `SELECT count(*)::int AS total FROM public.access_log l WHERE ${where}`,
+      params,
+    );
     return { data, total, page, pageSize };
   }
 }
