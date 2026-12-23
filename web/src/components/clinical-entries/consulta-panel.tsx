@@ -26,6 +26,7 @@ import { ClinicalEntryAddenda } from "@/components/clinical-entries/clinical-ent
 import { responsibleLabel, writtenByLabel } from "@/lib/consultation-people";
 import { signatureLabel } from "@/lib/consultation-signature";
 import { RestrictedConsulta } from "@/components/clinical-entries/restricted-consulta";
+import { recordConsultaOpenedAction } from "@/lib/actions/clinical-entries";
 import { formatInClinicTimeZone } from "@/lib/clinic-time";
 import {
   FIELD_KIND,
@@ -296,6 +297,12 @@ function ConsultaPanelBody({
   useEffect(() => {
     headingRef.current?.focus();
   }, []);
+
+  // Que abrirla quede en el registro de accesos (el cuerpo se remonta con
+  // cada consulta, así que se apunta una vez por consulta abierta).
+  useEffect(() => {
+    void recordConsultaOpenedAction(entry.id);
+  }, [entry.id]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
