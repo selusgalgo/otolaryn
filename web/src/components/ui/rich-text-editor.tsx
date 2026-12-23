@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -17,6 +17,8 @@ function useRichTextEditor(
   onChange: (html: string) => void,
   disabled?: boolean,
   placeholder?: string,
+  labelledBy?: string,
+  autoFocus?: boolean,
 ) {
   const editor = useEditor({
     extensions: [
@@ -31,6 +33,9 @@ function useRichTextEditor(
     ],
     content: value,
     editable: !disabled,
+    // Al final del texto: al abrir una consulta se empieza a escribir sin
+    // buscar dónde (ver ClinicalEntryForm).
+    autofocus: autoFocus ? "end" : false,
     immediatelyRender: false,
     // Sin esto Tiptap 3 no repinta al mover el cursor, y el estado "pulsado" de
     // los botones de la barra (negrita, listas, el menú Encabezados...) se
@@ -40,6 +45,11 @@ function useRichTextEditor(
     editorProps: {
       attributes: {
         class: "rich-text-content min-h-24 px-3 py-2 text-sm outline-none",
+        // Un campo de texto con el nombre de su etiqueta, para quien usa un
+        // lector de pantalla (antes no tenía ninguno).
+        role: "textbox",
+        "aria-multiline": "true",
+        ...(labelledBy ? { "aria-labelledby": labelledBy } : {}),
       },
     },
   });
@@ -66,12 +76,16 @@ function ToolbarButton({
   disabled,
   onClick,
   label,
+  tabIndex,
+  onFocus,
   children,
 }: {
   active: boolean;
   disabled?: boolean;
   onClick: () => void;
   label: string;
+  tabIndex: number;
+  onFocus: () => void;
   children: React.ReactNode;
 }) {
   return (
@@ -81,6 +95,8 @@ function ToolbarButton({
       title={label}
       aria-pressed={active}
       disabled={disabled}
+      tabIndex={tabIndex}
+      onFocus={onFocus}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
       className={cn(
@@ -98,6 +114,20 @@ interface RichTextEditorProps {
   onChange: (html: string) => void;
   disabled?: boolean;
   placeholder?: string;
+  // id de la etiqueta visible del campo: es el nombre del texto.
+  labelledBy?: string;
+  // Poner el cursor en el texto al montarse.
+  autoFocus?: boolean;
+}
+
+// Teclas de la barra de formato (patrón «toolbar» de WAI-ARIA): las flechas
+// pasan de un botón a otro, Inicio y Fin van al primero y al último.
+function nextToolbarIndex(key: string, index: number, count: number) {
+  if (key === "ArrowRight") return (index + 1) % count;
+  if (key === "ArrowLeft") return (index - 1 + count) % count;
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  return null;
 }
 
 // A minimal Tiptap editor limited to exactly the formatting the backend
@@ -110,8 +140,40 @@ export function RichTextEditor({
   onChange,
   disabled,
   placeholder,
+  labelledBy,
+  autoFocus,
 }: RichTextEditorProps) {
-  const editor = useRichTextEditor(value, onChange, disabled, placeholder);
+  const editor = useRichTextEditor(
+    value,
+    onChange,
+    disabled,
+    placeholder,
+    labelledBy,
+    autoFocus,
+  );
+  // La barra es una sola parada del tabulador (antes eran seis por campo
+  // antes de llegar al texto): solo el último botón usado está en el orden de
+  // tabulación y los demás se alcanzan con las flechas.
+  const [current, setCurrent] = useState(0);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const stop = (index: number) => ({
+    tabIndex: index === current ? 0 : -1,
+    onFocus: () => setCurrent(index),
+  });
+
+  function handleToolbarKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    const buttons = Array.from(
+      toolbarRef.current?.querySelectorAll<HTMLButtonElement>(
+        "button:not(:disabled)",
+      ) ?? [],
+    );
+    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (index === -1) return;
+    const next = nextToolbarIndex(event.key, index, buttons.length);
+    if (next === null) return;
+    event.preventDefault();
+    buttons[next].focus();
+  }
 
   return (
     <div
@@ -120,12 +182,19 @@ export function RichTextEditor({
         disabled && "opacity-50",
       )}
     >
-      <div className="flex items-center gap-1 border-b border-input p-1">
+      <div
+        ref={toolbarRef}
+        role="toolbar"
+        aria-label="Formato del texto"
+        onKeyDown={handleToolbarKeyDown}
+        className="flex items-center gap-1 border-b border-input p-1"
+      >
         <ToolbarButton
           label="Negrita"
           active={!!editor?.isActive("bold")}
           disabled={disabled}
           onClick={() => editor?.chain().focus().toggleBold().run()}
+          {...stop(0)}
         >
           <span className="font-bold">B</span>
         </ToolbarButton>
@@ -134,17 +203,19 @@ export function RichTextEditor({
           active={!!editor?.isActive("italic")}
           disabled={disabled}
           onClick={() => editor?.chain().focus().toggleItalic().run()}
+          {...stop(1)}
         >
           <span className="italic">I</span>
         </ToolbarButton>
-        <div className="mx-1 h-4 w-px bg-border" />
-        <HeadingMenu editor={editor} disabled={disabled} />
-        <div className="mx-1 h-4 w-px bg-border" />
+        <div aria-hidden className="mx-1 h-4 w-px bg-border" />
+        <HeadingMenu editor={editor} disabled={disabled} {...stop(2)} />
+        <div aria-hidden className="mx-1 h-4 w-px bg-border" />
         <ToolbarButton
           label="Lista con viñetas"
           active={!!editor?.isActive("bulletList")}
           disabled={disabled}
           onClick={() => editor?.chain().focus().toggleBulletList().run()}
+          {...stop(3)}
         >
           <ListBulletIcon className="size-4" />
         </ToolbarButton>
@@ -153,6 +224,7 @@ export function RichTextEditor({
           active={!!editor?.isActive("orderedList")}
           disabled={disabled}
           onClick={() => editor?.chain().focus().toggleOrderedList().run()}
+          {...stop(4)}
         >
           <NumberedListIcon className="size-4" />
         </ToolbarButton>
@@ -161,6 +233,7 @@ export function RichTextEditor({
           active={!!editor?.isActive("blockquote")}
           disabled={disabled}
           onClick={() => editor?.chain().focus().toggleBlockquote().run()}
+          {...stop(5)}
         >
           {/* Comillas tipográficas: es lo que se reconoce como "cita"; el icono de
               líneas que había no decía nada. */}
