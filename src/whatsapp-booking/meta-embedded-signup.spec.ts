@@ -64,10 +64,11 @@ describe('MetaEmbeddedSignup', () => {
     await expect(service.displayPhoneNumber('77', 'test-token')).resolves.toBe(
       '+34 600 00 00 00',
     );
-    expect(request.mock.calls[0][0]).toBe(
+    const [url, init] = request.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(
       'https://graph.facebook.com/v25.0/77?fields=display_phone_number',
     );
-    expect(request.mock.calls[0][1].method).toBeUndefined();
+    expect(init.method).toBeUndefined();
     await expect(
       service.displayPhoneNumber('77', 'test-token'),
     ).rejects.toThrow('Respuesta de Meta no válida');

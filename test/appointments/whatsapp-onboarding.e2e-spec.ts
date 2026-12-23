@@ -480,7 +480,7 @@ describe('WhatsApp onboarding isolation', () => {
       expect(checked.body).toEqual({
         status: 'ready',
         displayPhoneNumber: '+34 600 00 07 77',
-        lastCheckedAt: expect.any(String),
+        lastCheckedAt: expect.any(String) as string,
       });
       // Solo lee de Meta: no suscribe ni cambia nada allí.
       expect(meta).toHaveBeenCalledTimes(2);
@@ -494,7 +494,7 @@ describe('WhatsApp onboarding isolation', () => {
       // Sigue recibiendo mensajes.
       const restricted = appPool();
       try {
-        const resolved = await restricted.query(
+        const resolved = await restricted.query<{ id: string }>(
           'SELECT iam.whatsapp_connection_tenant($1) AS id',
           ['777'],
         );

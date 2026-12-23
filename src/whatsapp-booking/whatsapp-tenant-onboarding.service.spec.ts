@@ -209,7 +209,7 @@ describe('WhatsappTenantOnboardingService', () => {
         });
         expect(subscribe).not.toHaveBeenCalled();
         expect(number).toHaveBeenCalledWith('77', 'token');
-        const [update, parameters] = query.mock.calls[1];
+        const [update, parameters] = query.mock.calls[1] as [string, unknown[]];
         expect(update).not.toContain('status=');
         expect(parameters).toEqual([tenantId, null, '+34 600 00 00 00']);
       } finally {
@@ -229,7 +229,7 @@ describe('WhatsappTenantOnboardingService', () => {
         .mockResolvedValue(false);
       try {
         await serviceWith(query).check();
-        const [update, parameters] = query.mock.calls[1];
+        const [update, parameters] = query.mock.calls[1] as [string, unknown[]];
         expect(update).not.toContain('status=');
         expect(parameters[1]).toContain('Vuelve a conectarla');
         expect(parameters[2]).toBeNull();

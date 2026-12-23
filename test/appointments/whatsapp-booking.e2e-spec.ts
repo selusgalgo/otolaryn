@@ -300,7 +300,9 @@ describe('WhatsApp booking isolation and booking', () => {
         .set('Authorization', auth)
         .send({ ...rules, clinicEnabled: true })
         .expect(400);
-      expect(refused.body.message).toContain('Conecta y activa');
+      expect((refused.body as { message: string }).message).toContain(
+        'Conecta y activa',
+      );
       // Vinculada pero sin activar tampoco basta.
       await connect('pending');
       await request(server)
@@ -314,7 +316,9 @@ describe('WhatsApp booking isolation and booking', () => {
         .set('Authorization', auth)
         .send({ ...rules, clinicEnabled: true })
         .expect(200);
-      expect(opened.body.clinicEnabled).toBe(true);
+      expect((opened.body as { clinicEnabled: boolean }).clinicEnabled).toBe(
+        true,
+      );
     } finally {
       await inTenant1(
         'DELETE FROM public.whatsapp_tenant_connections WHERE tenant_id = $1',
@@ -375,7 +379,7 @@ describe('WhatsApp booking isolation and booking', () => {
     );
     try {
       const saved = await configure({});
-      expect(saved.body.clinicContact).toEqual({
+      expect((saved.body as { clinicContact: unknown }).clinicContact).toEqual({
         phone: '910 111 222',
         hours: 'De lunes a domingo de 0:00 a 23:59',
       });
