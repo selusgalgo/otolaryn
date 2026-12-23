@@ -15,6 +15,7 @@ import type { Response } from 'express';
 import { AccessLogService } from '../access-log/access-log.service';
 import { AntecedentesService } from '../antecedentes/antecedentes.service';
 import { ClinicalEntriesService } from '../clinical-entries/clinical-entries.service';
+import { PatientConsentsService } from '../consents/patient-consents.service';
 import { Tenant } from '../iam/entities/tenant.entity';
 import { User } from '../iam/entities/user.entity';
 import { CurrentUser } from '../iam/current-user.decorator';
@@ -27,6 +28,7 @@ import { PatientsService } from '../patients/patients.service';
 import { TenancyContext } from '../tenancy/tenancy-context';
 import { TenantContextInterceptor } from '../tenancy/tenant-context.interceptor';
 import type { ClinicProfileData } from './clinic-header.util';
+import { buildConsentPdf } from './consent-pdf.util';
 import {
   buildPatientRecordPdf,
   parsePatientRecordSections,
@@ -52,6 +54,7 @@ export class PdfController {
     private readonly insurance: InsuranceService,
     private readonly tenancyContext: TenancyContext,
     private readonly accessLog: AccessLogService,
+    private readonly consents: PatientConsentsService,
   ) {}
 
   // iam.tenants e iam.users no tienen RLS: se filtran siempre por la clínica
@@ -236,6 +239,32 @@ export class PdfController {
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `inline; filename="informe-${patient.legacyId ?? patient.id}.pdf"`,
+    });
+    return new StreamableFile(buffer);
+  }
+
+  // El documento firmado, tal como se firmó. Recepción no abre el de un
+  // procedimiento (PatientConsentsService.findReadable).
+  @Get('patient-consents/:id/pdf')
+  async consentPdf(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const { consent, patient } = await this.consents.findReadable(id, user);
+    const tenant = await this.currentTenant();
+    const buffer = await this.pdf.render(
+      buildConsentPdf({ clinic: this.clinicProfile(tenant), patient, consent }),
+    );
+    await this.accessLog.record(user, {
+      action: 'pdf',
+      detail: 'consentimiento',
+      patientId: patient.id,
+    });
+
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="consentimiento-${patient.legacyId ?? patient.id}.pdf"`,
     });
     return new StreamableFile(buffer);
   }

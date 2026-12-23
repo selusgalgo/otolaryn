@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AntecedenteType } from '../antecedentes/entities/antecedente-type.entity';
+import { ConsentTemplate } from '../consents/entities/consent-template.entity';
+import { PatientConsent } from '../consents/entities/patient-consent.entity';
 import { PatientAntecedente } from '../antecedentes/entities/patient-antecedente.entity';
 import { AppointmentType } from '../iam/entities/appointment-type.entity';
 import { ClinicHour } from '../iam/entities/clinic-hour.entity';
@@ -59,6 +61,8 @@ import { SepaMandate } from '../sepa/entities/sepa-mandate.entity';
           CreditorProfile,
           SepaMandate,
           SigningCertificate,
+          ConsentTemplate,
+          PatientConsent,
         ],
         synchronize: false,
         migrationsRun: false,

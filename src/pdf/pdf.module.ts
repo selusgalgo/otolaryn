@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AccessLogModule } from '../access-log/access-log.module';
 import { AntecedentesModule } from '../antecedentes/antecedentes.module';
 import { ClinicalEntriesModule } from '../clinical-entries/clinical-entries.module';
+import { ConsentsModule } from '../consents/consents.module';
 import { InsuranceModule } from '../insurance/insurance.module';
 import { PatientsModule } from '../patients/patients.module';
 import { TenancyModule } from '../tenancy/tenancy.module';
@@ -19,6 +20,7 @@ import { PdfSignerService } from './pdf-signer.service';
     ClinicalEntriesModule,
     InsuranceModule,
     AccessLogModule,
+    ConsentsModule,
     TypeOrmModule.forFeature([SigningCertificate]),
   ],
   controllers: [PdfController],

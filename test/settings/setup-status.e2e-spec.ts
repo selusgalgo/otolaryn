@@ -157,6 +157,19 @@ describe('Puesta en marcha por hitos', () => {
     );
     state = await status();
     expect(milestone(state, 'consultation').status).toBe('in_progress');
+    // La cláusula informativa la escribe la clínica (Consentimientos).
+    expect(
+      milestone(state, 'consultation').items.find(
+        (i) => i.key === 'privacy-notice',
+      )?.done,
+    ).toBe(false);
+    await call('post', '/consent-templates', manager)
+      .send({
+        kind: 'informativa',
+        title: 'Protección de datos',
+        body: 'Texto de la clínica.',
+      })
+      .expect(201);
     // La revisión se marca a mano, y la puede marcar quien administra sin
     // pasar consulta.
     state = (

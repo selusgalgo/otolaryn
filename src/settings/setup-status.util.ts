@@ -44,6 +44,9 @@ export interface SetupFacts {
   };
   antecedentsReview: { at: Date; by: string | null } | null;
   insurersReview: { at: Date; by: string | null } | null;
+  // Cláusulas informativas de protección de datos vigentes (Configuración →
+  // Consentimientos). Las escribe la clínica.
+  privacyNotices: number;
   // Cuándo se completó por primera vez (null: nunca).
   agendaReadyAt: Date | null;
   consultationReadyAt: Date | null;
@@ -159,6 +162,16 @@ export function buildSetupMilestones(facts: SetupFacts): SetupMilestone[] {
       required: false,
       href: '/settings#clinic-profile',
       hint: 'Recomendado. Salen en los PDF si están.',
+    },
+    {
+      key: 'privacy-notice',
+      label: 'Cláusula informativa de protección de datos',
+      done: facts.privacyNotices > 0,
+      required: true,
+      href: '/settings#consents',
+      ...(facts.privacyNotices === 0 && {
+        hint: 'Escribe o pega el texto de tu clínica para que lo firmen los pacientes.',
+      }),
     },
     review(
       'antecedentes',

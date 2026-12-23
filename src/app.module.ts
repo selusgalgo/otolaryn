@@ -10,6 +10,7 @@ import { AppService } from './app.service';
 import { AppointmentsModule } from './appointments/appointments.module';
 import { BackupsModule } from './backups/backups.module';
 import { ClinicalEntriesModule } from './clinical-entries/clinical-entries.module';
+import { ConsentsModule } from './consents/consents.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { DatabaseModule } from './database/database.module';
 import { IamModule } from './iam/iam.module';
@@ -47,6 +48,7 @@ import { WhatsappBookingModule } from './whatsapp-booking/whatsapp-booking.modul
     InsuranceModule,
     PdfModule,
     AccessLogModule,
+    ConsentsModule,
     SepaModule,
     WhatsappBookingModule,
   ],
