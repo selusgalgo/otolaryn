@@ -185,9 +185,10 @@ describe('Dashboard (Escritorio) — Hoy', () => {
   });
 
   it('admin sees every clinical entry today; profesional sees only their own', async () => {
-    // El paciente tiene hoy cita con el colega: sin elegir, el responsable
-    // sería él, y desde la fase 2 guardar es firmar y solo firma el
-    // responsable. El admin (que pasa consulta) se elige a sí mismo.
+    // Desde la fase 2 guardar es firmar y solo firma el responsable. Sin
+    // elegirlo, el responsable sería el de la cita de hoy más cercana a la
+    // hora en que corre el test (antes de las 9:30 UTC, la del admin), así que
+    // cada uno se elige a sí mismo para que el test no dependa de la hora.
     const adminUserId = (
       await owner.query<{ id: string }>(
         `SELECT id FROM iam.users WHERE email = $1`,
@@ -206,7 +207,10 @@ describe('Dashboard (Escritorio) — Hoy', () => {
     const colleagueEntry = await request(server)
       .post(`/patients/${tenantA.patientId}/clinical-entries`)
       .set('Authorization', `Bearer ${secondProfessionalToken}`)
-      .send({ chiefComplaint: 'Revision del colega de hoy' });
+      .send({
+        chiefComplaint: 'Revision del colega de hoy',
+        practitionerId: secondProfessionalUserId,
+      });
     expect(colleagueEntry.status).toBe(201);
 
     const adminView = await request(server)
