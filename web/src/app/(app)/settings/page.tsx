@@ -221,20 +221,16 @@ export default async function SettingsPage() {
       )}
 
       <SettingsSection id="antecedentes">
-        <div className="grid gap-4 md:grid-cols-12">
-          <AntecedenteCategoryCard
-            title="Antecedentes personales"
-            className="md:col-span-6"
-          >
+        {/* Una lista debajo de otra hasta pantallas muy anchas: en dos
+            columnas los nombres largos se partían a media palabra. */}
+        <div className="grid gap-4 2xl:grid-cols-2">
+          <AntecedenteCategoryCard title="Antecedentes personales">
             <AntecedenteTypesForm
               category="personal"
               initialTypes={personalTypes}
             />
           </AntecedenteCategoryCard>
-          <AntecedenteCategoryCard
-            title="Antecedentes familiares"
-            className="md:col-span-6"
-          >
+          <AntecedenteCategoryCard title="Antecedentes familiares">
             <AntecedenteTypesForm
               category="familiar"
               initialTypes={familiarTypes}

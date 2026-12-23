@@ -121,8 +121,8 @@ export function CatalogList({
                 <p
                   className={
                     item.active
-                      ? "text-sm font-medium break-words"
-                      : "text-sm font-medium break-words text-muted-foreground"
+                      ? "text-sm font-medium break-words hyphens-auto"
+                      : "text-sm font-medium break-words text-muted-foreground hyphens-auto"
                   }
                 >
                   {item.name}

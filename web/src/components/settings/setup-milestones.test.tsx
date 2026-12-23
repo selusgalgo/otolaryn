@@ -90,6 +90,7 @@ describe("puesta en marcha", () => {
       name: "Lista para dar citas",
     });
     expect(agenda).toHaveTextContent("Completado");
+    expect(agenda).toHaveTextContent("Todo listo.");
     expect(agenda).not.toHaveTextContent("Horario de la clínica");
   });
 

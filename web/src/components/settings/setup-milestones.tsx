@@ -129,7 +129,9 @@ function Milestone({
         <SetupStatusBadge status={milestone.status} />
       </div>
       {/* En Inicio, lo completado no se detalla. */}
-      {!(compact && milestone.status === "done") && (
+      {compact && milestone.status === "done" ? (
+        <p className="text-sm text-muted-foreground">Todo listo.</p>
+      ) : (
         <ul className="grid gap-3">
           {milestone.items.map((item) => (
             <Item key={item.key} item={item} />
@@ -151,7 +153,9 @@ export function SetupMilestones({
   compact?: boolean;
 }) {
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    // items-start: un hito completado en Inicio no se estira a la altura
+    // del de al lado.
+    <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
       {state.milestones.map((milestone) => (
         <Milestone
           key={milestone.key}
