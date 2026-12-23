@@ -17,6 +17,7 @@ import { Roles } from '../iam/roles.decorator';
 import { RolesGuard } from '../iam/roles.guard';
 import { TenantContextInterceptor } from '../tenancy/tenant-context.interceptor';
 import { CreateInsuranceEntityDto } from './dto/create-insurance-entity.dto';
+import { MergeInsuranceEntityDto } from './dto/merge-insurance-entity.dto';
 import { UpdateInsuranceEntityDto } from './dto/update-insurance-entity.dto';
 import { InsuranceService } from './insurance.service';
 
@@ -48,6 +49,16 @@ export class InsuranceController {
     @Body() dto: UpdateInsuranceEntityDto,
   ) {
     return this.insurance.update(id, dto);
+  }
+
+  @Post(':id/merge')
+  @Roles('admin')
+  @HttpCode(HttpStatus.OK)
+  merge(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: MergeInsuranceEntityDto,
+  ) {
+    return this.insurance.merge(id, dto.targetId);
   }
 
   @Delete(':id')

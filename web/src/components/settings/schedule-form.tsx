@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import type { ScheduleFormState } from "@/lib/actions/settings";
 import type { DaySchedule, TimeSlot } from "@/lib/types";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
+import { useSavedFormGuard } from "@/lib/unsaved-changes";
 
 export const WEEKDAY_LABELS = [
   "Lunes",
@@ -38,6 +39,10 @@ interface ScheduleFormProps {
   // clínica: de ahí salen los tramos al marcar un día y qué días no se pueden.
   clinicDays?: DaySchedule[];
   onSuccess?: () => void;
+  // Dentro de un diálogo: para preguntar antes de cerrarlo con cambios.
+  onDirtyChange?: (dirty: boolean) => void;
+  // «Guardar turno» en un turno por fechas.
+  submitLabel?: string;
   // Campos que van antes de la semana, en el mismo formulario (las fechas de
   // un turno por fechas).
   children?: ReactNode;
@@ -50,9 +55,12 @@ export function ScheduleForm({
   initialDays,
   clinicDays,
   onSuccess,
+  onDirtyChange,
+  submitLabel = "Guardar horario",
   children,
 }: ScheduleFormProps) {
   const [state, formAction, pending] = useActionState(action, initialState);
+  const guard = useSavedFormGuard(state.success ? state : null, onDirtyChange);
   const [days, setDays] = useState(initialDays);
   // En Configuración puede haber dos a la vez: el de la clínica y, en un
   // diálogo, el de un profesional.
@@ -122,6 +130,7 @@ export function ScheduleForm({
 
   return (
     <form
+      {...guard.formProps}
       onSubmit={keepValuesOnSubmit(formAction)}
       className="grid max-w-2xl gap-4"
     >
@@ -242,7 +251,7 @@ export function ScheduleForm({
         <p className="text-sm text-success">Horario guardado.</p>
       )}
       <Button type="submit" disabled={pending} className="w-fit">
-        {pending ? "Guardando..." : "Guardar horario"}
+        {pending ? "Guardando..." : submitLabel}
       </Button>
     </form>
   );

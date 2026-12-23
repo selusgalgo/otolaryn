@@ -13,6 +13,7 @@ import { InsuranceEntitiesForm } from "@/components/settings/insurance-entities-
 import { PractitionerSchedulesList } from "@/components/settings/practitioner-schedules-list";
 import { ScheduleForm } from "@/components/settings/schedule-form";
 import { WhatsappSetupWizard } from "@/components/settings/whatsapp-setup-wizard";
+import { SetupMilestones } from "@/components/settings/setup-milestones";
 import { SettingsSection } from "@/components/settings/settings-section";
 import {
   updateAppointmentDefaultsAction,
@@ -37,6 +38,8 @@ import type {
   Schedule,
   AppUser,
   WhatsappBookingSettings,
+  SetupState,
+  WhatsappConnection,
 } from "@/lib/types";
 
 // Every Configuración block on one scrolling page (the side menu in
@@ -63,6 +66,7 @@ export default async function SettingsPage() {
     outsideSchedule,
     holidays,
     appointmentTypes,
+    setup,
   ] = await Promise.all([
     apiFetch<ClinicProfile>("/settings/clinic-profile"),
     apiFetch<Schedule>("/settings/schedule"),
@@ -76,7 +80,16 @@ export default async function SettingsPage() {
     apiFetch<AppointmentOutsideSchedule[]>("/appointments/outside-schedule"),
     apiFetch<HolidaySettings>("/settings/holidays"),
     apiFetch<AppointmentType[]>("/settings/appointment-types"),
+    apiFetch<SetupState>("/settings/setup-status"),
   ]);
+  // Solo si la plataforma le ha habilitado WhatsApp. Si la API no deja
+  // consultarla (p. ej. un entorno limitado a otra clínica), no se rompe la
+  // página: se dice que no está disponible.
+  const whatsappConnection: WhatsappConnection = whatsapp.platformEnabled
+    ? await apiFetch<WhatsappConnection>("/settings/whatsapp-connection").catch(
+        () => ({ status: "unavailable" as const }),
+      )
+    : { status: "not_connected" };
   const todayKey = clinicDateInputValue(new Date().toISOString());
   const practitionerNames = practitioners.map((u) => ({
     id: u.id,
@@ -91,6 +104,10 @@ export default async function SettingsPage() {
 
   return (
     <div className="space-y-12">
+      <SettingsSection id="setup">
+        <SetupMilestones state={setup} />
+      </SettingsSection>
+
       <SettingsSection id="clinic-profile">
         <Card>
           <CardHeader>
@@ -109,7 +126,7 @@ export default async function SettingsPage() {
 
       <SettingsSection id="schedule">
         <OutsideScheduleNotice appointments={outsideSchedule} />
-        <Card>
+        <Card id="clinic-hours" className="scroll-mt-20 lg:scroll-mt-6">
           <CardHeader>
             <CardTitle className="text-base">Horario de la clínica</CardTitle>
           </CardHeader>
@@ -120,7 +137,10 @@ export default async function SettingsPage() {
             />
           </CardContent>
         </Card>
-        <Card>
+        <Card
+          id="practitioner-schedules"
+          className="scroll-mt-20 lg:scroll-mt-6"
+        >
           <CardHeader>
             <CardTitle className="text-base">Horario por profesional</CardTitle>
           </CardHeader>
@@ -134,7 +154,7 @@ export default async function SettingsPage() {
             />
           </CardContent>
         </Card>
-        <Card>
+        <Card id="holidays" className="scroll-mt-20 lg:scroll-mt-6">
           <CardHeader>
             <CardTitle className="text-base">Festivos</CardTitle>
           </CardHeader>
@@ -157,7 +177,7 @@ export default async function SettingsPage() {
       </SettingsSection>
 
       <SettingsSection id="appointments">
-        <Card>
+        <Card id="appointment-types" className="scroll-mt-20 lg:scroll-mt-6">
           <CardHeader>
             <CardTitle className="text-base">Tipos de cita</CardTitle>
           </CardHeader>
@@ -192,6 +212,8 @@ export default async function SettingsPage() {
                 action={updateWhatsappBookingAction}
                 settings={whatsapp}
                 practitioners={practitioners}
+                connection={whatsappConnection}
+                appointmentTypes={appointmentTypes}
               />
             </CardContent>
           </Card>
@@ -199,20 +221,16 @@ export default async function SettingsPage() {
       )}
 
       <SettingsSection id="antecedentes">
-        <div className="grid gap-4 md:grid-cols-12">
-          <AntecedenteCategoryCard
-            title="Antecedentes personales"
-            className="md:col-span-6"
-          >
+        {/* Una lista debajo de otra hasta pantallas muy anchas: en dos
+            columnas los nombres largos se partían a media palabra. */}
+        <div className="grid gap-4 2xl:grid-cols-2">
+          <AntecedenteCategoryCard title="Antecedentes personales">
             <AntecedenteTypesForm
               category="personal"
               initialTypes={personalTypes}
             />
           </AntecedenteCategoryCard>
-          <AntecedenteCategoryCard
-            title="Antecedentes familiares"
-            className="md:col-span-6"
-          >
+          <AntecedenteCategoryCard title="Antecedentes familiares">
             <AntecedenteTypesForm
               category="familiar"
               initialTypes={familiarTypes}

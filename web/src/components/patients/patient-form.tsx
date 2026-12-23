@@ -9,7 +9,10 @@ import { Label } from "@/components/ui/label";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { PossibleDuplicateWarning } from "@/components/patients/possible-duplicate-warning";
 import type { PatientFormState } from "@/lib/actions/patients";
-import type { InsuranceOption } from "@/lib/insurance";
+import {
+  choosableInsuranceOptions,
+  type InsuranceOption,
+} from "@/lib/insurance-options";
 import { focusFirstFieldError } from "@/lib/form-errors";
 import { useFieldErrors } from "@/lib/use-field-errors";
 import {
@@ -322,7 +325,10 @@ export function PatientForm({
               className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
             >
               <option value="">Sin especificar</option>
-              {insuranceOptions?.map((o) => (
+              {choosableInsuranceOptions(
+                insuranceOptions,
+                initialValues?.insuranceEntityId,
+              ).map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.label}
                 </option>

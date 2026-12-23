@@ -135,8 +135,9 @@ describe("PatientPicker", () => {
   it("el paciente nuevo pide aseguradora y no exige la fecha de nacimiento", async () => {
     search.mockResolvedValue([]);
     listInsurance.mockResolvedValue([
-      { id: "ins-1", label: "Adeslas" },
-      { id: "ins-2", label: "Sanitas" },
+      { id: "ins-1", label: "Adeslas", active: true },
+      { id: "ins-2", label: "Sanitas", active: true },
+      { id: "ins-3", label: "Caser antigua", active: false },
     ]);
     render(<PatientPicker />);
     await typeAndWait("Pepe López");
@@ -153,6 +154,8 @@ describe("PatientPicker", () => {
     const insurer = screen.getByLabelText("Aseguradora");
     expect(insurer).toHaveValue("");
     expect(screen.getByRole("option", { name: "Sanitas" })).toBeInTheDocument();
+    // Una desactivada en Configuración no se ofrece a un paciente nuevo.
+    expect(screen.queryByRole("option", { name: "Caser antigua" })).toBeNull();
     fireEvent.change(insurer, { target: { value: "ins-2" } });
     expect(insurer).toHaveAttribute("name", "patientInsuranceEntityId");
     expect(insurer).toHaveValue("ins-2");

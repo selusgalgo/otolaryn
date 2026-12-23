@@ -85,8 +85,11 @@ export interface WhatsappBookingSettings {
   cancellationNoticeHours: number;
   features: {
     welcome: string;
+    // Vacío: WhatsApp da el de la clínica (clinicContact.phone).
     receptionPhone: string;
+    // Solo se usa con customReceptionHours; si no, el horario real.
     receptionHours: string;
+    customReceptionHours?: boolean;
     reschedule: boolean;
     notifyReception: boolean;
     reminderHours: number;
@@ -96,6 +99,51 @@ export interface WhatsappBookingSettings {
     hours: { weekday: number; start: string; end: string }[];
   };
   practitionerIds: string[];
+  // Lo que WhatsApp toma de la clínica si no se cambia expresamente.
+  clinicContact?: { phone: string; hours: string };
+}
+
+// Puesta en marcha por hitos (GET /settings/setup-status, solo administración).
+export interface SetupItem {
+  key: string;
+  label: string;
+  done: boolean;
+  required: boolean;
+  // La sección exacta de Configuración donde se resuelve.
+  href: string;
+  hint?: string;
+  // Se marca a mano: la revisión de antecedentes o de aseguradoras.
+  manual?: boolean;
+  reviewedAt?: string;
+  reviewedBy?: string;
+}
+
+export interface SetupMilestone {
+  key: "agenda" | "consultation" | "whatsapp";
+  title: string;
+  optional: boolean;
+  status: "pending" | "in_progress" | "done" | "attention";
+  items: SetupItem[];
+}
+
+export interface SetupState {
+  milestones: SetupMilestone[];
+  showOnDashboard: boolean;
+}
+
+// La conexión de WhatsApp de la clínica (Configuración). «unavailable»: la API
+// no la deja consultar a esta clínica.
+export interface WhatsappConnection {
+  status:
+    | "not_connected"
+    | "pending"
+    | "ready"
+    | "disconnected"
+    | "error"
+    | "unavailable";
+  displayPhoneNumber?: string;
+  lastCheckedAt?: string;
+  lastCheckError?: string;
 }
 
 // Una edición de una consulta firmada: quién, cuándo y cada campo que
@@ -494,6 +542,12 @@ export interface ClinicProfile {
   tagline: string | null;
   address: string | null;
   phone: string | null;
+  // CIF, email, web y nº de registro sanitario: opcionales, y en los PDF
+  // solo salen si están rellenos.
+  taxId: string | null;
+  email: string | null;
+  website: string | null;
+  healthRegistryNumber: string | null;
   logo: string | null;
 }
 
@@ -679,6 +733,8 @@ export interface AntecedenteType {
   category: AntecedenteCategory;
   active: boolean;
   displayOrder: number;
+  // En cuántos pacientes está marcado (GET /antecedente-types).
+  inUse?: number;
 }
 
 // The row's mere presence in a patient's list means "marcado" — see the
@@ -696,5 +752,9 @@ export interface InsuranceEntity {
   id: string;
   tenantId: string;
   name: string;
+  // Desactivada: no se ofrece en fichas nuevas y sigue en las que la tienen.
+  active: boolean;
+  // En cuántas fichas y consultas está (GET /insurance-entities).
+  inUse?: number;
   createdAt: string;
 }

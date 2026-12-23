@@ -40,6 +40,31 @@ export class MetaEmbeddedSignup {
     });
   }
 
+  /** The number patients see (e.g. "+34 600 00 00 00"), read-only. */
+  async displayPhoneNumber(phoneId: string, token: string): Promise<string> {
+    if (!/^\d{1,30}$/.test(phoneId) || !token)
+      throw new Error('Cuenta no válida');
+    const response = await this.request(
+      `https://graph.facebook.com/v25.0/${phoneId}?fields=display_phone_number`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(10_000),
+      },
+    ).catch(() => {
+      throw new Error('No se ha podido contactar con Meta');
+    });
+    if (!response.ok)
+      throw new Error('Meta no reconoce el número de esta cuenta');
+    const body: unknown = await response.json().catch(() => {
+      throw new Error('Respuesta de Meta no válida');
+    });
+    const number = (body as { display_phone_number?: unknown })
+      ?.display_phone_number;
+    if (typeof number !== 'string' || !number || number.length > 40)
+      throw new Error('Respuesta de Meta no válida');
+    return number;
+  }
+
   /** Subscribe only the app associated with this token; no callback override. */
   async subscribe(wabaId: string, token: string): Promise<void> {
     if (!/^\d{1,30}$/.test(wabaId) || !token)

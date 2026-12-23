@@ -3,11 +3,14 @@ import { describe, expect, it, vi } from "vitest";
 import { DeviceLockForm } from "./device-lock-form";
 
 const generate = vi.fn();
+const revoke = vi.fn();
+const update = vi.fn();
 vi.mock("@/lib/actions/settings", () => ({
   generateDeviceCredentialAction: () => generate(),
-  revokeDeviceCredentialAction: vi.fn(),
-  updateDeviceLockAction: vi.fn(),
+  revokeDeviceCredentialAction: () => revoke(),
+  updateDeviceLockAction: (enabled: boolean) => update(enabled),
 }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 describe("DeviceLockForm", () => {
   it("un doble clic en generar lanza una sola generación y muestra su enlace", async () => {
@@ -80,5 +83,56 @@ describe("DeviceLockForm", () => {
       expect(screen.getByText(/t=SEGUNDO/)).toBeInTheDocument(),
     );
     expect(generate).toHaveBeenCalledTimes(2);
+  });
+
+  it("marcar la casilla no guarda nada hasta pulsar Guardar, y Cancelar la deja como estaba", async () => {
+    update.mockReset();
+    update.mockResolvedValue({
+      deviceLock: { enabled: true, hasCredential: true },
+    });
+    render(
+      <DeviceLockForm
+        initialDeviceLock={{ enabled: false, hasCredential: true }}
+      />,
+    );
+    const box = screen.getByRole("checkbox", {
+      name: /Restringir a dispositivos autorizados/,
+    });
+
+    fireEvent.click(box);
+    expect(update).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(box).not.toBeChecked();
+    expect(screen.queryByRole("button", { name: "Guardar" })).toBeNull();
+
+    fireEvent.click(box);
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(update).toHaveBeenCalledWith(true));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Guardar" })).toBeNull(),
+    );
+    expect(box).toBeChecked();
+  });
+
+  it("revocar la credencial pide confirmación", async () => {
+    revoke.mockReset();
+    revoke.mockResolvedValue({
+      deviceLock: { enabled: true, hasCredential: false },
+    });
+    render(
+      <DeviceLockForm
+        initialDeviceLock={{ enabled: true, hasCredential: true }}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Revocar la credencial" }),
+    );
+    expect(revoke).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(/ningún profesional podrá iniciar sesión/),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Revocar" }));
+    await waitFor(() => expect(revoke).toHaveBeenCalledTimes(1));
   });
 });

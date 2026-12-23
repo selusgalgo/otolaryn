@@ -18,6 +18,8 @@ interface LoginResponse {
 interface InsuranceEntityResponse {
   id: string;
   name: string;
+  active: boolean;
+  inUse: number;
 }
 
 const RECEPCION_PASSWORD = 'InsuranceTest-Recepcion1!';
@@ -137,6 +139,169 @@ describe('Insurance entities', () => {
       .delete(`/insurance-entities/${inUseId}`)
       .set('Authorization', `Bearer ${tokenA}`);
     expect(blocked.status).toBe(409);
+    expect((blocked.body as { message: string }).message).toMatch(
+      /desactívala/,
+    );
+  });
+
+  it('deactivates an entity in use instead: it stays on the patient and counts its uses', async () => {
+    const created = await request(server)
+      .post('/insurance-entities')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ name: 'Axa Desactivable' });
+    const id = (created.body as InsuranceEntityResponse).id;
+    expect((created.body as InsuranceEntityResponse).active).toBe(true);
+
+    await request(server)
+      .patch(`/patients/${tenantA.patientId}`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ insuranceEntityId: id })
+      .expect(200);
+
+    const list = await request(server)
+      .get('/insurance-entities')
+      .set('Authorization', `Bearer ${tokenA}`);
+    const listed = (list.body as InsuranceEntityResponse[]).find(
+      (e) => e.id === id,
+    );
+    expect(listed).toMatchObject({ active: true, inUse: 1 });
+
+    const off = await request(server)
+      .patch(`/insurance-entities/${id}`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ active: false });
+    expect(off.status).toBe(200);
+    expect((off.body as InsuranceEntityResponse).active).toBe(false);
+
+    const patient = await request(server)
+      .get(`/patients/${tenantA.patientId}`)
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(
+      (patient.body as { insuranceEntityId: string | null }).insuranceEntityId,
+    ).toBe(id);
+
+    const recepcion = await request(server)
+      .patch(`/insurance-entities/${id}`)
+      .set('Authorization', `Bearer ${tokenRecepcion}`)
+      .send({ active: true });
+    expect(recepcion.status).toBe(403);
+  });
+
+  // Lee/escribe como el tenant (RLS forzado también para el owner), igual
+  // que hacen los fixtures.
+  async function asTenant<T>(
+    tenantId: string,
+    sql: string,
+    params: unknown[],
+  ): Promise<T[]> {
+    const client = await owner.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`SELECT set_config('app.tenant_id', $1, true)`, [
+        tenantId,
+      ]);
+      const res = await client.query(sql, params);
+      await client.query('COMMIT');
+      return res.rows as T[];
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async function createEntity(name: string): Promise<string> {
+    const res = await request(server)
+      .post('/insurance-entities')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ name });
+    expect(res.status).toBe(201);
+    return (res.body as InsuranceEntityResponse).id;
+  }
+
+  it('merges a duplicate into another, moving its patients and consultas', async () => {
+    const typoId = await createEntity('Asysa');
+    const rightId = await createEntity('Asisa');
+
+    await request(server)
+      .patch(`/patients/${tenantA.patientId}`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ insuranceEntityId: typoId })
+      .expect(200);
+
+    const entry = await request(server)
+      .post(`/patients/${tenantA.patientId}/clinical-entries`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ chiefComplaint: 'Consulta con la aseguradora mal escrita' });
+    expect(entry.status).toBe(201);
+    const entryId = (entry.body as { id: string }).id;
+    await asTenant(
+      tenantA.id,
+      `UPDATE public.clinical_entries SET insurance_entity_id = $1 WHERE id = $2`,
+      [typoId, entryId],
+    );
+
+    const merged = await request(server)
+      .post(`/insurance-entities/${typoId}/merge`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ targetId: rightId });
+    expect(merged.status).toBe(200);
+    expect(merged.body).toEqual({ patients: 1, clinicalEntries: 1 });
+
+    const list = await request(server)
+      .get('/insurance-entities')
+      .set('Authorization', `Bearer ${tokenA}`);
+    const ids = (list.body as InsuranceEntityResponse[]).map((e) => e.id);
+    expect(ids).not.toContain(typoId);
+    expect(ids).toContain(rightId);
+
+    const [patient] = await asTenant<{ insurance_entity_id: string }>(
+      tenantA.id,
+      `SELECT insurance_entity_id FROM public.patients WHERE id = $1`,
+      [tenantA.patientId],
+    );
+    expect(patient.insurance_entity_id).toBe(rightId);
+    const [movedEntry] = await asTenant<{ insurance_entity_id: string }>(
+      tenantA.id,
+      `SELECT insurance_entity_id FROM public.clinical_entries WHERE id = $1`,
+      [entryId],
+    );
+    expect(movedEntry.insurance_entity_id).toBe(rightId);
+  });
+
+  it('refuses to merge into itself, into a missing or foreign entity, or as recepcion', async () => {
+    const sourceId = await createEntity('Caser Errata');
+
+    const self = await request(server)
+      .post(`/insurance-entities/${sourceId}/merge`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ targetId: sourceId });
+    expect(self.status).toBe(400);
+
+    const foreign = await request(server)
+      .post('/insurance-entities')
+      .set('Authorization', `Bearer ${tokenB}`)
+      .send({ name: 'Caser Tenant B' });
+    const foreignId = (foreign.body as InsuranceEntityResponse).id;
+    const crossTenant = await request(server)
+      .post(`/insurance-entities/${sourceId}/merge`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ targetId: foreignId });
+    expect(crossTenant.status).toBe(404);
+
+    const notAdmin = await request(server)
+      .post(`/insurance-entities/${sourceId}/merge`)
+      .set('Authorization', `Bearer ${tokenRecepcion}`)
+      .send({ targetId: foreignId });
+    expect(notAdmin.status).toBe(403);
+
+    const list = await request(server)
+      .get('/insurance-entities')
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(
+      (list.body as InsuranceEntityResponse[]).some((e) => e.id === sourceId),
+    ).toBe(true);
   });
 
   it("does not see another tenant's insurance entities", async () => {

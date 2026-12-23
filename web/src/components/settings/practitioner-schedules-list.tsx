@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
+import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +25,8 @@ import type {
   PractitionerSchedule,
   SchedulePeriodDetail,
 } from "@/lib/types";
+import { whenDiscardConfirmed } from "@/lib/unsaved-changes";
+import { ConfirmActionButton } from "./confirm-action-button";
 import { ScheduleForm, WEEKDAY_LABELS } from "./schedule-form";
 
 export interface PractitionerName {
@@ -89,8 +91,12 @@ export function PractitionerSchedulesList({
   todayKey?: string;
 }) {
   const [editing, setEditing] = useState<Editing | null>(null);
-  const [resetError, setResetError] = useState<string>();
-  const [resetting, startReset] = useTransition();
+  // Si el formulario del diálogo tiene cambios sin guardar (para preguntar
+  // antes de cerrarlo con Escape, la X o un clic fuera).
+  const dirtyRef = useRef(false);
+  const setDirty = (dirty: boolean) => {
+    dirtyRef.current = dirty;
+  };
   const daysOf = (id: string) =>
     schedules.find((s) => s.practitionerId === id)?.days;
   const editingName = practitioners.find(
@@ -99,25 +105,22 @@ export function PractitionerSchedulesList({
   const ownDays = editing && daysOf(editing.practitionerId);
 
   function close(message?: string) {
+    dirtyRef.current = false;
     setEditing(null);
-    setResetError(undefined);
     if (message) toast.success(message);
   }
 
-  function reset(id: string) {
-    startReset(async () => {
-      const result = await resetPractitionerScheduleAction(id);
-      if (result.error) setResetError(result.error);
-      else close("Vuelve a seguir el horario de la clínica.");
-    });
+  // Tras confirmarlo (ConfirmActionButton, que avisa de que se hizo).
+  async function reset(id: string): Promise<{ error?: string }> {
+    const result = await resetPractitionerScheduleAction(id);
+    if (!result.error) close();
+    return result;
   }
 
-  function removePeriod(id: string) {
-    startReset(async () => {
-      const result = await deleteSchedulePeriodAction(id);
-      if (result.error) setResetError(result.error);
-      else close("Turno quitado.");
-    });
+  async function removePeriod(id: string): Promise<{ error?: string }> {
+    const result = await deleteSchedulePeriodAction(id);
+    if (!result.error) close();
+    return result;
   }
 
   if (practitioners.length === 0) {
@@ -207,7 +210,12 @@ export function PractitionerSchedulesList({
         })}
       </ul>
 
-      <Dialog open={!!editing} onOpenChange={(open) => !open && close()}>
+      <Dialog
+        open={!!editing}
+        onOpenChange={(open) => {
+          if (!open) whenDiscardConfirmed(dirtyRef.current, () => close());
+        }}
+      >
         {editing && editingName && (
           <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
             {editing.kind === "base" ? (
@@ -227,19 +235,21 @@ export function PractitionerSchedulesList({
                   )}
                   initialDays={ownDays ?? clinicDays}
                   clinicDays={clinicDays}
+                  onDirtyChange={setDirty}
                   onSuccess={() => close("Horario guardado.")}
                 />
                 {ownDays && (
                   <div className="space-y-2 border-t pt-4">
-                    <Button
+                    <ConfirmActionButton
                       variant="outline"
-                      disabled={resetting}
-                      onClick={() => reset(editing.practitionerId)}
-                    >
-                      {resetting
-                        ? "Quitando..."
-                        : "Volver al horario de la clínica"}
-                    </Button>
+                      label="Volver al horario de la clínica"
+                      accessibleLabel={`Volver al horario de la clínica: ${editingName}`}
+                      title={`¿${editingName} vuelve al horario de la clínica?`}
+                      description="Se borra su horario propio. Sus turnos por fechas se quedan. Las citas que ya estén dadas no se mueven: te avisaremos de cuáles hay que recolocar."
+                      confirm="Volver al horario de la clínica"
+                      done="Vuelve a seguir el horario de la clínica."
+                      onConfirm={() => reset(editing.practitionerId)}
+                    />
                   </div>
                 )}
               </>
@@ -267,29 +277,28 @@ export function PractitionerSchedulesList({
                   }
                   initialDays={editing.period?.days ?? ownDays ?? clinicDays}
                   clinicDays={clinicDays}
+                  submitLabel="Guardar turno"
+                  onDirtyChange={setDirty}
                   onSuccess={() => close("Turno guardado.")}
                 >
                   <PeriodDates period={editing.period} todayKey={todayKey} />
                 </ScheduleForm>
                 {editing.period && (
                   <div className="space-y-2 border-t pt-4">
-                    <Button
+                    <ConfirmActionButton
                       variant="outline"
-                      disabled={resetting}
-                      onClick={() =>
-                        editing.period && removePeriod(editing.period.id)
-                      }
-                    >
-                      {resetting ? "Quitando..." : "Quitar este turno"}
-                    </Button>
+                      label="Quitar este turno"
+                      accessibleLabel={`Quitar este turno de ${editingName}`}
+                      title="¿Quitar este turno por fechas?"
+                      description={`${editingName} vuelve a su horario de siempre esos días. Las citas que ya estén dadas no se mueven: te avisaremos de cuáles hay que recolocar.`}
+                      confirm="Quitar"
+                      done="Turno quitado."
+                      destructive
+                      onConfirm={() => removePeriod(editing.period!.id)}
+                    />
                   </div>
                 )}
               </>
-            )}
-            {resetError && (
-              <p role="alert" className="text-sm text-destructive">
-                {resetError}
-              </p>
             )}
           </DialogContent>
         )}

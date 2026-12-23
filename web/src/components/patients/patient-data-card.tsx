@@ -11,7 +11,10 @@ import {
   updatePatientAction,
   type PatientFormState,
 } from "@/lib/actions/patients";
-import type { InsuranceOption } from "@/lib/insurance";
+import {
+  choosableInsuranceOptions,
+  type InsuranceOption,
+} from "@/lib/insurance-options";
 import { HolderPicker } from "@/components/patients/holder-picker";
 import {
   HOLDER_RELATIONSHIP_LABEL,
@@ -396,7 +399,10 @@ export function PatientDataCard({
                 className={SELECT_CLASS}
               >
                 <option value="">Sin especificar</option>
-                {insuranceOptions?.map((o) => (
+                {choosableInsuranceOptions(
+                  insuranceOptions,
+                  patient.insuranceEntityId,
+                ).map((o) => (
                   <option key={o.id} value={o.id}>
                     {o.label}
                   </option>

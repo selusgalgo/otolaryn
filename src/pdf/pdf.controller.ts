@@ -68,6 +68,10 @@ export class PdfController {
       tagline: tenant.tagline,
       address: tenant.address,
       phone: tenant.phone,
+      taxId: tenant.taxId,
+      email: tenant.email,
+      website: tenant.website,
+      healthRegistryNumber: tenant.healthRegistryNumber,
       logo: tenant.logo,
     };
   }
