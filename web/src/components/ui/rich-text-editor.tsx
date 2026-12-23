@@ -178,7 +178,9 @@ export function RichTextEditor({
   return (
     <div
       className={cn(
-        "rounded-lg border border-input bg-background",
+        // El mismo anillo que Input y Textarea mientras se escribe en el texto
+        // (no al recorrer la barra, cuyos botones tienen el suyo).
+        "rounded-lg border border-input bg-background transition-colors has-[[role=textbox]:focus]:border-ring has-[[role=textbox]:focus]:ring-3 has-[[role=textbox]:focus]:ring-ring/50",
         disabled && "opacity-50",
       )}
     >

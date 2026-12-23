@@ -94,6 +94,20 @@ describe("RichTextEditor — teclado y lectores de pantalla", () => {
     );
   });
 
+  // jsdom no aplica CSS: se comprueba que la caja lleva el mismo anillo de
+  // foco que los demás campos, solo mientras se escribe en el texto.
+  it("la caja se marca como los demás campos mientras se escribe en ella", async () => {
+    render(<RichTextEditor value="" onChange={vi.fn()} />);
+    const text = await screen.findByRole("textbox");
+    const box = screen.getByRole("toolbar").parentElement;
+    expect(box).toContainElement(text);
+    expect(box).toHaveClass(
+      "has-[[role=textbox]:focus]:border-ring",
+      "has-[[role=textbox]:focus]:ring-3",
+      "has-[[role=textbox]:focus]:ring-ring/50",
+    );
+  });
+
   it("la barra de formato es una sola parada del tabulador y se recorre con las flechas", async () => {
     await renderEditor("<p>Hola</p>");
     const user = userEvent.setup();
