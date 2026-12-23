@@ -325,6 +325,13 @@ describe('Consentimientos', () => {
       await sign(reception, typed(marketing, { accepted: false })).expect(201)
     ).body as Summary;
     expect(refused.accepted).toBe(false);
+    // Una negativa no se revoca: si cambia de opinión, se firma de nuevo.
+    expect(refused.canRevoke).toBe(false);
+    await req(
+      'post',
+      `/patient-consents/${refused.id}/revoke`,
+      reception,
+    ).expect(409);
   });
 
   it('recepción ve que hay un consentimiento de procedimiento, pero no lo abre ni lo revoca', async () => {

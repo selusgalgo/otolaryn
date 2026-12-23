@@ -95,7 +95,11 @@ export class PatientConsentsService {
       revokedAt: consent.revokedAt,
       revokedByName: consent.revokedByName,
       canRead: canReadConsent(consent.kind, user),
-      canRevoke: !consent.revokedAt && canCollectConsent(consent.kind, user),
+      // Una negativa no se revoca: si cambia de opinión, se firma de nuevo.
+      canRevoke:
+        !consent.revokedAt &&
+        consent.accepted &&
+        canCollectConsent(consent.kind, user),
     };
   }
 
@@ -244,6 +248,11 @@ export class PatientConsentsService {
     }
     if (consent.revokedAt) {
       throw new ConflictException('Este consentimiento ya estaba revocado.');
+    }
+    if (!consent.accepted) {
+      throw new ConflictException(
+        'No aceptó, así que no hay nada que revocar. Si cambia de opinión, se firma de nuevo.',
+      );
     }
     const revokedAt = new Date();
     const revokedByName = accessUserName(user);
