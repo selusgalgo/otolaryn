@@ -214,7 +214,9 @@ describe("ConsultaWorkspace", () => {
       within(panel()).getByRole("button", { name: "Consulta anterior" }),
     );
     expect(consultaParam()).toBe("e2");
-    expect(within(panel()).getByText("Doctor no indicado")).toBeInTheDocument();
+    expect(
+      within(panel()).getByText("Profesional no indicado"),
+    ).toBeInTheDocument();
 
     fireEvent.click(
       within(panel()).getByRole("button", { name: "Consulta anterior" }),
@@ -308,7 +310,7 @@ describe("ConsultaWorkspace", () => {
     });
     expect(within(panel()).getByText("Dra. Ana Pérez")).toBeInTheDocument();
     expect(
-      within(panel()).getByText(/solo lo ven los médicos/),
+      within(panel()).getByText(/solo lo ven los profesionales/),
     ).toBeInTheDocument();
     expect(within(panel()).queryByText("Motivo")).not.toBeInTheDocument();
     expect(

@@ -262,7 +262,9 @@ export class ClinicalEntriesService {
     const uuid =
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     if (!ids.every((id) => typeof id === 'string' && uuid.test(id))) {
-      throw new BadRequestException('El mapeo de médicos no es válido');
+      throw new BadRequestException(
+        'La asignación de profesionales no es válida',
+      );
     }
     const found: Array<{ id: string }> =
       await this.tenancyContext.manager.query(
@@ -271,7 +273,7 @@ export class ClinicalEntriesService {
       );
     if (found.length !== ids.length) {
       throw new BadRequestException(
-        'El mapeo de médicos incluye usuarios que no son de esta clínica',
+        'La asignación de profesionales incluye usuarios que no son de esta clínica',
       );
     }
     const practitioners: Array<{ id: string }> =
@@ -281,7 +283,7 @@ export class ClinicalEntriesService {
       );
     if (practitioners.length !== ids.length) {
       throw new BadRequestException(
-        'El mapeo de médicos incluye usuarios que no pasan consulta',
+        'La asignación de profesionales incluye usuarios que no pasan consulta',
       );
     }
   }
@@ -377,8 +379,8 @@ export class ClinicalEntriesService {
       return {
         created: false,
         reason: row.doctorName
-          ? `El médico "${row.doctorName}" no está asignado a ningún profesional`
-          : 'Falta el médico de la consulta',
+          ? `"${row.doctorName}" no está asignado a ningún profesional de la clínica`
+          : 'Falta el profesional de la consulta',
       };
     }
 

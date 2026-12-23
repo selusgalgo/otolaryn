@@ -113,7 +113,7 @@ export async function createClinicalEntryAction(
   };
 }
 
-// Sugerencias para "Doctor que lo envía" (nombres ya usados en la clínica).
+// Sugerencias para "Profesional que lo envía" (nombres ya usados en la clínica).
 // Un fallo aquí no debe impedir escribir la consulta: sin sugerencias, el
 // campo sigue siendo texto libre.
 export async function getReferringDoctorSuggestions(): Promise<string[]> {

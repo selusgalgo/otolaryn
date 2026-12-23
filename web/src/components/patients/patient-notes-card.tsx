@@ -37,7 +37,7 @@ export function PatientNotesCard({ patientId, notes }: PatientNotesCardProps) {
 
   useEffect(() => {
     if (state.success) {
-      toast.success("Historia clínica guardada.");
+      toast.success("Resumen clínico guardado.");
       setEditing(false);
     }
   }, [state]);
@@ -51,7 +51,7 @@ export function PatientNotesCard({ patientId, notes }: PatientNotesCardProps) {
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle className="text-base">Historia clínica</CardTitle>
+        <CardTitle className="text-base">Resumen clínico</CardTitle>
         {!editing && (
           <Button
             size="sm"
@@ -107,7 +107,7 @@ export function PatientNotesCard({ patientId, notes }: PatientNotesCardProps) {
         ) : (
           <RichTextContent
             html={notes}
-            emptyText="Sin historia clínica todavía."
+            emptyText="Sin resumen clínico todavía."
           />
         )}
       </CardContent>

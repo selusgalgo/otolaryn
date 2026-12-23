@@ -275,4 +275,167 @@ describe('Antecedentes', () => {
       .send({ items: [] });
     expect(write.status).toBe(403);
   });
+
+  // Fase 3 · «Completar primera ficha»: datos, alergias, medicación,
+  // resumen clínico y antecedentes con un único guardado. Todo o nada: si
+  // los antecedentes no valen, los datos del paciente tampoco cambian.
+  describe('PUT /patients/:id/first-record', () => {
+    const PASSWORD = 'PrimeraFicha-Test1!';
+    let tokenProfesional: string;
+    let tokenAdminSinConsulta: string;
+    let patientId: string;
+    let tabacoId: string;
+    let familiarId: string;
+
+    async function addUser(
+      role: 'profesional' | 'admin',
+      staffFunction: 'profesional' | null,
+    ): Promise<string> {
+      const email = `primera-ficha-${role}-${staffFunction ?? 'sin'}-${Date.now()}@rls-test.local`;
+      const hash = await argon2.hash(PASSWORD, { type: argon2.argon2id });
+      await owner.query(
+        `INSERT INTO iam.users (tenant_id, email, password_hash, role, staff_function, first_name, last_name)
+         VALUES ($1, $2, $3, $4, $5, 'Test', 'PrimeraFicha')`,
+        [tenantA.id, email, hash, role, staffFunction],
+      );
+      const login = await request(server)
+        .post('/auth/login')
+        .send({ identifier: email, password: PASSWORD });
+      return (login.body as LoginResponse).accessToken;
+    }
+
+    function firstRecord(token: string, body: object, id = patientId) {
+      return request(server)
+        .put(`/patients/${id}/first-record`)
+        .set('Authorization', `Bearer ${token}`)
+        .send(body);
+    }
+
+    async function readPatient(): Promise<Record<string, unknown>> {
+      const res = await request(server)
+        .get(`/patients/${patientId}`)
+        .set('Authorization', `Bearer ${tokenA}`);
+      return res.body as Record<string, unknown>;
+    }
+
+    beforeAll(async () => {
+      tokenProfesional = await addUser('profesional', null);
+      tokenAdminSinConsulta = await addUser('admin', null);
+      expect(tokenProfesional).toBeDefined();
+      expect(tokenAdminSinConsulta).toBeDefined();
+
+      const created = await request(server)
+        .post('/patients')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          firstName: 'Primera',
+          lastName: 'Ficha',
+          dateOfBirth: '1985-02-02',
+          phone: '+34600000088',
+        });
+      expect(created.status).toBe(201);
+      patientId = (created.body as { id: string }).id;
+
+      const types = (
+        await request(server)
+          .get('/antecedente-types')
+          .set('Authorization', `Bearer ${tokenA}`)
+      ).body as (AntecedenteTypeResponse & { category: string })[];
+      tabacoId = types.find((t) => t.name === 'Tabaco')!.id;
+      familiarId = types.find((t) => t.category === 'familiar')!.id;
+    });
+
+    it('un profesional lo guarda todo de una vez', async () => {
+      const res = await firstRecord(tokenProfesional, {
+        patient: {
+          firstName: 'Primera',
+          lastName: 'Ficha',
+          profession: 'Docente',
+          drugAllergies: 'Penicilina',
+          currentMedications: 'Omeprazol 20 mg',
+          notes: '<p>Hipoacusia desde la infancia</p>',
+        },
+        antecedentes: [
+          { antecedenteTypeId: tabacoId, detalle: '10 cigarrillos/día' },
+          { antecedenteTypeId: familiarId },
+        ],
+      });
+      expect(res.status).toBe(200);
+      const body = res.body as {
+        patient: Record<string, unknown>;
+        antecedentes: PatientAntecedenteResponse[];
+      };
+      expect(body.patient.drugAllergiesStatus).toBe('registradas');
+      expect(body.antecedentes).toHaveLength(2);
+
+      const patient = await readPatient();
+      expect(patient.profession).toBe('Docente');
+      expect(patient.drugAllergies).toBe('Penicilina');
+      expect(patient.currentMedications).toBe('Omeprazol 20 mg');
+      expect(patient.notes).toContain('Hipoacusia');
+    });
+
+    it('«Sin alergias conocidas» queda con fecha, y los antecedentes se sustituyen', async () => {
+      const res = await firstRecord(tokenA, {
+        patient: { drugAllergies: null, drugAllergiesStatus: 'sin_alergias' },
+        antecedentes: [{ antecedenteTypeId: tabacoId }],
+      });
+      expect(res.status).toBe(200);
+      const patient = await readPatient();
+      expect(patient.drugAllergiesStatus).toBe('sin_alergias');
+      expect(patient.drugAllergiesReviewedAt).toBeTruthy();
+      const read = await request(server)
+        .get(`/patients/${patientId}/antecedentes`)
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(
+        (read.body as PatientAntecedenteResponse[]).map(
+          (a) => a.antecedenteTypeId,
+        ),
+      ).toEqual([tabacoId]);
+    });
+
+    it('un administrador que no pasa consulta también puede', async () => {
+      const res = await firstRecord(tokenAdminSinConsulta, {
+        patient: { profession: 'Jubilada' },
+        antecedentes: [{ antecedenteTypeId: tabacoId }],
+      });
+      expect(res.status).toBe(200);
+      expect((await readPatient()).profession).toBe('Jubilada');
+    });
+
+    it('recepción no, y no cambia nada', async () => {
+      const res = await firstRecord(tokenRecepcion, {
+        patient: { profession: 'Cambiada por recepción' },
+        antecedentes: [],
+      });
+      expect(res.status).toBe(403);
+      expect((await readPatient()).profession).toBe('Jubilada');
+    });
+
+    it('todo o nada: con un antecedente que no existe, los datos no cambian', async () => {
+      const res = await firstRecord(tokenA, {
+        patient: { profession: 'No debería guardarse' },
+        antecedentes: [
+          { antecedenteTypeId: '00000000-0000-4000-8000-000000000000' },
+        ],
+      });
+      expect(res.status).toBe(400);
+      expect((await readPatient()).profession).toBe('Jubilada');
+    });
+
+    it('rechaza campos que no son del paciente y pacientes de otra clínica', async () => {
+      const unknownField = await firstRecord(tokenA, {
+        patient: { tenantId: tenantB.id },
+        antecedentes: [],
+      });
+      expect(unknownField.status).toBe(400);
+
+      const otherClinic = await firstRecord(tokenB, {
+        patient: { profession: 'Intrusa' },
+        antecedentes: [],
+      });
+      expect(otherClinic.status).toBe(404);
+      expect((await readPatient()).profession).toBe('Jubilada');
+    });
+  });
 });

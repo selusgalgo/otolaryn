@@ -225,7 +225,7 @@ export class ClinicalEntriesController {
     const doctorMapping =
       parseJsonBody<Record<string, string>>(
         doctorMappingJson,
-        'El mapeo de médicos',
+        'La asignación de profesionales',
       ) ?? {};
 
     // Solo los campos de la plantilla de la clínica pasan a las filas — un

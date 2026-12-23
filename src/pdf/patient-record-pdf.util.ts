@@ -454,11 +454,11 @@ export function buildPatientRecordPdf(
 
       ...(show('historia')
         ? [
-            sectionTitle('Historia clínica'),
+            sectionTitle('Resumen clínico'),
             patient.notes
               ? richTextToPdfContent(patient.notes)
               : {
-                  text: 'Sin historia clínica todavía.',
+                  text: 'Sin resumen clínico todavía.',
                   fontSize: 9,
                   italics: true,
                 },

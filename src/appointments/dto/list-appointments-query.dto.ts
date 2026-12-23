@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsDateString,
+  IsIn,
   IsInt,
   IsOptional,
   IsUUID,
@@ -37,4 +38,10 @@ export class ListAppointmentsQueryDto {
   @Min(1)
   @Max(100)
   pageSize: number = 20;
+
+  // La ficha del paciente lista sus citas pasadas de la más reciente a la
+  // más antigua; la agenda sigue en orden ascendente.
+  @IsOptional()
+  @IsIn(['asc', 'desc'])
+  order: 'asc' | 'desc' = 'asc';
 }

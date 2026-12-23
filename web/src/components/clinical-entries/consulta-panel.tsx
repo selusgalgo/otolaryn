@@ -333,7 +333,7 @@ function ConsultaPanelBody({
             {doctor ? (
               <span className="font-medium text-foreground">{doctor}</span>
             ) : (
-              "Doctor no indicado"
+              "Profesional no indicado"
             )}
           </p>
           {writtenBy && (
