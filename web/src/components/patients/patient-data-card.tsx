@@ -14,7 +14,7 @@ import {
 import {
   choosableInsuranceOptions,
   type InsuranceOption,
-} from "@/lib/insurance";
+} from "@/lib/insurance-options";
 import { HolderPicker } from "@/components/patients/holder-picker";
 import {
   HOLDER_RELATIONSHIP_LABEL,

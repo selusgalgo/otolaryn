@@ -13,7 +13,7 @@ import { formatPhone } from "@/lib/phone";
 import {
   choosableInsuranceOptions,
   type InsuranceOption,
-} from "@/lib/insurance";
+} from "@/lib/insurance-options";
 import { PossibleDuplicateWarning } from "@/components/patients/possible-duplicate-warning";
 import { usePatientFields } from "@/components/appointments/appointment-form";
 import { cn, formatDocumentId } from "@/lib/utils";

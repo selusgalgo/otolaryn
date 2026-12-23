@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { choosableInsuranceOptions, type InsuranceOption } from "./insurance";
+import {
+  choosableInsuranceOptions,
+  type InsuranceOption,
+} from "./insurance-options";
 
 const OPTIONS: InsuranceOption[] = [
   { id: "asisa", label: "Asisa", active: true },

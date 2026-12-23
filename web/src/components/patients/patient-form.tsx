@@ -12,7 +12,7 @@ import type { PatientFormState } from "@/lib/actions/patients";
 import {
   choosableInsuranceOptions,
   type InsuranceOption,
-} from "@/lib/insurance";
+} from "@/lib/insurance-options";
 import { focusFirstFieldError } from "@/lib/form-errors";
 import { useFieldErrors } from "@/lib/use-field-errors";
 import {
