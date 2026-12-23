@@ -88,7 +88,7 @@ export function AppointmentStatusActions({
             ? `Cambiar el estado de la cita de ${patientName}`
             : "Cambiar el estado de la cita"
         }
-        className="flex flex-wrap items-center gap-1.5"
+        className="flex flex-wrap items-center gap-2"
       >
         <span className="text-xs text-muted-foreground">Marcar como:</span>
         {next.map((to) => (
