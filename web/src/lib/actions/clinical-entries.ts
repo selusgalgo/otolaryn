@@ -398,5 +398,9 @@ export async function startConsultationFromAppointmentAction(
     };
   }
   revalidatePath(`/patients/${entry.patientId}`);
+  // La cita de hoy pasa a «En consulta» (la API): que se vea al volver.
+  revalidatePath("/dashboard");
+  revalidatePath("/appointments");
+  revalidatePath(`/appointments/${appointmentId}`);
   redirect(`/patients/${entry.patientId}/clinical-entries/${entry.id}`);
 }

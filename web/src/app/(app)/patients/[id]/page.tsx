@@ -37,6 +37,11 @@ import { PatientDataCard } from "@/components/patients/patient-data-card";
 import { PatientIdentityCard } from "@/components/patients/patient-identity-card";
 import { PrintPatientRecordDialog } from "@/components/patients/print-patient-record-dialog";
 import { NewAppointmentDialog } from "@/components/appointments/new-appointment-dialog";
+import { StartConsultationButton } from "@/components/appointments/start-consultation-button";
+import {
+  consultationActionLabel,
+  todaysOpenAppointment,
+} from "@/lib/start-consultation";
 import { ApiError, apiFetch } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
 import {
@@ -182,6 +187,12 @@ export default async function PatientDetailPage({
     antecedentes !== null && needsFirstRecord(patient, antecedentes[1]);
   const upcoming = appointments?.[0];
   const past = appointments?.[1];
+  // Con cita abierta hoy, la consulta sale de ella (al firmar queda
+  // «Completada»); si no, «Nueva consulta» como siempre.
+  const todaysAppointment =
+    canCreateClinicalEntries && upcoming && past
+      ? todaysOpenAppointment([...past.data, ...upcoming.data])
+      : null;
 
   return (
     // Al abrir una consulta firmada se despliega su panel flotante a la
@@ -238,12 +249,25 @@ export default async function PatientDetailPage({
             {/* El profesional pasa consulta; recepción, que no crea
               consultas, da citas. */}
             {canCreateClinicalEntries ? (
-              <Button asChild>
-                <Link href={`/patients/${id}/clinical-entries/new`}>
-                  <PlusIcon data-icon="inline-start" />
-                  Nueva consulta
-                </Link>
-              </Button>
+              todaysAppointment ? (
+                <StartConsultationButton
+                  appointmentId={todaysAppointment.id}
+                  consultationStatus={todaysAppointment.consultationStatus}
+                  label={`${consultationActionLabel(todaysAppointment.consultationStatus)} de las ${formatInClinicTimeZone(
+                    todaysAppointment.scheduledAt,
+                    { hour: "2-digit", minute: "2-digit" },
+                  )}`}
+                  size="default"
+                  variant="default"
+                />
+              ) : (
+                <Button asChild>
+                  <Link href={`/patients/${id}/clinical-entries/new`}>
+                    <PlusIcon data-icon="inline-start" />
+                    Nueva consulta
+                  </Link>
+                </Button>
+              )
             ) : (
               canSeeAgenda && (
                 <NewAppointmentDialog
