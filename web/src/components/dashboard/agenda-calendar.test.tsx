@@ -88,6 +88,18 @@ describe("Inicio", () => {
     expect(screen.getAllByText(/Motivo:/)).toHaveLength(1);
   });
 
+  // jsdom no maqueta: se comprueba la anchura mínima del nombre. Sin ella, en
+  // el móvil un botón corto («Ver consulta») cabía en la misma línea y
+  // estrujaba el nombre hasta pisarlo con la hora.
+  it("el nombre no se estrecha para meter la hora y el botón en la misma línea", () => {
+    renderInicio([cita("1", "15")]);
+    const nameColumn = screen.getByRole("link", {
+      name: "Paciente 1",
+    }).parentElement;
+    expect(nameColumn).toHaveClass("min-w-40", "flex-1");
+    expect(nameColumn).not.toHaveClass("min-w-0");
+  });
+
   it("un clic en «Ha llegado» cambia el estado de la cita", async () => {
     renderInicio([cita("1", "15")]);
     const group = screen.getByRole("group", {
