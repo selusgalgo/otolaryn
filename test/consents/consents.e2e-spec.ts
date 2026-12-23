@@ -343,6 +343,9 @@ describe('Consentimientos', () => {
       reception,
     ).expect(200);
     expect(pdf.headers['content-type']).toContain('application/pdf');
+    expect(pdf.headers['content-disposition']).toMatch(
+      /filename="consentimiento-[^"]+-proteccion-de-datos\.pdf"/,
+    );
     const drawnPdf = await req(
       'get',
       `/patient-consents/${proc.id}/pdf`,

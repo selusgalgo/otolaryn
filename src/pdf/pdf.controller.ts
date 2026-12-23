@@ -28,7 +28,7 @@ import { PatientsService } from '../patients/patients.service';
 import { TenancyContext } from '../tenancy/tenancy-context';
 import { TenantContextInterceptor } from '../tenancy/tenant-context.interceptor';
 import type { ClinicProfileData } from './clinic-header.util';
-import { buildConsentPdf } from './consent-pdf.util';
+import { buildConsentPdf, consentPdfFilename } from './consent-pdf.util';
 import {
   buildPatientRecordPdf,
   parsePatientRecordSections,
@@ -264,7 +264,7 @@ export class PdfController {
 
     res.set({
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `inline; filename="consentimiento-${patient.legacyId ?? patient.id}.pdf"`,
+      'Content-Disposition': `inline; filename="${consentPdfFilename(patient, consent)}"`,
     });
     return new StreamableFile(buffer);
   }

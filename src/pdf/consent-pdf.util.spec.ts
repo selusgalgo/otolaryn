@@ -1,6 +1,10 @@
 import type { PatientConsent } from '../consents/entities/patient-consent.entity';
 import type { Patient } from '../patients/entities/patient.entity';
-import { buildConsentPdf, formatClinicDateTime } from './consent-pdf.util';
+import {
+  buildConsentPdf,
+  consentPdfFilename,
+  formatClinicDateTime,
+} from './consent-pdf.util';
 
 const patient = {
   id: 'p1',
@@ -47,6 +51,8 @@ describe('buildConsentPdf', () => {
     const out = text(base);
     expect(out).toContain('Texto que escribió la clínica.');
     expect(out).toContain('Versión 3');
+    // «Firmado por», no «Firma»: es quien firma, no la firma.
+    expect(out).toContain('"Firmado por: "');
     expect(out).toContain('Lucía Martín (el propio paciente)');
     expect(out).toContain('23/12/2026, 10:05');
     expect(out).toContain('Nuria Serra');
@@ -87,6 +93,21 @@ describe('buildConsentPdf', () => {
     expect(out).toContain('NO ACEPTA');
     expect(out).toContain('REVOCADO el 24/12/2026, 17:30');
     expect(out).toContain('Elena Ruiz');
+  });
+
+  it('el nombre del archivo dice de qué paciente y qué documento es', () => {
+    expect(
+      consentPdfFilename(
+        { id: 'p1', legacyId: '1234' },
+        { title: 'Información sobre protección de datos' },
+      ),
+    ).toBe('consentimiento-1234-informacion-sobre-proteccion-de-datos.pdf');
+    expect(
+      consentPdfFilename({ id: 'p1', legacyId: null }, { title: '«Fotos» ñ' }),
+    ).toBe('consentimiento-p1-fotos-n.pdf');
+    expect(
+      consentPdfFilename({ id: 'p1', legacyId: null }, { title: '¡¿?!' }),
+    ).toBe('consentimiento-p1.pdf');
   });
 
   it('formatea en la hora de Madrid', () => {

@@ -113,7 +113,7 @@ export function buildConsentPdf(data: ConsentPdfData): TDocumentDefinitions {
         : []),
       { text: 'Firma', bold: true, fontSize: 11, margin: [0, 4, 0, 2] },
       ...signature,
-      line('Firma', signer),
+      line('Firmado por', signer),
       line(
         'Fecha y hora',
         `${formatClinicDateTime(consent.signedAt)} (hora de Madrid)`,
@@ -127,4 +127,21 @@ export function buildConsentPdf(data: ConsentPdfData): TDocumentDefinitions {
       },
     ],
   };
+}
+
+// «consentimiento-1234-proteccion-de-datos.pdf»: el número del paciente
+// (como los demás PDF) y el documento, para distinguirlos al guardarlos.
+// Solo letras sin tilde, cifras y guiones: va en una cabecera HTTP.
+export function consentPdfFilename(
+  patient: Pick<Patient, 'id' | 'legacyId'>,
+  consent: Pick<PatientConsent, 'title'>,
+): string {
+  const slug = consent.title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .slice(0, 60)
+    .replace(/^-+|-+$/g, '');
+  return `consentimiento-${patient.legacyId ?? patient.id}${slug ? `-${slug}` : ''}.pdf`;
 }
