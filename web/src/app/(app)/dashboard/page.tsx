@@ -21,7 +21,6 @@ import {
 } from "@/lib/consultation-people";
 import type {
   ClinicalEntry,
-  Patient,
   Schedule,
   SetupState,
   TodayDashboard,
@@ -89,33 +88,20 @@ export default async function DashboardPage() {
   ]);
 
   // clinicalEntries is null (not just empty) for recepcion — that widget
-  // doesn't render for that role at all, see below. The API only returns
-  // patientId, not a name, so names are resolved here for display.
-  const patientIds = Array.from(
-    new Set(
-      [...(dashboard.clinicalEntries ?? []), ...(dashboard.drafts ?? [])].map(
-        (e) => e.patientId,
-      ),
-    ),
-  );
-  const patients = await Promise.all(
-    patientIds.map((id) =>
-      apiFetch<Patient>(`/patients/${id}`).catch(() => null),
-    ),
-  );
-  const patientById = new Map(
-    patients.filter((p): p is Patient => p !== null).map((p) => [p.id, p]),
-  );
-
-  function patientName(patientId: string): string {
-    const patient = patientById.get(patientId);
-    return patient ? `${patient.firstName} ${patient.lastName}` : "—";
+  // doesn't render for that role at all, see below. La API ya trae el nombre
+  // del paciente: pedir aquí la ficha de cada uno quedaría en el registro de
+  // accesos como si se hubiera abierto.
+  function patientName(entry: { patientName?: string | null }): string {
+    return entry.patientName ?? "—";
   }
 
   const currentUserId = decodeJwtClaims(await getSessionToken())?.sub;
   // La API los manda ordenados por profesional responsable (los que aún no
   // tienen, al final): se agrupan sin reordenar.
-  const draftGroups: { key: string; drafts: ClinicalEntry[] }[] = [];
+  const draftGroups: {
+    key: string;
+    drafts: NonNullable<TodayDashboard["drafts"]>;
+  }[] = [];
   for (const draft of dashboard.drafts ?? []) {
     const key = draft.practitionerUserId ?? "sin-responsable";
     const last = draftGroups.at(-1);
@@ -198,9 +184,7 @@ export default async function DashboardPage() {
                       className="flex items-center justify-between gap-4 hover:underline"
                     >
                       <span className="text-sm">
-                        <span className="font-bold">
-                          {patientName(entry.patientId)}
-                        </span>
+                        <span className="font-bold">{patientName(entry)}</span>
                         {" · "}
                         {truncateText(
                           stripHtml(entry.chiefComplaint ?? ""),
@@ -254,7 +238,7 @@ export default async function DashboardPage() {
                       >
                         <span className="text-sm">
                           <span className="font-bold">
-                            {patientName(draft.patientId)}
+                            {patientName(draft)}
                           </span>
                           {" · "}
                           {draft.chiefComplaint ? (

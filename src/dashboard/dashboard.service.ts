@@ -3,6 +3,7 @@ import { Appointment } from '../appointments/entities/appointment.entity';
 import { ClinicalEntry } from '../clinical-entries/entities/clinical-entry.entity';
 import type { CurrentUserPayload } from '../iam/current-user.decorator';
 import { User, type Honorific } from '../iam/entities/user.entity';
+import { Patient } from '../patients/entities/patient.entity';
 import { TenancyContext } from '../tenancy/tenancy-context';
 
 export interface TodayDashboard {
@@ -13,19 +14,27 @@ export interface TodayDashboard {
   appointments: Appointment[] | null;
   // Omitted entirely (not just empty) for recepcion — that role has no
   // access to clinical content at all.
-  clinicalEntries: ClinicalEntry[] | null;
+  clinicalEntries: TodayClinicalEntry[] | null;
   // Borradores de consulta pendientes (ver ClinicalEntryDraftsService), con el
   // profesional responsable (para agruparlos) y quién los escribe; null para
   // recepción, que no los ve nunca.
   drafts: PendingDraft[] | null;
 }
 
-export type PendingDraft = ClinicalEntry & {
+// Con el nombre del paciente, para que Inicio no tenga que pedir la ficha de
+// cada uno (pedirla queda en el registro de accesos como si se hubiera
+// abierto). Null si el paciente está dado de baja.
+export type TodayClinicalEntry = ClinicalEntry & { patientName: string | null };
+
+export type PendingDraft = TodayClinicalEntry & {
   authorName: string | null;
   authorHonorific: Honorific | null;
   practitionerName: string | null;
   practitionerHonorific: Honorific | null;
 };
+
+const PATIENT_NAME =
+  "NULLIF(TRIM(CONCAT(patient.firstName, ' ', patient.lastName)), '')";
 
 @Injectable()
 export class DashboardService {
@@ -80,6 +89,8 @@ export class DashboardService {
     const clinicalEntriesQb = this.tenancyContext.manager
       .getRepository(ClinicalEntry)
       .createQueryBuilder('c')
+      .leftJoin(Patient, 'patient', 'patient.id = c.patientId')
+      .addSelect(PATIENT_NAME, 'patientName')
       .where(`c.visitDate >= ${dayStart} AND c.visitDate < ${nextDay}`, {
         date,
       })
@@ -96,7 +107,14 @@ export class DashboardService {
       );
     }
 
-    const clinicalEntries = await clinicalEntriesQb.getMany();
+    const today = await clinicalEntriesQb.getRawAndEntities();
+    const clinicalEntries: TodayClinicalEntry[] = today.entities.map(
+      (entry, i) => ({
+        ...entry,
+        patientName: (today.raw[i] as { patientName: string | null })
+          .patientName,
+      }),
+    );
 
     // Borradores pendientes (de cualquier día), todos: con contenido no caducan
     // y tienen que seguir a la vista hasta que se firmen o se descarten. El
@@ -127,6 +145,8 @@ export class DashboardService {
         'practitionerName',
       )
       .addSelect('practitioner.honorific', 'practitionerHonorific')
+      .leftJoin(Patient, 'patient', 'patient.id = c.patientId')
+      .addSelect(PATIENT_NAME, 'patientName')
       .where("c.status = 'borrador'")
       .orderBy('practitioner.firstName', 'ASC', 'NULLS LAST')
       .addOrderBy('practitioner.lastName', 'ASC', 'NULLS LAST')
@@ -141,6 +161,7 @@ export class DashboardService {
     const { entities, raw } = await draftsQb.getRawAndEntities();
     const drafts: PendingDraft[] = entities.map((entry, i) => {
       const row = raw[i] as {
+        patientName: string | null;
         authorName: string | null;
         authorHonorific: Honorific | null;
         practitionerName: string | null;
@@ -148,6 +169,7 @@ export class DashboardService {
       };
       return {
         ...entry,
+        patientName: row.patientName,
         authorName: row.authorName,
         authorHonorific: row.authorHonorific,
         practitionerName: row.practitionerName,

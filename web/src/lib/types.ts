@@ -334,12 +334,13 @@ export interface TodayDashboard {
   appointments: Appointment[] | null;
   // Omitted (null), not just empty, for recepcion — that role has no
   // access to clinical content at all.
-  clinicalEntries: ClinicalEntry[] | null;
+  // Con el nombre del paciente (null si está dado de baja).
+  clinicalEntries: (ClinicalEntry & { patientName: string | null })[] | null;
   // Borradores de consulta pendientes, todos y sin caducidad (los que escribe
   // o de los que es responsable; todos los de la clínica para un
   // administrador, ordenados por profesional responsable). null para
   // recepción, que no los ve nunca.
-  drafts: ClinicalEntry[] | null;
+  drafts: (ClinicalEntry & { patientName: string | null })[] | null;
 }
 
 export interface AppUser {
