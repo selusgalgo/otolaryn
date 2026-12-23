@@ -16,24 +16,55 @@ import {
 } from "@/lib/insurance-options";
 import { PossibleDuplicateWarning } from "@/components/patients/possible-duplicate-warning";
 import { usePatientFields } from "@/components/appointments/appointment-form";
-import { cn, formatDocumentId } from "@/lib/utils";
+import {
+  calculateAge,
+  cn,
+  formatDocumentId,
+  formatLegacyId,
+} from "@/lib/utils";
 import type { CreatedPatient } from "@/lib/actions/appointments";
 import type { Patient } from "@/lib/types";
 
 type Mode = "existing" | "new";
 
-// Documento y teléfono(s) en una línea bajo el nombre: el teléfono es lo que
-// permite distinguir a dos pacientes con nombres parecidos al elegir uno.
-function patientContactLine(
-  p: Pick<Patient, "documentId" | "phone" | "phone2">,
+// Nº de historia, edad, documento y teléfono(s) en una línea bajo el nombre:
+// es lo que distingue a dos pacientes con el mismo nombre al elegir uno. Lo
+// que falta no sale (antes, un documento vacío dejaba un «-» suelto).
+function patientIdentityLine(
+  p: Pick<Patient, "documentId" | "phone" | "phone2"> &
+    Partial<Pick<Patient, "legacyId" | "dateOfBirth">>,
 ): string {
   const phones = [p.phone, p.phone2]
     .filter((phone): phone is string => !!phone)
     .map(formatPhone)
     .join(" / ");
-  return [formatDocumentId(p.documentId), phones && `Tel. ${phones}`]
+  const age = p.dateOfBirth ? calculateAge(p.dateOfBirth) : NaN;
+  const document = formatDocumentId(p.documentId);
+  return [
+    p.legacyId && `Nº ${formatLegacyId(p.legacyId)}`,
+    Number.isFinite(age) && (age === 1 ? "1 año" : `${age} años`),
+    document !== "-" && document,
+    phones && `Tel. ${phones}`,
+  ]
     .filter(Boolean)
     .join(" · ");
+}
+
+// Con resultados a la vista, lo que falta es pinchar uno.
+const PICK_FROM_LIST =
+  "Pulsa sobre el nombre del paciente en la lista para elegirlo.";
+
+// El primer obligatorio sin rellenar de la ficha nueva, para llevar ahí el
+// cursor al abrirla (con el nombre ya puesto desde el buscador, el teléfono).
+function firstMissingField(identity: {
+  firstName: string;
+  lastName: string;
+  phone: string;
+}): string {
+  if (!identity.firstName.trim()) return "patientFirstName";
+  if (!identity.lastName.trim()) return "patientLastName";
+  if (!identity.phone.trim()) return "patientPhone";
+  return "patientFirstName";
 }
 
 // Lo escrito en el buscador, llevado al campo que le toca de la ficha nueva:
@@ -54,7 +85,13 @@ function newPatientFromQuery(query: string) {
 // collide with the appointment's own date/time/notes fields in the same
 // <form>; the parent server action reads them by name.
 export function PatientPicker() {
-  const { fieldErrors, createdPatient } = usePatientFields();
+  const { fieldErrors, createdPatient, submitCount = 0 } = usePatientFields();
+  // «Elige un paciente…» (patientSearch) se quita al elegir uno y no vuelve
+  // hasta otro intento de guardar, aunque luego se pulse «Cambiar».
+  const [errorDismissedAt, setErrorDismissedAt] = useState<number | null>(null);
+  // Adónde llevar el foco tras cambiar de vista (elegido, ficha nueva o
+  // buscador): sin esto se quedaba en el cuerpo de la página.
+  const [focusTarget, setFocusTarget] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>("existing");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Patient[]>([]);
@@ -88,6 +125,12 @@ export function PatientPicker() {
     setSelected(createdPatient);
     setMode("existing");
   }, [createdPatient]);
+
+  useEffect(() => {
+    if (!focusTarget) return;
+    document.getElementById(focusTarget)?.focus();
+    setFocusTarget(null);
+  }, [focusTarget]);
 
   useEffect(() => {
     if (mode !== "new" || insuranceOptions !== null) return;
@@ -135,6 +178,13 @@ export function PatientPicker() {
     };
   }, [query, selected]);
 
+  const searchError =
+    fieldErrors.patientSearch && errorDismissedAt !== submitCount
+      ? results.length > 0
+        ? PICK_FROM_LIST
+        : fieldErrors.patientSearch
+      : null;
+
   return (
     <div className="space-y-4">
       <input type="hidden" name="mode" value={mode} />
@@ -147,13 +197,18 @@ export function PatientPicker() {
         <div className="space-y-2">
           <input type="hidden" name="patientId" value={selected?.id ?? ""} />
           {selected ? (
-            <div className="flex items-center justify-between rounded-md border p-2 text-sm">
+            <div
+              id="patientSelected"
+              tabIndex={-1}
+              className="flex items-center justify-between rounded-md border p-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
               <span>
+                <span className="sr-only">Paciente elegido: </span>
                 <span className="font-medium">
                   {selected.firstName} {selected.lastName}
                 </span>
                 <span className="block text-xs text-muted-foreground">
-                  {patientContactLine(selected)}
+                  {patientIdentityLine(selected)}
                 </span>
               </span>
               <Button
@@ -163,6 +218,7 @@ export function PatientPicker() {
                 onClick={() => {
                   setSelected(null);
                   setQuery("");
+                  setFocusTarget("patientSearch");
                 }}
               >
                 Cambiar
@@ -179,7 +235,19 @@ export function PatientPicker() {
                 onChange={(e) => setQuery(e.target.value)}
                 autoComplete="off"
                 placeholder="Empieza a escribir..."
+                aria-invalid={!!searchError}
+                aria-describedby={
+                  searchError ? "patientSearch-error" : undefined
+                }
               />
+              {searchError && (
+                <p
+                  id="patientSearch-error"
+                  className="text-sm text-destructive"
+                >
+                  {searchError}
+                </p>
+              )}
               {searching && (
                 <p className="text-xs text-muted-foreground">Buscando...</p>
               )}
@@ -193,13 +261,15 @@ export function PatientPicker() {
                         onClick={() => {
                           setSelected(p);
                           setResults([]);
+                          setErrorDismissedAt(submitCount);
+                          setFocusTarget("patientSelected");
                         }}
                       >
                         <span className="block font-medium">
                           {p.firstName} {p.lastName}
                         </span>
                         <span className="block text-xs text-muted-foreground">
-                          {patientContactLine(p)}
+                          {patientIdentityLine(p)}
                         </span>
                       </button>
                     </li>
@@ -229,11 +299,13 @@ export function PatientPicker() {
                   }
                   className="w-full"
                   onClick={() => {
-                    setNewIdentity((current) => ({
-                      ...current,
+                    const identity = {
+                      ...newIdentity,
                       ...newPatientFromQuery(query),
-                    }));
+                    };
+                    setNewIdentity(identity);
                     setMode("new");
+                    setFocusTarget(firstMissingField(identity));
                   }}
                 >
                   <PlusIcon data-icon="inline-start" />
@@ -250,7 +322,10 @@ export function PatientPicker() {
             variant="ghost"
             size="sm"
             className="w-fit"
-            onClick={() => setMode("existing")}
+            onClick={() => {
+              setMode("existing");
+              setFocusTarget("patientSearch");
+            }}
           >
             <ChevronLeftIcon data-icon="inline-start" />
             Volver a buscar

@@ -10,6 +10,14 @@ vi.mock("@/lib/actions/patients", () => ({
   listInsuranceOptionsAction: () => listInsurance(),
 }));
 
+// Los errores del formulario de la cita (usePatientFields), por prueba.
+const patientFields = vi.hoisted(() => ({
+  current: { fieldErrors: {} as Record<string, string> },
+}));
+vi.mock("@/components/appointments/appointment-form", () => ({
+  usePatientFields: () => patientFields.current,
+}));
+
 const patient = (over: Partial<Patient>): Patient =>
   ({
     id: "p",
@@ -22,6 +30,7 @@ const patient = (over: Partial<Patient>): Patient =>
   }) as Patient;
 
 beforeEach(() => {
+  patientFields.current = { fieldErrors: {} };
   vi.useFakeTimers();
   search.mockReset();
   listInsurance.mockReset();
@@ -83,13 +92,42 @@ describe("PatientPicker", () => {
     ).toBe("1");
   });
 
-  it("un paciente sin documento se muestra con el guion habitual y su teléfono", async () => {
+  // Salía «- · Tel. …»: un guion suelto que no se entendía.
+  it("un paciente sin documento no enseña un guion suelto, solo su teléfono", async () => {
     search.mockResolvedValue([
       patient({ id: "1", documentId: null, phone: "600000000" }),
+      patient({ id: "2", documentId: "SIN-DOC-7", phone: "600000001" }),
     ]);
     render(<PatientPicker />);
     await typeAndWait("ana");
-    expect(screen.getByText("- · Tel. +34 600 000 000")).toBeInTheDocument();
+    expect(screen.getByText("Tel. +34 600 000 000")).toBeInTheDocument();
+    expect(screen.getByText("Tel. +34 600 000 001")).toBeInTheDocument();
+  });
+
+  // Dos «Ana García» solo se distinguían por el teléfono.
+  it("cada resultado dice su nº de historia y su edad", async () => {
+    vi.setSystemTime(new Date("2026-12-23T12:00:00Z"));
+    search.mockResolvedValue([
+      patient({ id: "1", legacyId: "5", dateOfBirth: "1958-03-14" }),
+      patient({ id: "2", legacyId: null, dateOfBirth: "2025-06-01" }),
+    ]);
+    render(<PatientPicker />);
+    await typeAndWait("ana");
+    expect(
+      screen.getByText("Nº 005 · 68 años · 12345678Z · Tel. +34 600 111 222"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("1 año · 12345678Z · Tel. +34 600 111 222"),
+    ).toBeInTheDocument();
+  });
+
+  it("al elegir un paciente el foco pasa al elegido, no se pierde", async () => {
+    search.mockResolvedValue([patient({ id: "1" })]);
+    render(<PatientPicker />);
+    await typeAndWait("ana");
+    fireEvent.click(screen.getByRole("button", { name: /Ana García/ }));
+    expect(document.activeElement).toHaveTextContent(/Paciente elegido/);
+    expect(document.activeElement).toHaveTextContent(/Ana García/);
   });
 
   it("si no existe, lleva lo escrito a la ficha nueva y permite volver", async () => {
@@ -196,3 +234,78 @@ function requiredFields(): string[] {
       return label.textContent!.slice(0, -1);
     });
 }
+
+// Escribir el nombre y pulsar «Crear cita» sin pinchar el resultado daba
+// «Busca un paciente o crea uno nuevo.», abajo y sin decir qué hacer.
+describe("si se pide la cita sin elegir paciente", () => {
+  const ERROR = "Elige un paciente de la lista o crea uno nuevo.";
+
+  it("con resultados en pantalla, pide pulsar sobre el paciente, junto al buscador", async () => {
+    search.mockResolvedValue([patient({ id: "1" })]);
+    const view = render(<PatientPicker />);
+    await typeAndWait("ana");
+    patientFields.current = { fieldErrors: { patientSearch: ERROR } };
+    view.rerender(<PatientPicker />);
+
+    const input = screen.getByLabelText(/Buscar paciente/);
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAccessibleDescription(
+      "Pulsa sobre el nombre del paciente en la lista para elegirlo.",
+    );
+  });
+
+  it("sin resultados, da el motivo del formulario", () => {
+    patientFields.current = { fieldErrors: { patientSearch: ERROR } };
+    render(<PatientPicker />);
+    expect(
+      screen.getByLabelText(/Buscar paciente/),
+    ).toHaveAccessibleDescription(ERROR);
+  });
+
+  it("al elegir uno, el error desaparece y no vuelve al pulsar «Cambiar»", async () => {
+    search.mockResolvedValue([patient({ id: "1" })]);
+    patientFields.current = { fieldErrors: { patientSearch: ERROR } };
+    render(<PatientPicker />);
+    await typeAndWait("ana");
+    fireEvent.click(screen.getByRole("button", { name: /Ana García/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar" }));
+    expect(screen.getByLabelText(/Buscar paciente/)).not.toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(screen.queryByText(ERROR)).toBeNull();
+  });
+});
+
+describe("el foco al crear un paciente nuevo", () => {
+  it("va al primer dato obligatorio que falta (con el nombre ya puesto, el teléfono)", async () => {
+    search.mockResolvedValue([]);
+    render(<PatientPicker />);
+    await typeAndWait("Pepe López Ruiz");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Crear paciente nuevo" }),
+    );
+    expect(screen.getByLabelText("Teléfono*")).toHaveFocus();
+  });
+
+  it("si se buscó por teléfono, va al nombre", async () => {
+    search.mockResolvedValue([]);
+    render(<PatientPicker />);
+    await typeAndWait("600 111 222");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Crear paciente nuevo" }),
+    );
+    expect(screen.getByLabelText("Nombre*")).toHaveFocus();
+  });
+
+  it("«Volver a buscar» lo devuelve al buscador", async () => {
+    search.mockResolvedValue([]);
+    render(<PatientPicker />);
+    await typeAndWait("Pepe");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Crear paciente nuevo" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Volver a buscar" }));
+    expect(screen.getByLabelText(/Buscar paciente/)).toHaveFocus();
+  });
+});

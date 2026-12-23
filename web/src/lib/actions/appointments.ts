@@ -35,7 +35,8 @@ export interface AppointmentFormState {
 export type CreatedPatient = Pick<
   Patient,
   "id" | "firstName" | "lastName" | "documentId" | "phone" | "phone2"
->;
+> &
+  Partial<Pick<Patient, "legacyId" | "dateOfBirth">>;
 
 function appointmentFormError(
   message: string,
@@ -333,6 +334,8 @@ async function createPatientAndAppointment(
         documentId: patient.documentId,
         phone: patient.phone,
         phone2: patient.phone2,
+        legacyId: patient.legacyId,
+        dateOfBirth: patient.dateOfBirth,
       };
     } catch (err) {
       if (err instanceof ApiError) {
@@ -348,7 +351,13 @@ async function createPatientAndAppointment(
   } else {
     patientId = String(formData.get("patientId") ?? "").trim();
     if (!patientId) {
-      return { error: "Busca un paciente o crea uno nuevo." };
+      // Junto al buscador (PatientPicker), que también lo comprueba antes
+      // de enviar; el mismo texto que AppointmentForm.
+      return {
+        fieldErrors: {
+          patientSearch: "Elige un paciente de la lista o crea uno nuevo.",
+        },
+      };
     }
   }
 

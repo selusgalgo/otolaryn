@@ -193,6 +193,22 @@ function appointment(i: number, overrides: Record<string, unknown> = {}) {
   };
 }
 
+// Antes daba «Busca un paciente o crea uno nuevo.» abajo, lejos del buscador.
+describe("cita para un paciente que ya existe", () => {
+  it("sin paciente elegido, el error va junto al buscador", async () => {
+    const result = await createAppointmentFromAgendaAction(
+      {},
+      form({ mode: "existing", patientId: "" }),
+    );
+    expect(result).toEqual({
+      fieldErrors: {
+        patientSearch: "Elige un paciente de la lista o crea uno nuevo.",
+      },
+    });
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+});
+
 describe("getMonthAppointmentsAction", () => {
   it("devuelve las citas posteriores a la 100 y no consulta /patients", async () => {
     mockApi(Array.from({ length: 101 }, (_, i) => appointment(i)));
