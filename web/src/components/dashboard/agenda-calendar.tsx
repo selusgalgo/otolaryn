@@ -97,6 +97,7 @@ function AppointmentRow({
       {canStart && canStartConsultation(appointment) && (
         <StartConsultationButton
           appointmentId={appointment.id}
+          consultationStatus={appointment.consultationStatus}
           className="relative z-10"
         />
       )}

@@ -571,6 +571,42 @@ describe('Consultas — firma, adendas y reasignación', () => {
       expect(await statusOf(byOther)).toBe('scheduled');
     });
 
+    // Para que el botón diga «Iniciar», «Seguir» o «Ver consulta».
+    it('la cita dice si ya tiene consulta; a recepción, solo si está firmada', async () => {
+      const appointmentId = await book('14:00');
+      const consultationOf = async (tag: string) => {
+        const detail = await request(server)
+          .get(`/appointments/${appointmentId}`)
+          .set(as(tag))
+          .expect(200);
+        const list = await request(server)
+          .get(`/appointments?patientId=${tenant.patientId}&pageSize=100`)
+          .set(as(tag))
+          .expect(200);
+        const status = (detail.body as { consultationStatus: string | null })
+          .consultationStatus;
+        const inList = (
+          list.body as {
+            data: { id: string; consultationStatus: string | null }[];
+          }
+        ).data.find((a) => a.id === appointmentId);
+        expect(inList?.consultationStatus).toBe(status);
+        return status;
+      };
+
+      expect(await consultationOf('profesional')).toBeNull();
+      const draft = (await start('profesional', appointmentId))
+        .body as EntryResponse;
+      expect(await consultationOf('profesional')).toBe('borrador');
+      expect(await consultationOf('admin-sin')).toBe('borrador');
+      // Recepción nunca ve borradores.
+      expect(await consultationOf('recepcion')).toBeNull();
+
+      expect((await finalize('profesional', draft.id)).status).toBe(200);
+      expect(await consultationOf('profesional')).toBe('firmada');
+      expect(await consultationOf('recepcion')).toBe('firmada');
+    });
+
     it('una cita de otro día sigue pendiente: aún le toca su recordatorio', async () => {
       const appointmentId = await book('13:00');
       expect((await start('profesional', appointmentId)).status).toBe(200);

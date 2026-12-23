@@ -285,6 +285,10 @@ export interface Appointment {
   appointmentTypeId: string | null;
   // Su nombre, resuelto por el backend en la lista y el detalle.
   appointmentTypeName?: string | null;
+  // La consulta que salió de la cita («Iniciar consulta»), en la lista y el
+  // detalle: decide si el botón dice «Iniciar», «Seguir» o «Ver consulta».
+  // Recepción nunca recibe 'borrador'.
+  consultationStatus?: ClinicalEntryStatus | null;
   createdAt: string;
 }
 

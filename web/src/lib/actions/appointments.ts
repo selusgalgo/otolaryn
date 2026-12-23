@@ -18,6 +18,7 @@ import type {
   Appointment,
   AppointmentDefaults,
   AppointmentStatus,
+  ClinicalEntryStatus,
   Honorific,
   Patient,
   Schedule,
@@ -130,6 +131,8 @@ export interface CalendarAppointment {
   practitionerName: string | null;
   practitionerHonorific: Honorific | null;
   notes: string | null;
+  // «Iniciar», «Seguir» o «Ver consulta» (ver Appointment.consultationStatus).
+  consultationStatus?: ClinicalEntryStatus | null;
 }
 
 // Backs the Escritorio's mini-calendar: one call per visible month, called
@@ -169,6 +172,7 @@ export async function getMonthAppointmentsAction(
     practitionerName: a.practitionerName,
     practitionerHonorific: a.practitionerHonorific,
     notes: a.notes,
+    consultationStatus: a.consultationStatus ?? null,
   }));
 }
 

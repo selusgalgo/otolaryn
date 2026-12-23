@@ -2,7 +2,6 @@
 
 import { useRef, useState, useTransition } from "react";
 import {
-  DocumentPlusIcon,
   PencilIcon,
   TrashIcon,
   XCircleIcon,
@@ -17,8 +16,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { AppointmentForm } from "@/components/appointments/appointment-form";
-import { useStartConsultation } from "@/components/appointments/start-consultation-button";
-import { canStartConsultation } from "@/lib/start-consultation";
+import {
+  ConsultationActionIcon,
+  useStartConsultation,
+} from "@/components/appointments/start-consultation-button";
+import {
+  canStartConsultation,
+  consultationActionLabel,
+} from "@/lib/start-consultation";
 import { RowActions } from "@/components/ui/row-actions";
 import {
   cancelAppointmentInPlaceAction,
@@ -116,8 +121,12 @@ export function AppointmentRowActions({
                   id: "consultation",
                   label: consultation.pending
                     ? "Abriendo consulta..."
-                    : "Iniciar consulta",
-                  icon: <DocumentPlusIcon />,
+                    : consultationActionLabel(appointment.consultationStatus),
+                  icon: (
+                    <ConsultationActionIcon
+                      status={appointment.consultationStatus}
+                    />
+                  ),
                   onSelect: consultation.start,
                 },
               ]
