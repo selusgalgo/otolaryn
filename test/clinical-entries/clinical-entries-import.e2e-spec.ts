@@ -225,8 +225,14 @@ describe('Consultas — import', () => {
     expect(list[0].insuranceEntityId).toBeTruthy();
     // FECHA never carries a real time of day — defaults to a plausible
     // 10:00 rather than the UTC-midnight-as-01:00 a bare date used to
-    // produce (see toVisitDate in the service).
-    expect(new Date(list[0].visitDate).getHours()).toBe(10);
+    // produce (see toVisitDate in the service). Las 10:00 son de la clínica
+    // (Europe/Madrid), no del servidor donde corre el test: en la CI es UTC.
+    const clinicHour = new Intl.DateTimeFormat('es-ES', {
+      timeZone: 'Europe/Madrid',
+      hour: '2-digit',
+      hourCycle: 'h23',
+    }).format(new Date(list[0].visitDate));
+    expect(clinicHour).toBe('10');
   });
 
   it('skips a row whose Nº de historia has no matching patient', async () => {
