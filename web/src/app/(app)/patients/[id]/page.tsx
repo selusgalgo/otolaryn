@@ -7,6 +7,7 @@ import {
   EyeIcon,
   PaperClipIcon,
   PlusIcon,
+  ShieldCheckIcon,
 } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,7 +29,10 @@ import {
   PatientAppointmentsCard,
   PatientNextAppointmentCard,
 } from "@/components/patients/patient-appointments-card";
-import { PatientConsentsCard } from "@/components/patients/patient-consents-card";
+import {
+  PatientConsentsCard,
+  PrivacyNoticeBanner,
+} from "@/components/patients/patient-consents-card";
 import { PatientDataCard } from "@/components/patients/patient-data-card";
 import { PatientIdentityCard } from "@/components/patients/patient-identity-card";
 import { PrintPatientRecordDialog } from "@/components/patients/print-patient-record-dialog";
@@ -218,6 +222,15 @@ export default async function PatientDetailPage({
             <span className="text-foreground">{fullName}</span>
           </nav>
           <div className="flex flex-wrap gap-2">
+            {/* Registro de accesos de esta ficha: solo administración. */}
+            {me.role === "admin" && (
+              <Button asChild variant="ghost">
+                <Link href={`/users/access-log?patientId=${id}`}>
+                  <ShieldCheckIcon data-icon="inline-start" />
+                  Ver quién ha accedido
+                </Link>
+              </Button>
+            )}
             <PrintPatientRecordDialog
               patientId={id}
               canViewClinicalContent={canCreateClinicalEntries}
@@ -241,6 +254,12 @@ export default async function PatientDetailPage({
             )}
           </div>
         </div>
+
+        <PrivacyNoticeBanner
+          patientId={id}
+          patientName={fullName}
+          view={consents}
+        />
 
         {showFirstRecord && (
           <div className="flex flex-col gap-3 rounded-lg border border-sky-200 bg-sky-50 p-4 sm:flex-row sm:items-center sm:justify-between">
