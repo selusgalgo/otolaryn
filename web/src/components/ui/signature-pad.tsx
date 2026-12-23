@@ -126,7 +126,7 @@ export function SignaturePad({
           aria-label="Recuadro para firmar"
           aria-describedby={[hintId, errorId].filter(Boolean).join(" ")}
           className={cn(
-            "block h-40 w-full touch-none rounded-lg border-2 border-dashed border-input bg-white focus-visible:outline-none",
+            "block h-40 w-full touch-none rounded-lg border-2 border-dashed border-input bg-white focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
             invalid && "border-destructive",
           )}
           onPointerDown={onPointerDown}
