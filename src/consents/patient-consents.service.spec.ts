@@ -28,7 +28,12 @@ const RECEPTION = { userId: 'u1', role: 'recepcion' } as never;
 describe('PatientConsentsService.listForPatient', () => {
   it('no pide los textos mientras las firmas siguen en marcha en la misma conexión', async () => {
     const connection = oneQueryAtATime();
-    const signed = { id: 'c1', kind: 'informativa', revokedAt: null };
+    const signed = {
+      id: 'c1',
+      templateId: 't1',
+      kind: 'informativa',
+      revokedAt: null,
+    };
     const notice = {
       id: 't1',
       kind: 'informativa',
@@ -53,6 +58,8 @@ describe('PatientConsentsService.listForPatient', () => {
     expect(connection.calls).toEqual(['paciente', 'firmas', 'textos']);
     expect(view.privacyNotice).toBe('signed');
     expect(view.templates).toEqual([notice]);
-    expect(view.consents.map((c) => c.id)).toEqual(['c1']);
+    expect(view.consents.map((c) => [c.id, c.templateId])).toEqual([
+      ['c1', 't1'],
+    ]);
   });
 });

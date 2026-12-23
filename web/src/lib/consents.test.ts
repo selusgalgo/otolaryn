@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { AccessLogRow } from "@/lib/types";
+import type { AccessLogRow, PatientConsentSummary } from "@/lib/types";
 import {
   allowsRefusal,
   describeAccess,
   formatConsentDateTime,
+  groupConsents,
+  signedTemplates,
 } from "./consents";
 
 const row = (over: Partial<AccessLogRow>): AccessLogRow => ({
@@ -59,5 +61,66 @@ describe("registro de accesos", () => {
   it("solo las autorizaciones admiten «No acepta»", () => {
     expect(allowsRefusal("comunicaciones")).toBe(true);
     expect(allowsRefusal("informativa")).toBe(false);
+  });
+});
+
+const consent = (
+  over: Partial<PatientConsentSummary>,
+): PatientConsentSummary => ({
+  id: "c1",
+  templateId: "t1",
+  kind: "comunicaciones",
+  title: "Avisos",
+  templateVersion: 1,
+  accepted: true,
+  signerType: "paciente",
+  signerName: "Lucía Martín",
+  representativeRelation: null,
+  signatureMethod: "trazo",
+  collectedByName: "Nuria Serra",
+  signedAt: "2026-12-20T09:00:00.000Z",
+  revokedAt: null,
+  revokedByName: null,
+  canRead: true,
+  canRevoke: true,
+  ...over,
+});
+
+describe("firmas de la ficha", () => {
+  it("agrupa las firmas de cada documento: la más reciente manda y las demás quedan de historial", () => {
+    // La API las da de la más reciente a la más antigua.
+    const groups = groupConsents([
+      consent({ id: "c3", templateId: "t1", accepted: true }),
+      consent({ id: "c2", templateId: "t2", kind: "informativa" }),
+      consent({ id: "c1", templateId: "t1", accepted: false }),
+    ]);
+    expect(
+      groups.map((g) => [g.current.id, g.history.map((c) => c.id)]),
+    ).toEqual([
+      ["c3", ["c1"]],
+      ["c2", []],
+    ]);
+  });
+
+  it("si el texto ya no existe, agrupa por tipo y título", () => {
+    const groups = groupConsents([
+      consent({ id: "c2", templateId: null }),
+      consent({ id: "c1", templateId: null }),
+      consent({ id: "c0", templateId: null, title: "Otro" }),
+    ]);
+    expect(groups.map((g) => g.current.id)).toEqual(["c2", "c0"]);
+  });
+
+  it("un documento está firmado si su última firma no está revocada (también si no acepta)", () => {
+    const signed = signedTemplates([
+      consent({ id: "c3", templateId: "t1", accepted: false }),
+      consent({
+        id: "c2",
+        templateId: "t2",
+        revokedAt: "2026-12-21T09:00:00.000Z",
+      }),
+      consent({ id: "c1", templateId: "t2" }),
+    ]);
+    expect([...signed.entries()]).toEqual([["t1", "2026-12-20T09:00:00.000Z"]]);
   });
 });

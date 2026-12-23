@@ -27,6 +27,9 @@ import { PatientConsent } from './entities/patient-consent.entity';
 // PDF), y con lo que el usuario puede hacer con ella.
 export interface PatientConsentSummary {
   id: string;
+  // El texto de Configuración del que sale (null si ya no existe): la ficha
+  // agrupa las firmas de un mismo documento y sabe cuáles están firmados.
+  templateId: string | null;
   kind: ConsentKind;
   title: string;
   templateVersion: number;
@@ -78,6 +81,7 @@ export class PatientConsentsService {
   ): PatientConsentSummary {
     return {
       id: consent.id,
+      templateId: consent.templateId,
       kind: consent.kind,
       title: consent.title,
       templateVersion: consent.templateVersion,
@@ -106,6 +110,7 @@ export class PatientConsentsService {
       order: { signedAt: 'DESC' },
       select: {
         id: true,
+        templateId: true,
         kind: true,
         title: true,
         templateVersion: true,

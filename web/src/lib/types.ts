@@ -776,6 +776,8 @@ export interface ConsentTemplate {
 
 export interface PatientConsentSummary {
   id: string;
+  // El texto de Configuración del que sale (null si ya no existe).
+  templateId: string | null;
   kind: ConsentKind;
   title: string;
   templateVersion: number;

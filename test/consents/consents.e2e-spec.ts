@@ -238,6 +238,7 @@ describe('Consentimientos', () => {
     const res = await sign(reception, typed(notice)).expect(201);
     const signed = res.body as Summary;
     expect(signed).toMatchObject({
+      templateId: notice.id,
       kind: 'informativa',
       signerName: tenantA.patientName,
       collectedByName: 'recepcion Firmas',

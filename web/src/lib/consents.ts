@@ -1,5 +1,9 @@
 import { formatInClinicTimeZone } from "@/lib/clinic-time";
-import type { AccessLogRow, ConsentKind } from "@/lib/types";
+import type {
+  AccessLogRow,
+  ConsentKind,
+  PatientConsentSummary,
+} from "@/lib/types";
 
 // Mismo orden y nombres que la API (src/consents/consent-rules.ts).
 export const CONSENT_KINDS: ConsentKind[] = [
@@ -52,6 +56,48 @@ export function formatConsentDateTime(iso: string): string {
     minute: "2-digit",
     hourCycle: "h23",
   });
+}
+
+// Las firmas de un mismo documento (el mismo texto de Configuración o, si ya
+// no existe, el mismo tipo y título): la más reciente es la que vale y las
+// anteriores quedan de historial.
+export interface ConsentGroup {
+  key: string;
+  current: PatientConsentSummary;
+  history: PatientConsentSummary[];
+}
+
+function groupKey(consent: PatientConsentSummary): string {
+  return consent.templateId ?? `${consent.kind}:${consent.title}`;
+}
+
+// La API las da de la más reciente a la más antigua; los grupos salen en el
+// orden de su última firma.
+export function groupConsents(
+  consents: PatientConsentSummary[],
+): ConsentGroup[] {
+  const groups = new Map<string, ConsentGroup>();
+  for (const consent of consents) {
+    const key = groupKey(consent);
+    const group = groups.get(key);
+    if (group) group.history.push(consent);
+    else groups.set(key, { key, current: consent, history: [] });
+  }
+  return [...groups.values()];
+}
+
+// Textos con respuesta vigente (su última firma no está revocada, acepte o
+// no), con la fecha de esa firma: el diálogo no los propone por defecto y lo
+// dice en la lista.
+export function signedTemplates(
+  consents: PatientConsentSummary[],
+): Map<string, string> {
+  const signed = new Map<string, string>();
+  for (const { current } of groupConsents(consents)) {
+    if (current.templateId && !current.revokedAt)
+      signed.set(current.templateId, current.signedAt);
+  }
+  return signed;
 }
 
 const PDF_LABELS: Record<NonNullable<AccessLogRow["detail"]>, string> = {
