@@ -32,6 +32,7 @@ export function ConfirmActionButton({
   onConfirm,
   open: controlledOpen,
   onOpenChange,
+  onCloseAutoFocus,
 }: {
   icon?: React.ReactNode;
   label?: string;
@@ -47,6 +48,8 @@ export function ConfirmActionButton({
   onConfirm: () => Promise<{ error?: string }>;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  // Sin botón propio, a dónde vuelve el foco al cerrar.
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   const [ownOpen, setOwnOpen] = useState(false);
   const controlled = controlledOpen !== undefined;
@@ -98,7 +101,7 @@ export function ConfirmActionButton({
           )}
         </DialogTrigger>
       )}
-      <DialogContent>
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle className="break-words">{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

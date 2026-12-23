@@ -169,6 +169,19 @@ export function PatientConsentsCard({
   const [resigning, setResigning] = useState<string>();
   const [resignOpen, setResignOpen] = useState(false);
 
+  // Al cerrar un diálogo abierto desde «Más acciones», el foco vuelve a ese
+  // botón (el menú ya no existe); si la fila no está, al título.
+  function focusRowMenu(event: Event, title?: string) {
+    const label = `Más acciones: ${title ?? ""}`;
+    const target =
+      [...document.querySelectorAll<HTMLElement>("button[aria-label]")].find(
+        (button) => button.getAttribute("aria-label") === label,
+      ) ?? document.getElementById(CONSENTS_HEADING_ID);
+    if (!target) return;
+    event.preventDefault();
+    target.focus();
+  }
+
   function actionsFor(consent: PatientConsentSummary): RowAction[] {
     const actions: RowAction[] = [];
     const canSignAgain =
@@ -319,6 +332,7 @@ export function PatientConsentsCard({
       <ConfirmActionButton
         open={revokeOpen}
         onOpenChange={setRevokeOpen}
+        onCloseAutoFocus={(event) => focusRowMenu(event, revoking?.title)}
         title={`¿Revocar «${revoking?.title ?? ""}»?`}
         description="Queda constancia de que el paciente lo retira hoy. La firma y su PDF se conservan, marcados como revocados. Si cambia de opinión, se firma de nuevo."
         confirm="Revocar"

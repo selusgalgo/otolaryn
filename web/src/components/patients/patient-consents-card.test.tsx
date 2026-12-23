@@ -136,6 +136,14 @@ describe("consentimientos en la ficha", () => {
     });
     await user.click(within(dialog).getByRole("button", { name: "Revocar" }));
     await waitFor(() => expect(revoke).toHaveBeenCalledWith("p1", "c1"));
+    // El foco vuelve al botón de la fila, no se pierde en la página.
+    await waitFor(() =>
+      expect(
+        within(own).getByRole("button", {
+          name: "Más acciones: Protección de datos",
+        }),
+      ).toHaveFocus(),
+    );
   });
 
   it("agrupa las firmas de un mismo documento: la vigente y, plegadas, las anteriores", () => {
