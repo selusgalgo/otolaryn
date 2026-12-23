@@ -5,12 +5,16 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { QueryFailedError } from 'typeorm';
-import { Appointment } from '../appointments/entities/appointment.entity';
+import { In, QueryFailedError } from 'typeorm';
+import {
+  Appointment,
+  type AppointmentStatus,
+} from '../appointments/entities/appointment.entity';
 import { AttachmentStorage } from '../attachments/attachment-storage.service';
 import { isActivePractitioner } from '../iam/practitioner.util';
 import { User } from '../iam/entities/user.entity';
 import { PatientsService } from '../patients/patients.service';
+import { clinicLocalTime } from '../settings/availability';
 import {
   plainTextToRichText,
   sanitizeRichText,
@@ -36,6 +40,14 @@ type Writer = Pick<CurrentUserPayload, 'userId' | 'role' | 'staffFunction'>;
 type Admin = Pick<CurrentUserPayload, 'userId' | 'firstName' | 'lastName'>;
 
 const UNIQUE_VIOLATION = '23505';
+
+// Las que «Iniciar consulta» pasa a «En consulta»: pendientes o con el
+// paciente ya en la clínica.
+const BEFORE_CONSULTATION: AppointmentStatus[] = [
+  'scheduled',
+  'confirmed',
+  'arrived',
+];
 
 // Borradores de consulta. Visibles para quien lo escribe, su profesional
 // responsable y los administradores; los dos primeros lo continúan, solo el
@@ -126,7 +138,8 @@ export class ClinicalEntryDraftsService {
 
   // «Iniciar consulta» desde una cita: abre la consulta que ya tenga esa cita
   // (su borrador, o la firmada) o empieza un borrador nuevo con el profesional
-  // de la cita y el motivo sacado de sus notas.
+  // de la cita y el motivo sacado de sus notas. Si la consulta sigue abierta,
+  // la cita pasa a «En consulta» (ver markInConsultation).
   async startFromAppointment(
     appointmentId: string,
     user: Writer,
@@ -142,6 +155,9 @@ export class ClinicalEntryDraftsService {
         throw new ForbiddenException(
           'Esta cita ya tiene una consulta en curso de otro profesional',
         );
+      }
+      if (existing.status === 'borrador') {
+        await this.markInConsultation(appointment, user);
       }
       return existing;
     }
@@ -186,7 +202,9 @@ export class ClinicalEntryDraftsService {
       visitDate: new Date(),
     });
     try {
-      return await this.repo.save(entry);
+      const saved = await this.repo.save(entry);
+      await this.markInConsultation(appointment, user);
+      return saved;
     } catch (err) {
       // Dos clics a la vez: la otra petición ya la creó.
       if (
@@ -200,6 +218,36 @@ export class ClinicalEntryDraftsService {
       }
       throw err;
     }
+  }
+
+  // Lo mismo que pulsar «En consulta» en la cita, para que recepción vea que
+  // el paciente está dentro sin que nadie tenga que acordarse. Solo una cita
+  // de hoy o de antes, que siga pendiente o con el paciente en la clínica:
+  // una de otro día no se toca (aún le toca su recordatorio de WhatsApp). Y
+  // con la regla de PATCH /appointments/:id: un profesional solo cambia sus
+  // propias citas.
+  private async markInConsultation(
+    appointment: Appointment,
+    user: Writer,
+  ): Promise<void> {
+    if (
+      user.role === 'profesional' &&
+      appointment.practitionerId !== user.userId
+    ) {
+      return;
+    }
+    if (
+      clinicLocalTime(appointment.scheduledAt).dateKey >
+      clinicLocalTime(new Date()).dateKey
+    ) {
+      return;
+    }
+    await this.tenancyContext.manager
+      .getRepository(Appointment)
+      .update(
+        { id: appointment.id, status: In(BEFORE_CONSULTATION) },
+        { status: 'in_consultation' },
+      );
   }
 
   // Un administrador cambia el profesional responsable de una consulta sin
