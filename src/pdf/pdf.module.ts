@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AccessLogModule } from '../access-log/access-log.module';
 import { AntecedentesModule } from '../antecedentes/antecedentes.module';
 import { ClinicalEntriesModule } from '../clinical-entries/clinical-entries.module';
 import { InsuranceModule } from '../insurance/insurance.module';
@@ -17,6 +18,7 @@ import { PdfSignerService } from './pdf-signer.service';
     AntecedentesModule,
     ClinicalEntriesModule,
     InsuranceModule,
+    AccessLogModule,
     TypeOrmModule.forFeature([SigningCertificate]),
   ],
   controllers: [PdfController],

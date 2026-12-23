@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER } from '@nestjs/core';
 import { SentryGlobalFilter, SentryModule } from '@sentry/nestjs/setup';
+import { AccessLogModule } from './access-log/access-log.module';
 import { AccountModule } from './account/account.module';
 import { AntecedentesModule } from './antecedentes/antecedentes.module';
 import { AppController } from './app.controller';
@@ -45,6 +46,7 @@ import { WhatsappBookingModule } from './whatsapp-booking/whatsapp-booking.modul
     AntecedentesModule,
     InsuranceModule,
     PdfModule,
+    AccessLogModule,
     SepaModule,
     WhatsappBookingModule,
   ],

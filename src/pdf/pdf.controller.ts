@@ -12,6 +12,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { AccessLogService } from '../access-log/access-log.service';
 import { AntecedentesService } from '../antecedentes/antecedentes.service';
 import { ClinicalEntriesService } from '../clinical-entries/clinical-entries.service';
 import { Tenant } from '../iam/entities/tenant.entity';
@@ -50,6 +51,7 @@ export class PdfController {
     private readonly clinicalEntries: ClinicalEntriesService,
     private readonly insurance: InsuranceService,
     private readonly tenancyContext: TenancyContext,
+    private readonly accessLog: AccessLogService,
   ) {}
 
   // iam.tenants e iam.users no tienen RLS: se filtran siempre por la clínica
@@ -130,6 +132,11 @@ export class PdfController {
         sections,
       }),
     );
+    await this.accessLog.record(user, {
+      action: 'pdf',
+      detail: 'ficha',
+      patientId: id,
+    });
 
     res.set({
       'Content-Type': 'application/pdf',
@@ -140,6 +147,7 @@ export class PdfController {
 
   @Get('clinical-entries/:id/treatment-pdf')
   async treatmentPdf(
+    @CurrentUser() user: CurrentUserPayload,
     @Param('id', ParseUUIDPipe) id: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
@@ -157,6 +165,12 @@ export class PdfController {
     const patient = await this.patients.findOne(entry.patientId);
 
     const buffer = await this.pdf.render(buildTreatmentPdf({ patient, entry }));
+    await this.accessLog.record(user, {
+      action: 'pdf',
+      detail: 'tratamiento',
+      patientId: entry.patientId,
+      clinicalEntryId: entry.id,
+    });
 
     res.set({
       'Content-Type': 'application/pdf',
@@ -170,6 +184,7 @@ export class PdfController {
   // Tratamiento slip above.
   @Get('clinical-entries/:id/report-pdf')
   async reportPdf(
+    @CurrentUser() user: CurrentUserPayload,
     @Param('id', ParseUUIDPipe) id: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
@@ -211,6 +226,12 @@ export class PdfController {
         authorName,
       }),
     );
+    await this.accessLog.record(user, {
+      action: 'pdf',
+      detail: 'informe',
+      patientId: entry.patientId,
+      clinicalEntryId: entry.id,
+    });
 
     res.set({
       'Content-Type': 'application/pdf',
