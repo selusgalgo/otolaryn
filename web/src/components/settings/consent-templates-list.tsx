@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useId, useState } from "react";
-import { PencilSquareIcon, TrashIcon } from "@heroicons/react/24/outline";
+import { ArchiveBoxIcon, PencilSquareIcon } from "@heroicons/react/24/outline";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,7 +42,8 @@ export function ConsentTemplatesList({
   templates: ConsentTemplate[];
 }) {
   const adding = useGuardedDialog();
-  const hasNotice = templates.some((t) => t.kind === "informativa");
+  const notice = templates.find((t) => t.kind === "informativa");
+  const hasNotice = Boolean(notice);
 
   return (
     <div className="max-w-2xl space-y-4">
@@ -76,7 +77,7 @@ export function ConsentTemplatesList({
               <div className="flex shrink-0 gap-1">
                 <EditTemplateButton template={template} />
                 <ConfirmActionButton
-                  icon={<TrashIcon />}
+                  icon={<ArchiveBoxIcon />}
                   accessibleLabel={`Quitar: ${template.title}`}
                   title={`¿Quitar «${template.title}»?`}
                   description="Ya no se podrá firmar. Las firmas que ya tiene se conservan, con su texto y su PDF."
@@ -103,6 +104,7 @@ export function ConsentTemplatesList({
             </DialogDescription>
           </DialogHeader>
           <TemplateForm
+            existingNotice={notice}
             onDirtyChange={adding.setDirty}
             onSuccess={() => {
               adding.close();
@@ -117,10 +119,13 @@ export function ConsentTemplatesList({
 
 function TemplateForm({
   template,
+  existingNotice,
   onSuccess,
   onDirtyChange,
 }: {
   template?: ConsentTemplate;
+  // Al añadir: la cláusula informativa que ya tiene la clínica, si tiene.
+  existingNotice?: ConsentTemplate;
   onSuccess: () => void;
   onDirtyChange: (dirty: boolean) => void;
 }) {
@@ -129,9 +134,13 @@ function TemplateForm({
     {},
   );
   const guard = useSavedFormGuard(state.success ? state : null, onDirtyChange);
+  // Al añadir, la cláusula informativa si aún no hay; si ya hay, el tipo
+  // siguiente.
   const [kind, setKind] = useState<ConsentKind>(
-    template?.kind ?? "informativa",
+    template?.kind ?? (existingNotice ? "comunicaciones" : "informativa"),
   );
+  const duplicateNotice =
+    !template && kind === "informativa" ? existingNotice : undefined;
   const id = useId();
 
   useEffect(() => {
@@ -172,6 +181,15 @@ function TemplateForm({
           <p id={`${id}-kind-hint`} className="text-xs text-muted-foreground">
             {CONSENT_KIND_HINTS[kind]}
           </p>
+          {/* Una sola cláusula: si cambia, se edita la que hay y queda como
+              versión nueva, y la ficha sigue sabiendo qué firmó cada uno. */}
+          {duplicateNotice && (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              La clínica ya tiene una cláusula informativa («
+              {duplicateNotice.title}»). Si ha cambiado, mejor edítala: queda
+              como versión nueva y las firmas anteriores conservan su texto.
+            </p>
+          )}
         </div>
       )}
       <div className="space-y-2">

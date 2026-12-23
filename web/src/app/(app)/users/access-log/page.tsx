@@ -15,7 +15,11 @@ import {
 } from "@/components/ui/table";
 import { apiFetch } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
-import { describeAccess, formatConsentDateTime } from "@/lib/consents";
+import {
+  accessLogBack,
+  describeAccess,
+  formatConsentDateTime,
+} from "@/lib/consents";
 import { ROLE_LABELS } from "@/lib/roles";
 import type { AccessLogRow, AppUser, Paginated, Role } from "@/lib/types";
 
@@ -77,7 +81,7 @@ export default async function AccessLogPage({
       <PageHeader
         title="Registro de accesos"
         description="Quién ha abierto fichas y consultas y quién ha descargado o imprimido PDF. Se guarda 5 años y nadie puede borrarlo desde la aplicación."
-        back={{ href: "/users", label: "Volver a Usuarios" }}
+        back={accessLogBack(patientId)}
       />
 
       <form
@@ -155,7 +159,8 @@ export default async function AccessLogPage({
                         {/* Filtra por ese paciente (sin abrir su ficha). */}
                         <Link
                           href={`/users/access-log?patientId=${row.patientId}`}
-                          className="underline-offset-2 hover:underline"
+                          title="Ver solo los accesos a este paciente"
+                          className="underline underline-offset-2 hover:text-primary"
                         >
                           {row.patientName ?? "Paciente dado de baja"}
                         </Link>

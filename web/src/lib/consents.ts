@@ -117,3 +117,14 @@ export function describeAccess(row: AccessLogRow): string {
   const ofVisit = row.clinicalEntryId && visit ? ` de la consulta${visit}` : "";
   return `Descargó o imprimió el PDF ${what}${ofVisit}`;
 }
+
+// A dónde vuelve el registro de accesos: a la ficha si se llegó desde ella
+// (filtrado por paciente) o a Usuarios.
+export function accessLogBack(patientId?: string): {
+  href: string;
+  label: string;
+} {
+  return patientId
+    ? { href: `/patients/${patientId}`, label: "Volver a la ficha" }
+    : { href: "/users", label: "Volver a Usuarios" };
+}

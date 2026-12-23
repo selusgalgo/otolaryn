@@ -80,7 +80,7 @@ export function PatientRowActions({
         actions={[
           {
             id: "view",
-            label: `Ver a ${fullName}`,
+            label: `Ver ficha de ${fullName}`,
             visibleLabel: "Ver ficha",
             icon: <EyeIcon />,
             href: `/patients/${patient.id}`,

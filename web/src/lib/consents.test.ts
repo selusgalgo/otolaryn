@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AccessLogRow, PatientConsentSummary } from "@/lib/types";
 import {
+  accessLogBack,
   allowsRefusal,
   describeAccess,
   formatConsentDateTime,
@@ -24,6 +25,17 @@ const row = (over: Partial<AccessLogRow>): AccessLogRow => ({
 });
 
 describe("registro de accesos", () => {
+  it("desde una ficha vuelve a la ficha; si no, a Usuarios", () => {
+    expect(accessLogBack("p1")).toEqual({
+      href: "/patients/p1",
+      label: "Volver a la ficha",
+    });
+    expect(accessLogBack()).toEqual({
+      href: "/users",
+      label: "Volver a Usuarios",
+    });
+  });
+
   it("dice qué hizo cada acceso", () => {
     expect(describeAccess(row({}))).toBe("Abrió la ficha");
     expect(
