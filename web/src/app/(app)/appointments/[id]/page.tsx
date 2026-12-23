@@ -4,6 +4,8 @@ import { CancelAppointmentButton } from "@/components/appointments/cancel-appoin
 import { AppointmentStatusBadge } from "@/components/appointments/appointment-status-badge";
 import { DeleteAppointmentButton } from "@/components/appointments/delete-appointment-button";
 import { EditAppointmentDialog } from "@/components/appointments/edit-appointment-dialog";
+import { StartConsultationButton } from "@/components/appointments/start-consultation-button";
+import { canStartConsultation } from "@/lib/start-consultation";
 import { ApiError, apiFetch } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
 import { formatInClinicTimeZone } from "@/lib/clinic-time";
@@ -54,6 +56,14 @@ export default async function AppointmentDetailPage({
         title={formatDateTime(appointment.scheduledAt)}
         actions={
           <>
+            {/* Profesionales y administradores (la API responde 403 a
+                Recepción): abre la consulta de esta cita o la empieza. */}
+            {me.role !== "recepcion" && canStartConsultation(appointment) && (
+              <StartConsultationButton
+                appointmentId={appointment.id}
+                variant="default"
+              />
+            )}
             <EditAppointmentDialog
               appointment={appointment}
               patientName={`${patient.firstName} ${patient.lastName}`}

@@ -112,12 +112,14 @@ export default async function PatientDetailPage({
   ]);
   const template = consultationConfig.template;
   const canCreateClinicalEntries = me.role !== "recepcion";
-  // Mismo criterio que la página de la consulta (el backend ya 403 a recepción).
-  const canEditClinicalEntries =
-    me.role === "admin" || me.role === "profesional";
+  // Adendas a una consulta cerrada: profesionales y administradores (también
+  // sin «Pasa consulta»). Mismo criterio que la API (403 a recepción).
+  const canAddAddenda = me.role === "admin" || me.role === "profesional";
   // Recepción ve qué consultas hay (fecha y médico) pero no su contenido.
   const canViewClinicalContent = me.role !== "recepcion";
-  const canDeleteClinicalEntries = me.role === "admin";
+  // Un administrador descarta borradores de otros; nadie elimina consultas
+  // cerradas.
+  const canDiscardOthersDrafts = me.role === "admin";
   const totalEntryPages = Math.max(
     1,
     Math.ceil(entries.total / entries.pageSize),
@@ -144,8 +146,7 @@ export default async function PatientDetailPage({
       template={template}
       enabledFields={consultationConfig.fields}
       canViewContent={canViewClinicalContent}
-      canEdit={canEditClinicalEntries}
-      canDelete={canDeleteClinicalEntries}
+      canAddAddenda={canAddAddenda}
       clinicalSummary={
         antecedentes
           ? buildPatientClinicalSummary(
@@ -388,16 +389,14 @@ export default async function PatientDetailPage({
                                     </OpenConsultaLink>
                                   </Button>
                                 )}
-                                {/* Las consultas firmadas ya no se eliminan desde la
-                              lista; solo los borradores conservan "Descartar". */}
+                                {/* Una consulta cerrada no se elimina (fase 2);
+                              solo los borradores conservan «Descartar». */}
                                 {isDraft && (
                                   <ClinicalEntryRowActions
                                     patientId={id}
                                     entryId={entry.id}
-                                    canDelete={false}
-                                    isDraft
                                     canDiscard={
-                                      isOwnDraft || canDeleteClinicalEntries
+                                      isOwnDraft || canDiscardOthersDrafts
                                     }
                                   />
                                 )}

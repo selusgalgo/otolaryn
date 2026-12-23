@@ -75,12 +75,23 @@ export class ClinicalEntry {
   @Column({ name: 'legacy_id', type: 'text', nullable: true })
   legacyId: string | null;
 
-  // 'firmada' para toda consulta que cuenta en la historia clínica; 'borrador'
-  // mientras se está escribiendo (ver la migración ClinicalEntryDraft y
-  // ClinicalEntryDraftsService). El CHECK de BD mantiene draftUpdatedAt no nulo
-  // si y solo si es borrador.
-  @Column({ type: 'text', default: 'firmada' })
+  // 'borrador', 'firmada' o 'historica' (ver ClinicalEntryStatus). El CHECK de
+  // BD mantiene draftUpdatedAt no nulo si y solo si es borrador, y signedAt y
+  // signedByUserId (= practitionerUserId) si y solo si está firmada. Por
+  // defecto 'historica': lo que no pasa por la firma nunca sale «firmado».
+  @Column({ type: 'text', default: 'historica' })
   status: ClinicalEntryStatus;
+
+  // Fecha y hora de la firma y quién firmó (siempre su responsable).
+  @Column({ name: 'signed_at', type: 'timestamptz', nullable: true })
+  signedAt: Date | null;
+
+  @Column({ name: 'signed_by_user_id', type: 'uuid', nullable: true })
+  signedByUserId: string | null;
+
+  // La cita de la que sale la consulta, si sale de una («Iniciar consulta»).
+  @Column({ name: 'appointment_id', type: 'uuid', nullable: true })
+  appointmentId: string | null;
 
   @Column({ name: 'draft_updated_at', type: 'timestamptz', nullable: true })
   draftUpdatedAt: Date | null;

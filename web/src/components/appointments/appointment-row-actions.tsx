@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import {
+  DocumentPlusIcon,
   PencilIcon,
   TrashIcon,
   XCircleIcon,
@@ -16,6 +17,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { AppointmentForm } from "@/components/appointments/appointment-form";
+import { useStartConsultation } from "@/components/appointments/start-consultation-button";
+import { canStartConsultation } from "@/lib/start-consultation";
 import { RowActions } from "@/components/ui/row-actions";
 import {
   cancelAppointmentInPlaceAction,
@@ -35,6 +38,9 @@ interface AppointmentRowActionsProps {
   // admin/recepcion (el backend ya devuelve 403 a cualquier otro rol) —
   // ver AppointmentsController.remove.
   canDelete: boolean;
+  // «Iniciar consulta»: profesionales y administradores (la API responde 403
+  // a Recepción).
+  canStartConsultation?: boolean;
 }
 
 // Acciones de una cita en la lista del día de la Agenda: cancelar y eliminar
@@ -50,7 +56,9 @@ export function AppointmentRowActions({
   practitioners,
   durationOptions,
   canDelete,
+  canStartConsultation: canStart = false,
 }: AppointmentRowActionsProps) {
+  const consultation = useStartConsultation(appointment.id);
   const [editOpen, setEditOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -95,6 +103,18 @@ export function AppointmentRowActions({
       <RowActions
         overflowLabel="Más acciones para esta cita"
         actions={[
+          ...(canStart && canStartConsultation(appointment)
+            ? [
+                {
+                  id: "consultation",
+                  label: consultation.pending
+                    ? "Abriendo consulta..."
+                    : "Iniciar consulta",
+                  icon: <DocumentPlusIcon />,
+                  onSelect: consultation.start,
+                },
+              ]
+            : []),
           {
             id: "edit",
             label: "Editar cita",

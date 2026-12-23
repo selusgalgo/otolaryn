@@ -35,7 +35,10 @@ import { ClinicalEntriesService } from './clinical-entries.service';
 import { CreateClinicalEntryDto } from './dto/create-clinical-entry.dto';
 import { DefaultPractitionerQueryDto } from './dto/default-practitioner-query.dto';
 import { ListClinicalEntriesQueryDto } from './dto/list-clinical-entries-query.dto';
-import { UpdateClinicalEntryDto } from './dto/update-clinical-entry.dto';
+import { ClinicalEntryAddendaService } from './clinical-entry-addenda.service';
+import { ClinicalEntryDraftsService } from './clinical-entry-drafts.service';
+import { CreateClinicalEntryAddendumDto } from './dto/create-clinical-entry-addendum.dto';
+import { ReassignClinicalEntryDto } from './dto/reassign-clinical-entry.dto';
 
 // See PatientsController's own IMPORT_BATCH_SIZE — same reasoning,
 // same value.
@@ -53,9 +56,10 @@ function parseJsonBody<T>(
   }
 }
 
-// PATCH (admin/profesional) lets a mistake get fixed in place — see
-// ClinicalEntriesService.update. DELETE is narrower, admin-only — see
-// ClinicalEntriesService.softDelete.
+// Fase 2: una consulta cerrada (firmada o anterior a la firma) ya no se edita
+// ni se elimina — PATCH y DELETE responden 409 con el motivo — y los cambios se
+// añaden como adendas. Un administrador puede reasignar un borrador a otro
+// profesional (queda registrado).
 //
 // recepcion can list a patient's consultas (date and doctor, without their
 // clinical content — see redactClinicalContentFor) and print their PDFs, but
@@ -67,7 +71,11 @@ function parseJsonBody<T>(
 @UseInterceptors(TenantContextInterceptor)
 @Roles('admin', 'profesional')
 export class ClinicalEntriesController {
-  constructor(private readonly clinicalEntries: ClinicalEntriesService) {}
+  constructor(
+    private readonly clinicalEntries: ClinicalEntriesService,
+    private readonly addenda: ClinicalEntryAddendaService,
+    private readonly drafts: ClinicalEntryDraftsService,
+  ) {}
 
   @Post('patients/:patientId/clinical-entries')
   create(
@@ -257,13 +265,50 @@ export class ClinicalEntriesController {
     return this.clinicalEntries.findOneVisibleTo(id, user);
   }
 
+  // Ya no se edita en el sitio: 409 con el motivo (usa una adenda).
   @Patch('clinical-entries/:id')
-  update(
-    @CurrentUser() user: CurrentUserPayload,
+  update(@Param('id', ParseUUIDPipe) id: string) {
+    return this.clinicalEntries.update(id);
+  }
+
+  // Adendas de una consulta cerrada: las leen y las añaden profesionales y
+  // administradores (no Recepción: es contenido clínico).
+  @Get('clinical-entries/:id/addenda')
+  findAddenda(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateClinicalEntryDto,
+    @CurrentUser() user: CurrentUserPayload,
   ) {
-    return this.clinicalEntries.update(id, dto, user);
+    return this.addenda.list(id, user);
+  }
+
+  @Post('clinical-entries/:id/addenda')
+  addAddendum(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: CurrentUserPayload,
+    @Body() dto: CreateClinicalEntryAddendumDto,
+  ) {
+    return this.addenda.create(id, user, dto);
+  }
+
+  // Reasignar un borrador a otro profesional: solo administradores, con motivo.
+  @Post('clinical-entries/:id/reassign')
+  @Roles('admin')
+  reassign(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: CurrentUserPayload,
+    @Body() dto: ReassignClinicalEntryDto,
+  ) {
+    return this.drafts.reassign(id, user, dto.practitionerId, dto.reason);
+  }
+
+  // Historial de reasignaciones (quién, cuándo, por qué, de quién a quién).
+  @Get('clinical-entries/:id/reassignments')
+  async findReassignments(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: CurrentUserPayload,
+  ) {
+    await this.clinicalEntries.findOneVisibleTo(id, user);
+    return this.drafts.findReassignments(id);
   }
 
   // Quién editó la consulta, cuándo y qué cambió. Solo administradores.
@@ -273,10 +318,8 @@ export class ClinicalEntriesController {
     return this.clinicalEntries.findRevisions(id);
   }
 
-  // Admin only — ver ClinicalEntriesService.softDelete. No está pensado
-  // para que un profesional "borre" una consulta propia; una corrección
-  // sigue siendo una entrada nueva, esto es solo para quitar un error
-  // real (paciente equivocado, duplicado de importación).
+  // Ya no se elimina una consulta cerrada: 409 con el motivo. Un borrador se
+  // descarta desde su propia ruta (ClinicalEntryDraftsController).
   @Delete('clinical-entries/:id')
   @Roles('admin')
   @HttpCode(HttpStatus.NO_CONTENT)

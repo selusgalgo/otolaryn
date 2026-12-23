@@ -34,6 +34,7 @@ export function AgendaAppointmentTable({
   practitionerId,
   durationOptions,
   canDelete,
+  canStartConsultation = false,
 }: {
   dateKey: string;
   appointments: Appointment[];
@@ -43,6 +44,7 @@ export function AgendaAppointmentTable({
   practitionerId?: string;
   durationOptions: number[];
   canDelete: boolean;
+  canStartConsultation?: boolean;
 }) {
   const date = parseDateKey(dateKey);
   const title = wholeMonth
@@ -143,6 +145,7 @@ export function AgendaAppointmentTable({
                       practitioners={practitioners}
                       durationOptions={durationOptions}
                       canDelete={canDelete}
+                      canStartConsultation={canStartConsultation}
                     />
                   </TableCell>
                 </TableRow>
