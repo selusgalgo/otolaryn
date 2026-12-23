@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PatientConsentsView } from "@/lib/types";
 import { SignConsentForm } from "./sign-consent-dialog";
@@ -24,7 +30,9 @@ const templates: PatientConsentsView["templates"] = [
 ];
 
 const onSigned = vi.fn();
-const renderForm = () =>
+const renderForm = (
+  props: Partial<React.ComponentProps<typeof SignConsentForm>> = {},
+) =>
   render(
     <SignConsentForm
       patientId="p1"
@@ -32,6 +40,7 @@ const renderForm = () =>
       templates={templates}
       onDirty={() => undefined}
       onSigned={onSigned}
+      {...props}
     />,
   );
 
@@ -55,14 +64,79 @@ describe("recoger una firma", () => {
     expect(screen.getByLabelText("No acepta")).toBeInTheDocument();
   });
 
-  it("sin trazo en el recuadro no se guarda", async () => {
+  it("sin trazo en el recuadro no se guarda: el recuadro se marca y recibe el foco", async () => {
     renderForm();
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Guardar firma" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Falta la firma en el recuadro.",
+      "Falta la firma.",
+    );
+    const pad = screen.getByRole("img", { name: "Recuadro para firmar" });
+    expect(pad).toHaveAccessibleDescription(
+      expect.stringContaining("Falta la firma en el recuadro."),
+    );
+    expect(pad).toHaveFocus();
+    expect(sign).not.toHaveBeenCalled();
+  });
+
+  it("avisa de todo lo que falta a la vez y lleva el foco al primero", async () => {
+    renderForm();
+    fireEvent.click(screen.getByLabelText(/Su representante/));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar firma" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Faltan el nombre del representante, la relación con el paciente, la firma y marcar que lo ha leído.",
+    );
+    const name = screen.getByLabelText("Nombre del representante");
+    expect(name).toHaveFocus();
+    expect(name).toHaveAccessibleDescription(
+      "Indica el nombre del representante.",
+    );
+    expect(screen.getByLabelText("Relación con el paciente")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(screen.getByRole("checkbox")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+
+    // Al corregir un campo, su aviso desaparece y el resumen se queda con el resto.
+    fireEvent.change(name, { target: { value: "Ana Martín" } });
+    expect(name).not.toHaveAttribute("aria-invalid");
+    expect(
+      screen.queryByText("Indica el nombre del representante."),
+    ).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Faltan la relación con el paciente, la firma y marcar que lo ha leído.",
     );
     expect(sign).not.toHaveBeenCalled();
+  });
+
+  it("propone el primer documento sin firmar y avisa si se elige uno firmado", () => {
+    renderForm({ signed: new Map([["n1", "2026-12-01T10:00:00.000Z"]]) });
+    const select = screen.getByLabelText("Documento");
+    expect(select).toHaveValue("m1");
+    // Agrupados por tipo; el firmado lo dice.
+    expect(
+      within(
+        screen.getByRole("group", {
+          name: "Cláusula informativa de protección de datos",
+        }),
+      ).getByRole("option"),
+    ).toHaveTextContent("Protección de datos · firmado el 01/12/2026");
+    expect(
+      within(screen.getByRole("group", { name: "Comunicaciones" })).getByRole(
+        "option",
+      ),
+    ).toHaveTextContent(/^Avisos$/);
+    expect(screen.queryByText(/Ya lo firmó/)).toBeNull();
+
+    fireEvent.change(select, { target: { value: "n1" } });
+    expect(
+      screen.getByText(
+        "Ya lo firmó el 01/12/2026. Si firma de nuevo, esta firma sustituye a la anterior.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("con el teclado: nombre escrito y casilla de lectura", async () => {
@@ -73,14 +147,17 @@ describe("recoger una firma", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Guardar firma" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Falta marcar que lo ha leído.",
+    );
+    const read = screen.getByRole("checkbox", {
+      name: "Lucía Martín ha leído el documento y lo ha recibido.",
+    });
+    expect(read).toHaveFocus();
+    expect(read).toHaveAccessibleDescription(
       "Marca que quien firma ha leído el documento.",
     );
 
-    fireEvent.click(
-      screen.getByRole("checkbox", {
-        name: "Lucía Martín ha leído el documento y lo ha recibido.",
-      }),
-    );
+    fireEvent.click(read);
     fireEvent.click(screen.getByRole("button", { name: "Guardar firma" }));
     await waitFor(() => expect(onSigned).toHaveBeenCalled());
     expect(sign).toHaveBeenCalledWith("p1", {
@@ -112,8 +189,9 @@ describe("recoger una firma", () => {
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Guardar firma" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Indica qué relación tiene con el paciente.",
+      "Falta la relación con el paciente.",
     );
+    expect(screen.getByLabelText("Relación con el paciente")).toHaveFocus();
 
     fireEvent.change(screen.getByLabelText("Relación con el paciente"), {
       target: { value: "Madre" },

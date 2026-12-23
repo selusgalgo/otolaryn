@@ -1,19 +1,29 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { Button } from "./button";
 
 // Recuadro para firmar a mano con el dedo, un lápiz o el ratón (eventos de
 // puntero). Cada trazo terminado devuelve la firma como PNG; «Borrar firma»
 // la quita. No se puede firmar con el teclado: quien lo necesite firma
-// escribiendo su nombre (la otra forma de firmar del diálogo).
+// escribiendo su nombre (la otra forma de firmar del diálogo). Con `invalid`
+// el recuadro se marca en rojo y `errorId` (el mensaje) se lee con él (un
+// role="img" no admite aria-invalid); `id` permite llevar el foco al recuadro.
 export function SignaturePad({
+  id,
   onChange,
   disabled,
+  invalid,
+  errorId,
 }: {
+  id?: string;
   onChange: (png: string | null) => void;
   disabled?: boolean;
+  invalid?: boolean;
+  errorId?: string;
 }) {
+  const [empty, setEmpty] = useState(true);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const hasInk = useRef(false);
@@ -93,27 +103,47 @@ export function SignaturePad({
     if (!drawing.current) return;
     drawing.current = false;
     last.current = null;
-    if (hasInk.current) onChange(e.currentTarget.toDataURL("image/png"));
+    if (hasInk.current) {
+      setEmpty(false);
+      onChange(e.currentTarget.toDataURL("image/png"));
+    }
   }
 
   function clear() {
     reset();
+    setEmpty(true);
     onChange(null);
   }
 
   return (
     <div className="space-y-2">
-      <canvas
-        ref={canvasRef}
-        role="img"
-        aria-label="Recuadro para firmar"
-        aria-describedby={hintId}
-        className="h-40 w-full touch-none rounded-lg border-2 border-dashed border-input bg-white"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-      />
+      <div className="relative">
+        <canvas
+          ref={canvasRef}
+          id={id}
+          role="img"
+          tabIndex={-1}
+          aria-label="Recuadro para firmar"
+          aria-describedby={[hintId, errorId].filter(Boolean).join(" ")}
+          className={cn(
+            "block h-40 w-full touch-none rounded-lg border-2 border-dashed border-input bg-white focus-visible:outline-none",
+            invalid && "border-destructive",
+          )}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+        />
+        {/* Dónde firmar, sobre una línea, mientras está en blanco. */}
+        {empty && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-6 bottom-6 border-b border-dashed border-muted-foreground/40 pb-1 text-xs text-muted-foreground select-none"
+          >
+            Firme aquí
+          </span>
+        )}
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p id={hintId} className="text-xs text-muted-foreground">
           Firma con el dedo, un lápiz o el ratón dentro del recuadro.
