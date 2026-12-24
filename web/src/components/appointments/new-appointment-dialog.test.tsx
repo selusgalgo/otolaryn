@@ -63,7 +63,7 @@ beforeEach(() => {
 
 describe("«Nueva cita» en dos pasos", () => {
   // Tras firmar una consulta.
-  it("propone «Revisión», con su duración, y se puede quitar", async () => {
+  it("propone «Revisión» con quien le ha visto, y se puede quitar", async () => {
     getMonth.mockResolvedValue({
       ...month,
       appointmentTypes: [
@@ -84,8 +84,12 @@ describe("«Nueva cita» en dos pasos", () => {
     open({ suggestReviewWith: "doc" });
     const type = await screen.findByLabelText("Tipo de cita");
     expect(type).toHaveValue("t2");
+    expect(screen.getByRole("button", { name: /Ana Pérez/ })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
     fireEvent.click(await hour("09:15"));
-    expect(screen.getByText("15 min")).toBeInTheDocument();
+    expect(screen.getByText("09:15 – 09:30")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Volver" }));
     fireEvent.change(type, { target: { value: "" } });
     expect(type).toHaveValue("");

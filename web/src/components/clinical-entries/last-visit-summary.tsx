@@ -63,7 +63,9 @@ export function LastVisitSummary({
         )}
         {fields.map((field) => (
           <section key={field} className="space-y-1">
-            <h3 className="font-medium">{fieldLabel(template, field)}</h3>
+            <h3 className="text-sm font-medium">
+              {fieldLabel(template, field)}
+            </h3>
             {FIELD_KIND[field] === "rich" ? (
               <RichTextContent html={entry[field] ?? ""} />
             ) : (

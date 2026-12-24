@@ -34,8 +34,8 @@ interface NewAppointmentDialogProps {
   // «Dar la próxima cita»).
   triggerLabel?: string;
   triggerVariant?: "default" | "outline";
-  // Tras firmar: quién ha visto al paciente. Sale ya elegido el tipo
-  // «Revisión», si la clínica tiene uno que atienda; se puede cambiar.
+  // Tras firmar: quién ha visto al paciente. Sale ya elegido, con el tipo
+  // «Revisión» si la clínica tiene uno que atienda; todo se puede cambiar.
   suggestReviewWith?: string | null;
 }
 
@@ -126,7 +126,9 @@ function Steps({
 }) {
   const todayKey = clinicDateInputValue(new Date().toISOString());
   const [activeKey, setActiveKey] = useState(defaultDate ?? todayKey);
-  const [practitionerId, setPractitionerId] = useState<string>();
+  const [practitionerId, setPractitionerId] = useState(
+    practitioners?.find((p) => p.id === suggestReviewWith)?.id,
+  );
   // null: la que la clínica tenga configurada.
   const [duration, setDuration] = useState<number | null>(null);
   // null: sin tocar, el propuesto. «Sin tipo» es "".
