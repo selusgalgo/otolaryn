@@ -22,6 +22,7 @@ import {
   getMonthAppointmentsAction,
   setAppointmentStatusAction,
   undoAppointmentStatusAction,
+  updateAppointmentAction,
 } from "./appointments";
 
 function form(overrides: Record<string, string> = {}): FormData {
@@ -385,5 +386,32 @@ describe("deshacer un cambio de un clic", () => {
       await undoAppointmentStatusAction("a/b", "scheduled"),
     ).toHaveProperty("error");
     expect(apiFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateAppointmentAction cuando no se puede dar a esa hora", () => {
+  const fail = async (message: string) => {
+    apiFetch.mockRejectedValueOnce(new ApiError(400, message));
+    return updateAppointmentAction("a1", {}, form());
+  };
+
+  it("un festivo se señala en la fecha, con su nombre", async () => {
+    const message =
+      "Ese día es festivo (Epifanía del Señor) y la clínica está cerrada";
+    expect((await fail(message)).fieldErrors).toEqual({ date: message });
+  });
+
+  it.each([
+    "La clínica está cerrada a esa hora",
+    "Quien atiende la cita no pasa consulta a esa hora",
+    "La hora elegida está fuera del horario configurado de la clínica para ese día",
+  ])("«%s» se señala en la hora", async (message) => {
+    expect((await fail(message)).fieldErrors).toEqual({ time: message });
+  });
+
+  it("envía la urgencia fuera de horario elegida al buscar hueco", async () => {
+    apiFetch.mockResolvedValueOnce({ id: "a1", patientId: "p1" });
+    await updateAppointmentAction("a1", {}, form({ outOfHoursUrgent: "true" }));
+    expect(apiFetch.mock.calls[0][1].body.outOfHoursUrgent).toBe(true);
   });
 });

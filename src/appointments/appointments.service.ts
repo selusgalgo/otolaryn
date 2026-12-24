@@ -154,7 +154,21 @@ export class AppointmentsService {
       durationMinutes,
     );
     if (reason && !outOfHoursUrgent) {
-      throw new BadRequestException(UNAVAILABLE_MESSAGES[reason]);
+      const { dateKey } = clinicLocalTime(scheduledAt);
+      const holiday =
+        reason === 'closure' &&
+        availability.absences.find(
+          (a) =>
+            a.holiday &&
+            a.practitionerId === null &&
+            a.startsOn <= dateKey &&
+            dateKey <= a.endsOn,
+        )?.holiday;
+      throw new BadRequestException(
+        holiday
+          ? `Ese día es festivo (${holiday}) y la clínica está cerrada`
+          : UNAVAILABLE_MESSAGES[reason],
+      );
     }
     return reason !== null;
   }

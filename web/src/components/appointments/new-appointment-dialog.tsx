@@ -13,10 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { BookingForm } from "@/components/appointments/booking-form";
 import { SlotPicker } from "@/components/appointments/slot-picker";
-import {
-  getBookingMonthAction,
-  type BookingMonth,
-} from "@/lib/actions/appointments";
+import { useBookingMonth } from "@/components/appointments/use-booking-month";
 import type { Booking } from "@/lib/booking";
 import { clinicDateInputValue } from "@/lib/clinic-time";
 import type { PractitionerOption } from "@/lib/practitioners";
@@ -137,7 +134,7 @@ function Steps({
   const [booking, setBooking] = useState<Booking | null>(null);
   const monthKey = activeKey.slice(0, 7);
   const [year, month] = monthKey.split("-").map(Number); // month is 1-12
-  const { data, ready, failed, reload } = useBookingMonth(monthKey);
+  const { data, ready, status, reload } = useBookingMonth(monthKey);
 
   const suggestedType =
     suggestReviewWith !== undefined && data
@@ -161,17 +158,6 @@ function Steps({
         ?.focus();
     }
   }, [step]);
-
-  const status = failed ? (
-    <div className="space-y-2">
-      <p role="alert">No se han podido cargar las horas libres.</p>
-      <Button type="button" variant="outline" size="sm" onClick={reload}>
-        Reintentar
-      </Button>
-    </div>
-  ) : ready ? undefined : (
-    <p role="status">Buscando horas libres…</p>
-  );
 
   return (
     <>
@@ -247,41 +233,4 @@ function Steps({
       )}
     </>
   );
-}
-
-// Las citas del mes visible. Mientras llegan las de otro mes se conserva lo
-// demás (horario y duraciones), pero `ready` es false: sin ellas todas las horas
-// parecerían libres.
-function useBookingMonth(monthKey: string) {
-  const [loaded, setLoaded] = useState<{
-    monthKey: string;
-    attempt: number;
-    data: BookingMonth;
-  } | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    setFailed(false);
-    const [year, month] = monthKey.split("-").map(Number);
-    getBookingMonthAction(year, month - 1).then(
-      (data) => {
-        if (!cancelled) setLoaded({ monthKey, attempt, data });
-      },
-      () => {
-        if (!cancelled) setFailed(true);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [monthKey, attempt]);
-
-  return {
-    data: loaded?.data,
-    ready: loaded?.monthKey === monthKey && loaded.attempt === attempt,
-    failed,
-    reload: () => setAttempt((current) => current + 1),
-  };
 }
