@@ -62,6 +62,15 @@ beforeEach(() => {
 });
 
 describe("«Nueva cita» en dos pasos", () => {
+  // Un profesional solo da citas para sí: no hay lista de profesionales.
+  it.each([
+    [practitioners, "Paso 1 de 2 · Elige profesional, día y hora"],
+    [null, "Paso 1 de 2 · Elige día y hora"],
+  ])("el paso 1 solo pide lo que se puede elegir", async (list, text) => {
+    open({ practitioners: list });
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
   // Tras firmar una consulta.
   it("propone «Revisión» con quien le ha visto, y se puede quitar", async () => {
     getMonth.mockResolvedValue({

@@ -80,7 +80,9 @@ export function NewAppointmentDialog({
           <DialogTitle>Nueva cita</DialogTitle>
           <DialogDescription>
             {step === "slot"
-              ? "Paso 1 de 2 · Elige profesional, día y hora"
+              ? props.practitioners == null
+                ? "Paso 1 de 2 · Elige día y hora"
+                : "Paso 1 de 2 · Elige profesional, día y hora"
               : props.patient
                 ? "Paso 2 de 2 · Revisa y confirma"
                 : "Paso 2 de 2 · Busca al paciente o créalo"}
