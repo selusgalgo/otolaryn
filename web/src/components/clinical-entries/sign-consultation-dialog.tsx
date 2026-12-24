@@ -9,6 +9,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ALLERGY_TONE } from "@/components/patients/patient-clinical-header";
+import {
+  allergiesDisplay,
+  type PatientClinicalSummary,
+} from "@/lib/patient-clinical-summary";
+import { cn } from "@/lib/utils";
 
 export interface SignSummaryItem {
   label: string;
@@ -25,6 +31,7 @@ export function SignConsultationDialog({
   visitDate,
   responsible,
   items,
+  allergies,
   fromAppointment,
   pending,
   onConfirm,
@@ -35,10 +42,17 @@ export function SignConsultationDialog({
   visitDate: string;
   responsible: string;
   items: SignSummaryItem[];
+  // Las del paciente. El diálogo tapa la cabecera que las enseña, justo
+  // cuando se da por bueno el tratamiento. Solo informa: no las cruza con él.
+  allergies?: Pick<
+    PatientClinicalSummary,
+    "drugAllergies" | "drugAllergiesStatus" | "drugAllergiesReviewedAt"
+  > | null;
   fromAppointment: boolean;
   pending: boolean;
   onConfirm: () => void;
 }) {
+  const allergy = allergies ? allergiesDisplay(allergies) : null;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-2xl">
@@ -49,6 +63,27 @@ export function SignConsultationDialog({
             cualquier cambio se añade como adenda, con su motivo.
           </DialogDescription>
         </DialogHeader>
+        {/* Fuera de la parte que se desplaza: siempre a la vista. */}
+        {allergy && (
+          <div
+            data-testid="sign-allergies"
+            className={cn(
+              "max-h-32 shrink-0 overflow-y-auto rounded-md border px-3 py-2 text-sm",
+              ALLERGY_TONE[allergy.tone],
+            )}
+          >
+            <p className="text-xs font-medium">Alergias del paciente</p>
+            <p
+              className={cn(
+                "whitespace-pre-line",
+                allergy.tone === "ok" ? "font-medium" : "font-bold",
+              )}
+            >
+              {allergy.text}
+            </p>
+            {allergy.detail && <p className="text-xs">{allergy.detail}</p>}
+          </div>
+        )}
         <div className="-mx-1 flex-1 space-y-3 overflow-y-auto px-1 text-sm">
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
             <dt className="text-muted-foreground">Fecha</dt>

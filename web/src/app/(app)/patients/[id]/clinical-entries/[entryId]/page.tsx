@@ -241,6 +241,7 @@ export default async function ClinicalEntryDetailPage({
             attachmentsPatientId={id}
             responsible={{ ...responsible, lockedHint: locked }}
             signing={{ currentUserId: meId }}
+            patientAllergies={clinicalSummary}
             serverDraft={{
               draftId: entry.id,
               savedAt: entry.draftUpdatedAt,

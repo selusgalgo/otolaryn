@@ -16,7 +16,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import type { FormEvent } from "react";
+import type { ComponentProps, FormEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useDraftScope } from "@/components/layout/draft-scope";
 import { Button } from "@/components/ui/button";
@@ -131,6 +131,8 @@ interface ClinicalEntryFormProps {
   // quien está usando el formulario (firma solo el responsable, con su propia
   // cuenta); si no, explica quién firma. La API vuelve a comprobarlo.
   signing?: { currentUserId: string | null };
+  // Las alergias del paciente, para el resumen de antes de firmar.
+  patientAllergies?: ComponentProps<typeof SignConsultationDialog>["allergies"];
 }
 
 const initialState: ClinicalEntryFormState = {};
@@ -272,6 +274,7 @@ export function ClinicalEntryForm({
   actionsContainer,
   responsible,
   signing,
+  patientAllergies,
 }: ClinicalEntryFormProps) {
   const formId = useId();
   // «Cambiar fecha o profesional» (ver visitDetailsMissing más abajo). Si se
@@ -1020,6 +1023,7 @@ export function ClinicalEntryForm({
           visitDate={readableVisitDate(values.visitDate)}
           responsible={responsibleName ?? "Su profesional responsable"}
           items={signSummary(template, fields, values)}
+          allergies={patientAllergies}
           fromAppointment={!!initialValues?.appointmentId}
           pending={pending}
           onConfirm={() => {

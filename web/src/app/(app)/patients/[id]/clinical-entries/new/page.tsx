@@ -88,6 +88,7 @@ export default async function NewClinicalEntryPage({
         cancelHref={`/patients/${id}`}
         responsible={responsible}
         signing={{ currentUserId: meId }}
+        patientAllergies={clinicalSummary}
         serverDraft={{
           save: saveClinicalEntryDraftAction.bind(null, id),
           finalize: finalizeClinicalEntryDraftAction.bind(null, id),

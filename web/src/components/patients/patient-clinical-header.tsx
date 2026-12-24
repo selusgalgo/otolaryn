@@ -13,7 +13,7 @@ import { calculateAge, cn } from "@/lib/utils";
 // comerse la pantalla del formulario). Las alergias nunca se recortan.
 const LONG_TEXT = 80;
 
-const ALLERGY_TONE = {
+export const ALLERGY_TONE = {
   alert:
     "border-red-300 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200",
   unknown:

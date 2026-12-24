@@ -51,6 +51,9 @@ function renderForm(opts: {
   responsible?: ResponsibleField;
   initialValues?: Partial<ClinicalEntry>;
   action?: Action;
+  patientAllergies?: Parameters<
+    typeof ClinicalEntryForm
+  >[0]["patientAllergies"];
 }) {
   const action =
     opts.action ??
@@ -73,6 +76,7 @@ function renderForm(opts: {
         }
         responsible={opts.responsible ?? RESPONSIBLE}
         signing={{ currentUserId: opts.currentUserId }}
+        patientAllergies={opts.patientAllergies}
         serverDraft={{
           draftId: "d1",
           save: vi
@@ -118,6 +122,38 @@ describe("ClinicalEntryForm — Finalizar y firmar", () => {
       expect(push).toHaveBeenCalledWith(
         "/patients/p1/clinical-entries/d1?firmada=1",
       ),
+    );
+  });
+
+  // El diálogo tapa la cabecera con las alergias justo al dar por bueno el
+  // tratamiento.
+  it("el resumen enseña las alergias del paciente", async () => {
+    renderForm({
+      currentUserId: "u1",
+      patientAllergies: {
+        drugAllergies: "Penicilina (urticaria)",
+        drugAllergiesStatus: "registradas",
+        drugAllergiesReviewedAt: null,
+      },
+    });
+    fireEvent.click(signButton());
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      /Alergias del paciente\s*Penicilina \(urticaria\)/,
+    );
+  });
+
+  it("y avisa si no consta que se le haya preguntado", async () => {
+    renderForm({
+      currentUserId: "u1",
+      patientAllergies: {
+        drugAllergies: null,
+        drugAllergiesStatus: "sin_preguntar",
+        drugAllergiesReviewedAt: null,
+      },
+    });
+    fireEvent.click(signButton());
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      "No consta si tiene alergias.",
     );
   });
 
