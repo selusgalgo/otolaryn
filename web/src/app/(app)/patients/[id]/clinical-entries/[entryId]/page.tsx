@@ -39,6 +39,8 @@ import {
 } from "@/lib/consultation-template";
 import { ApiError, apiFetch } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
+import { getLastVisit } from "@/lib/last-visit";
+import { LastVisitSummary } from "@/components/clinical-entries/last-visit-summary";
 import { getResponsibleField } from "@/lib/responsible-options";
 import { decodeJwtClaims } from "@/lib/jwt";
 import { getSessionToken } from "@/lib/session";
@@ -180,8 +182,9 @@ export default async function ClinicalEntryDetailPage({
   );
 
   if (isDraft) {
-    const [responsible, reassignments] = await Promise.all([
+    const [responsible, lastVisit, reassignments] = await Promise.all([
       getResponsibleField(id, entry.visitDate),
+      isOwnDraft ? getLastVisit(id) : null,
       apiFetch<ClinicalEntryReassignment[]>(
         `/clinical-entries/${encodeURIComponent(entryId)}/reassignments`,
       ).catch(() => [] as ClinicalEntryReassignment[]),
@@ -231,6 +234,9 @@ export default async function ClinicalEntryDetailPage({
               summary={clinicalSummary}
               className="sticky top-0 z-20"
             />
+          )}
+          {lastVisit && (
+            <LastVisitSummary entry={lastVisit} template={template} />
           )}
           {history}
           <ClinicalEntryForm

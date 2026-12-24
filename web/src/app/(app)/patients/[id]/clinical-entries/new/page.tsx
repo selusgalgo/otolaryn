@@ -11,6 +11,8 @@ import {
 import { getClinicConsultationConfig } from "@/lib/clinic-consultation-template";
 import { visibleFields } from "@/lib/consultation-template";
 import { getCurrentUser } from "@/lib/auth";
+import { getLastVisit } from "@/lib/last-visit";
+import { LastVisitSummary } from "@/components/clinical-entries/last-visit-summary";
 import { decodeJwtClaims } from "@/lib/jwt";
 import { getSessionToken } from "@/lib/session";
 import { getResponsibleField } from "@/lib/responsible-options";
@@ -48,9 +50,10 @@ export default async function NewClinicalEntryPage({
   // Para saber si quien escribe es el responsable elegido (firma solo él).
   // Leído del JWT sin verificar: solo decide qué se muestra; la API lo exige.
   const meId = decodeJwtClaims(await getSessionToken())?.sub ?? null;
-  const [responsible, clinicalSummary] = await Promise.all([
+  const [responsible, clinicalSummary, lastVisit] = await Promise.all([
     getResponsibleField(id),
     getPatientClinicalSummary(patient),
+    getLastVisit(id),
   ]);
   const { template, fields: enabledFields } =
     await getClinicConsultationConfig();
@@ -74,6 +77,7 @@ export default async function NewClinicalEntryPage({
         summary={clinicalSummary}
         className="sticky top-0 z-20"
       />
+      {lastVisit && <LastVisitSummary entry={lastVisit} template={template} />}
       {/* Mientras se escribe, el alta se guarda como borrador en el servidor:
           aparece en la ficha del paciente con la etiqueta "Borrador" para
           seguir desde cualquier ordenador. Al firmarlo se convierte en la
