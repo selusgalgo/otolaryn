@@ -267,6 +267,37 @@ export async function updatePatientTextFieldAction(
   return { success: true };
 }
 
+// Anotar la primera alergia desde la consulta, donde constaba «Sin preguntar».
+// Guardar sustituye el texto entero, y mientras se escribía la consulta otra
+// persona pudo anotar otra: se mira antes para no borrarla.
+export async function recordDrugAllergiesAction(
+  id: string,
+  text: string,
+): Promise<PatientFormState> {
+  const value = String(text ?? "").trim();
+  if (!value) return { error: "Escribe a qué tiene alergia." };
+  try {
+    const patient = await apiFetch<Patient>(`/patients/${id}`);
+    const known = patient.drugAllergies?.trim();
+    if (known) {
+      return {
+        error: `En la ficha ya consta: «${known}». Añádelo allí para que queden las dos.`,
+      };
+    }
+    await apiFetch<Patient>(`/patients/${id}`, {
+      method: "PATCH",
+      body: { drugAllergies: value },
+    });
+  } catch (err) {
+    if (err instanceof ApiError) {
+      return { error: err.message };
+    }
+    return { error: "No se pudo guardar." };
+  }
+  revalidatePath(`/patients/${id}`);
+  return { success: true };
+}
+
 // «Sin alergias conocidas» (queda la fecha y quién lo marcó) o vuelta a «Sin
 // preguntar» desde la tarjeta de alergias de la ficha. La API rechaza marcar
 // «Sin alergias conocidas» si hay alergias escritas.

@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { AskAllergies } from "@/components/patients/ask-allergies";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -32,6 +34,7 @@ export function SignConsultationDialog({
   responsible,
   items,
   allergies,
+  patientId,
   fromAppointment,
   pending,
   onConfirm,
@@ -48,13 +51,22 @@ export function SignConsultationDialog({
     PatientClinicalSummary,
     "drugAllergies" | "drugAllergiesStatus" | "drugAllergiesReviewedAt"
   > | null;
+  // Para contestar «Sin preguntar» antes de firmar.
+  patientId?: string;
   fromAppointment: boolean;
   pending: boolean;
   onConfirm: () => void;
 }) {
   const allergy = allergies ? allergiesDisplay(allergies) : null;
+  const [writingAllergy, setWritingAllergy] = useState(false);
+
+  function changeOpen(next: boolean) {
+    if (!next) setWritingAllergy(false);
+    onOpenChange(next);
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>¿Finalizar y firmar la consulta?</DialogTitle>
@@ -67,8 +79,12 @@ export function SignConsultationDialog({
         {allergy && (
           <div
             data-testid="sign-allergies"
+            data-allergies-box
+            tabIndex={-1}
             className={cn(
-              "max-h-32 shrink-0 overflow-y-auto rounded-md border px-3 py-2 text-sm",
+              "shrink-0 overflow-y-auto rounded-md border px-3 py-2 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+              // Sin preguntar: sitio para los botones y para escribirla.
+              allergy.tone === "unknown" ? "max-h-72" : "max-h-32",
               ALLERGY_TONE[allergy.tone],
             )}
           >
@@ -82,6 +98,13 @@ export function SignConsultationDialog({
               {allergy.text}
             </p>
             {allergy.detail && <p className="text-xs">{allergy.detail}</p>}
+            {patientId && allergies && (
+              <AskAllergies
+                patientId={patientId}
+                allergies={allergies}
+                onWritingChange={setWritingAllergy}
+              />
+            )}
           </div>
         )}
         <div className="-mx-1 flex-1 space-y-3 overflow-y-auto px-1 text-sm">
@@ -113,16 +136,25 @@ export function SignConsultationDialog({
             </p>
           )}
         </div>
-        <DialogFooter>
+        <DialogFooter className="sm:items-center">
+          {writingAllergy && (
+            <p className="text-sm text-muted-foreground sm:mr-auto">
+              Guarda o cancela la alergia para poder firmar.
+            </p>
+          )}
           <Button
             type="button"
             variant="outline"
-            onClick={() => onOpenChange(false)}
+            onClick={() => changeOpen(false)}
             disabled={pending}
           >
             Seguir editando
           </Button>
-          <Button type="button" onClick={onConfirm} disabled={pending}>
+          <Button
+            type="button"
+            onClick={onConfirm}
+            disabled={pending || writingAllergy}
+          >
             {pending ? "Firmando..." : "Firmar"}
           </Button>
         </DialogFooter>

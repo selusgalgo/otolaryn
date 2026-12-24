@@ -75,6 +75,7 @@ export default async function NewClinicalEntryPage({
           antecedentes siempre a la vista. */}
       <PatientClinicalHeader
         summary={clinicalSummary}
+        patientId={id}
         className="sticky top-0 z-20"
       />
       {lastVisit && <LastVisitSummary entry={lastVisit} template={template} />}

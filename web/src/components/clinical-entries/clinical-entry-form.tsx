@@ -1024,6 +1024,7 @@ export function ClinicalEntryForm({
           responsible={responsibleName ?? "Su profesional responsable"}
           items={signSummary(template, fields, values)}
           allergies={patientAllergies}
+          patientId={attachmentsPatientId}
           fromAppointment={!!initialValues?.appointmentId}
           pending={pending}
           onConfirm={() => {

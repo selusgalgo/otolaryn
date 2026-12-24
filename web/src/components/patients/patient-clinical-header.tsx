@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { AskAllergies } from "@/components/patients/ask-allergies";
 import { Button } from "@/components/ui/button";
 import {
   allergiesDisplay,
@@ -42,13 +43,16 @@ function antecedentesText(summary: PatientClinicalSummary): string {
 // Cabecera de la consulta, siempre a la vista al crearla y al editarla:
 // nombre, edad, alergias (con su estado: registradas, «Sin alergias
 // conocidas» con fecha, o «Sin preguntar»), medicación actual y antecedentes.
-// Solo informa: no cruza el tratamiento con las alergias ni avisa sola.
+// No cruza el tratamiento con las alergias ni avisa sola. Con patientId (al
+// escribir la consulta), «Sin preguntar» se contesta aquí mismo.
 // Quien la usa decide dónde se queda fija (className).
 export function PatientClinicalHeader({
   summary,
+  patientId,
   className,
 }: {
   summary: PatientClinicalSummary;
+  patientId?: string;
   className?: string;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -91,9 +95,11 @@ export function PatientClinicalHeader({
       <dl id={detailsId} className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
         <div
           className={cn(
-            "rounded-md border px-2 py-1",
+            "rounded-md border px-2 py-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
             ALLERGY_TONE[allergies.tone],
           )}
+          tabIndex={-1}
+          data-allergies-box
           data-testid="header-allergies"
           data-tone={allergies.tone}
         >
@@ -107,6 +113,11 @@ export function PatientClinicalHeader({
             {allergies.text}
           </dd>
           {allergies.detail && <dd className="text-xs">{allergies.detail}</dd>}
+          {patientId && (
+            <dd>
+              <AskAllergies patientId={patientId} allergies={summary} />
+            </dd>
+          )}
         </div>
         <div className="px-2 py-1">
           <dt className="text-xs font-medium text-muted-foreground">
