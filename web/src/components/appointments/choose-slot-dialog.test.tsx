@@ -93,6 +93,9 @@ describe("«Ver huecos libres» al editar una cita", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByLabelText("Fecha")).toHaveValue("2030-01-17");
     expect(screen.getByLabelText("Hora")).toHaveValue("12:00");
+    expect(
+      screen.getByRole("button", { name: "Ver huecos libres" }),
+    ).toHaveFocus();
     expect(action).not.toHaveBeenCalled();
     // Al cerrar sin guardar se avisa.
     await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));

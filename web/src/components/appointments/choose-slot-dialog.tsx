@@ -31,14 +31,23 @@ interface ChooseSlotProps {
 export function ChooseSlotDialog({
   open,
   onOpenChange,
+  returnFocus,
   ...props
 }: ChooseSlotProps & {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  // Lleva el cursor de vuelta al formulario al cerrarse.
+  returnFocus: () => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-[min(64rem,calc(100%-2rem))]">
+      <DialogContent
+        className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-[min(64rem,calc(100%-2rem))]"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          returnFocus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Elegir otro hueco</DialogTitle>
           <DialogDescription>

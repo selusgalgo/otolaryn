@@ -150,6 +150,7 @@ export function AppointmentForm({
   useUnsavedChangesWarning(isDirty);
   const dateInputRef = useRef<HTMLInputElement>(null);
   const timeInputRef = useRef<HTMLInputElement>(null);
+  const slotButtonRef = useRef<HTMLButtonElement>(null);
   const typeSelectRef = useRef<HTMLSelectElement>(null);
   // «Ver huecos libres» al editar: lo que había puesto al abrirlo.
   const [slotSearch, setSlotSearch] = useState<{
@@ -406,6 +407,7 @@ export function AppointmentForm({
       {initialValues && (
         <div className="col-span-12 space-y-2">
           <Button
+            ref={slotButtonRef}
             type="button"
             variant="outline"
             disabled={pending}
@@ -737,6 +739,7 @@ export function AppointmentForm({
           duration={duration}
           appointmentTypeId={slotSearch?.appointmentTypeId}
           onPick={applySlot}
+          returnFocus={() => slotButtonRef.current?.focus()}
         />
       )}
     </>
