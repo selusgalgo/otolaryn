@@ -24,6 +24,7 @@ import {
 } from "@/lib/actions/settings";
 import { apiFetch } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
+import { canStartPracticing } from "@/lib/roles";
 import { clinicDateInputValue } from "@/lib/clinic-time";
 import { withHonorific } from "@/lib/doctor-name";
 import type {
@@ -109,7 +110,10 @@ export default async function SettingsPage() {
   return (
     <div className="space-y-12">
       <SettingsSection id="setup">
-        <SetupMilestones state={setup} />
+        <SetupMilestones
+          state={setup}
+          canStartPracticing={canStartPracticing(me.role, me.staffFunction)}
+        />
       </SettingsSection>
 
       <SettingsSection id="clinic-profile">
@@ -155,6 +159,7 @@ export default async function SettingsPage() {
               periods={practitionerSchedules.periods}
               clinicDays={schedule.days}
               todayKey={todayKey}
+              canStartPracticing={canStartPracticing(me.role, me.staffFunction)}
             />
           </CardContent>
         </Card>

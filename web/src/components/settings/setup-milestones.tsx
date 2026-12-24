@@ -7,6 +7,7 @@ import { CheckCircleIcon } from "@heroicons/react/24/solid";
 import { Button } from "@/components/ui/button";
 import { setSetupReviewAction } from "@/lib/actions/settings";
 import { formatInClinicTimeZone } from "@/lib/clinic-time";
+import { StartPracticingButton } from "@/components/users/start-practicing-button";
 import type { SetupItem, SetupMilestone, SetupState } from "@/lib/types";
 import { SetupStatusBadge } from "./setup-status-badge";
 
@@ -51,7 +52,13 @@ function ReviewButton({ item }: { item: SetupItem }) {
   );
 }
 
-function Item({ item }: { item: SetupItem }) {
+function Item({
+  item,
+  canStartPracticing,
+}: {
+  item: SetupItem;
+  canStartPracticing: boolean;
+}) {
   return (
     <li className="flex gap-2 text-sm">
       {item.done ? (
@@ -96,6 +103,9 @@ function Item({ item }: { item: SetupItem }) {
               {item.manual ? "Revisar" : "Ir"}
             </Link>
             {item.manual && <ReviewButton item={item} />}
+            {item.key === "practitioner" && canStartPracticing && (
+              <StartPracticingButton />
+            )}
           </div>
         )}
       </div>
@@ -106,9 +116,11 @@ function Item({ item }: { item: SetupItem }) {
 function Milestone({
   milestone,
   compact,
+  canStartPracticing,
 }: {
   milestone: SetupMilestone;
   compact: boolean;
+  canStartPracticing: boolean;
 }) {
   const headingId = `setup-${milestone.key}`;
   return (
@@ -134,7 +146,11 @@ function Milestone({
       ) : (
         <ul className="grid gap-3">
           {milestone.items.map((item) => (
-            <Item key={item.key} item={item} />
+            <Item
+              key={item.key}
+              item={item}
+              canStartPracticing={canStartPracticing}
+            />
           ))}
         </ul>
       )}
@@ -147,10 +163,13 @@ function Milestone({
 export function SetupMilestones({
   state,
   compact = false,
+  canStartPracticing = false,
 }: {
   state: SetupState;
   // En Inicio: sin el detalle de lo ya completado.
   compact?: boolean;
+  // Un administrador que aún no pasa consulta: puede empezar a hacerlo aquí.
+  canStartPracticing?: boolean;
 }) {
   return (
     // items-start: un hito completado en Inicio no se estira a la altura
@@ -161,6 +180,7 @@ export function SetupMilestones({
           key={milestone.key}
           milestone={milestone}
           compact={compact}
+          canStartPracticing={canStartPracticing}
         />
       ))}
     </div>

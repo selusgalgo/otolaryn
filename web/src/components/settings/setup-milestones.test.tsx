@@ -3,12 +3,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SetupState } from "@/lib/types";
 import { SetupMilestones } from "./setup-milestones";
 
-const { review } = vi.hoisted(() => ({ review: vi.fn() }));
+const { review, practice } = vi.hoisted(() => ({
+  review: vi.fn(),
+  practice: vi.fn(),
+}));
+vi.mock("@/lib/actions/users", () => ({ startPracticingAction: practice }));
 vi.mock("@/lib/actions/settings", () => ({ setSetupReviewAction: review }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 beforeEach(() => {
   review.mockReset();
   review.mockResolvedValue({});
+  practice.mockReset();
+  practice.mockResolvedValue({});
 });
 
 const state: SetupState = {
@@ -110,5 +116,52 @@ describe("puesta en marcha", () => {
     await vi.waitFor(() =>
       expect(review).toHaveBeenLastCalledWith("insurers", false),
     );
+  });
+});
+
+// Una clínica con un único médico, que es quien la configura: la guía pedía
+// un profesional y no decía que podía ser él mismo.
+describe("«Yo paso consulta» en la puesta en marcha", () => {
+  const noDoctor: SetupState = {
+    showOnDashboard: true,
+    milestones: [
+      {
+        key: "agenda",
+        title: "Lista para dar citas",
+        optional: false,
+        status: "in_progress",
+        items: [
+          {
+            key: "practitioner",
+            label: "Al menos un profesional con horario",
+            done: false,
+            required: true,
+            href: "/users",
+          },
+        ],
+      },
+    ],
+  };
+
+  it("pide el tratamiento antes de activarlo y lo guarda", async () => {
+    render(<SetupMilestones state={noDoctor} canStartPracticing />);
+    fireEvent.click(screen.getByRole("button", { name: "Yo paso consulta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sí, paso consulta" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Elige tu tratamiento.",
+    );
+    expect(practice).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Dra. (doctora)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sí, paso consulta" }));
+    await vi.waitFor(() => expect(practice).toHaveBeenCalledWith("Dra."));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("no se ofrece a quien ya pasa consulta", () => {
+    render(<SetupMilestones state={noDoctor} />);
+    expect(
+      screen.queryByRole("button", { name: "Yo paso consulta" }),
+    ).toBeNull();
   });
 });

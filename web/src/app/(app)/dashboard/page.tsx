@@ -8,6 +8,7 @@ import { UnclosedAppointmentsNotice } from "@/components/appointments/unclosed-a
 import { getMonthAppointmentsAction } from "@/lib/actions/appointments";
 import { apiFetch } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
+import { canStartPracticing } from "@/lib/roles";
 import { isDoctor, withHonorific } from "@/lib/doctor-name";
 import {
   clinicDateInputValue,
@@ -149,7 +150,11 @@ export default async function DashboardPage() {
               </Link>
               .
             </p>
-            <SetupMilestones state={setup} compact />
+            <SetupMilestones
+              state={setup}
+              compact
+              canStartPracticing={canStartPracticing(me.role, me.staffFunction)}
+            />
           </CardContent>
         </Card>
       )}

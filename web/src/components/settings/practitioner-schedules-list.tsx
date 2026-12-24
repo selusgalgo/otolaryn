@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
+import { StartPracticingButton } from "@/components/users/start-practicing-button";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -82,6 +84,7 @@ export function PractitionerSchedulesList({
   periods = [],
   clinicDays,
   todayKey,
+  canStartPracticing = false,
 }: {
   practitioners: PractitionerName[];
   schedules: PractitionerSchedule[];
@@ -89,6 +92,8 @@ export function PractitionerSchedulesList({
   periods?: SchedulePeriodDetail[];
   clinicDays: DaySchedule[];
   todayKey?: string;
+  // Quien lo mira es administrador y aún no pasa consulta.
+  canStartPracticing?: boolean;
 }) {
   const [editing, setEditing] = useState<Editing | null>(null);
   // Si el formulario del diálogo tiene cambios sin guardar (para preguntar
@@ -125,9 +130,16 @@ export function PractitionerSchedulesList({
 
   if (practitioners.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
-        Todavía no hay profesionales que pasen consulta.
-      </p>
+      <div className="space-y-3 text-sm">
+        <p className="text-muted-foreground">
+          Todavía no hay profesionales que pasen consulta. Dales de alta en{" "}
+          <Link href="/users" className="text-primary underline">
+            Usuarios
+          </Link>
+          {canStartPracticing && " o, si eres tú, actívalo aquí"}.
+        </p>
+        {canStartPracticing && <StartPracticingButton />}
+      </div>
     );
   }
 
