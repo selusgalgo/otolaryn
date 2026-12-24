@@ -237,6 +237,7 @@ describe("getBookingMonthAction", () => {
 
     expect(result.appointments).toHaveLength(101);
     expect(result.appointments[100]).toEqual({
+      id: "a0100",
       scheduledAt: "2026-12-07T08:00:00.000Z",
       durationMinutes: 30,
       status: "scheduled",
