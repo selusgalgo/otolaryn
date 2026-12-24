@@ -7,6 +7,7 @@ import { CheckCircleIcon } from "@heroicons/react/24/solid";
 import { Button } from "@/components/ui/button";
 import { setSetupReviewAction } from "@/lib/actions/settings";
 import { formatInClinicTimeZone } from "@/lib/clinic-time";
+import { cn } from "@/lib/utils";
 import { StartPracticingButton } from "@/components/users/start-practicing-button";
 import type { SetupItem, SetupMilestone, SetupState } from "@/lib/types";
 import { SetupStatusBadge } from "./setup-status-badge";
@@ -174,7 +175,13 @@ export function SetupMilestones({
   return (
     // items-start: un hito completado en Inicio no se estira a la altura
     // del de al lado.
-    <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <div
+      className={cn(
+        "grid items-start gap-4 md:grid-cols-2",
+        // Con dos, a mitades: el de WhatsApp no siempre está.
+        state.milestones.length > 2 && "xl:grid-cols-3",
+      )}
+    >
       {state.milestones.map((milestone) => (
         <Milestone
           key={milestone.key}

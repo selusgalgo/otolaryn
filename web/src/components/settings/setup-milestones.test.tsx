@@ -73,6 +73,20 @@ const state: SetupState = {
 };
 
 describe("puesta en marcha", () => {
+  // La tercera columna quedaba vacía sin el bloque de WhatsApp.
+  it("dos bloques se reparten el ancho a mitades; tres, en tres columnas", () => {
+    const { container, rerender } = render(<SetupMilestones state={state} />);
+    expect(container.firstChild).toHaveClass("md:grid-cols-2");
+    expect(container.firstChild).not.toHaveClass("xl:grid-cols-3");
+    const third = { ...state.milestones[0], key: "whatsapp" as const };
+    rerender(
+      <SetupMilestones
+        state={{ ...state, milestones: [...state.milestones, third] }}
+      />,
+    );
+    expect(container.firstChild).toHaveClass("xl:grid-cols-3");
+  });
+
   it("cada hito dice su estado, qué falta y enlaza a la sección exacta", () => {
     render(<SetupMilestones state={state} />);
     const consultation = screen.getByRole("region", {
