@@ -12,7 +12,7 @@ import { DiscardDraftButton } from "@/components/clinical-entries/discard-draft-
 import { DraftBadge } from "@/components/clinical-entries/draft-badge";
 import { ReassignDraftDialog } from "@/components/clinical-entries/reassign-draft-dialog";
 import { RestrictedConsulta } from "@/components/clinical-entries/restricted-consulta";
-import { NewAppointmentDialog } from "@/components/appointments/new-appointment-dialog";
+import { NextAppointmentBanner } from "@/components/appointments/next-appointment-banner";
 import {
   finalizeClinicalEntryDraftAction,
   getReferringDoctorSuggestions,
@@ -29,6 +29,7 @@ import {
   responsibleLockHint,
   signatureLabel,
 } from "@/lib/consultation-signature";
+import { nextAppointment } from "@/lib/patient-appointments";
 import { getPractitionerOptions } from "@/lib/practitioners";
 import {
   FIELD_KIND,
@@ -49,6 +50,7 @@ import type {
   ClinicalEntryAddendum,
   ClinicalEntryReassignment,
   ClinicalEntryRevision,
+  Paginated,
   Patient,
 } from "@/lib/types";
 import { PageHeader } from "@/components/layout/page-header";
@@ -313,7 +315,9 @@ export default async function ClinicalEntryDetailPage({
   // reasigna ni se elimina. Los cambios van en adendas.
   // Recién firmada: se ofrece dar la próxima cita.
   const offerNext = Boolean(patient) && offerNextAppointment(firmada, entry);
-  const [revisions, addenda, practitioners] = await Promise.all([
+  // Un profesional sin acceso a la Agenda no puede listar citas (la API da 403).
+  const canSeeAgenda = me.role !== "profesional" || me.agendaAccess;
+  const [revisions, addenda, practitioners, upcoming] = await Promise.all([
     // Historial de cambios de antes de la fase 2 (cuando aún se editaban).
     // Solo para administradores (la API responde 403 al resto).
     isAdmin
@@ -327,6 +331,12 @@ export default async function ClinicalEntryDetailPage({
         )
       : null,
     offerNext ? getPractitionerOptions() : null,
+    // La que ya tenga dada, para no ofrecérsela otra vez.
+    offerNext && canSeeAgenda
+      ? apiFetch<Paginated<Appointment>>(
+          `/appointments?patientId=${encodeURIComponent(id)}&from=${encodeURIComponent(new Date().toISOString())}&pageSize=20`,
+        )
+      : null,
   ]);
 
   return (
@@ -352,20 +362,15 @@ export default async function ClinicalEntryDetailPage({
       />
 
       {offerNext && patient && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm"
-        >
-          <span>Consulta firmada. ¿Le damos ya la próxima cita?</span>
-          <NewAppointmentDialog
-            patient={{
-              id: patient.id,
-              name: `${patient.firstName} ${patient.lastName}`,
-            }}
-            practitioners={practitioners}
-            triggerLabel="Dar la próxima cita"
-          />
-        </div>
+        <NextAppointmentBanner
+          patient={{
+            id: patient.id,
+            name: `${patient.firstName} ${patient.lastName}`,
+          }}
+          next={nextAppointment(upcoming?.data)}
+          practitioners={practitioners}
+          signedBy={entry.practitionerUserId}
+        />
       )}
 
       {clinicalSummary && <PatientClinicalHeader summary={clinicalSummary} />}

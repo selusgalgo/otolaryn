@@ -20,6 +20,7 @@ import {
 import type { Booking } from "@/lib/booking";
 import { clinicDateInputValue } from "@/lib/clinic-time";
 import type { PractitionerOption } from "@/lib/practitioners";
+import { reviewAppointmentType } from "@/lib/review-appointment-type";
 import { whenDiscardConfirmed } from "@/lib/unsaved-changes";
 import { cn } from "@/lib/utils";
 
@@ -35,6 +36,10 @@ interface NewAppointmentDialogProps {
   // Texto del botón; por defecto «Nueva cita» (tras firmar una consulta:
   // «Dar la próxima cita»).
   triggerLabel?: string;
+  triggerVariant?: "default" | "outline";
+  // Tras firmar: quién ha visto al paciente. Sale ya elegido el tipo
+  // «Revisión», si la clínica tiene uno que atienda; se puede cambiar.
+  suggestReviewWith?: string | null;
 }
 
 // El botón «Nueva cita» fuera de la Agenda. Sigue sus mismos pasos: primero
@@ -43,6 +48,7 @@ interface NewAppointmentDialogProps {
 export function NewAppointmentDialog({
   onCreated,
   triggerLabel = "Nueva cita",
+  triggerVariant,
   ...props
 }: NewAppointmentDialogProps) {
   const [open, setOpen] = useState(false);
@@ -60,7 +66,7 @@ export function NewAppointmentDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button>
+        <Button variant={triggerVariant}>
           <PlusIcon data-icon="inline-start" />
           {triggerLabel}
         </Button>
@@ -107,11 +113,15 @@ function Steps({
   practitioners,
   defaultDate,
   patient,
+  suggestReviewWith,
   step,
   onStepChange,
   onDirtyChange,
   onSuccess,
-}: Omit<NewAppointmentDialogProps, "onCreated"> & {
+}: Omit<
+  NewAppointmentDialogProps,
+  "onCreated" | "triggerLabel" | "triggerVariant"
+> & {
   step: "slot" | "patient";
   onStepChange: (step: "slot" | "patient") => void;
   onDirtyChange: (dirty: boolean) => void;
@@ -122,11 +132,18 @@ function Steps({
   const [practitionerId, setPractitionerId] = useState<string>();
   // null: la que la clínica tenga configurada.
   const [duration, setDuration] = useState<number | null>(null);
-  const [appointmentTypeId, setAppointmentTypeId] = useState("");
+  // null: sin tocar, el propuesto. «Sin tipo» es "".
+  const [chosenTypeId, setChosenTypeId] = useState<string | null>(null);
   const [booking, setBooking] = useState<Booking | null>(null);
   const monthKey = activeKey.slice(0, 7);
   const [year, month] = monthKey.split("-").map(Number); // month is 1-12
   const { data, ready, failed, reload } = useBookingMonth(monthKey);
+
+  const suggestedType =
+    suggestReviewWith !== undefined && data
+      ? reviewAppointmentType(data.appointmentTypes, suggestReviewWith)
+      : undefined;
+  const appointmentTypeId = chosenTypeId ?? suggestedType?.id ?? "";
 
   const slotRef = useRef<HTMLDivElement>(null);
   const patientRef = useRef<HTMLDivElement>(null);
@@ -172,12 +189,18 @@ function Steps({
             schedule={data.schedule}
             practitioners={practitioners}
             practitionerId={practitionerId}
-            duration={duration ?? data.defaultDurationMinutes}
+            duration={
+              duration ??
+              (chosenTypeId === null
+                ? suggestedType?.durationMinutes
+                : undefined) ??
+              data.defaultDurationMinutes
+            }
             onDurationChange={setDuration}
             durationOptions={data.durationOptions}
             appointmentTypes={data.appointmentTypes}
             appointmentTypeId={appointmentTypeId}
-            onAppointmentTypeChange={setAppointmentTypeId}
+            onAppointmentTypeChange={setChosenTypeId}
             todayKey={todayKey}
             activeKey={activeKey}
             onSelectDay={setActiveKey}

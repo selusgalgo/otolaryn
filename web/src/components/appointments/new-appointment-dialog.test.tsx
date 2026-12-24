@@ -62,6 +62,51 @@ beforeEach(() => {
 });
 
 describe("«Nueva cita» en dos pasos", () => {
+  // Tras firmar una consulta.
+  it("propone «Revisión», con su duración, y se puede quitar", async () => {
+    getMonth.mockResolvedValue({
+      ...month,
+      appointmentTypes: [
+        {
+          id: "t1",
+          name: "Primera visita",
+          durationMinutes: 40,
+          practitionerIds: [],
+        },
+        {
+          id: "t2",
+          name: "Revisión",
+          durationMinutes: 15,
+          practitionerIds: ["doc"],
+        },
+      ],
+    });
+    open({ suggestReviewWith: "doc" });
+    const type = await screen.findByLabelText("Tipo de cita");
+    expect(type).toHaveValue("t2");
+    fireEvent.click(await hour("09:15"));
+    expect(screen.getByText("15 min")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Volver" }));
+    fireEvent.change(type, { target: { value: "" } });
+    expect(type).toHaveValue("");
+  });
+
+  it("no propone una revisión que ese profesional no atiende", async () => {
+    getMonth.mockResolvedValue({
+      ...month,
+      appointmentTypes: [
+        {
+          id: "t2",
+          name: "Revisión",
+          durationMinutes: 15,
+          practitionerIds: ["otro"],
+        },
+      ],
+    });
+    open({ suggestReviewWith: "doc" });
+    expect(await screen.findByLabelText("Tipo de cita")).toHaveValue("");
+  });
+
   it("tras firmar una consulta, el botón dice «Dar la próxima cita» y abre lo mismo con el paciente ya puesto", async () => {
     render(
       <NewAppointmentDialog
