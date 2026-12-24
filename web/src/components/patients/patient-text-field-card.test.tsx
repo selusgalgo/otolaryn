@@ -60,6 +60,14 @@ describe("PatientTextFieldCard · alergias", () => {
     ]);
   });
 
+  it("al editar, el cuadro de texto dice de qué es", () => {
+    renderCard("Penicilina", "registradas");
+    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    expect(
+      screen.getByRole("textbox", { name: "Alergias medicamentosas" }),
+    ).toHaveValue("Penicilina");
+  });
+
   it("con alergias escritas no ofrece «Sin alergias conocidas»", () => {
     renderCard("Penicilina", "registradas");
     expect(screen.getByText("Penicilina")).toBeTruthy();
