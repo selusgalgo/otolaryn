@@ -313,6 +313,7 @@ export function PatientDataCard({
             <EditField
               className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="phone2"
+              error={fieldErrors.phone2}
               label="Teléfono 2"
             >
               <Input
@@ -320,6 +321,7 @@ export function PatientDataCard({
                 name="phone2"
                 defaultValue={patient.phone2 ?? ""}
                 disabled={pending}
+                {...errorProps("phone2", fieldErrors.phone2)}
               />
             </EditField>
             <EditField

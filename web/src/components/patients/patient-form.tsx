@@ -406,7 +406,14 @@ export function PatientForm({
               name="phone2"
               defaultValue={initialValues?.phone2 ?? ""}
               disabled={pending}
+              aria-invalid={!!fieldErrors.phone2}
+              aria-describedby={fieldErrors.phone2 ? "phone2-error" : undefined}
             />
+            {fieldErrors.phone2 && (
+              <p id="phone2-error" className="text-xs text-destructive">
+                {fieldErrors.phone2}
+              </p>
+            )}
           </div>
           <div className="min-w-0 space-y-2 sm:col-span-12">
             <Label htmlFor="address">Dirección</Label>

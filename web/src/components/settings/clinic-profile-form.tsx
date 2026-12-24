@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { FileDropzone } from "@/components/patients/file-dropzone";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +36,13 @@ export function ClinicProfileForm({
     initialProfile.logo,
   );
   const [removeLogo, setRemoveLogo] = useState(false);
+  // El del teléfono va junto a su campo, que queda lejos de «Guardar».
+  const phoneError =
+    state.error && /teléfono/i.test(state.error) ? state.error : undefined;
+  const phoneRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (phoneError) phoneRef.current?.focus();
+  }, [state, phoneError]);
   // Bumped by "Quitar" to remount the dropzone empty — its <input> is what
   // the form submits as `logo`, and a file input can't be cleared from here.
   const [dropzoneKey, setDropzoneKey] = useState(0);
@@ -99,12 +106,20 @@ export function ClinicProfileForm({
       <div className="space-y-2">
         <Label htmlFor="phone">Teléfono</Label>
         <Input
+          ref={phoneRef}
           id="phone"
           name="phone"
           defaultValue={initialProfile.phone ?? ""}
           disabled={pending}
           placeholder="954 000 000"
+          aria-invalid={!!phoneError}
+          aria-describedby={phoneError ? "phone-error" : undefined}
         />
+        {phoneError && (
+          <p id="phone-error" role="alert" className="text-xs text-destructive">
+            {phoneError}
+          </p>
+        )}
       </div>
 
       <div className="space-y-2">
@@ -209,7 +224,7 @@ export function ClinicProfileForm({
         </p>
       </div>
 
-      {state.error && (
+      {state.error && !phoneError && (
         <p role="alert" className="text-sm text-destructive">
           {state.error}
         </p>

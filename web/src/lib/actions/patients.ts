@@ -23,6 +23,8 @@ function patientFormError(
       lastName: ["apellidos"],
       documentId: ["documento", "número de documento", "numero de documento"],
       dateOfBirth: ["fecha de nacimiento"],
+      // Antes que «teléfono», que también lo contiene.
+      phone2: ["teléfono 2"],
       phone: ["teléfono", "telefono"],
       email: ["correo electrónico", "correo electronico"],
       notes: ["notas"],
@@ -33,6 +35,7 @@ function patientFormError(
       lastName: "Apellidos",
       documentId: "Documento",
       dateOfBirth: "Fecha de nacimiento",
+      phone2: "Teléfono 2",
       phone: "Teléfono",
       email: "Email",
       notes: "Resumen clínico",
