@@ -25,6 +25,7 @@ import {
 } from '../settings/appointment-defaults';
 import { UpdateAppointmentDefaultsDto } from '../settings/dto/update-appointment-defaults.dto';
 import { UpdateScheduleDto } from '../settings/dto/update-schedule.dto';
+import { confirmSetupStep } from '../settings/setup-assistant.util';
 import {
   resolveFields,
   type ConsultationTemplate,
@@ -142,6 +143,12 @@ export class PlatformService {
         .getRepository(ClinicHour)
         .insert(defaultScheduleRows(tenant.id));
 
+      // Al entrar por primera vez se le abre el asistente de configuración.
+      await manager.query(
+        `UPDATE iam.tenants SET setup_assistant_status = 'pending' WHERE id = $1`,
+        [tenant.id],
+      );
+
       // Los festivos nacionales, ya cargados; los autonómicos, al elegir la
       // comunidad en Configuración.
       const holidays = nationalHolidayRows(tenant.id);
@@ -204,6 +211,7 @@ export class PlatformService {
         if (rows.length > 0) {
           await transaction.insert(ClinicHour, rows);
         }
+        await confirmSetupStep(transaction, id, 'hours');
       });
 
       const rows = await manager.find(ClinicHour, { where: { tenantId: id } });

@@ -14,6 +14,7 @@ import { JwtAuthGuard } from '../iam/jwt-auth.guard';
 import { Roles } from '../iam/roles.decorator';
 import { RolesGuard } from '../iam/roles.guard';
 import { TenantContextInterceptor } from '../tenancy/tenant-context.interceptor';
+import { SetupAssistantDto } from './dto/setup-assistant.dto';
 import { SetupReviewsDto } from './dto/setup-reviews.dto';
 import { SetupStatusService } from './setup-status.service';
 
@@ -37,5 +38,10 @@ export class SetupStatusController {
     @Body() dto: SetupReviewsDto,
   ) {
     return this.setup.setReviews(user.userId, dto);
+  }
+
+  @Patch('assistant')
+  assistant(@Body() dto: SetupAssistantDto) {
+    return this.setup.updateAssistant(dto);
   }
 }

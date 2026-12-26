@@ -56,6 +56,7 @@ import { UpdateScheduleDto } from './dto/update-schedule.dto';
 import { UpdateWhatsappSettingsDto } from './dto/update-whatsapp-settings.dto';
 import { withTenantSharedLock } from '../tenancy/tenant-operation-lock';
 import { defaultWhatsappFeatures } from './dto/whatsapp-features.dto';
+import { confirmSetupStep } from './setup-assistant.util';
 import { clinicContact } from './whatsapp-reception.util';
 import {
   assertNoOverlap,
@@ -363,6 +364,7 @@ export class SettingsService {
         if (rows.length > 0) {
           await transaction.insert(ClinicHour, rows);
         }
+        await confirmSetupStep(transaction, tenantId, 'hours');
       });
 
       return this.getSchedule(tenantId, manager);
