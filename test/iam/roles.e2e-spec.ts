@@ -261,7 +261,9 @@ describe('Roles — RolesGuard + scoping matrix', () => {
     expect(deleteBlocked.status).toBe(403);
   });
 
-  it('lets admin delete a clinical entry (soft delete), but not profesional', async () => {
+  // Fase 2: DELETE sigue siendo solo de administradores, pero una consulta
+  // firmada no se elimina, ni por un administrador.
+  it('only admin reaches DELETE on a clinical entry, and a signed one is not deleted (409)', async () => {
     const created = await request(server)
       .post(`/patients/${tenantA.patientId}/clinical-entries`)
       .set('Authorization', `Bearer ${tokenAdmin}`)
@@ -274,25 +276,20 @@ describe('Roles — RolesGuard + scoping matrix', () => {
       .set('Authorization', `Bearer ${tokenProfesional}`);
     expect(blockedForProfesional.status).toBe(403);
 
-    const removed = await request(server)
+    const refused = await request(server)
       .delete(`/clinical-entries/${entryId}`)
       .set('Authorization', `Bearer ${tokenAdmin}`);
-    expect(removed.status).toBe(204);
+    expect(refused.status).toBe(409);
 
     const stillThere = await request(server)
       .get(`/clinical-entries/${entryId}`)
       .set('Authorization', `Bearer ${tokenAdmin}`);
-    expect(stillThere.status).toBe(404);
-
-    const list = await request(server)
-      .get(`/patients/${tenantA.patientId}/clinical-entries?pageSize=100`)
-      .set('Authorization', `Bearer ${tokenAdmin}`);
-    expect(
-      (list.body as { data: { id: string }[] }).data.map((e) => e.id),
-    ).not.toContain(entryId);
+    expect(stillThere.status).toBe(200);
   });
 
-  it('lets admin and profesional edit a clinical entry, but not recepcion', async () => {
+  // Fase 2: una consulta firmada no se edita; los cambios van en adendas.
+  // Recepción no llega ni a la comprobación (403 por rol).
+  it('nobody edits a signed clinical entry; recepcion is stopped by role', async () => {
     const created = await request(server)
       .post(`/patients/${tenantA.patientId}/clinical-entries`)
       .set('Authorization', `Bearer ${tokenAdmin}`)
@@ -306,64 +303,26 @@ describe('Roles — RolesGuard + scoping matrix', () => {
       .send({ diagnosis: 'No debería poder editar esto' });
     expect(blockedForRecepcion.status).toBe(403);
 
-    // A signed consulta is only editable by its author or an admin: the
-    // profesional can't edit the admin's, but can edit their own.
-    const blockedForOtherProfesional = await request(server)
-      .patch(`/clinical-entries/${entryId}`)
-      .set('Authorization', `Bearer ${tokenProfesional}`)
-      .send({ diagnosis: 'No es suya' });
-    expect(blockedForOtherProfesional.status).toBe(403);
+    for (const token of [tokenProfesional, tokenAdmin]) {
+      const res = await request(server)
+        .patch(`/clinical-entries/${entryId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ diagnosis: 'Cambio' });
+      expect(res.status).toBe(409);
+    }
 
-    const own = await request(server)
-      .post(`/patients/${tenantA.patientId}/clinical-entries`)
-      .set('Authorization', `Bearer ${tokenProfesional}`)
-      .send({ chiefComplaint: 'Entrada del profesional' });
-    expect(own.status).toBe(201);
-    const ownId = (own.body as UserResponse).id;
-    const editedByProfesional = await request(server)
-      .patch(`/clinical-entries/${ownId}`)
-      .set('Authorization', `Bearer ${tokenProfesional}`)
-      .send({ diagnosis: 'Editado por profesional' });
-    expect(editedByProfesional.status).toBe(200);
-    expect((editedByProfesional.body as UserResponse).diagnosis).toBe(
-      'Editado por profesional',
-    );
-
-    const editedByAdmin = await request(server)
-      .patch(`/clinical-entries/${ownId}`)
-      .set('Authorization', `Bearer ${tokenAdmin}`)
-      .send({ diagnosis: 'Editado por admin' });
-    expect(editedByAdmin.status).toBe(200);
-    expect((editedByAdmin.body as UserResponse).diagnosis).toBe(
-      'Editado por admin',
-    );
-
-    // Historial de cambios: solo admin lo ve, y guarda quién editó y qué.
+    // Historial de cambios (el de antes de la fase 2): solo lo ve un admin.
     for (const token of [tokenProfesional, tokenRecepcion]) {
       const blocked = await request(server)
-        .get(`/clinical-entries/${ownId}/revisions`)
+        .get(`/clinical-entries/${entryId}/revisions`)
         .set('Authorization', `Bearer ${token}`);
       expect(blocked.status).toBe(403);
     }
     const history = await request(server)
-      .get(`/clinical-entries/${ownId}/revisions`)
+      .get(`/clinical-entries/${entryId}/revisions`)
       .set('Authorization', `Bearer ${tokenAdmin}`);
     expect(history.status).toBe(200);
-    const revisions = history.body as Array<{
-      editedByName: string;
-      changes: Record<string, { before: unknown; after: unknown }>;
-    }>;
-    expect(revisions).toHaveLength(2);
-    // Más reciente primero.
-    expect(revisions[0].changes.diagnosis).toEqual({
-      before: 'Editado por profesional',
-      after: 'Editado por admin',
-    });
-    expect(revisions[1].editedByName).toBe('Roles Profesional');
-    expect(revisions[1].changes.diagnosis).toEqual({
-      before: null,
-      after: 'Editado por profesional',
-    });
+    expect(history.body).toEqual([]);
   });
 
   it('lets admin and recepcion delete an appointment, but not profesional', async () => {

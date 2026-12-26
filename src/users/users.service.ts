@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import * as argon2 from 'argon2';
-import { QueryFailedError } from 'typeorm';
+import { Not, QueryFailedError } from 'typeorm';
 import { Appointment } from '../appointments/entities/appointment.entity';
 import { ClinicalEntry } from '../clinical-entries/entities/clinical-entry.entity';
 import type { CurrentUserPayload } from '../iam/current-user.decorator';
@@ -229,13 +229,13 @@ export class UsersService {
     const manager = this.tenancyContext.manager;
     const [hasAppointments, hasClinicalEntries] = await Promise.all([
       manager.exists(Appointment, { where: { practitionerId: userId } }),
-      // Solo las firmadas cuentan como historia clínica asociada (un borrador
-      // no lo es), tanto si las escribió como si es su profesional
-      // responsable.
+      // Solo las cerradas (firmadas o anteriores a la firma) cuentan como
+      // historia clínica asociada (un borrador no lo es), tanto si las
+      // escribió como si es su profesional responsable.
       manager.exists(ClinicalEntry, {
         where: [
-          { authorUserId: userId, status: 'firmada' },
-          { practitionerUserId: userId, status: 'firmada' },
+          { authorUserId: userId, status: Not('borrador') },
+          { practitionerUserId: userId, status: Not('borrador') },
         ],
       }),
     ]);

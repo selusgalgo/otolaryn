@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { PatientClinicalSummary } from "@/lib/patient-clinical-summary";
-import { createPortal } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClinicalEntry } from "@/lib/types";
 import { ConsultaWorkspace, OpenConsultaLink } from "./consulta-panel";
@@ -29,48 +28,11 @@ vi.mock("next/navigation", async () => {
   };
 });
 vi.mock("@/lib/actions/clinical-entries", () => ({
-  getReferringDoctorSuggestions: vi.fn().mockResolvedValue([]),
-  updateClinicalEntryAction: vi.fn(),
-  deleteClinicalEntryAction: vi.fn(),
+  listClinicalEntryAddendaAction: vi.fn(() => Promise.resolve({ addenda: [] })),
+  addClinicalEntryAddendumAction: vi.fn(),
 }));
 vi.mock("@/components/clinical-entries/attachments-panel", () => ({
   AttachmentsPanel: () => null,
-}));
-// El formulario real ya tiene sus propios tests; aquí basta con su contrato.
-vi.mock("@/components/clinical-entries/clinical-entry-form", () => ({
-  ClinicalEntryForm: ({
-    initialValues,
-    onSuccess,
-    onCancel,
-    actionsContainer,
-  }: {
-    initialValues: ClinicalEntry;
-    onSuccess: () => void;
-    onCancel: () => void;
-    actionsContainer?: HTMLElement | null;
-  }) => {
-    const actions = (
-      <>
-        <button type="button" onClick={onSuccess}>
-          Guardar cambios
-        </button>
-        <button type="button" onClick={onCancel}>
-          Cancelar
-        </button>
-      </>
-    );
-    return (
-      <form aria-label="Formulario de consulta">
-        <input
-          aria-label="Diagnóstico"
-          defaultValue={initialValues.diagnosis ?? ""}
-        />
-        {actionsContainer === undefined
-          ? actions
-          : actionsContainer && createPortal(actions, actionsContainer)}
-      </form>
-    );
-  },
 }));
 
 function entry(
@@ -98,6 +60,9 @@ function entry(
     practitionerHonorific: "Dra.",
     status: "firmada",
     draftUpdatedAt: null,
+    signedAt: "2026-11-05T11:45:00.000Z",
+    signedByUserId: "u1",
+    appointmentId: null,
     createdAt: "2026-11-05T10:30:00.000Z",
     ...overrides,
   };
@@ -117,13 +82,18 @@ const ENTRIES = [
     practitionerName: null,
     practitionerHonorific: null,
   }),
-  entry("e3", { visitDate: "2026-08-01T09:00:00.000Z" }),
+  // Anterior a la firma (fase 2): cerrada, pero sin firma.
+  entry("e3", {
+    visitDate: "2026-08-01T09:00:00.000Z",
+    status: "historica",
+    signedAt: null,
+    signedByUserId: null,
+  }),
 ];
 
 function renderWorkspace({
   canViewContent = true,
-  canEdit = true,
-  canDelete = false,
+  canAddAddenda = true,
   entries = ENTRIES,
   clinicalSummary = null as PatientClinicalSummary | null,
 } = {}) {
@@ -140,13 +110,12 @@ function renderWorkspace({
         "followUpNotes",
       ]}
       canViewContent={canViewContent}
-      canEdit={canEdit}
-      canDelete={canDelete}
+      canAddAddenda={canAddAddenda}
       clinicalSummary={clinicalSummary}
     >
       <table>
         <tbody>
-          {ENTRIES.filter((e) => e.status === "firmada").map((e) => (
+          {ENTRIES.filter((e) => e.status !== "borrador").map((e) => (
             <tr key={e.id}>
               <td>
                 <OpenConsultaLink patientId="p1" entryId={e.id}>
@@ -234,7 +203,7 @@ describe("ConsultaWorkspace", () => {
     expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
   });
 
-  it("anterior/siguiente recorren las firmadas saltándose los borradores", () => {
+  it("anterior/siguiente recorren las cerradas saltándose los borradores", () => {
     window.history.replaceState(null, "", "/patients/p1?consulta=e1");
     renderWorkspace();
 
@@ -261,35 +230,37 @@ describe("ConsultaWorkspace", () => {
     expect(consultaParam()).toBe("e2");
   });
 
-  it("Editar (en el pie fijo) muestra el formulario, con guardar en el pie, y al guardar vuelve a la vista", () => {
+  it("una consulta firmada no se edita ni se elimina: muestra quién la firmó y cuándo, y ofrece añadir una adenda", async () => {
     window.history.replaceState(null, "", "/patients/p1?consulta=e1");
     renderWorkspace();
 
-    // Editar va en el pie fijo del panel, como la cabecera arriba.
-    const footer = within(panel())
-      .getByRole("button", { name: "Editar" })
-      .closest("footer")!;
-    expect(footer).not.toBeNull();
-    fireEvent.click(within(panel()).getByRole("button", { name: "Editar" }));
+    expect(within(panel()).getByTestId("consulta-signature")).toHaveTextContent(
+      "Firmada por Dra. Ana Pérez el 05/11/2026 a las 12:45",
+    );
     expect(
-      within(panel()).getByRole("form", { name: "Formulario de consulta" }),
+      within(panel()).queryByRole("button", { name: "Editar" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(panel()).queryByRole("button", { name: /Eliminar/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      await within(panel()).findByRole("button", { name: "Añadir adenda" }),
     ).toBeInTheDocument();
-    // Y al editar, ese mismo pie recibe Guardar cambios/Cancelar.
-    expect(footer).toContainElement(
-      within(panel()).getByRole("button", { name: "Guardar cambios" }),
-    );
-    expect(footer).toContainElement(
-      within(panel()).getByRole("button", { name: "Cancelar" }),
-    );
-
-    fireEvent.click(
-      within(panel()).getByRole("button", { name: "Guardar cambios" }),
-    );
-    expect(within(panel()).queryByRole("form")).not.toBeInTheDocument();
-    expect(within(panel()).getByText("Diagnóstico e1")).toBeInTheDocument();
   });
 
-  it("deja a la vista alergias, medicación y antecedentes al leer y al editar", () => {
+  it("una consulta anterior a la firma lo dice, y nunca aparece como firmada", async () => {
+    window.history.replaceState(null, "", "/patients/p1?consulta=e3");
+    renderWorkspace();
+    expect(within(panel()).getByTestId("consulta-signature")).toHaveTextContent(
+      "Anterior a la firma",
+    );
+    expect(within(panel()).queryByText(/Firmada por/)).not.toBeInTheDocument();
+    expect(
+      await within(panel()).findByRole("button", { name: "Añadir adenda" }),
+    ).toBeInTheDocument();
+  });
+
+  it("deja a la vista alergias, medicación y antecedentes al leer", () => {
     window.history.replaceState(null, "", "/patients/p1?consulta=e1");
     renderWorkspace({
       clinicalSummary: {
@@ -309,22 +280,14 @@ describe("ConsultaWorkspace", () => {
     expect(within(header).getByText("Penicilina")).toBeInTheDocument();
     expect(within(header).getByText("Omeprazol")).toBeInTheDocument();
     expect(within(header).getByText("HTA")).toBeInTheDocument();
-
-    fireEvent.click(within(panel()).getByRole("button", { name: "Editar" }));
-    expect(
-      within(panel()).getByRole("region", {
-        name: "Datos clínicos del paciente",
-      }),
-    ).toBeInTheDocument();
   });
 
-  it("sin permiso de edición (recepción) no hay Editar", () => {
+  it("sin permiso (recepción) no se ofrecen adendas", () => {
     window.history.replaceState(null, "", "/patients/p1?consulta=e1");
-    renderWorkspace({ canEdit: false });
+    renderWorkspace({ canViewContent: false, canAddAddenda: false });
     expect(
-      within(panel()).queryByRole("button", { name: "Editar" }),
+      within(panel()).queryByRole("button", { name: "Añadir adenda" }),
     ).not.toBeInTheDocument();
-    // Sin acciones no queda un pie vacío.
     expect(panel().querySelector("footer")).toBeNull();
   });
 
@@ -332,7 +295,7 @@ describe("ConsultaWorkspace", () => {
     window.history.replaceState(null, "", "/patients/p1?consulta=e1");
     renderWorkspace({
       canViewContent: false,
-      canEdit: false,
+      canAddAddenda: false,
       // Así la manda la API a recepción.
       entries: [
         entry("e1", {
@@ -356,27 +319,7 @@ describe("ConsultaWorkspace", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("cerrar con cambios sin guardar pide confirmación y, si se cancela, no cierra", () => {
-    window.history.replaceState(null, "", "/patients/p1?consulta=e1");
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    renderWorkspace();
-
-    fireEvent.click(within(panel()).getByRole("button", { name: "Editar" }));
-    fireEvent.input(within(panel()).getByLabelText("Diagnóstico"), {
-      target: { value: "Otitis" },
-    });
-    fireEvent.click(within(panel()).getByRole("button", { name: "Cerrar" }));
-
-    expect(confirm).toHaveBeenCalled();
-    expect(consultaParam()).toBe("e1");
-    expect(within(panel()).getByRole("form")).toBeInTheDocument();
-
-    confirm.mockReturnValue(true);
-    fireEvent.click(within(panel()).getByRole("button", { name: "Cerrar" }));
-    expect(consultaParam()).toBeNull();
-  });
-
-  it("Escape cierra el panel sin cambios pendientes", () => {
+  it("Escape cierra el panel", () => {
     window.history.replaceState(null, "", "/patients/p1?consulta=e2");
     renderWorkspace();
     expect(panel()).toBeInTheDocument();

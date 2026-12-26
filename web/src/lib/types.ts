@@ -115,6 +115,35 @@ export interface ClinicalEntryRevision {
   createdAt: string;
 }
 
+export type ClinicalEntryStatus = "borrador" | "firmada" | "historica";
+
+// Adenda de una consulta cerrada (firmada o anterior a la firma): la única
+// forma de cambiarla. GET/POST /clinical-entries/:id/addenda.
+export interface ClinicalEntryAddendum {
+  id: string;
+  clinicalEntryId: string;
+  authorUserId: string | null;
+  authorName: string;
+  reason: string;
+  content: string;
+  createdAt: string;
+}
+
+// Reasignación de un borrador a otro profesional, hecha por un
+// administrador. GET /clinical-entries/:id/reassignments.
+export interface ClinicalEntryReassignment {
+  id: string;
+  clinicalEntryId: string;
+  fromPractitionerUserId: string | null;
+  fromPractitionerName: string | null;
+  toPractitionerUserId: string | null;
+  toPractitionerName: string | null;
+  byUserId: string | null;
+  byName: string;
+  reason: string;
+  createdAt: string;
+}
+
 export interface ClinicalEntry {
   id: string;
   tenantId: string;
@@ -150,12 +179,22 @@ export interface ClinicalEntry {
   practitionerUserId: string | null;
   practitionerName: string | null;
   practitionerHonorific: Honorific | null;
-  // "borrador" mientras se está escribiendo (solo lo ven su autor y los
-  // administradores; con contenido no caduca nunca), "firmada" para toda
-  // consulta que cuenta en la historia clínica.
-  status: "borrador" | "firmada";
-  // Último guardado del borrador; null si está firmada.
+  // "borrador" mientras se está escribiendo (solo lo ven su autor, su
+  // responsable y los administradores; con contenido no caduca nunca);
+  // "firmada" cuando la firma su profesional responsable; "historica" para
+  // las anteriores a la firma (fase 2): cerradas igual, pero nunca se
+  // muestran como firmadas ni con un firmante inventado. Ver
+  // lib/consultation-signature.ts.
+  status: ClinicalEntryStatus;
+  // Último guardado del borrador; null si está cerrada.
   draftUpdatedAt: string | null;
+  // Firma: fecha y hora, y quién (siempre el responsable: la base de datos
+  // lo exige, así que su nombre es practitionerName). null si no está
+  // firmada.
+  signedAt: string | null;
+  signedByUserId: string | null;
+  // Cita de la que sale la consulta («Iniciar consulta»), si la hay.
+  appointmentId: string | null;
   // Archivos adjuntos (PDF e imágenes). Solo viene en el listado de la ficha.
   attachmentCount?: number;
   createdAt: string;

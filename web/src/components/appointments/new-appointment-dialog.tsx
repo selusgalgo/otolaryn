@@ -32,6 +32,9 @@ interface NewAppointmentDialogProps {
   // Para quien guarda las citas en su propio estado (el calendario de Inicio),
   // al que revalidatePath no llega.
   onCreated?: () => void;
+  // Texto del botón; por defecto «Nueva cita» (tras firmar una consulta:
+  // «Dar la próxima cita»).
+  triggerLabel?: string;
 }
 
 // El botón «Nueva cita» fuera de la Agenda. Sigue sus mismos pasos: primero
@@ -39,6 +42,7 @@ interface NewAppointmentDialogProps {
 // paciente.
 export function NewAppointmentDialog({
   onCreated,
+  triggerLabel = "Nueva cita",
   ...props
 }: NewAppointmentDialogProps) {
   const [open, setOpen] = useState(false);
@@ -57,7 +61,7 @@ export function NewAppointmentDialog({
       <DialogTrigger asChild>
         <Button>
           <PlusIcon data-icon="inline-start" />
-          Nueva cita
+          {triggerLabel}
         </Button>
       </DialogTrigger>
       <DialogContent

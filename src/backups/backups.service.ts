@@ -35,6 +35,7 @@ import {
 } from '../attachments/attachment-file.util';
 import { withTenantExclusiveLock } from '../tenancy/tenant-operation-lock';
 import { BackupConfigurationService } from './backup-configuration.service';
+import { upgradeLegacyRow } from './legacy-rows';
 
 const OPERATION_LOCK = 1_984_114_993;
 const MAGIC = Buffer.from('MEDERIB1');
@@ -1065,27 +1066,7 @@ export class BackupsService implements OnModuleInit, OnModuleDestroy {
               copy.storage_key =
                 rekeyed.get(copy.storage_key) ?? copy.storage_key;
             }
-            // Copias anteriores a ClinicalEntryPractitioner1739400000000: el
-            // responsable es el autor, igual que hizo la migración. Sin esto
-            // una consulta firmada violaría el CHECK de responsable.
-            if (
-              name === 'public.clinical_entries' &&
-              !('practitioner_user_id' in copy)
-            ) {
-              copy.practitioner_user_id = copy.author_user_id;
-            }
-            // Copias anteriores a PatientDrugAllergiesStatus1739500000000:
-            // con texto, 'registradas', igual que hizo la migración (sin esto
-            // violaría el CHECK de patients); sin texto queda el valor por
-            // defecto, 'sin_preguntar'.
-            if (
-              name === 'public.patients' &&
-              !('drug_allergies_status' in copy) &&
-              typeof copy.drug_allergies === 'string' &&
-              copy.drug_allergies.trim() !== ''
-            ) {
-              copy.drug_allergies_status = 'registradas';
-            }
+            upgradeLegacyRow(name, copy);
             return copy;
           }),
           tenantId,

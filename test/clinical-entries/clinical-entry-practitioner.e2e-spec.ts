@@ -202,32 +202,48 @@ describe('Consultas — profesional responsable y «Pasa consulta»', () => {
       );
     });
 
+    // Fase 2: guardar directamente es firmar, y firma solo el responsable.
+    // Quien escribe por otro empieza un borrador, que se queda con el
+    // responsable de la cita; si intenta guardarla firmada, 403.
     it('con cita ese día, el responsable es el de la cita aunque escriba otro', async () => {
       for (const [token, authorId] of [
         [tokenAdminSinConsulta, adminSinConsultaId],
         [tokenOtroProfesional, otroProfesionalId],
         [tokenAdminConsulta, adminConsultaId],
       ] as const) {
-        const res = await createEntry(token, {
+        const draft = await createDraft(token, {
           visitDate: at(DAY_WITH, '10:20'),
         });
-        expect(res.status).toBe(201);
-        const body = res.body as EntryResponse;
+        expect(draft.status).toBe(201);
+        const body = draft.body as EntryResponse;
         expect(body.practitionerUserId).toBe(profesionalId);
         expect(body.authorUserId).toBe(authorId);
+
+        const direct = await createEntry(token, {
+          visitDate: at(DAY_WITH, '10:20'),
+        });
+        expect(direct.status).toBe(403);
       }
+      const mine = await createEntry(tokenProfesional, {
+        visitDate: at(DAY_WITH, '10:20'),
+      });
+      expect(mine.status).toBe(201);
+      expect((mine.body as EntryResponse).practitionerUserId).toBe(
+        profesionalId,
+      );
     });
 
-    it('Administrador que no pasa consulta, sin cita: tiene que elegirlo (400)', async () => {
-      const res = await createEntry(tokenAdminSinConsulta, {
-        visitDate: at(DAY_WITHOUT, '13:00'),
-      });
-      expect(res.status).toBe(400);
-      expect(JSON.stringify(res.body)).toContain(
-        'Elige el profesional responsable',
-      );
+    it('Administrador que no pasa consulta: no guarda consultas firmadas, sí borradores para otro', async () => {
+      for (const practitionerId of [undefined, otroProfesionalId]) {
+        const res = await createEntry(tokenAdminSinConsulta, {
+          visitDate: at(DAY_WITHOUT, '13:00'),
+          ...(practitionerId ? { practitionerId } : {}),
+        });
+        expect(res.status).toBe(403);
+        expect(JSON.stringify(res.body)).toContain('pasa consulta');
+      }
 
-      const chosen = await createEntry(tokenAdminSinConsulta, {
+      const chosen = await createDraft(tokenAdminSinConsulta, {
         visitDate: at(DAY_WITHOUT, '13:00'),
         practitionerId: otroProfesionalId,
       });
@@ -271,10 +287,17 @@ describe('Consultas — profesional responsable y «Pasa consulta»', () => {
     });
 
     it('el listado muestra responsable y autor por separado', async () => {
-      const created = await createEntry(tokenAdminSinConsulta, {
+      const draft = await createDraft(tokenAdminSinConsulta, {
         visitDate: at(DAY_WITHOUT, '15:00'),
         practitionerId: profesionalId,
       });
+      const created = await request(server)
+        .post(
+          `/clinical-entry-drafts/${(draft.body as EntryResponse).id}/finalize`,
+        )
+        .set(as(tokenProfesional))
+        .send({ chiefComplaint: 'Revisión' });
+      expect(created.status).toBe(200);
       const list = await request(server)
         .get(`/patients/${tenant.patientId}/clinical-entries?pageSize=100`)
         .set(as(tokenAdminConsulta));
@@ -345,7 +368,7 @@ describe('Consultas — profesional responsable y «Pasa consulta»', () => {
   });
 
   describe('borradores y edición', () => {
-    it('un borrador sin responsable se guarda, pero no se firma hasta elegirlo', async () => {
+    it('un borrador sin responsable se guarda; se elige después y lo firma el elegido', async () => {
       const draft = await createDraft(tokenAdminSinConsulta, {
         visitDate: at(DAY_WITHOUT, '16:00'),
         diagnosis: 'Pendiente',
@@ -354,16 +377,23 @@ describe('Consultas — profesional responsable y «Pasa consulta»', () => {
       const id = (draft.body as EntryResponse).id;
       expect((draft.body as EntryResponse).practitionerUserId).toBeNull();
 
-      const noChoice = await request(server)
-        .post(`/clinical-entry-drafts/${id}/finalize`)
-        .set(as(tokenAdminSinConsulta))
-        .send({ chiefComplaint: 'Revisión' });
-      expect(noChoice.status).toBe(400);
-
-      const signed = await request(server)
+      // Quien lo escribe no pasa consulta: no lo firma, elija a quien elija.
+      const byAuthor = await request(server)
         .post(`/clinical-entry-drafts/${id}/finalize`)
         .set(as(tokenAdminSinConsulta))
         .send({ chiefComplaint: 'Revisión', practitionerId: profesionalId });
+      expect(byAuthor.status).toBe(403);
+
+      const chosen = await request(server)
+        .patch(`/clinical-entry-drafts/${id}`)
+        .set(as(tokenAdminSinConsulta))
+        .send({ practitionerId: profesionalId });
+      expect(chosen.status).toBe(200);
+
+      const signed = await request(server)
+        .post(`/clinical-entry-drafts/${id}/finalize`)
+        .set(as(tokenProfesional))
+        .send({ chiefComplaint: 'Revisión' });
       expect(signed.status).toBe(200);
       expect((signed.body as EntryResponse).practitionerUserId).toBe(
         profesionalId,
@@ -410,11 +440,12 @@ describe('Consultas — profesional responsable y «Pasa consulta»', () => {
       expect(res.status).toBe(400);
     });
 
-    it('una consulta firmada la editan el autor, el responsable o un administrador; otro profesional no', async () => {
-      const created = await createEntry(tokenAdminSinConsulta, {
+    it('una consulta firmada no la edita nadie; recepción ni siquiera llega (403)', async () => {
+      const created = await createEntry(tokenProfesional, {
         visitDate: at(DAY_WITHOUT, '18:00'),
         practitionerId: profesionalId,
       });
+      expect(created.status).toBe(201);
       const id = (created.body as EntryResponse).id;
       const edit = (token: string) =>
         request(server)
@@ -422,10 +453,10 @@ describe('Consultas — profesional responsable y «Pasa consulta»', () => {
           .set(as(token))
           .send({ diagnosis: `Editado ${Date.now()}` });
 
-      expect((await edit(tokenProfesional)).status).toBe(200);
-      expect((await edit(tokenAdminSinConsulta)).status).toBe(200);
-      expect((await edit(tokenAdminConsulta)).status).toBe(200);
-      expect((await edit(tokenOtroProfesional)).status).toBe(403);
+      expect((await edit(tokenProfesional)).status).toBe(409);
+      expect((await edit(tokenAdminSinConsulta)).status).toBe(409);
+      expect((await edit(tokenAdminConsulta)).status).toBe(409);
+      expect((await edit(tokenOtroProfesional)).status).toBe(409);
       expect((await edit(tokenRecepcion)).status).toBe(403);
     });
   });

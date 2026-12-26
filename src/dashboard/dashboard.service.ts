@@ -84,7 +84,7 @@ export class DashboardService {
         date,
       })
       // Los borradores no son consultas del día: van aparte, en `drafts`.
-      .andWhere("c.status = 'firmada'")
+      .andWhere("c.status <> 'borrador'")
       .orderBy('c.visitDate', 'DESC');
 
     // profesional: las que escribió o de las que es responsable. admin: todas

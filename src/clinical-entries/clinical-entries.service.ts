@@ -1,11 +1,10 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Brackets, QueryFailedError } from 'typeorm';
+import { Brackets, Not, QueryFailedError } from 'typeorm';
 import type {
   ImportJobProgress,
   RowOutcome,
@@ -38,13 +37,10 @@ import {
 } from './consultation-template';
 import { canSeeDraft } from './clinical-entry-draft.util';
 import { CreateClinicalEntryDto } from './dto/create-clinical-entry.dto';
-import { UpdateClinicalEntryDto } from './dto/update-clinical-entry.dto';
+import { ClinicalEntrySigningService } from './clinical-entry-signing.service';
 import { ClinicalEntry } from './entities/clinical-entry.entity';
 import { clinicLocalToUtc } from '../shared/clinic-time.util';
-import {
-  ClinicalEntryRevision,
-  type ClinicalEntryChanges,
-} from './entities/clinical-entry-revision.entity';
+import { ClinicalEntryRevision } from './entities/clinical-entry-revision.entity';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -104,6 +100,7 @@ export class ClinicalEntriesService {
     private readonly insurance: InsuranceService,
     private readonly importJobs: ImportJobsService,
     private readonly practitioners: ClinicalEntryPractitionerService,
+    private readonly signing: ClinicalEntrySigningService,
   ) {}
 
   // iam.tenants no tiene RLS: se filtra siempre por la clínica de la petición.
@@ -156,6 +153,8 @@ export class ClinicalEntriesService {
     await this.patients.findOne(patientId);
 
     const visitDate = dto.visitDate ? toVisitDate(dto.visitDate) : new Date();
+    // Guardar directamente es firmar: quien no pasa consulta no puede.
+    this.signing.assertSignerPassesConsultation(author);
     // Quien la escribe (author) y el profesional responsable pueden ser
     // distintos: ver ClinicalEntryPractitionerService.
     const practitionerUserId = await this.practitioners.resolve(
@@ -184,6 +183,8 @@ export class ClinicalEntriesService {
       referringDoctor: dto.referringDoctor || null,
       visitDate,
     });
+    // Guardar directamente es firmar: solo su responsable, con su cuenta.
+    await this.signing.sign(entry, author);
     return this.repo.save(entry);
   }
 
@@ -216,7 +217,7 @@ export class ClinicalEntriesService {
       .select('ce.referringDoctor', 'name')
       .addSelect('COUNT(*)', 'uses')
       .where('ce.referringDoctor IS NOT NULL')
-      .andWhere("ce.status = 'firmada'")
+      .andWhere("ce.status <> 'borrador'")
       .groupBy('ce.referringDoctor')
       .orderBy('uses', 'DESC')
       .addOrderBy('ce.referringDoctor', 'ASC')
@@ -506,7 +507,7 @@ export class ClinicalEntriesService {
       .where('ce.patientId = :patientId', { patientId })
       .andWhere(
         new Brackets((visible) =>
-          visible.where("ce.status = 'firmada'").orWhere(
+          visible.where("ce.status <> 'borrador'").orWhere(
             new Brackets((draft) => {
               draft.where("ce.status = 'borrador'");
               if (viewer.role !== 'admin') {
@@ -549,9 +550,10 @@ export class ClinicalEntriesService {
   // artificially large page size.
   async findAllForPatientUnpaged(patientId: string): Promise<ClinicalEntry[]> {
     await this.patients.findOne(patientId);
-    // Solo las firmadas: un borrador no es historia clínica y no sale en el PDF.
+    // Solo las cerradas (firmadas o anteriores a la firma): un borrador no es
+    // historia clínica y no sale en el PDF.
     return this.repo.find({
-      where: { patientId, status: 'firmada' },
+      where: { patientId, status: Not('borrador') },
       order: { visitDate: 'DESC', createdAt: 'DESC' },
     });
   }
@@ -605,74 +607,24 @@ export class ClinicalEntriesService {
     };
   }
 
-  private assertSigned(entry: ClinicalEntry): void {
+  // Una consulta cerrada (firmada o anterior a la firma) no se modifica ni se
+  // elimina: los cambios van en una adenda (ClinicalEntryAddendaService). Un
+  // borrador se edita, se firma o se descarta desde el propio borrador.
+  private assertNotModifiable(entry: ClinicalEntry, action: string): never {
     if (entry.status === 'borrador') {
       throw new ConflictException(
         'Es un borrador: se edita y se firma desde el propio borrador, y se descarta con "Descartar borrador".',
       );
     }
+    throw new ConflictException(
+      `Una consulta ${entry.status === 'firmada' ? 'firmada' : 'anterior a la firma'} no se ${action}: añade una adenda con el motivo del cambio.`,
+    );
   }
 
-  // admin/profesional only (see controller) — lets a typo or a missed
-  // field get fixed in place instead of only ever adding a new entry.
-  // Same sanitization as create() for the rich-text fields.
-  async update(
-    id: string,
-    dto: UpdateClinicalEntryDto,
-    editor: {
-      userId: string;
-      role: string;
-      firstName: string;
-      lastName: string;
-    },
-  ): Promise<ClinicalEntry> {
-    const entry = await this.findOne(id);
-    this.assertSigned(entry);
-    assertCanEditSigned(entry, editor);
-    const before = snapshotForRevision(entry);
-    if (dto.visitDate !== undefined)
-      entry.visitDate = toVisitDate(dto.visitDate);
-    if (dto.chiefComplaint !== undefined)
-      entry.chiefComplaint = sanitizeRichText(dto.chiefComplaint);
-    if (dto.examinationFindings !== undefined)
-      entry.examinationFindings = dto.examinationFindings
-        ? sanitizeRichText(dto.examinationFindings)
-        : null;
-    if (dto.diagnosis !== undefined) entry.diagnosis = dto.diagnosis || null;
-    if (dto.treatment !== undefined)
-      entry.treatment = dto.treatment ? sanitizeRichText(dto.treatment) : null;
-    if (dto.followUpNotes !== undefined)
-      entry.followUpNotes = dto.followUpNotes || null;
-    if (dto.evolution !== undefined)
-      entry.evolution = dto.evolution ? sanitizeRichText(dto.evolution) : null;
-    if (dto.report !== undefined)
-      entry.report = dto.report ? sanitizeRichText(dto.report) : null;
-    if (dto.referringDoctor !== undefined)
-      entry.referringDoctor = dto.referringDoctor || null;
-
-    // Historial de cambios: quién, cuándo y qué campos cambiaron. Guardar sin
-    // cambios reales no deja entrada.
-    const after = snapshotForRevision(entry);
-    const changes: ClinicalEntryChanges = {};
-    for (const field of Object.keys(after)) {
-      if (before[field] !== after[field]) {
-        changes[field] = { before: before[field], after: after[field] };
-      }
-    }
-    const saved = await this.repo.save(entry);
-    if (Object.keys(changes).length > 0) {
-      await this.tenancyContext.manager
-        .getRepository(ClinicalEntryRevision)
-        .insert({
-          tenantId: entry.tenantId,
-          clinicalEntryId: entry.id,
-          editedByUserId: editor.userId,
-          editedByName:
-            `${editor.firstName} ${editor.lastName}`.trim() || 'Desconocido',
-          changes,
-        });
-    }
-    return saved;
+  // Ya no se edita en el sitio (fase 2): se mantiene la ruta para responder
+  // con el motivo en vez de un 404.
+  async update(id: string): Promise<never> {
+    this.assertNotModifiable(await this.findOne(id), 'modifica');
   }
 
   // Historial de cambios de una consulta, del más reciente al más antiguo.
@@ -686,45 +638,10 @@ export class ClinicalEntriesService {
       });
   }
 
-  // Admin-only override of the append-only rule (see entity comment) — a
-  // mistaken entry (paciente equivocado, dato de prueba, duplicado de una
-  // importación) needs a way out. Soft delete: the row stays, so a PDF or
-  // an old link to it never 500s, it just stops showing up anywhere
-  // findOne()/findAllForPatient() etc. are used.
-  async softDelete(id: string): Promise<void> {
-    this.assertSigned(await this.findOne(id));
-    await this.repo.softDelete(id);
+  // Ya no se elimina (fase 2): una consulta cerrada se queda en la historia
+  // clínica. Un error (paciente equivocado, dato de prueba) se deja anotado con
+  // una adenda.
+  async softDelete(id: string): Promise<never> {
+    this.assertNotModifiable(await this.findOne(id), 'elimina');
   }
-}
-
-// A signed consulta stays attributed to its author and its responsible
-// profesional, so only one of them or a clinic admin may change it. Otherwise
-// another doctor could rewrite it while it still reads as theirs.
-export function assertCanEditSigned(
-  entry: ClinicalEntry,
-  editor: { userId: string; role: string },
-): void {
-  if (
-    editor.role !== 'admin' &&
-    entry.authorUserId !== editor.userId &&
-    entry.practitionerUserId !== editor.userId
-  ) {
-    throw new ForbiddenException(
-      'Solo quien escribió la consulta, su profesional responsable o un administrador pueden modificarla',
-    );
-  }
-}
-
-const REVISION_FIELDS = ['visitDate', ...CLINICAL_CONTENT_FIELDS] as const;
-
-function snapshotForRevision(
-  entry: ClinicalEntry,
-): Record<string, string | null> {
-  const snapshot: Record<string, string | null> = {};
-  for (const field of REVISION_FIELDS) {
-    const value = entry[field];
-    snapshot[field] =
-      value instanceof Date ? value.toISOString() : (value ?? null);
-  }
-  return snapshot;
 }

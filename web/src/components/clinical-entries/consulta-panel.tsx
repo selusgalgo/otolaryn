@@ -6,7 +6,6 @@ import {
   useContext,
   useEffect,
   useRef,
-  useState,
   type ComponentProps,
   type MouseEvent,
   type ReactNode,
@@ -18,20 +17,15 @@ import {
   ArrowTopRightOnSquareIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  PencilIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import { RichTextContent } from "@/components/ui/rich-text-content";
 import { AttachmentsPanel } from "@/components/clinical-entries/attachments-panel";
-import { ClinicalEntryForm } from "@/components/clinical-entries/clinical-entry-form";
+import { ClinicalEntryAddenda } from "@/components/clinical-entries/clinical-entry-addenda";
 import { responsibleLabel, writtenByLabel } from "@/lib/consultation-people";
-import { DeleteClinicalEntryButton } from "@/components/clinical-entries/delete-clinical-entry-button";
+import { signatureLabel } from "@/lib/consultation-signature";
 import { RestrictedConsulta } from "@/components/clinical-entries/restricted-consulta";
-import {
-  getReferringDoctorSuggestions,
-  updateClinicalEntryAction,
-} from "@/lib/actions/clinical-entries";
 import { formatInClinicTimeZone } from "@/lib/clinic-time";
 import {
   FIELD_KIND,
@@ -43,21 +37,17 @@ import {
 import { PatientClinicalHeader } from "@/components/patients/patient-clinical-header";
 import type { PatientClinicalSummary } from "@/lib/patient-clinical-summary";
 import type { ClinicalEntry } from "@/lib/types";
-import {
-  confirmDiscardUnsavedChanges,
-  useUnsavedChangesWarning,
-} from "@/lib/unsaved-changes";
 
 // Panel flotante a la derecha de la ficha (sobre ella, con el fondo
-// oscurecido) para ver y editar una consulta sin salir de la
-// ficha (a petición de los médicos: les resulta más natural que una página
+// oscurecido) para ver una consulta sin salir de la ficha (a petición de los médicos: les resulta más natural que una página
 // por consulta). La consulta abierta vive en la URL (?consulta=<id>) para que
 // recargar, el botón atrás y compartir el enlace sigan funcionando; se cambia
 // con history.pushState, que Next integra con useSearchParams sin volver a
 // pedir la página al servidor. Los datos salen del listado que la ficha ya
 // trae (todos los campos, doctor y nº de adjuntos), así que abrir es inmediato.
-// Solo consultas firmadas: los borradores siguen en su página, con su
-// autoguardado contra el servidor. La página de la consulta se mantiene para
+// Solo consultas cerradas (firmadas o anteriores a la firma): los borradores
+// siguen en su página, con su autoguardado contra el servidor. Una consulta
+// cerrada no se edita ni se elimina (fase 2): los cambios van en adendas. La página de la consulta se mantiene para
 // enlaces directos e impresión.
 
 export const CONSULTA_PARAM = "consulta";
@@ -100,8 +90,8 @@ interface ConsultaWorkspaceProps {
   enabledFields: ConsultationField[];
   // Recepción no: ve la fecha, el médico y lo que puede imprimir.
   canViewContent: boolean;
-  canEdit: boolean;
-  canDelete: boolean;
+  // Profesionales y administradores: añadir adendas y archivos.
+  canAddAddenda: boolean;
   // Alergias, medicación y antecedentes, fijos bajo el título del panel (null
   // para Recepción, que no ve contenido clínico).
   clinicalSummary?: PatientClinicalSummary | null;
@@ -115,20 +105,14 @@ export function ConsultaWorkspace({
   template,
   enabledFields,
   canViewContent,
-  canEdit,
-  canDelete,
+  canAddAddenda,
   clinicalSummary,
   children,
 }: ConsultaWorkspaceProps) {
   const searchParams = useSearchParams();
   const openId = searchParams.get(CONSULTA_PARAM);
-  // Edición en curso con cambios: cerrar o cambiar de consulta pide
-  // confirmación, como el resto de formularios.
-  const dirtyRef = useRef(false);
 
   const navigate = useCallback((entryId: string | null) => {
-    if (!confirmDiscardUnsavedChanges(dirtyRef.current)) return;
-    dirtyRef.current = false;
     window.history.pushState(null, "", urlWithConsulta(entryId));
   }, []);
 
@@ -171,22 +155,19 @@ export function ConsultaWorkspace({
           >
             {entry ? (
               <ConsultaPanelBody
-                // Remontar al cambiar de consulta: sale del modo edición y
-                // vuelve arriba del todo.
+                // Remontar al cambiar de consulta: vuelve arriba del todo.
                 key={entry.id}
                 patientId={patientId}
                 entry={entry}
                 template={template}
                 enabledFields={enabledFields}
                 canViewContent={canViewContent}
-                canEdit={canEdit}
-                canDelete={canDelete}
+                canAddAddenda={canAddAddenda}
                 clinicalSummary={clinicalSummary ?? null}
                 newer={index > 0 ? signed[index - 1] : null}
                 older={index < signed.length - 1 ? signed[index + 1] : null}
                 onNavigate={open}
                 onClose={close}
-                dirtyRef={dirtyRef}
               />
             ) : (
               <MissingEntry
@@ -289,41 +270,26 @@ function ConsultaPanelBody({
   template,
   enabledFields,
   canViewContent,
-  canEdit,
-  canDelete,
+  canAddAddenda,
   clinicalSummary,
   newer,
   older,
   onNavigate,
   onClose,
-  dirtyRef,
 }: {
   patientId: string;
   entry: ClinicalEntry;
   template: ConsultationTemplate;
   enabledFields: ConsultationField[];
   canViewContent: boolean;
-  canEdit: boolean;
-  canDelete: boolean;
+  canAddAddenda: boolean;
   clinicalSummary: PatientClinicalSummary | null;
   newer: ClinicalEntry | null;
   older: ClinicalEntry | null;
   onNavigate: (entryId: string) => void;
   onClose: () => void;
-  dirtyRef: { current: boolean };
 }) {
-  const [editing, setEditing] = useState(false);
-  const [dirty, setDirty] = useState(false);
-  const [suggestions, setSuggestions] = useState<string[]>([]);
-  // Pie fijo del panel: en vista lleva Editar/Eliminar y al editar recibe
-  // los botones del formulario (Guardar cambios/Cancelar).
-  const [footer, setFooter] = useState<HTMLElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  useUnsavedChangesWarning(editing && dirty);
-
-  useEffect(() => {
-    dirtyRef.current = editing && dirty;
-  }, [editing, dirty, dirtyRef]);
 
   // Foco al título al abrir o cambiar de consulta, para lectores de pantalla y
   // para que Escape funcione sin tener que hacer clic dentro.
@@ -347,26 +313,9 @@ function ConsultaPanelBody({
 
   const fields = visibleFields(template, entry, enabledFields);
 
-  function startEditing() {
-    setEditing(true);
-    if (fields.includes("referringDoctor")) {
-      void getReferringDoctorSuggestions().then(setSuggestions);
-    }
-  }
-
-  function stopEditing() {
-    setEditing(false);
-    setDirty(false);
-    dirtyRef.current = false;
-  }
-
-  function cancelEditing() {
-    if (!confirmDiscardUnsavedChanges(dirty)) return;
-    stopEditing();
-  }
-
   const doctor = responsibleLabel(entry);
   const writtenBy = writtenByLabel(entry);
+  const signature = signatureLabel(entry);
   const pageHref = `/patients/${patientId}/clinical-entries/${entry.id}`;
 
   return (
@@ -389,6 +338,14 @@ function ConsultaPanelBody({
           </p>
           {writtenBy && (
             <p className="text-xs text-muted-foreground">{writtenBy}</p>
+          )}
+          {signature && (
+            <p
+              className="text-xs text-muted-foreground"
+              data-testid="consulta-signature"
+            >
+              {signature}
+            </p>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -435,8 +392,8 @@ function ConsultaPanelBody({
         </div>
       </header>
 
-      {/* Fuera de la zona que se desplaza: queda a la vista al leer y al
-          editar la consulta. */}
+      {/* Fuera de la zona que se desplaza: queda a la vista al leer la
+          consulta. */}
       {clinicalSummary && (
         <PatientClinicalHeader
           summary={clinicalSummary}
@@ -445,28 +402,7 @@ function ConsultaPanelBody({
       )}
 
       <div className="flex-1 overflow-y-auto px-5 py-4">
-        {editing ? (
-          // Cualquier tecleo o cambio dentro del formulario lo marca como
-          // modificado (el editor de texto enriquecido también emite "input").
-          <div
-            onInputCapture={() => setDirty(true)}
-            onChangeCapture={() => setDirty(true)}
-          >
-            <ClinicalEntryForm
-              template={template}
-              enabledFields={enabledFields}
-              referringDoctorSuggestions={suggestions}
-              action={updateClinicalEntryAction.bind(null, patientId, entry.id)}
-              initialValues={entry}
-              submitLabel="Guardar cambios"
-              onSuccess={stopEditing}
-              onCancel={cancelEditing}
-              draftKey={`clinical-entry-draft:edit:${entry.id}`}
-              attachmentsPatientId={patientId}
-              actionsContainer={footer}
-            />
-          </div>
-        ) : !canViewContent ? (
+        {!canViewContent ? (
           <RestrictedConsulta entry={entry} pageHref={pageHref} />
         ) : (
           <div className="space-y-5">
@@ -506,38 +442,22 @@ function ConsultaPanelBody({
                   </section>
                 );
               })}
+            {/* Una consulta cerrada admite archivos nuevos (un resultado que
+                llega después), pero no pierde ninguno. */}
             <AttachmentsPanel
               patientId={patientId}
               entryId={entry.id}
-              canManage={false}
+              canManage={canAddAddenda}
+              canRemove={false}
+            />
+            <ClinicalEntryAddenda
+              patientId={patientId}
+              entryId={entry.id}
+              canAdd={canAddAddenda}
             />
           </div>
         )}
       </div>
-
-      {(editing || canEdit || canDelete) && (
-        <footer
-          ref={setFooter}
-          className="flex flex-wrap items-center gap-2 border-t px-5 py-4"
-        >
-          {!editing && (
-            <>
-              {canEdit && (
-                <Button variant="outline" size="sm" onClick={startEditing}>
-                  <PencilIcon data-icon="inline-start" />
-                  Editar
-                </Button>
-              )}
-              {canDelete && (
-                <DeleteClinicalEntryButton
-                  patientId={patientId}
-                  entryId={entry.id}
-                />
-              )}
-            </>
-          )}
-        </footer>
-      )}
     </>
   );
 }

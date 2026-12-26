@@ -20,7 +20,11 @@ import { AttachmentStorage } from '../attachments/attachment-storage.service';
 import { VirusScanService } from '../attachments/virus-scan.service';
 import { TenancyContext } from '../tenancy/tenancy-context';
 import { ClinicalEntryAttachment } from './entities/clinical-entry-attachment.entity';
-import { canSeeDraft, canWriteDraft } from './clinical-entry-draft.util';
+import {
+  canSeeDraft,
+  canWriteDraft,
+  isClosedEntry,
+} from './clinical-entry-draft.util';
 import { ClinicalEntry } from './entities/clinical-entry.entity';
 
 interface Viewer {
@@ -199,15 +203,11 @@ export class ClinicalEntryAttachmentsService {
     if (!attachment) throw new NotFoundException('Archivo no encontrado');
     const entry = await this.visibleEntry(attachment.clinicalEntryId, viewer);
     this.assertCanModify(entry, viewer);
-    // Adding a result to someone else's signed consulta is fine, but taking
-    // one away changes what its author signed: only the author or an admin.
-    if (
-      entry.status !== 'borrador' &&
-      viewer.role !== 'admin' &&
-      entry.authorUserId !== viewer.userId
-    ) {
-      throw new ForbiddenException(
-        'Solo el autor de la consulta o un administrador pueden quitar sus adjuntos',
+    // Añadir un resultado a una consulta cerrada sí se puede (queda con quién
+    // lo subió y cuándo), pero quitarlo cambiaría lo que se firmó: nadie.
+    if (isClosedEntry(entry)) {
+      throw new ConflictException(
+        'Una consulta firmada o anterior a la firma no pierde adjuntos: añade una adenda si alguno no corresponde',
       );
     }
     await this.attachments.delete(id);

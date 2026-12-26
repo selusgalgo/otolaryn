@@ -62,6 +62,25 @@ beforeEach(() => {
 });
 
 describe("«Nueva cita» en dos pasos", () => {
+  it("tras firmar una consulta, el botón dice «Dar la próxima cita» y abre lo mismo con el paciente ya puesto", async () => {
+    render(
+      <NewAppointmentDialog
+        practitioners={practitioners}
+        defaultDate="2030-01-17"
+        patient={{ id: "p1", name: "Ana Prueba" }}
+        triggerLabel="Dar la próxima cita"
+      />,
+    );
+    expect(
+      screen.queryByRole("button", { name: "Nueva cita" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dar la próxima cita" }),
+    );
+    expect(screen.getByText(/^Paso 1 de 2/)).toBeInTheDocument();
+    expect(await hour("09:20")).toBeInTheDocument();
+  });
+
   it("empieza por profesional, día y hora, con la duración de la clínica", async () => {
     open();
     expect(screen.getByText(/^Paso 1 de 2/)).toBeInTheDocument();

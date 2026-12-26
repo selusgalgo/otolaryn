@@ -1,7 +1,18 @@
-// Una consulta puede ser un borrador (se está escribiendo, visible solo para su
-// autor y los administradores) o estar firmada (la que cuenta en la historia
-// clínica, los PDF y el resto de la app). Ver la migración ClinicalEntryDraft.
-export type ClinicalEntryStatus = 'borrador' | 'firmada';
+// Estado de una consulta (migraciones ClinicalEntryDraft y
+// ClinicalEntrySigning):
+//   - 'borrador': se está escribiendo; solo la ven su autor, su responsable y
+//     los administradores.
+//   - 'firmada': firmada por su profesional responsable, con fecha y hora. No
+//     se edita, no se reasigna ni se elimina: los cambios van en adendas.
+//   - 'historica': «Anterior a la firma», las consultas que ya existían antes
+//     de la firma (y las importadas). Igual de cerradas, pero sin firmante.
+// Firmadas e históricas son las que cuentan en la historia clínica.
+export type ClinicalEntryStatus = 'borrador' | 'firmada' | 'historica';
+
+// Consulta cerrada: firmada o anterior a la firma. Ya no se edita ni se borra.
+export function isClosedEntry(entry: { status: ClinicalEntryStatus }): boolean {
+  return entry.status !== 'borrador';
+}
 
 // Un borrador con contenido clínico no caduca nunca: se queda hasta que su
 // autor lo firma o alguien lo descarta, y mientras tanto sale en Inicio. Solo
@@ -50,8 +61,8 @@ export function canSeeDraft(
   );
 }
 
-// Escribir en un borrador (autoguardado, adjuntos) y firmarlo: quien lo
-// escribe o su profesional responsable.
+// Escribir en un borrador (autoguardado, adjuntos): quien lo escribe o su
+// profesional responsable. Firmarlo, solo el responsable (canSignDraft).
 export function canWriteDraft(
   entry: { authorUserId: string; practitionerUserId: string | null },
   userId: string,

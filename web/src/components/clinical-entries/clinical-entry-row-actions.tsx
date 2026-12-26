@@ -12,47 +12,40 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { RowActions } from "@/components/ui/row-actions";
-import {
-  deleteClinicalEntryAction,
-  discardClinicalEntryDraftAction,
-} from "@/lib/actions/clinical-entries";
+import { discardClinicalEntryDraftAction } from "@/lib/actions/clinical-entries";
 
-// La acción disponible aparece como icono directo; el diálogo permanece
-// fuera de RowActions para conservar su estado al activar la acción.
-// "Eliminar" solo hace algo para admin — para cualquier otro rol la fila
-// conserva el espacio reservado y no muestra un botón vacío.
+// Acciones de un borrador en la lista de la ficha: «Descartar borrador»
+// (borrado real; un borrador no es historia clínica), para su autor, su
+// responsable o un administrador. Una consulta firmada o anterior a la firma
+// no se elimina (fase 2): no tiene acciones aquí. El diálogo queda fuera de
+// RowActions para conservar su estado al activar la acción; sin acción, la
+// fila conserva el espacio reservado.
 export function ClinicalEntryRowActions({
   patientId,
   entryId,
-  canDelete,
-  isDraft = false,
-  canDiscard = false,
+  canDiscard,
 }: {
   patientId: string;
   entryId: string;
-  canDelete: boolean;
-  // Un borrador no se "elimina" como una consulta firmada: se descarta (borrado
-  // real) y puede hacerlo su autor o un administrador (canDiscard).
-  isDraft?: boolean;
-  canDiscard?: boolean;
+  canDiscard: boolean;
 }) {
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [discardError, setDiscardError] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   return (
     <>
       <RowActions
-        overflowLabel="Más acciones para esta consulta"
+        overflowLabel="Más acciones para este borrador"
         reserveSpaceWhenEmpty
         actions={
-          (isDraft && canDiscard) || (!isDraft && canDelete)
+          canDiscard
             ? [
                 {
-                  id: isDraft ? "discard" : "delete",
-                  label: isDraft ? "Descartar borrador" : "Eliminar consulta",
+                  id: "discard",
+                  label: "Descartar borrador",
                   icon: <TrashIcon />,
-                  onSelect: () => setDeleteOpen(true),
+                  onSelect: () => setOpen(true),
                   destructive: true,
                 },
               ]
@@ -60,27 +53,20 @@ export function ClinicalEntryRowActions({
         }
       />
 
-      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+      <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>
-              {isDraft
-                ? "¿Descartar este borrador?"
-                : "¿Eliminar esta consulta?"}
-            </DialogTitle>
+            <DialogTitle>¿Descartar este borrador?</DialogTitle>
             <DialogDescription>
-              {isDraft
-                ? "Se borra por completo y no se puede recuperar. Un borrador no forma parte de la historia clínica."
-                : "Desaparece de la ficha del paciente. Pensado para corregir un error (paciente equivocado, duplicado de una importación) — una corrección normal se edita o se registra como una consulta nueva, no borrando la anterior."}
+              Se borra por completo y no se puede recuperar. Un borrador no
+              forma parte de la historia clínica.
             </DialogDescription>
           </DialogHeader>
-          {discardError && (
-            <p className="text-sm text-destructive">{discardError}</p>
-          )}
+          {error && <p className="text-sm text-destructive">{error}</p>}
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => setDeleteOpen(false)}
+              onClick={() => setOpen(false)}
               disabled={pending}
             >
               Volver
@@ -90,26 +76,16 @@ export function ClinicalEntryRowActions({
               disabled={pending}
               onClick={() =>
                 startTransition(async () => {
-                  if (isDraft) {
-                    const result = await discardClinicalEntryDraftAction(
-                      patientId,
-                      entryId,
-                    );
-                    if (result.error) setDiscardError(result.error);
-                    else setDeleteOpen(false);
-                    return;
-                  }
-                  await deleteClinicalEntryAction(patientId, entryId);
+                  const result = await discardClinicalEntryDraftAction(
+                    patientId,
+                    entryId,
+                  );
+                  if (result.error) setError(result.error);
+                  else setOpen(false);
                 })
               }
             >
-              {pending
-                ? isDraft
-                  ? "Descartando..."
-                  : "Eliminando..."
-                : isDraft
-                  ? "Descartar borrador"
-                  : "Confirmar eliminación"}
+              {pending ? "Descartando..." : "Descartar borrador"}
             </Button>
           </DialogFooter>
         </DialogContent>

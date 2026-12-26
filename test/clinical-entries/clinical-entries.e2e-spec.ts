@@ -192,65 +192,49 @@ describe('Historia clinica (clinical entries)', () => {
     expect(asOther.status).toBe(404);
   });
 
-  // tokenA es el admin del propio tenantA — el límite de roles (admin y
-  // profesional, nunca recepcion) se cubre en roles.e2e-spec.ts; esto solo
-  // confirma que PATCH edita de verdad y solo lo que se envía.
-  it('edits a clinical entry in place, leaving fields not sent untouched', async () => {
+  // Fase 2: una consulta firmada no se edita (los cambios van en adendas,
+  // ver clinical-entry-signing.e2e-spec.ts). tokenA es el admin del propio
+  // tenantA, que además pasa consulta y la ha firmado.
+  it('a signed clinical entry is not edited in place: 409 and nothing changes', async () => {
     const created = await request(server)
       .post(`/patients/${tenantA.patientId}/clinical-entries`)
       .set('Authorization', `Bearer ${tokenA}`)
       .send(sampleEntry());
+    expect(created.status).toBe(201);
     const id = (created.body as ClinicalEntryResponse).id;
 
     const patchRes = await request(server)
       .patch(`/clinical-entries/${id}`)
       .set('Authorization', `Bearer ${tokenA}`)
       .send({ diagnosis: 'Diagnóstico corregido' });
-    expect(patchRes.status).toBe(200);
-    const body = patchRes.body as ClinicalEntryResponse;
-    expect(body.diagnosis).toBe('Diagnóstico corregido');
-    // No se envió chiefComplaint ni treatment — deben seguir como se
-    // crearon, no haberse borrado.
-    expect(body.chiefComplaint).toBe(sampleEntry().chiefComplaint);
-    expect(body.treatment).toBe(sampleEntry().treatment);
+    expect(patchRes.status).toBe(409);
+    const after = await request(server)
+      .get(`/clinical-entries/${id}`)
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect((after.body as ClinicalEntryResponse).diagnosis).toBe(
+      sampleEntry().diagnosis,
+    );
   });
 
-  it('records a revision only when something changed, and hides it from another tenant', async () => {
+  // El historial de cambios de antes de la fase 2 se conserva y se sigue
+  // leyendo; una consulta firmada nueva no acumula cambios.
+  it('keeps the revisions history readable, and hides it from another tenant', async () => {
     const created = await request(server)
       .post(`/patients/${tenantA.patientId}/clinical-entries`)
       .set('Authorization', `Bearer ${tokenA}`)
       .send(sampleEntry());
     const id = (created.body as ClinicalEntryResponse).id;
 
-    // Guardar sin cambios no deja rastro.
     await request(server)
       .patch(`/clinical-entries/${id}`)
       .set('Authorization', `Bearer ${tokenA}`)
-      .send({ diagnosis: sampleEntry().diagnosis })
-      .expect(200);
+      .send({ treatment: 'Paracetamol 1g/8h' })
+      .expect(409);
     const empty = await request(server)
       .get(`/clinical-entries/${id}/revisions`)
       .set('Authorization', `Bearer ${tokenA}`);
     expect(empty.status).toBe(200);
     expect(empty.body).toEqual([]);
-
-    await request(server)
-      .patch(`/clinical-entries/${id}`)
-      .set('Authorization', `Bearer ${tokenA}`)
-      .send({ treatment: 'Paracetamol 1g/8h' })
-      .expect(200);
-    const history = await request(server)
-      .get(`/clinical-entries/${id}/revisions`)
-      .set('Authorization', `Bearer ${tokenA}`);
-    const revisions = history.body as Array<{
-      changes: Record<string, { before: unknown; after: unknown }>;
-    }>;
-    expect(revisions).toHaveLength(1);
-    expect(Object.keys(revisions[0].changes)).toEqual(['treatment']);
-    expect(revisions[0].changes.treatment).toEqual({
-      before: sampleEntry().treatment,
-      after: 'Paracetamol 1g/8h',
-    });
 
     const otherTenant = await request(server)
       .get(`/clinical-entries/${id}/revisions`)
@@ -258,32 +242,29 @@ describe('Historia clinica (clinical entries)', () => {
     expect(otherTenant.status).toBe(404);
   });
 
-  // DELETE itself is admin-only (role boundary covered in
-  // roles.e2e-spec.ts) — tokenA here is tenantA's own admin, so this just
-  // confirms the soft delete's actual effect: the entry disappears from
-  // every normal read, same as a patient's own soft delete.
-  it('soft-deletes a clinical entry: it disappears from GET by id and from the list', async () => {
+  // DELETE sigue siendo solo de administradores (roles.e2e-spec.ts), pero
+  // desde la fase 2 una consulta firmada no se elimina, ni por un
+  // administrador: sigue en la ficha.
+  it('a signed clinical entry is not deleted, not even by an admin', async () => {
     const created = await request(server)
       .post(`/patients/${tenantA.patientId}/clinical-entries`)
       .set('Authorization', `Bearer ${tokenA}`)
-      .send(sampleEntry('Se elimina'));
+      .send(sampleEntry('No se elimina'));
     const id = (created.body as ClinicalEntryResponse).id;
 
     const deleteRes = await request(server)
       .delete(`/clinical-entries/${id}`)
       .set('Authorization', `Bearer ${tokenA}`);
-    expect(deleteRes.status).toBe(204);
+    expect(deleteRes.status).toBe(409);
 
     const getAfterDelete = await request(server)
       .get(`/clinical-entries/${id}`)
       .set('Authorization', `Bearer ${tokenA}`);
-    expect(getAfterDelete.status).toBe(404);
+    expect(getAfterDelete.status).toBe(200);
 
     const list = await request(server)
       .get(`/patients/${tenantA.patientId}/clinical-entries?pageSize=100`)
       .set('Authorization', `Bearer ${tokenA}`);
-    expect((list.body as PaginatedEntries).data.map((e) => e.id)).not.toContain(
-      id,
-    );
+    expect((list.body as PaginatedEntries).data.map((e) => e.id)).toContain(id);
   });
 });
