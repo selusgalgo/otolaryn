@@ -25,6 +25,7 @@ import { cn, formatDateOnly, formatDocumentId } from "@/lib/utils";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
 import { focusFirstFieldError } from "@/lib/form-errors";
 import { useFieldErrors } from "@/lib/use-field-errors";
+import { latestBirthDate } from "@/lib/birth-date";
 import { formatPhone } from "@/lib/phone";
 import {
   whenDiscardConfirmed,
@@ -256,6 +257,7 @@ export function PatientDataCard({
                 id="dateOfBirth"
                 name="dateOfBirth"
                 type="date"
+                max={latestBirthDate(patient.dateOfBirth)}
                 defaultValue={patient.dateOfBirth?.slice(0, 10)}
                 // Obligatorio solo si el paciente ya la tiene: así no se
                 // puede borrar, pero un paciente importado sin fecha se

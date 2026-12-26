@@ -278,6 +278,27 @@ describe('Patients CRUD', () => {
     expect(res.status).toBe(400);
   });
 
+  it('rejects a future dateOfBirth on create and on update', async () => {
+    const future = await request(server)
+      .post('/patients')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ ...samplePatient('future-birth'), dateOfBirth: '2999-05-04' })
+      .expect(400);
+    expect((future.body as { message: string }).message).toBe(
+      'La fecha de nacimiento no puede ser posterior a hoy',
+    );
+    const created = await request(server)
+      .post('/patients')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send(samplePatient('future-birth-update'))
+      .expect(201);
+    await request(server)
+      .patch(`/patients/${(created.body as PatientResponse).id}`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ dateOfBirth: '2999-05-04' })
+      .expect(400);
+  });
+
   it('rejects a payload with an unknown field', async () => {
     const res = await request(server)
       .post('/patients')

@@ -24,6 +24,7 @@ import {
 } from "@/lib/utils";
 import type { CreatedPatient } from "@/lib/actions/appointments";
 import type { Patient } from "@/lib/types";
+import { latestBirthDate } from "@/lib/birth-date";
 
 type Mode = "existing" | "new";
 
@@ -435,6 +436,7 @@ export function PatientPicker() {
                 id="patientDateOfBirth"
                 name="patientDateOfBirth"
                 type="date"
+                max={latestBirthDate()}
                 value={newIdentity.dateOfBirth}
                 onChange={(event) =>
                   setNewIdentity((current) => ({
