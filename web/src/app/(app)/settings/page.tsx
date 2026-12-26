@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { OutsideScheduleNotice } from "@/components/appointments/outside-schedule-notice";
 import { AbsencesList } from "@/components/settings/absences-list";
@@ -111,6 +113,9 @@ export default async function SettingsPage() {
   return (
     <div className="space-y-12">
       <SettingsSection id="setup">
+        <Button asChild variant="outline">
+          <Link href="/setup">Abrir la configuración guiada</Link>
+        </Button>
         <SetupMilestones
           state={setup}
           canStartPracticing={canStartPracticing(me.role, me.staffFunction)}

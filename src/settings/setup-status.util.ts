@@ -30,6 +30,9 @@ export interface SetupMilestone {
 
 export interface SetupFacts {
   clinicHours: number;
+  // Si alguien de la clínica ha guardado el horario: una nueva trae uno de
+  // serie, que no cuenta hasta que se revisa.
+  hoursReviewed: boolean;
   practitioners: number;
   appointmentTypes: number;
   holidayRegion: string | null;
@@ -104,9 +107,13 @@ export function buildSetupMilestones(facts: SetupFacts): SetupMilestone[] {
     {
       key: 'clinic-hours',
       label: 'Horario de la clínica',
-      done: open,
+      done: open && facts.hoursReviewed,
       required: true,
       href: '/settings#clinic-hours',
+      ...(open &&
+        !facts.hoursReviewed && {
+          hint: 'Trae uno de serie (de lunes a viernes, mañana y tarde): revísalo y guárdalo.',
+        }),
     },
     {
       key: 'practitioner',

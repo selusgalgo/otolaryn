@@ -2,7 +2,15 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { passesConsultationSql } from '../iam/practitioner.util';
 import { TenancyContext } from '../tenancy/tenancy-context';
+import type { SetupAssistantDto } from './dto/setup-assistant.dto';
 import type { SetupReviewsDto } from './dto/setup-reviews.dto';
+import {
+  confirmSetupStep,
+  setSetupAssistantStatus,
+  type SetupAssistantState,
+  type SetupAssistantStatus,
+  type SetupStep,
+} from './setup-assistant.util';
 import {
   buildSetupMilestones,
   type SetupMilestone,
@@ -29,12 +37,16 @@ interface TenantRow {
   appointment_types: number;
   whatsapp_types: number;
   privacy_notices: number;
+  setup_assistant_status: SetupAssistantStatus;
+  setup_steps_confirmed: SetupStep[];
 }
 
 export interface SetupState {
   milestones: SetupMilestone[];
   // Si se enseña en Inicio al administrador.
   showOnDashboard: boolean;
+  // El asistente de configuración: cómo se dejó y qué pasos se han revisado.
+  assistant: SetupAssistantState;
 }
 
 // Siempre dentro de la petición de la clínica (TenantContextInterceptor): la
@@ -54,6 +66,7 @@ export class SetupStatusService {
               t.health_registry_number, t.holiday_region,
               t.antecedents_reviewed_at, t.insurers_reviewed_at,
               t.agenda_ready_at, t.consultation_ready_at,
+              t.setup_assistant_status, t.setup_steps_confirmed,
               NULLIF(concat_ws(' ', ua.first_name, ua.last_name), '') AS antecedents_reviewer,
               NULLIF(concat_ws(' ', ui.first_name, ui.last_name), '') AS insurers_reviewer,
               (SELECT count(*)::int FROM iam.clinic_hours h WHERE h.tenant_id = t.id) AS clinic_hours,
@@ -76,6 +89,10 @@ export class SetupStatusService {
 
     const milestones = buildSetupMilestones({
       clinicHours: row.clinic_hours,
+      // Una clínica anterior al asistente ya usa su horario.
+      hoursReviewed:
+        row.setup_assistant_status === null ||
+        row.setup_steps_confirmed.includes('hours'),
       practitioners: row.practitioners,
       appointmentTypes: row.appointment_types,
       holidayRegion: row.holiday_region,
@@ -127,7 +144,20 @@ export class SetupStatusService {
         milestones,
         agendaReady && consultationReady,
       ),
+      assistant: {
+        status: row.setup_assistant_status,
+        confirmedSteps: row.setup_steps_confirmed,
+      },
     };
+  }
+
+  async updateAssistant(dto: SetupAssistantDto): Promise<SetupState> {
+    const { manager, tenantId } = this.tenancy;
+    if (dto.confirmedStep)
+      await confirmSetupStep(manager, tenantId, dto.confirmedStep);
+    if (dto.status)
+      await setSetupAssistantStatus(manager, tenantId, dto.status);
+    return this.status();
   }
 
   async setReviews(userId: string, dto: SetupReviewsDto): Promise<SetupState> {

@@ -16,6 +16,7 @@ const item = (done: boolean, required = true): SetupItem => ({
 
 const facts = (over: Partial<SetupFacts> = {}): SetupFacts => ({
   clinicHours: 10,
+  hoursReviewed: true,
   practitioners: 1,
   appointmentTypes: 1,
   holidayRegion: null,
@@ -56,6 +57,14 @@ describe('estado de un hito', () => {
 });
 
 describe('hitos de la clínica', () => {
+  it('el horario de serie de una clínica nueva no cuenta hasta que se revisa', () => {
+    const [agenda] = buildSetupMilestones(facts({ hoursReviewed: false }));
+    expect(agenda.status).toBe('in_progress');
+    const hours = agenda.items.find((i) => i.key === 'clinic-hours');
+    expect(hours?.done).toBe(false);
+    expect(hours?.hint).toMatch(/de serie/);
+  });
+
   it('una clínica que ya funciona no empieza de cero: cuenta lo que ya tiene', () => {
     const [agenda, consultation, whatsapp] = buildSetupMilestones(facts());
     expect(agenda.status).toBe('done');

@@ -17,6 +17,7 @@ import type { DaySchedule, TimeSlot } from "@/lib/types";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
 import { WEEKDAY_LABELS } from "@/lib/schedule-summary";
 import { useSavedFormGuard } from "@/lib/unsaved-changes";
+import { cn } from "@/lib/utils";
 
 const DEFAULT_SLOT: TimeSlot = { startTime: "09:00", endTime: "18:00" };
 
@@ -34,6 +35,8 @@ interface ScheduleFormProps {
   onDirtyChange?: (dirty: boolean) => void;
   // «Guardar turno» en un turno por fechas.
   submitLabel?: string;
+  // En el asistente de configuración: sus botones en lugar de «Guardar».
+  renderFooter?: (pending: boolean) => ReactNode;
   // Campos que van antes de la semana, en el mismo formulario (las fechas de
   // un turno por fechas).
   children?: ReactNode;
@@ -48,6 +51,7 @@ export function ScheduleForm({
   onSuccess,
   onDirtyChange,
   submitLabel = "Guardar horario",
+  renderFooter,
   children,
 }: ScheduleFormProps) {
   const [state, formAction, pending] = useActionState(action, initialState);
@@ -123,7 +127,7 @@ export function ScheduleForm({
     <form
       {...guard.formProps}
       onSubmit={keepValuesOnSubmit(formAction)}
-      className="grid max-w-2xl gap-4"
+      className={cn("grid gap-4", !renderFooter && "max-w-2xl")}
     >
       {children}
       <div className="divide-y">
@@ -238,12 +242,16 @@ export function ScheduleForm({
           {state.error}
         </p>
       )}
-      {state.success && (
+      {state.success && !renderFooter && (
         <p className="text-sm text-success">Horario guardado.</p>
       )}
-      <Button type="submit" disabled={pending} className="w-fit">
-        {pending ? "Guardando..." : submitLabel}
-      </Button>
+      {renderFooter ? (
+        renderFooter(pending)
+      ) : (
+        <Button type="submit" disabled={pending} className="w-fit">
+          {pending ? "Guardando..." : submitLabel}
+        </Button>
+      )}
     </form>
   );
 }

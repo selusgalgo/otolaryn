@@ -19,6 +19,7 @@ beforeEach(() => {
 
 const state: SetupState = {
   showOnDashboard: true,
+  assistant: { status: null, confirmedSteps: [] },
   milestones: [
     {
       key: "agenda",
@@ -138,6 +139,7 @@ describe("puesta en marcha", () => {
 describe("«Yo paso consulta» en la puesta en marcha", () => {
   const noDoctor: SetupState = {
     showOnDashboard: true,
+    assistant: { status: null, confirmedSteps: [] },
     milestones: [
       {
         key: "agenda",

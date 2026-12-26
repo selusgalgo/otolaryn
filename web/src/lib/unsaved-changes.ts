@@ -68,6 +68,12 @@ export function whenDiscardConfirmed(
   });
 }
 
+// Para un botón que saca de la página sin ser un enlace: pregunta si algún
+// formulario de la pantalla tiene cambios.
+export function whenNothingUnsaved(proceed: () => void): void {
+  whenDiscardConfirmed(hasUnsavedChanges(), proceed);
+}
+
 function handleDocumentClick(event: MouseEvent): void {
   if (bypassNextClick) {
     bypassNextClick = false;
