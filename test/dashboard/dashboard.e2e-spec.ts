@@ -26,6 +26,7 @@ interface ClinicalEntryResponse {
   id: string;
   patientId: string;
   authorUserId: string;
+  patientName?: string | null;
 }
 
 interface TodayDashboardResponse {
@@ -223,6 +224,20 @@ describe('Dashboard (Escritorio) — Hoy', () => {
     expect(adminIds).toContain((adminEntry.body as ClinicalEntryResponse).id);
     expect(adminIds).toContain(
       (colleagueEntry.body as ClinicalEntryResponse).id,
+    );
+    // Con el nombre del paciente: Inicio ya no pide la ficha de cada uno, que
+    // quedaría en el registro de accesos como si se hubiera abierto.
+    const patient = (
+      await request(server)
+        .get(`/patients/${tenantA.patientId}`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .expect(200)
+    ).body as { firstName: string; lastName: string };
+    const ownEntry = (
+      (adminView.body as TodayDashboardResponse).clinicalEntries ?? []
+    ).find((e) => e.id === (adminEntry.body as ClinicalEntryResponse).id);
+    expect(ownEntry?.patientName).toBe(
+      `${patient.firstName} ${patient.lastName}`,
     );
 
     const profesionalView = await request(server)

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AccessLogModule } from '../access-log/access-log.module';
 import { ImportJobsModule } from '../import-jobs/import-jobs.module';
 import { InsuranceModule } from '../insurance/insurance.module';
 import { TenancyModule } from '../tenancy/tenancy.module';
@@ -12,7 +13,7 @@ import { PatientsService } from './patients.service';
   // get-or-create needs InsuranceService; the antecedente_types it needs
   // for mapping are fetched directly via TenancyContext in the
   // controller instead, see PatientsController.
-  imports: [TenancyModule, InsuranceModule, ImportJobsModule],
+  imports: [TenancyModule, InsuranceModule, ImportJobsModule, AccessLogModule],
   controllers: [PatientsController],
   providers: [PatientsService],
   exports: [PatientsService],

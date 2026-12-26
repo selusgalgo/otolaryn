@@ -17,6 +17,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
+import { AccessLogService } from '../access-log/access-log.service';
 import { CurrentUser } from '../iam/current-user.decorator';
 import { MAX_IMPORT_FILE_BYTES } from '../shared/spreadsheet-import.util';
 import type { CurrentUserPayload } from '../iam/current-user.decorator';
@@ -75,6 +76,7 @@ export class ClinicalEntriesController {
     private readonly clinicalEntries: ClinicalEntriesService,
     private readonly addenda: ClinicalEntryAddendaService,
     private readonly drafts: ClinicalEntryDraftsService,
+    private readonly accessLog: AccessLogService,
   ) {}
 
   @Post('patients/:patientId/clinical-entries')
@@ -258,11 +260,19 @@ export class ClinicalEntriesController {
 
   @Get('clinical-entries/:id')
   @Roles('admin', 'profesional', 'recepcion')
-  findOne(
+  // Abrir una consulta queda en el registro de accesos (también recepción, que
+  // la recibe sin el contenido clínico).
+  async findOne(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: CurrentUserPayload,
   ) {
-    return this.clinicalEntries.findOneVisibleTo(id, user);
+    const entry = await this.clinicalEntries.findOneVisibleTo(id, user);
+    await this.accessLog.record(user, {
+      action: 'consulta',
+      patientId: entry.patientId,
+      clinicalEntryId: entry.id,
+    });
+    return entry;
   }
 
   // Ya no se edita en el sitio: 409 con el motivo (usa una adenda).

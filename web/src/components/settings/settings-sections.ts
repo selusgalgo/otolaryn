@@ -4,6 +4,7 @@ import {
   ClipboardDocumentListIcon,
   ChatBubbleLeftRightIcon,
   ClockIcon,
+  DocumentCheckIcon,
   LockClosedIcon,
   RocketLaunchIcon,
   ShieldCheckIcon,
@@ -65,6 +66,13 @@ export const SETTINGS_SECTIONS: {
     title: "Compañías de seguros",
     description: "Aseguradoras con las que trabaja la clínica.",
     icon: ShieldCheckIcon,
+  },
+  {
+    id: "consents",
+    title: "Consentimientos",
+    description:
+      "Los textos que firman los pacientes en la clínica: cláusula informativa, comunicaciones, imagen y consentimientos informados.",
+    icon: DocumentCheckIcon,
   },
   {
     id: "security",

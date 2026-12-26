@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   Table,
@@ -7,6 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
 import { CreateUserDialog } from "@/components/users/create-user-dialog";
 import { RoleBadge } from "@/components/users/role-badge";
 import { UserRowActions } from "@/components/users/user-row-actions";
@@ -42,7 +44,18 @@ export default async function UsersPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Usuarios" actions={<CreateUserDialog />} />
+      <PageHeader
+        title="Usuarios"
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {/* Quién ha abierto fichas, consultas y PDF (solo administración). */}
+            <Button asChild variant="outline">
+              <Link href="/users/access-log">Registro de accesos</Link>
+            </Button>
+            <CreateUserDialog />
+          </div>
+        }
+      />
 
       <div className="rounded-md border bg-background">
         <Table>
