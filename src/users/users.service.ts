@@ -241,7 +241,7 @@ export class UsersService {
     ]);
     if (hasAppointments || hasClinicalEntries) {
       throw new ConflictException(
-        'Este usuario tiene citas o entradas de historia clínica asociadas — no se puede eliminar.',
+        'Este usuario tiene citas o consultas asociadas — no se puede eliminar.',
       );
     }
     // Sus borradores (author_user_id es NOT NULL) se van con él, y también los

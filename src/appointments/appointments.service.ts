@@ -281,11 +281,12 @@ export class AppointmentsService {
     query: ListAppointmentsQueryDto,
     user: CurrentUserPayload,
   ): Promise<PaginatedResult<Appointment & AppointmentNames>> {
+    const direction = query.order === 'desc' ? 'DESC' : 'ASC';
     const qb = this.withNames(this.repo.createQueryBuilder('a'))
       // id as tiebreaker: without it, citas at the same time may repeat or
       // vanish between pages.
-      .orderBy('a.scheduledAt', 'ASC')
-      .addOrderBy('a.id', 'ASC');
+      .orderBy('a.scheduledAt', direction)
+      .addOrderBy('a.id', direction);
 
     if (query.from) {
       qb.andWhere('a.scheduledAt >= :from', { from: query.from });

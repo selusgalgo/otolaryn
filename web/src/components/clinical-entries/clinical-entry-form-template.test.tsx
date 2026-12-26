@@ -48,7 +48,7 @@ describe("ClinicalEntryForm — plantillas de consulta", () => {
     ]);
   });
 
-  it("la plantilla de cirugía pinta Enfermedad actual, Evolución, Diagnóstico, Informe y Doctor que lo envía", () => {
+  it("la plantilla de cirugía pinta Enfermedad actual, Evolución, Diagnóstico, Informe y Profesional que lo envía", () => {
     render(
       <DraftScopeProvider scope={null}>
         <ClinicalEntryForm
@@ -63,10 +63,10 @@ describe("ClinicalEntryForm — plantillas de consulta", () => {
       "Evolución",
       "Diagnóstico",
       "Informe",
-      "Doctor que lo envía",
+      "Profesional que lo envía",
     ]);
     // Sugerencias del campo de texto libre.
-    expect(screen.getByLabelText("Doctor que lo envía")).toHaveAttribute(
+    expect(screen.getByLabelText("Profesional que lo envía")).toHaveAttribute(
       "list",
       "referringDoctor-options",
     );
@@ -103,7 +103,7 @@ describe("ClinicalEntryForm — plantillas de consulta", () => {
     );
     expect(paintedLabels()).toContain("Tratamiento");
 
-    fireEvent.change(screen.getByLabelText("Doctor que lo envía"), {
+    fireEvent.change(screen.getByLabelText("Profesional que lo envía"), {
       target: { value: "Dra. López" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));

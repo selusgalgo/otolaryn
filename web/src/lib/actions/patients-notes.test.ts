@@ -50,3 +50,31 @@ describe("updatePatientAction y la historia clínica", () => {
     expect(sentBody()).toHaveProperty("notes", "Otitis");
   });
 });
+
+// El formulario de edición del listado (PatientForm) no lleva «Primera
+// consulta»: mandar null ahí borraba la fecha puesta a mano en la ficha.
+describe("updatePatientAction y la primera consulta", () => {
+  it("no envía firstConsultationOverride si el formulario no tiene ese campo", async () => {
+    await updatePatientAction("p1", {}, form(base));
+    expect(sentBody()).not.toHaveProperty("firstConsultationOverride");
+  });
+
+  it("la envía, también vacía, si el formulario la lleva (Datos del paciente)", async () => {
+    await updatePatientAction(
+      "p1",
+      {},
+      form({ ...base, firstConsultationOverride: "" }),
+    );
+    expect(sentBody()).toHaveProperty("firstConsultationOverride", null);
+    apiFetch.mockClear();
+    await updatePatientAction(
+      "p1",
+      {},
+      form({ ...base, firstConsultationOverride: "2020-03-01" }),
+    );
+    expect(sentBody()).toHaveProperty(
+      "firstConsultationOverride",
+      "2020-03-01",
+    );
+  });
+});

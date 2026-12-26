@@ -1,0 +1,65 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/actions/patients", () => ({
+  updatePatientAction: vi.fn(() => Promise.resolve({})),
+}));
+vi.mock("@/components/patients/holder-picker", () => ({
+  HolderPicker: () => <div>Titular</div>,
+}));
+vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
+
+import { PatientDataCard } from "./patient-data-card";
+import type { Patient } from "@/lib/types";
+
+const patient = {
+  id: "p1",
+  firstName: "Carmen",
+  lastName: "Domínguez Reyes",
+  documentId: null,
+  dateOfBirth: "1980-05-01",
+  phone: "+34600000000",
+  drugAllergiesStatus: "sin_preguntar",
+  creationSource: "manual",
+} as unknown as Patient;
+
+// Fase 3 · punto 5: «Editar» en la cabecera de «Datos del paciente»; al
+// editar, «Guardar cambios» y «Cancelar» van debajo de los campos, nunca
+// donde estaba «Editar». El nombre, que la cabecera de la ficha solo
+// enseña, se edita aquí.
+describe("PatientDataCard", () => {
+  it("Guardar y Cancelar van debajo de los campos, no en la cabecera", () => {
+    render(<PatientDataCard patient={patient} />);
+    const header = screen.getByText("Datos del paciente").parentElement!;
+    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+
+    expect(screen.queryByRole("button", { name: "Editar" })).toBeNull();
+    const guardar = screen.getByRole("button", { name: "Guardar cambios" });
+    const cancelar = screen.getByRole("button", { name: "Cancelar" });
+    expect(header.contains(guardar)).toBe(false);
+    expect(
+      guardar.compareDocumentPosition(cancelar) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const lastField = screen.getByLabelText("Nº de seguro privado");
+    expect(
+      lastField.compareDocumentPosition(guardar) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    expect((screen.getByLabelText("Nombre") as HTMLInputElement).value).toBe(
+      "Carmen",
+    );
+    expect((screen.getByLabelText("Apellidos") as HTMLInputElement).value).toBe(
+      "Domínguez Reyes",
+    );
+  });
+
+  it("Cancelar sin cambios vuelve a la lectura", () => {
+    render(<PatientDataCard patient={patient} />);
+    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.getByRole("button", { name: "Editar" })).toBeTruthy();
+    expect(screen.getByText("+34600000000")).toBeTruthy();
+  });
+});

@@ -35,6 +35,7 @@ const ALIASES: Partial<Record<ConsultationField, string[]>> = {
   chiefComplaint: ['Motivo', 'Motivo de consulta', 'Enfermedad actual'],
   followUpNotes: ['Seguimiento'],
   referringDoctor: [
+    'Doctor que lo envía',
     'Médico que lo envía',
     'Remitente',
     'Derivado por',

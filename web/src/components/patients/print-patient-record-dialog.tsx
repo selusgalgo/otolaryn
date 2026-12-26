@@ -30,7 +30,7 @@ const SECTIONS = [
     label: "Antecedentes familiares",
     clinical: true,
   },
-  { id: "historia", label: "Historia clínica", clinical: false },
+  { id: "historia", label: "Resumen clínico", clinical: false },
   { id: "consultas", label: "Consultas", clinical: true },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["id"];
