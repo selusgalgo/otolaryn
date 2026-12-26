@@ -81,7 +81,7 @@ const CLINICAL_ENTRIES_PAGE_SIZE = 50;
 const UPCOMING_APPOINTMENTS = 20;
 const PAST_APPOINTMENTS = 10;
 const DATE_PILL_CLASS =
-  "inline-flex items-center rounded-md px-1 py-1 text-sm font-medium whitespace-nowrap text-primary underline-offset-4 hover:underline";
+  "-m-1 inline-flex items-center rounded-md p-1 text-sm font-medium whitespace-nowrap text-primary underline-offset-4 hover:underline";
 
 // En la zona horaria de la clínica, no en la del proceso que pinta la
 // página (el servidor): con el servidor en UTC una consulta de las 18:30

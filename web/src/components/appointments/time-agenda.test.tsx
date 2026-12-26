@@ -171,6 +171,23 @@ describe("Agenda por horas", () => {
     ).toHaveAttribute("href", "/appointments?date=2030-01-22&view=week");
   });
 
+  // El nombre se partía a media línea en las citas de media hora.
+  it("una cita de media hora enseña líneas enteras, sin margen que las corte", () => {
+    render(
+      <AgendaTimeGrid
+        days={["2030-01-15"]}
+        columns={[{ id: "luis", label: "Dr. Luis Gil" }]}
+        appointments={[cita("1", "luis", "2030-01-15T09:00")]}
+        schedule={schedule}
+        todayKey="2030-01-15"
+      />,
+    );
+    const link = screen.getByRole("link", { name: /Paciente 1/ });
+    expect(link).not.toHaveClass("py-1");
+    expect(link.firstElementChild).toHaveClass("line-clamp-2");
+    expect(link.firstElementChild).toHaveTextContent("09:00 Paciente 1");
+  });
+
   // Con 7rem por columna, dos profesionales por cinco días no cabían a 1440 px
   // y el viernes salía cortado.
   it("la semana de dos profesionales cabe en un portátil", () => {

@@ -50,7 +50,9 @@ export function ScrollX({
   const edge =
     "pointer-events-none absolute inset-y-0 z-30 w-6 from-foreground/15 to-transparent";
   return (
-    <div className={cn("relative overflow-hidden", className)}>
+    <div
+      className={cn("relative overflow-hidden rounded-[inherit]", className)}
+    >
       <div
         ref={ref}
         data-slot="scroll-x"

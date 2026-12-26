@@ -281,13 +281,24 @@ export function AgendaTimeGrid({
                           aria-label={summary}
                           title={summary}
                           className={cn(
-                            "block h-full overflow-hidden rounded-md px-2 py-1 text-xs leading-tight shadow-xs hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            "flex h-full flex-col overflow-hidden rounded-md px-2 text-xs leading-tight shadow-xs hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            // En media hora caben justo dos líneas, sin margen.
+                            blockHeight >= 40 ? "py-1" : "justify-center",
                             appointmentBlockClass(a.status),
                             a.outOfHoursUrgent && "ring-2 ring-warning-strong",
                           )}
                         >
-                          <span className="font-semibold">{time}</span>{" "}
-                          <span className="font-medium">{patient}</span>
+                          <span
+                            className={cn(
+                              "shrink-0 font-medium",
+                              blockHeight >= 32
+                                ? "line-clamp-2"
+                                : "line-clamp-1",
+                            )}
+                          >
+                            <span className="font-semibold">{time}</span>{" "}
+                            {patient}
+                          </span>
                           {detail && blockHeight >= 40 && (
                             <span className="block truncate">{detail}</span>
                           )}
