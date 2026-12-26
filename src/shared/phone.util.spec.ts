@@ -42,7 +42,7 @@ describe('teléfono a medias', () => {
     '+34 954 123 456',
     '+376 312 345',
     '0044 7700 900123',
-    '645575702/955761278',
+    '600111222/910000000',
     '954 123 456 ext. 4',
   ])('no lo es «%s»', (phone) => expect(isIncompletePhone(phone)).toBe(false));
 
