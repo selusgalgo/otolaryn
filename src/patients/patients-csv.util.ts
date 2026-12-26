@@ -352,8 +352,8 @@ function cellToAntecedenteMark(value: unknown): {
 
 // NIF (8 digits + control letter) or NIE (X/Y/Z + 7 digits + letter) —
 // this legacy export has no Documento column at all, but ~20% of its
-// PROFESION cells have one typed in anyway, sometimes alone ("28883086P"),
-// sometimes after the real profession ("MAESTRO 28556177K"). A row that
+// PROFESION cells have one typed in anyway, sometimes alone ("12345678Z"),
+// sometimes after the real profession ("MAESTRO 87654321X"). A row that
 // carries a real NIF this way is worth keeping as the real documentId
 // instead of an auto-generated placeholder.
 const NIF_NIE_RE = /\b([0-9]{8}[A-Za-z]|[XYZxyz][0-9]{7}[A-Za-z])\b/;
