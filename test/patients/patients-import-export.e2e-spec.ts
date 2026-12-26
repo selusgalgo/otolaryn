@@ -340,7 +340,7 @@ describe('Patients — export/import CSV/XLSX', () => {
   });
 
   it('splits two phone numbers crammed into one Teléfono cell into phone/phone2', async () => {
-    // Real legacy data does this ("645575702/955761278") instead of using
+    // Real legacy data does this ("600111222/954111111") instead of using
     // a genuine second column — confirmed against a real sample of
     // pacientes.xls.
     const csv = [
@@ -349,7 +349,7 @@ describe('Patients — export/import CSV/XLSX', () => {
         firstName: 'DosTelefonos',
         lastName: 'Uno',
         documentId: 'TEL-001',
-        phone: '645575702/955761278',
+        phone: '600111222/954111111',
       }),
     ].join('\n');
 
@@ -366,12 +366,12 @@ describe('Patients — export/import CSV/XLSX', () => {
       .set('Authorization', `Bearer ${tokenA}`);
     const patient = (list.body as PaginatedPatients).data[0];
     // Separados y cada uno en el formato único de teléfono.
-    expect(patient.phone).toBe('+34 645 575 702');
-    expect(patient.phone2).toBe('+34 955 761 278');
+    expect(patient.phone).toBe('+34 600 111 222');
+    expect(patient.phone2).toBe('+34 954 111 111');
   });
 
   it('splits an unambiguous "calle - PROVINCIA" Dirección into address/province', async () => {
-    // Real legacy data: "SALINAS Nº 8 LORA DEL RIO - SEVILLA" — confirmed
+    // Shape seen in legacy files: "CALLE FALSA Nº 1 LORA DEL RIO - SEVILLA" — confirmed
     // against a real sample of pacientes.xls. City stays unknown on
     // purpose (which town within Sevilla isn't derivable from this).
     const csv = [
@@ -380,7 +380,7 @@ describe('Patients — export/import CSV/XLSX', () => {
         firstName: 'ConProvincia',
         lastName: 'Uno',
         documentId: 'DIR-001',
-        address: 'SALINAS Nº 8 LORA DEL RIO - SEVILLA',
+        address: 'CALLE FALSA Nº 1 LORA DEL RIO - SEVILLA',
       }),
     ].join('\n');
 
@@ -396,7 +396,7 @@ describe('Patients — export/import CSV/XLSX', () => {
       .get('/patients?search=ConProvincia')
       .set('Authorization', `Bearer ${tokenA}`);
     const patient = (list.body as PaginatedPatients).data[0];
-    expect(patient.address).toBe('SALINAS Nº 8 LORA DEL RIO');
+    expect(patient.address).toBe('CALLE FALSA Nº 1 LORA DEL RIO');
     expect(patient.province).toBe('Sevilla');
     expect(patient.city).toBeNull();
   });
@@ -430,7 +430,7 @@ describe('Patients — export/import CSV/XLSX', () => {
   });
 
   it('leaves an ambiguous Dirección (town mashed on with no separator) untouched', async () => {
-    // Real legacy data: "CONDE DE BUSTILLO Nº 2 TRIANA" — Triana is a
+    // Shape seen in legacy files: "CALLE EJEMPLO Nº 2 TRIANA" — Triana is a
     // Sevilla neighbourhood, not a separate town, and there's no separator
     // to signal a split was even intended. Left as address, not guessed.
     const csv = [
@@ -439,7 +439,7 @@ describe('Patients — export/import CSV/XLSX', () => {
         firstName: 'Ambiguo',
         lastName: 'Uno',
         documentId: 'DIR-003',
-        address: 'CONDE DE BUSTILLO Nº 2 TRIANA',
+        address: 'CALLE EJEMPLO Nº 2 TRIANA',
       }),
     ].join('\n');
 
@@ -455,7 +455,7 @@ describe('Patients — export/import CSV/XLSX', () => {
       .get('/patients?search=Ambiguo')
       .set('Authorization', `Bearer ${tokenA}`);
     const patient = (list.body as PaginatedPatients).data[0];
-    expect(patient.address).toBe('CONDE DE BUSTILLO Nº 2 TRIANA');
+    expect(patient.address).toBe('CALLE EJEMPLO Nº 2 TRIANA');
     expect(patient.city).toBeNull();
     expect(patient.province).toBeNull();
   });
@@ -731,8 +731,8 @@ describe('Patients — export/import CSV/XLSX', () => {
   it('extracts a NIF/NIE embedded in Profesión as documentId when no Documento column exists', async () => {
     const csv = [
       'Nombre,Apellidos,Fecha de nacimiento,Teléfono,Profesión',
-      'ConNif,Puro,1990-06-15,+34600222333,28883086P',
-      'ConNif,Mixto,1991-07-16,+34600222444,MAESTRO 28556177K',
+      'ConNif,Puro,1990-06-15,+34600222333,12345678Z',
+      'ConNif,Mixto,1991-07-16,+34600222444,MAESTRO 87654321X',
       'SinNif,Normal,1992-08-17,+34600222555,POLICIA LOCAL',
     ].join('\n');
 
@@ -755,11 +755,11 @@ describe('Patients — export/import CSV/XLSX', () => {
     const mixto = patients.find((p) => p.lastName === 'Mixto')!;
     // Pure NIF: becomes the documentId, profession left empty rather than
     // storing the NIF a second time as free text.
-    expect(puro.documentId).toBe('28883086P');
+    expect(puro.documentId).toBe('12345678Z');
     expect(puro.profession).toBeNull();
     // NIF alongside a real profession: NIF goes to documentId, the
     // profession text survives with the NIF stripped out of it.
-    expect(mixto.documentId).toBe('28556177K');
+    expect(mixto.documentId).toBe('87654321X');
     expect(mixto.profession).toBe('MAESTRO');
 
     const normalList = await request(server)
