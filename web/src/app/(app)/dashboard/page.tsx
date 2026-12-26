@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DraftBadge } from "@/components/clinical-entries/draft-badge";
-import { isDraftExpiringSoon } from "@/lib/draft-expiry";
 import { decodeJwtClaims } from "@/lib/jwt";
 import { getSessionToken } from "@/lib/session";
 import { AgendaCalendar } from "@/components/dashboard/agenda-calendar";
@@ -14,7 +13,17 @@ import {
   formatInClinicTimeZone,
 } from "@/lib/clinic-time";
 import { getPractitionerOptions } from "@/lib/practitioners";
-import type { Patient, Schedule, TodayDashboard } from "@/lib/types";
+import {
+  canWriteDraft,
+  responsibleLabel,
+  writtenByLabel,
+} from "@/lib/consultation-people";
+import type {
+  ClinicalEntry,
+  Patient,
+  Schedule,
+  TodayDashboard,
+} from "@/lib/types";
 import { stripHtml, truncateText } from "@/lib/utils";
 import { PageHeader } from "@/components/layout/page-header";
 
@@ -86,15 +95,24 @@ export default async function DashboardPage() {
   }
 
   const currentUserId = decodeJwtClaims(await getSessionToken())?.sub;
-  const urgentOwnDrafts = (dashboard.drafts ?? []).filter(
-    (draft) =>
-      draft.authorUserId === currentUserId &&
-      isDraftExpiringSoon(draft.draftExpiresAt),
-  );
-  const urgentDraftIds = new Set(urgentOwnDrafts.map((draft) => draft.id));
-  const otherDrafts = (dashboard.drafts ?? []).filter(
-    (draft) => !urgentDraftIds.has(draft.id),
-  );
+  // La API los manda ordenados por profesional responsable (los que aún no
+  // tienen, al final): se agrupan sin reordenar.
+  const draftGroups: { key: string; drafts: ClinicalEntry[] }[] = [];
+  for (const draft of dashboard.drafts ?? []) {
+    const key = draft.practitionerUserId ?? "sin-responsable";
+    const last = draftGroups.at(-1);
+    if (last && last.key === key) {
+      last.drafts.push(draft);
+    } else {
+      draftGroups.push({ key, drafts: [draft] });
+    }
+  }
+  function groupLabel(draft: ClinicalEntry): string {
+    if (!draft.practitionerUserId) return "Sin profesional responsable";
+    if (draft.practitionerUserId === currentUserId) return "Tus borradores";
+    return responsibleLabel(draft) ?? "Profesional sin nombre";
+  }
+  const draftCount = dashboard.drafts?.length ?? 0;
 
   return (
     <div className="space-y-4">
@@ -162,85 +180,71 @@ export default async function DashboardPage() {
         </Card>
       )}
 
-      {urgentOwnDrafts.length > 0 && (
+      {/* Borradores de consulta pendientes: con contenido no caducan nunca, así
+          que siguen aquí hasta que se firman o se descartan. El profesional ve
+          los que escribe o de los que es responsable; el administrador, los de
+          cada profesional de la clínica, agrupados por responsable. */}
+      {dashboard.drafts !== null && draftCount > 0 && (
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
-              Borradores que caducan pronto
+              Borradores pendientes ({draftCount})
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <ul className="divide-y">
-              {urgentOwnDrafts.map((draft) => (
-                <li key={draft.id} className="py-2">
-                  <Link
-                    href={`/patients/${draft.patientId}/clinical-entries/${draft.id}`}
-                    className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 hover:underline"
-                  >
-                    <span className="text-sm">
-                      <span className="font-bold">
-                        {patientName(draft.patientId)}
-                      </span>
-                      {" · "}
-                      {draft.chiefComplaint
-                        ? truncateText(
-                            stripHtml(draft.chiefComplaint),
-                            MOTIVO_MAX_CHARS,
-                          )
-                        : "Sin motivo todavía"}
-                    </span>
-                    <span className="flex flex-wrap items-center gap-3">
-                      <DraftBadge expiresAt={draft.draftExpiresAt} />
-                      <span className="text-sm font-medium">
-                        Continuar borrador →
-                      </span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Borradores de consulta pendientes (los propios; todos los de la clínica
-          para un administrador): recordatorio para terminarlos antes de que se
-          borren solos a los 10 días. Los que están a punto de caducar salen
-          primero y en tono de alerta (ver DraftBadge). */}
-      {dashboard.drafts !== null && otherDrafts.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Borradores pendientes</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ul className="divide-y">
-              {otherDrafts.map((draft) => (
-                <li key={draft.id} className="py-2">
-                  <Link
-                    href={`/patients/${draft.patientId}/clinical-entries/${draft.id}`}
-                    className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 hover:underline"
-                  >
-                    <span className="text-sm">
-                      <span className="font-bold">
-                        {patientName(draft.patientId)}
-                      </span>
-                      {" · "}
-                      {draft.chiefComplaint ? (
-                        truncateText(
-                          stripHtml(draft.chiefComplaint),
-                          MOTIVO_MAX_CHARS,
-                        )
-                      ) : (
-                        <span className="text-muted-foreground">
-                          Sin motivo todavía
+          <CardContent className="space-y-4">
+            {draftGroups.map((group) => (
+              <section key={group.key} aria-labelledby={`drafts-${group.key}`}>
+                <h3
+                  id={`drafts-${group.key}`}
+                  className="text-sm font-semibold"
+                >
+                  {groupLabel(group.drafts[0])}{" "}
+                  <span className="font-normal text-muted-foreground">
+                    ({group.drafts.length})
+                  </span>
+                </h3>
+                <ul className="divide-y">
+                  {group.drafts.map((draft) => (
+                    <li key={draft.id} className="py-2">
+                      <Link
+                        href={`/patients/${draft.patientId}/clinical-entries/${draft.id}`}
+                        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 hover:underline"
+                      >
+                        <span className="text-sm">
+                          <span className="font-bold">
+                            {patientName(draft.patientId)}
+                          </span>
+                          {" · "}
+                          {draft.chiefComplaint ? (
+                            truncateText(
+                              stripHtml(draft.chiefComplaint),
+                              MOTIVO_MAX_CHARS,
+                            )
+                          ) : (
+                            <span className="text-muted-foreground">
+                              Sin motivo todavía
+                            </span>
+                          )}
+                          {writtenByLabel(draft) && (
+                            <span className="block text-xs text-muted-foreground">
+                              {writtenByLabel(draft)}
+                            </span>
+                          )}
                         </span>
-                      )}
-                    </span>
-                    <DraftBadge expiresAt={draft.draftExpiresAt} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
+                        <span className="flex flex-wrap items-center gap-3">
+                          <DraftBadge savedAt={draft.draftUpdatedAt} />
+                          <span className="text-sm font-medium">
+                            {canWriteDraft(draft, currentUserId)
+                              ? "Continuar borrador →"
+                              : "Ver borrador →"}
+                          </span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
           </CardContent>
         </Card>
       )}

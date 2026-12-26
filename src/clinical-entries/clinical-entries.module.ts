@@ -11,6 +11,7 @@ import { ClinicalEntryAttachmentsService } from './clinical-entry-attachments.se
 import { ClinicalEntryDraftsController } from './clinical-entry-drafts.controller';
 import { ClinicalEntryDraftsPurgeService } from './clinical-entry-drafts-purge.service';
 import { ClinicalEntryDraftsService } from './clinical-entry-drafts.service';
+import { ClinicalEntryPractitionerService } from './clinical-entry-practitioner.service';
 
 @Module({
   // InsuranceModule for the Consultas importer's aseguradora
@@ -32,6 +33,7 @@ import { ClinicalEntryDraftsService } from './clinical-entry-drafts.service';
     ClinicalEntryDraftsService,
     ClinicalEntryDraftsPurgeService,
     ClinicalEntryAttachmentsService,
+    ClinicalEntryPractitionerService,
   ],
   exports: [ClinicalEntriesService, ClinicalEntryDraftsPurgeService],
 })

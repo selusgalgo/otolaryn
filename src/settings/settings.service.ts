@@ -22,7 +22,10 @@ import type { CurrentUserPayload } from '../iam/current-user.decorator';
 import { PractitionerHour } from '../iam/entities/practitioner-hour.entity';
 import { ScheduleAbsence } from '../iam/entities/schedule-absence.entity';
 import { Tenant } from '../iam/entities/tenant.entity';
-import { User } from '../iam/entities/user.entity';
+import {
+  isActivePractitioner,
+  passesConsultationSql,
+} from '../iam/practitioner.util';
 import {
   appointmentDefaultsOf,
   applyAppointmentDefaults,
@@ -160,7 +163,7 @@ export class SettingsService {
     return withTenantSharedLock(this.dataSource, tenantId, async (manager) => {
       await this.findTenant(tenantId, manager);
       const rows = await manager.query(
-        `SELECT id FROM iam.users WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND active = true AND (role = 'profesional' OR (role = 'admin' AND staff_function = 'profesional'))`,
+        `SELECT id FROM iam.users u WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND active = true AND ${passesConsultationSql('u')}`,
         [tenantId, dto.practitionerIds],
       );
       if (rows.length !== dto.practitionerIds.length)
@@ -444,18 +447,11 @@ export class SettingsService {
     tenantId: string,
     practitionerId: string,
   ): Promise<void> {
-    const exists = await manager.exists(User, {
-      where: [
-        { id: practitionerId, tenantId, active: true, role: 'profesional' },
-        {
-          id: practitionerId,
-          tenantId,
-          active: true,
-          role: 'admin',
-          staffFunction: 'profesional',
-        },
-      ],
-    });
+    const exists = await isActivePractitioner(
+      manager,
+      tenantId,
+      practitionerId,
+    );
     if (!exists) {
       throw new NotFoundException(
         'El profesional seleccionado no existe en esta clínica',

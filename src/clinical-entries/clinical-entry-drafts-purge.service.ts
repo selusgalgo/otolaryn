@@ -5,18 +5,22 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { AttachmentStorage } from '../attachments/attachment-storage.service';
 import { acquireTenantSharedTransactionLock } from '../tenancy/tenant-operation-lock';
-import { DRAFT_TTL_DAYS } from './clinical-entry-draft.util';
+import {
+  draftHasNoContentSql,
+  EMPTY_DRAFT_TTL_DAYS,
+} from './clinical-entry-draft.util';
 
 const FIRST_RUN_DELAY_MS = 60_000;
 const RUN_EVERY_MS = 60 * 60 * 1000;
 
-// Borra los borradores que llevan DRAFT_TTL_DAYS sin tocarse. clinical_entries
-// tiene RLS por clínica, así que se recorre cada clínica fijando su contexto
-// (la misma transacción con app.tenant_id que usa TenantContextInterceptor).
-// Aunque este borrado fallara o no hubiera corrido, un borrador caducado ya no
-// se lista ni se puede abrir (ver ClinicalEntryDraftsService.findLiveDraft).
+// Borra los borradores VACÍOS (ningún campo con texto y ningún adjunto) que
+// llevan EMPTY_DRAFT_TTL_DAYS sin tocarse: los que se abrieron y se dejaron en
+// blanco. Un borrador con contenido clínico no se borra nunca solo; se queda
+// hasta que se firma o se descarta, y sale en Inicio. Como los borrados no
+// tienen adjuntos, no hay archivos que limpiar. clinical_entries tiene RLS por
+// clínica, así que se recorre cada clínica fijando su contexto (la misma
+// transacción con app.tenant_id que usa TenantContextInterceptor).
 // Sin dependencia de @nestjs/schedule: un temporizador por hora basta, y no
 // arranca en tests.
 @Injectable()
@@ -27,15 +31,12 @@ export class ClinicalEntryDraftsPurgeService
   private first?: NodeJS.Timeout;
   private timer?: NodeJS.Timeout;
 
-  constructor(
-    private readonly dataSource: DataSource,
-    private readonly storage: AttachmentStorage,
-  ) {}
+  constructor(private readonly dataSource: DataSource) {}
 
   onModuleInit(): void {
     if (process.env.NODE_ENV === 'test') return;
     const run = () =>
-      this.purgeExpiredDrafts().catch((err: unknown) =>
+      this.purgeStaleEmptyDrafts().catch((err: unknown) =>
         this.logger.error(
           `No se pudieron purgar los borradores: ${err instanceof Error ? err.message : String(err)}`,
         ),
@@ -51,7 +52,7 @@ export class ClinicalEntryDraftsPurgeService
     clearInterval(this.timer);
   }
 
-  async purgeExpiredDrafts(): Promise<number> {
+  async purgeStaleEmptyDrafts(): Promise<number> {
     const tenants = await this.dataSource.query<{ id: string }[]>(
       `SELECT id FROM iam.tenants`,
     );
@@ -66,28 +67,18 @@ export class ClinicalEntryDraftsPurgeService
           `SELECT set_config('app.tenant_id', $1, true)`,
           [id],
         );
-        // Los archivos de los adjuntos de esos borradores: las filas se van en
-        // cascada con el borrador, los archivos hay que borrarlos aparte.
-        const files = (await queryRunner.query(
-          `SELECT a.storage_key
-             FROM public.clinical_entry_attachments a
-             JOIN public.clinical_entries e ON e.id = a.clinical_entry_id
-            WHERE e.status = 'borrador'
-              AND e.draft_updated_at < now() - make_interval(days => $1)`,
-          [DRAFT_TTL_DAYS],
-        )) as { storage_key: string }[];
         // Resultado estructurado: con DELETE el driver de Postgres devuelve
         // otra forma que con SELECT, y `affected` es el recuento fiable.
         const result = (await queryRunner.query(
-          `DELETE FROM public.clinical_entries
-             WHERE status = 'borrador'
-               AND draft_updated_at < now() - make_interval(days => $1)`,
-          [DRAFT_TTL_DAYS],
+          `DELETE FROM public.clinical_entries e
+             WHERE e.status = 'borrador'
+               AND e.draft_updated_at < now() - make_interval(days => $1)
+               AND ${draftHasNoContentSql('e')}`,
+          [EMPTY_DRAFT_TTL_DAYS],
           true,
         )) as { affected?: number };
         await queryRunner.commitTransaction();
         deleted += result.affected ?? 0;
-        await this.storage.deleteMany(files.map((f) => f.storage_key));
       } catch (err) {
         await queryRunner.rollbackTransaction().catch(() => undefined);
         throw err;
@@ -96,7 +87,7 @@ export class ClinicalEntryDraftsPurgeService
       }
     }
     if (deleted > 0) {
-      this.logger.log(`Borradores caducados borrados: ${deleted}`);
+      this.logger.log(`Borradores vacíos borrados: ${deleted}`);
     }
     return deleted;
   }

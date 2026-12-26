@@ -63,12 +63,41 @@ function offsetMinutesAt(instant: Date): number {
 // they represent, as an ISO string ready to send the API as `scheduledAt`.
 export function clinicLocalToUtcIso(date: string, time: string): string {
   // A first guess that treats the wall-clock numbers as if they were UTC —
-  // off from the real instant by exactly the clinic's UTC offset, which is
-  // always a whole number of hours for Europe/Madrid (no half-hour DST here),
-  // so correcting for it in one step is exact.
-  const naiveUtc = new Date(`${date}T${time}:00.000Z`);
-  const offsetMinutes = offsetMinutesAt(naiveUtc);
-  return new Date(naiveUtc.getTime() - offsetMinutes * 60000).toISOString();
+  // off from the real instant by the clinic's UTC offset. That offset has to
+  // be the one in force at the *result*, not at the guess: on the day DST
+  // starts, 01:30 read as UTC already falls after the switch (+2), but 01:30
+  // in Madrid is still winter time (+1). A second look at the corrected
+  // instant settles it. A wall-clock time that doesn't exist (02:30 that
+  // morning) comes out an hour later; an ambiguous one (02:30 the day DST
+  // ends) as the second occurrence.
+  const naiveUtc = new Date(`${date}T${time}:00.000Z`).getTime();
+  const firstOffset = offsetMinutesAt(new Date(naiveUtc));
+  const offset = offsetMinutesAt(new Date(naiveUtc - firstOffset * 60000));
+  return new Date(naiveUtc - offset * 60000).toISOString();
+}
+
+// The value of an <input type="datetime-local"> ("YYYY-MM-DDTHH:MM", clinic
+// wall-clock time) as the UTC instant it means, or null if it isn't one.
+// `new Date(value)` would read it in the timezone of whatever process runs —
+// UTC for a Server Action in production, which stored every consulta an hour
+// (two in summer) late.
+export function clinicDateTimeLocalToUtcIso(value: string): string | null {
+  const match =
+    /^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))T((?:[01]\d|2[0-3]):[0-5]\d)(?::\d{2}(?:\.\d+)?)?$/.exec(
+      value.trim(),
+    );
+  if (!match) return null;
+  const iso = clinicLocalToUtcIso(match[1], match[2]);
+  // "2026-02-31" pasa la expresión pero no es un día: JS lo lleva al 3 de
+  // marzo. Solo se compara el día: la hora que no existe al empezar el
+  // horario de verano (02:30) sí vale, y queda en las 03:30.
+  return clinicDateInputValue(iso) === match[1] ? iso : null;
+}
+
+// The reverse: pre-fills an <input type="datetime-local"> with the clinic
+// wall-clock reading of an instant, wherever the code runs.
+export function clinicDateTimeInputValue(iso: string): string {
+  return `${clinicDateInputValue(iso)}T${clinicTimeInputValue(iso)}`;
 }
 
 // The reverse of clinicLocalToUtcIso's date half — pre-fills a native

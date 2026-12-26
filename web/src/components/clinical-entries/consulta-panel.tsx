@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { RichTextContent } from "@/components/ui/rich-text-content";
 import { AttachmentsPanel } from "@/components/clinical-entries/attachments-panel";
 import { ClinicalEntryForm } from "@/components/clinical-entries/clinical-entry-form";
+import { responsibleLabel, writtenByLabel } from "@/lib/consultation-people";
 import { DeleteClinicalEntryButton } from "@/components/clinical-entries/delete-clinical-entry-button";
 import { RestrictedConsulta } from "@/components/clinical-entries/restricted-consulta";
 import {
@@ -39,6 +40,8 @@ import {
   type ConsultationField,
   type ConsultationTemplate,
 } from "@/lib/consultation-template";
+import { PatientClinicalHeader } from "@/components/patients/patient-clinical-header";
+import type { PatientClinicalSummary } from "@/lib/patient-clinical-summary";
 import type { ClinicalEntry } from "@/lib/types";
 import {
   confirmDiscardUnsavedChanges,
@@ -99,6 +102,9 @@ interface ConsultaWorkspaceProps {
   canViewContent: boolean;
   canEdit: boolean;
   canDelete: boolean;
+  // Alergias, medicación y antecedentes, fijos bajo el título del panel (null
+  // para Recepción, que no ve contenido clínico).
+  clinicalSummary?: PatientClinicalSummary | null;
   // La ficha completa: queda detrás del panel, oscurecida.
   children: ReactNode;
 }
@@ -111,6 +117,7 @@ export function ConsultaWorkspace({
   canViewContent,
   canEdit,
   canDelete,
+  clinicalSummary,
   children,
 }: ConsultaWorkspaceProps) {
   const searchParams = useSearchParams();
@@ -174,6 +181,7 @@ export function ConsultaWorkspace({
                 canViewContent={canViewContent}
                 canEdit={canEdit}
                 canDelete={canDelete}
+                clinicalSummary={clinicalSummary ?? null}
                 newer={index > 0 ? signed[index - 1] : null}
                 older={index < signed.length - 1 ? signed[index + 1] : null}
                 onNavigate={open}
@@ -283,6 +291,7 @@ function ConsultaPanelBody({
   canViewContent,
   canEdit,
   canDelete,
+  clinicalSummary,
   newer,
   older,
   onNavigate,
@@ -296,6 +305,7 @@ function ConsultaPanelBody({
   canViewContent: boolean;
   canEdit: boolean;
   canDelete: boolean;
+  clinicalSummary: PatientClinicalSummary | null;
   newer: ClinicalEntry | null;
   older: ClinicalEntry | null;
   onNavigate: (entryId: string) => void;
@@ -355,9 +365,8 @@ function ConsultaPanelBody({
     stopEditing();
   }
 
-  const doctor = entry.authorName
-    ? `${entry.authorHonorific ?? "Dr."} ${entry.authorName}`
-    : null;
+  const doctor = responsibleLabel(entry);
+  const writtenBy = writtenByLabel(entry);
   const pageHref = `/patients/${patientId}/clinical-entries/${entry.id}`;
 
   return (
@@ -378,6 +387,9 @@ function ConsultaPanelBody({
               "Doctor no indicado"
             )}
           </p>
+          {writtenBy && (
+            <p className="text-xs text-muted-foreground">{writtenBy}</p>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <Button
@@ -422,6 +434,15 @@ function ConsultaPanelBody({
           </Button>
         </div>
       </header>
+
+      {/* Fuera de la zona que se desplaza: queda a la vista al leer y al
+          editar la consulta. */}
+      {clinicalSummary && (
+        <PatientClinicalHeader
+          summary={clinicalSummary}
+          className="rounded-none border-0 border-b px-5 shadow-none"
+        />
+      )}
 
       <div className="flex-1 overflow-y-auto px-5 py-4">
         {editing ? (

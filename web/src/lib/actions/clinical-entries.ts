@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { apiFetch, ApiError, isSessionEnded } from "@/lib/api";
+import { clinicDateTimeLocalToUtcIso } from "@/lib/clinic-time";
 import type { ClinicalEntry } from "@/lib/types";
 
 export interface ClinicalEntryFormState {
@@ -69,7 +70,11 @@ function entryBodyFromForm(formData: FormData) {
   const body: Record<string, string> = {
     chiefComplaint: String(formData.get("chiefComplaint") ?? "").trim(),
   };
-  if (visitDate) body.visitDate = new Date(visitDate).toISOString();
+  const visitInstant = clinicDateTimeLocalToUtcIso(visitDate);
+  if (visitInstant) body.visitDate = visitInstant;
+  // Profesional responsable (solo viene en el alta y en el borrador).
+  const practitionerId = String(formData.get("practitionerId") ?? "").trim();
+  if (practitionerId) body.practitionerId = practitionerId;
   for (const field of OPTIONAL_FIELDS) {
     const value = String(formData.get(field) ?? "").trim();
     if (value) body[field] = value;
@@ -120,7 +125,8 @@ export async function updateClinicalEntryAction(
   const body: Record<string, string> = {
     chiefComplaint: String(formData.get("chiefComplaint") ?? "").trim(),
   };
-  if (visitDate) body.visitDate = new Date(visitDate).toISOString();
+  const visitInstant = clinicDateTimeLocalToUtcIso(visitDate);
+  if (visitInstant) body.visitDate = visitInstant;
   // Solo los campos que el formulario pinta: uno que no viene (no es de la
   // plantilla de la clínica y está vacío) no se toca, en vez de mandarse
   // como "" y borrarse.
@@ -169,7 +175,7 @@ export async function deleteClinicalEntryAction(
 // ---- Borradores en el servidor (solo altas) -------------------------------
 // Un borrador aparece en la ficha del paciente con la etiqueta "Borrador" para
 // seguir desde cualquier ordenador; solo lo ven su autor y los administradores
-// y se borra solo a los 10 días sin tocarlo. Editar una consulta ya firmada no
+// y, con contenido, no caduca (sale en Inicio hasta que se firma). Editar una consulta ya firmada no
 // usa borradores en el servidor (ver ClinicalEntryForm).
 
 export interface DraftValues {
@@ -182,6 +188,8 @@ export interface DraftValues {
   evolution: string;
   report: string;
   referringDoctor: string;
+  // Profesional responsable elegido; puede faltar mientras se escribe.
+  practitionerId?: string;
 }
 
 export interface DraftSaveResult {
@@ -202,10 +210,9 @@ export async function saveClinicalEntryDraftAction(
   draftId: string | null,
   values: DraftValues,
 ): Promise<DraftSaveResult> {
+  const visitInstant = clinicDateTimeLocalToUtcIso(values.visitDate);
   const body = {
-    ...(values.visitDate
-      ? { visitDate: new Date(values.visitDate).toISOString() }
-      : {}),
+    ...(visitInstant ? { visitDate: visitInstant } : {}),
     chiefComplaint: values.chiefComplaint,
     examinationFindings: values.examinationFindings,
     diagnosis: values.diagnosis,
@@ -214,6 +221,7 @@ export async function saveClinicalEntryDraftAction(
     evolution: values.evolution,
     report: values.report,
     referringDoctor: values.referringDoctor,
+    ...(values.practitionerId ? { practitionerId: values.practitionerId } : {}),
   };
   try {
     const draft = draftId

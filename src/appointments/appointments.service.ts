@@ -10,6 +10,7 @@ import { QueryFailedError, SelectQueryBuilder } from 'typeorm';
 import { Tenant } from '../iam/entities/tenant.entity';
 import { type Honorific, User } from '../iam/entities/user.entity';
 import type { CurrentUserPayload } from '../iam/current-user.decorator';
+import { isActivePractitioner } from '../iam/practitioner.util';
 import { Patient } from '../patients/entities/patient.entity';
 import { PaginatedResult, PatientsService } from '../patients/patients.service';
 import {
@@ -64,20 +65,22 @@ export class AppointmentsService {
   // appointments.practitioner_id is a plain FK to iam.users(id), which has
   // no RLS and isn't scoped by tenant (unlike patient_id's composite FK) —
   // so a practitionerId from the body has to be checked here, or an
-  // admin/recepcion could attach a user from another clinic.
+  // admin/recepcion could attach a user from another clinic. Además tiene
+  // que pasar consulta (ver passesConsultation): antes bastaba con ser de la
+  // clínica, y por la API se podía dar una cita a recepción o a un
+  // administrador sin agenda. Solo se comprueba al asignar o cambiar el
+  // profesional: las citas antiguas no se tocan.
   private async assertPractitionerInTenant(
     practitionerId: string,
   ): Promise<void> {
-    const exists = await this.iam.exists(User, {
-      where: {
-        id: practitionerId,
-        tenantId: this.tenancyContext.tenantId,
-        active: true,
-      },
-    });
-    if (!exists) {
+    const ok = await isActivePractitioner(
+      this.iam,
+      this.tenancyContext.tenantId,
+      practitionerId,
+    );
+    if (!ok) {
       throw new BadRequestException(
-        'El profesional seleccionado no existe en esta clínica',
+        'El profesional seleccionado no existe en esta clínica o no pasa consulta',
       );
     }
   }

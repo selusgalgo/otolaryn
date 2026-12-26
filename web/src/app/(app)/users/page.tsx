@@ -102,11 +102,18 @@ export default async function UsersPage() {
                 <TableCell>
                   <div className="flex items-center gap-2">
                     <RoleBadge role={user.role} />
-                    {user.staffFunction && (
-                      <span className="text-xs text-muted-foreground">
-                        · también {STAFF_FUNCTION_LABELS[user.staffFunction]}
-                      </span>
-                    )}
+                    {user.role === "admin" &&
+                      user.staffFunction === "profesional" && (
+                        <span className="text-xs text-muted-foreground">
+                          · Pasa consulta
+                        </span>
+                      )}
+                    {user.role === "admin" &&
+                      user.staffFunction === "recepcion" && (
+                        <span className="text-xs text-muted-foreground">
+                          · también {STAFF_FUNCTION_LABELS.recepcion}
+                        </span>
+                      )}
                   </div>
                 </TableCell>
                 <TableCell className="text-right">

@@ -185,16 +185,25 @@ describe('Dashboard (Escritorio) — Hoy', () => {
   });
 
   it('admin sees every clinical entry today; profesional sees only their own', async () => {
+    // Sin elegirlo, el responsable sería el de la cita de hoy más cercana a la
+    // hora en que corre el test (después de las 9:30 UTC, la del colega), así
+    // que cada uno se elige a sí mismo para que el test no dependa de la hora.
     const adminEntry = await request(server)
       .post(`/patients/${tenantA.patientId}/clinical-entries`)
       .set('Authorization', `Bearer ${tokenA}`)
-      .send({ chiefComplaint: 'Revision del admin de hoy' });
+      .send({
+        chiefComplaint: 'Revision del admin de hoy',
+        practitionerId: userIdA,
+      });
     expect(adminEntry.status).toBe(201);
 
     const colleagueEntry = await request(server)
       .post(`/patients/${tenantA.patientId}/clinical-entries`)
       .set('Authorization', `Bearer ${secondProfessionalToken}`)
-      .send({ chiefComplaint: 'Revision del colega de hoy' });
+      .send({
+        chiefComplaint: 'Revision del colega de hoy',
+        practitionerId: secondProfessionalUserId,
+      });
     expect(colleagueEntry.status).toBe(201);
 
     const adminView = await request(server)

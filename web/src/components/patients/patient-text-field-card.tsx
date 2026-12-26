@@ -10,10 +10,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  setDrugAllergiesStatusAction,
   updatePatientTextFieldAction,
   type PatientFormState,
   type PatientTextField,
 } from "@/lib/actions/patients";
+import { allergiesDisplay } from "@/lib/patient-clinical-summary";
+import type { DrugAllergiesStatus } from "@/lib/types";
 
 // Alergias: triángulo de alerta. Medicación: el matraz (Heroicons no trae
 // un icono de pastilla).
@@ -50,9 +53,86 @@ interface PatientTextFieldCardProps {
   emptyText: string;
   // Resalta en rojo cuando hay contenido (alergias medicamentosas).
   alert?: boolean;
+  // Solo alergias: sin texto, distingue «Sin alergias conocidas» (con fecha)
+  // de «Sin preguntar», con el botón para pasar de uno a otro.
+  allergyStatus?: { status: DrugAllergiesStatus; reviewedAt: string | null };
 }
 
 const initialState: PatientFormState = {};
+
+function AllergyStatusButton({
+  patientId,
+  status,
+  label,
+}: {
+  patientId: string;
+  status: "sin_alergias" | "sin_preguntar";
+  label: string;
+}) {
+  const [state, formAction, pending] = useActionState(
+    setDrugAllergiesStatusAction.bind(null, patientId, status),
+    initialState,
+  );
+  return (
+    <form action={formAction} className="space-y-2">
+      <Button type="submit" size="sm" variant="outline" disabled={pending}>
+        {pending ? "Guardando..." : label}
+      </Button>
+      {state.error && (
+        <p role="alert" className="text-sm text-destructive">
+          {state.error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+function AllergyStatusView({
+  patientId,
+  status,
+  reviewedAt,
+}: {
+  patientId: string;
+  status: DrugAllergiesStatus;
+  reviewedAt: string | null;
+}) {
+  const display = allergiesDisplay({
+    drugAllergies: null,
+    drugAllergiesStatus: status,
+    drugAllergiesReviewedAt: reviewedAt,
+  });
+  return (
+    <div className="space-y-3">
+      <div>
+        <p
+          className={
+            display.tone === "unknown"
+              ? "text-sm font-semibold text-amber-800 dark:text-amber-300"
+              : "text-sm font-medium text-foreground"
+          }
+        >
+          {display.text}
+        </p>
+        {display.detail && (
+          <p className="text-xs text-muted-foreground">{display.detail}</p>
+        )}
+      </div>
+      {status === "sin_alergias" ? (
+        <AllergyStatusButton
+          patientId={patientId}
+          status="sin_preguntar"
+          label="Marcar como «Sin preguntar»"
+        />
+      ) : (
+        <AllergyStatusButton
+          patientId={patientId}
+          status="sin_alergias"
+          label="Sin alergias conocidas"
+        />
+      )}
+    </div>
+  );
+}
 
 // Bloque de texto libre de la ficha con su propio "Editar", igual que los
 // antecedentes: se lee de un vistazo y se edita sin abrir el formulario
@@ -64,6 +144,7 @@ export function PatientTextFieldCard({
   value,
   emptyText,
   alert,
+  allergyStatus,
 }: PatientTextFieldCardProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value ?? "");
@@ -140,6 +221,8 @@ export function PatientTextFieldCard({
           >
             {value}
           </p>
+        ) : allergyStatus ? (
+          <AllergyStatusView patientId={patientId} {...allergyStatus} />
         ) : (
           <p className="text-sm text-muted-foreground">{emptyText}</p>
         )}

@@ -33,6 +33,10 @@ import {
   writeDraft,
   type StoredDraft,
 } from "@/lib/drafts";
+import {
+  clinicDateTimeInputValue,
+  formatInClinicTimeZone,
+} from "@/lib/clinic-time";
 import type { ClinicalEntry } from "@/lib/types";
 import {
   ALL_CONSULTATION_FIELDS,
@@ -74,7 +78,7 @@ interface ClinicalEntryFormProps {
   attachmentsPatientId?: string;
   // Borrador guardado en el servidor: aparece en la ficha del paciente con la
   // etiqueta "Borrador" para seguir desde cualquier ordenador (visible solo
-  // para su autor y los administradores; se borra a los 10 días sin tocarlo).
+  // para su autor y los administradores; con contenido no caduca nunca).
   // Solo para altas — editar una consulta ya firmada no lo usa, y sigue con el
   // autoguardado local de arriba. Las acciones llegan por props (ya ligadas al
   // paciente) para no acoplar el formulario a ellas.
@@ -82,6 +86,9 @@ interface ClinicalEntryFormProps {
     // Id de un borrador ya existente (página del borrador). En el alta no hay:
     // el primer autoguardado lo crea.
     draftId?: string;
+    // Último guardado de ese borrador, para enseñarlo junto a los botones
+    // desde el principio y no solo tras el siguiente autoguardado.
+    savedAt?: string | null;
     save: (
       draftId: string | null,
       values: DraftValues,
@@ -103,6 +110,12 @@ interface ClinicalEntryFormProps {
   cancelHref?: string;
   // Con él aparece "Cancelar" junto a guardar (panel lateral de la ficha).
   onCancel?: () => void;
+  // Selector «Profesional responsable» (solo en el alta y en el borrador: una
+  // consulta firmada no cambia de responsable). Viene de
+  // GET /patients/:id/clinical-entries/responsible-options: quién puede serlo
+  // y cuál dejar elegido (el de la cita de hoy, o el usuario si pasa
+  // consulta). Se envía como practitionerId; la API vuelve a comprobarlo.
+  responsible?: ResponsibleField;
   // Dónde pintar los botones (guardar/cancelar) en vez de al final del
   // formulario: el pie fijo del panel de la consulta. null mientras ese
   // contenedor aún no está montado. El botón de guardar sigue enviando este
@@ -111,6 +124,23 @@ interface ClinicalEntryFormProps {
 }
 
 const initialState: ClinicalEntryFormState = {};
+
+export interface ResponsibleField {
+  options: { id: string; label: string }[];
+  defaultId: string | null;
+  // Por qué está elegido el que está: la cita del paciente o el propio usuario.
+  source: "cita" | "usuario" | null;
+}
+
+function responsibleHint(field: ResponsibleField, chosen: string): string {
+  if (!chosen) {
+    return "No hay cita de este paciente hoy y tú no pasas consulta: elige quién es el profesional responsable.";
+  }
+  if (chosen === field.defaultId && field.source === "cita") {
+    return "Es el profesional de la cita de hoy. Cámbialo si la consulta la pasa otra persona.";
+  }
+  return "La consulta queda a su nombre; tú constas como quien la escribe si eres otra persona.";
+}
 
 // Un profesional escribiendo una consulta larga puede tardar más de lo que
 // dura la sesión (1h) — si caduca a media escritura, la redirección a
@@ -181,12 +211,12 @@ function formatDraftTime(savedAt: number): string {
   });
 }
 
-// "YYYY-MM-DDTHH:MM" en la hora local del navegador, lo que pide un input
-// datetime-local. Con getters locales, no toISOString() (esa es UTC) — así
-// la fecha se lee en la hora de pared del profesional, no la del servidor.
+// "YYYY-MM-DDTHH:MM" en la hora de la clínica, lo que pide un input
+// datetime-local y lo que las acciones vuelven a convertir con
+// clinicDateTimeLocalToUtcIso: la misma hora al guardar, ver y editar, esté
+// donde esté el navegador.
 function toDateTimeInputValue(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return clinicDateTimeInputValue(d.toISOString());
 }
 
 export function ClinicalEntryForm({
@@ -203,6 +233,7 @@ export function ClinicalEntryForm({
   cancelHref,
   onCancel,
   actionsContainer,
+  responsible,
 }: ClinicalEntryFormProps) {
   const formId = useId();
   // Id del borrador en el servidor: el de la página del borrador, o el que crea
@@ -283,7 +314,16 @@ export function ClinicalEntryForm({
   // lastSyncedRef: huella de lo último que el servidor ya tiene — evita volver a
   // enviarlo y evita duplicarlo en localStorage. syncRef: la petición en vuelo,
   // para no solapar dos y para que "Guardar entrada" espere a que termine.
-  const [serverSavedAt, setServerSavedAt] = useState<string | null>(null);
+  const [serverSavedAt, setServerSavedAt] = useState<string | null>(
+    serverDraft?.savedAt ?? null,
+  );
+  // Profesional responsable elegido (ver `responsible`). Va aparte de los
+  // campos de texto: no entra en la copia local ni en el aviso de cambios.
+  const [practitionerId, setPractitionerId] = useState(
+    initialValues?.practitionerUserId ?? responsible?.defaultId ?? "",
+  );
+  const practitionerIdRef = useRef(practitionerId);
+  practitionerIdRef.current = practitionerId;
   const [syncError, setSyncError] = useState<string | null>(null);
   const [savingDraft, setSavingDraft] = useState(false);
   const lastSyncedRef = useRef<string | null>(null);
@@ -327,7 +367,10 @@ export function ClinicalEntryForm({
 
     setSavingDraft(true);
     const run = sd
-      .save(draftIdRef.current, { ...values })
+      .save(draftIdRef.current, {
+        ...values,
+        practitionerId: practitionerIdRef.current || undefined,
+      })
       .then((res) => {
         if (res.id) {
           draftIdRef.current = res.id;
@@ -369,7 +412,10 @@ export function ClinicalEntryForm({
       // «Cancelar» ya está descartando: no crear nada nuevo.
       const sd = serverDraftRef.current;
       if (!sd || settledRef.current) return null;
-      const res = await sd.save(null, { ...valuesRef.current });
+      const res = await sd.save(null, {
+        ...valuesRef.current,
+        practitionerId: practitionerIdRef.current || undefined,
+      });
       if (!res.id) return null;
       draftIdRef.current = res.id;
       setServerSavedAt(res.savedAt ?? new Date().toISOString());
@@ -571,8 +617,26 @@ export function ClinicalEntryForm({
   // escribe.
   const fields = visibleFields(template, initialValues, enabledFields);
 
+  // Junto a los botones (también en el pie fijo del panel), para que se vea
+  // sin subir: cuándo quedó guardado el borrador o por qué no se pudo guardar.
+  const draftStatus = serverDraft && (
+    <p
+      aria-live="polite"
+      data-testid="draft-status"
+      className={`text-sm ${syncError ? "text-destructive" : "text-muted-foreground"}`}
+    >
+      {syncError ??
+        (serverSavedAt
+          ? `Borrador guardado a las ${formatInClinicTimeZone(serverSavedAt, {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}`
+          : "Sin guardar todavía")}
+    </p>
+  );
+
   const actionsBar = (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <Button type="submit" form={formId} disabled={pending} className="w-fit">
         {pending ? "Guardando..." : submitLabel}
       </Button>
@@ -599,6 +663,7 @@ export function ClinicalEntryForm({
           Cancelar
         </Button>
       )}
+      {draftStatus}
     </div>
   );
 
@@ -653,23 +718,10 @@ export function ClinicalEntryForm({
         </p>
       )}
       {serverDraft && (
-        <p
-          aria-live="polite"
-          className={`rounded-lg border px-3 py-2 text-sm ${
-            syncError
-              ? "border-destructive/30 bg-destructive/10 text-destructive"
-              : "border-input bg-muted/50 text-muted-foreground"
-          }`}
-        >
-          {syncError ??
-            (serverSavedAt
-              ? `Borrador guardado a las ${new Date(
-                  serverSavedAt,
-                ).toLocaleTimeString("es-ES", {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}. Aparece en la ficha del paciente como «Borrador» y se borra solo a los 10 días si nadie lo toca.`
-              : "Mientras escribes se guarda como borrador: aparecerá en la ficha del paciente con la etiqueta «Borrador» para que puedas seguir desde cualquier ordenador.")}
+        <p className="rounded-lg border border-input bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+          Mientras escribes se guarda como borrador: aparece en la ficha del
+          paciente y en Inicio con la etiqueta «Borrador» hasta que lo firmes o
+          lo descartes, para que puedas seguir desde cualquier ordenador.
         </p>
       )}
       <div className="space-y-2">
@@ -687,6 +739,38 @@ export function ClinicalEntryForm({
           en otro momento.
         </p>
       </div>
+      {responsible && (
+        <div className="space-y-2">
+          <Label htmlFor="practitionerId">Profesional responsable</Label>
+          <select
+            id="practitionerId"
+            name="practitionerId"
+            required
+            value={practitionerId}
+            onChange={(e) => {
+              setPractitionerId(e.target.value);
+              practitionerIdRef.current = e.target.value;
+              // Que el borrador del servidor recoja el cambio aunque no se
+              // haya tocado ningún texto.
+              lastSyncedRef.current = null;
+              void syncToServer();
+            }}
+            disabled={pending}
+            aria-describedby="practitionerId-hint"
+            className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
+          >
+            <option value="">Elige un profesional…</option>
+            {responsible.options.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <p id="practitionerId-hint" className="text-xs text-muted-foreground">
+            {responsibleHint(responsible, practitionerId)}
+          </p>
+        </div>
+      )}
       {fields.map((field) => {
         const label = fieldLabel(template, field);
         const kind = FIELD_KIND[field];
