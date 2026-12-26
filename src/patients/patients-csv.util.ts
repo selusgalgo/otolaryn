@@ -375,12 +375,12 @@ function extractDocumentIdFromProfession(profession: string): {
 }
 
 // A real legacy TELEFONO cell sometimes carries two numbers in one value
-// ("645575702/955761278", "954 25 19 95 / 636 06 89 86") instead of a
+// ("600111222/954111111", "955 00 00 00 / 600 00 00 01") instead of a
 // second column. Separators that can never be part of a genuine single
 // number are split on: "/", ",", ";", "|", a line break, or the word "y".
 // Failing that, a cell of only digits and spaces that adds up to exactly
-// two 9-digit numbers ("645575702 955761278", "954 25 19 95 636 06 89 86")
-// is split in half. "-" is deliberately NOT a separator ("955-76-12-78" is
+// two 9-digit numbers ("600111222 954111111", "955 00 00 00 600 00 00 01")
+// is split in half. "-" is deliberately NOT a separator ("954-11-11-11" is
 // one number). Three parts or more, or a single part, isn't this shape —
 // left untouched rather than guessed at.
 export function splitPhone(text: string): { phone: string; phone2?: string } {

@@ -340,7 +340,7 @@ describe('Patients — export/import CSV/XLSX', () => {
   });
 
   it('splits two phone numbers crammed into one Teléfono cell into phone/phone2', async () => {
-    // Real legacy data does this ("645575702/955761278") instead of using
+    // Real legacy data does this ("600111222/954111111") instead of using
     // a genuine second column — confirmed against a real sample of
     // pacientes.xls.
     const csv = [
@@ -349,7 +349,7 @@ describe('Patients — export/import CSV/XLSX', () => {
         firstName: 'DosTelefonos',
         lastName: 'Uno',
         documentId: 'TEL-001',
-        phone: '645575702/955761278',
+        phone: '600111222/954111111',
       }),
     ].join('\n');
 
@@ -365,8 +365,8 @@ describe('Patients — export/import CSV/XLSX', () => {
       .get('/patients?search=DosTelefonos')
       .set('Authorization', `Bearer ${tokenA}`);
     const patient = (list.body as PaginatedPatients).data[0];
-    expect(patient.phone).toBe('645575702');
-    expect(patient.phone2).toBe('955761278');
+    expect(patient.phone).toBe('600111222');
+    expect(patient.phone2).toBe('954111111');
   });
 
   it('splits an unambiguous "calle - PROVINCIA" Dirección into address/province', async () => {
