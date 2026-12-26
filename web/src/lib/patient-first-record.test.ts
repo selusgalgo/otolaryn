@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { needsFirstRecord } from "./patient-first-record";
+import { firstRecordGaps, isBlankRecord } from "./patient-first-record";
 
 const empty = {
   drugAllergies: null,
@@ -7,24 +7,48 @@ const empty = {
   currentMedications: null,
   notes: null,
 };
+const marked = [{ antecedenteTypeId: "t1" }];
 
-describe("needsFirstRecord", () => {
-  it("una ficha sin nada clínico está por completar", () => {
-    expect(needsFirstRecord(empty, [])).toBe(true);
+describe("firstRecordGaps", () => {
+  it("una ficha sin nada clínico está por completar entera", () => {
+    const gaps = firstRecordGaps(empty, []);
+    expect(gaps).toEqual([
+      "alergias",
+      "medicación",
+      "antecedentes",
+      "resumen clínico",
+    ]);
+    expect(isBlankRecord(gaps)).toBe(true);
     // Un resumen clínico que solo es HTML vacío no cuenta.
-    expect(needsFirstRecord({ ...empty, notes: "<p></p>" }, [])).toBe(true);
+    expect(firstRecordGaps({ ...empty, notes: "<p></p>" }, [])).toEqual(gaps);
   });
 
-  it("deja de estarlo en cuanto hay algo", () => {
-    expect(
-      needsFirstRecord({ ...empty, drugAllergiesStatus: "sin_alergias" }, []),
-    ).toBe(false);
-    expect(
-      needsFirstRecord({ ...empty, currentMedications: "Omeprazol" }, []),
-    ).toBe(false);
-    expect(needsFirstRecord({ ...empty, notes: "<p>Otitis</p>" }, [])).toBe(
-      false,
+  // Antes, con contestar las alergias al firmar ya no se ofrecía completarla.
+  it("con algo rellenado dice solo lo que falta", () => {
+    const gaps = firstRecordGaps(
+      { ...empty, drugAllergiesStatus: "sin_alergias" },
+      [],
     );
-    expect(needsFirstRecord(empty, [{ antecedenteTypeId: "t1" }])).toBe(false);
+    expect(gaps).toEqual(["medicación", "antecedentes", "resumen clínico"]);
+    expect(isBlankRecord(gaps)).toBe(false);
+    expect(
+      firstRecordGaps(
+        { ...empty, currentMedications: "Omeprazol", notes: "<p>Otitis</p>" },
+        marked,
+      ),
+    ).toEqual(["alergias"]);
+  });
+
+  it("no reclama el resumen si es lo único que falta", () => {
+    expect(
+      firstRecordGaps(
+        {
+          ...empty,
+          drugAllergiesStatus: "sin_alergias",
+          currentMedications: "Omeprazol",
+        },
+        marked,
+      ),
+    ).toEqual([]);
   });
 });

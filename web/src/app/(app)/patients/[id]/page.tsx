@@ -52,7 +52,7 @@ import { getClinicConsultationConfig } from "@/lib/clinic-consultation-template"
 import { fieldLabel } from "@/lib/consultation-template";
 import { getInsuranceOptions } from "@/lib/insurance";
 import { buildPatientClinicalSummary } from "@/lib/patient-clinical-summary";
-import { needsFirstRecord } from "@/lib/patient-first-record";
+import { firstRecordGaps, isBlankRecord } from "@/lib/patient-first-record";
 import { decodeJwtClaims } from "@/lib/jwt";
 import { getPractitionerOptions } from "@/lib/practitioners";
 import { getSessionToken } from "@/lib/session";
@@ -183,8 +183,10 @@ export default async function PatientDetailPage({
   const fullName = `${patient.firstName} ${patient.lastName}`;
   // Paciente recién dado de alta (sin nada clínico): se ofrece rellenarlo
   // todo de una vez. antecedentes es null para recepción, que no lo ve.
-  const showFirstRecord =
-    antecedentes !== null && needsFirstRecord(patient, antecedentes[1]);
+  const recordGaps = antecedentes
+    ? firstRecordGaps(patient, antecedentes[1])
+    : [];
+  const missingFields = new Intl.ListFormat("es").format(recordGaps);
   const upcoming = appointments?.[0];
   const past = appointments?.[1];
   // Con cita abierta hoy, la consulta sale de ella (al firmar queda
@@ -285,13 +287,23 @@ export default async function PatientDetailPage({
           view={consents}
         />
 
-        {showFirstRecord && (
+        {recordGaps.length > 0 && !isBlankRecord(recordGaps) && (
+          <p className="text-sm text-muted-foreground">
+            Falta por rellenar: {missingFields}.{" "}
+            <Link
+              href={`/patients/${id}/first-record`}
+              className="font-medium text-primary underline"
+            >
+              Completar primera ficha
+            </Link>
+          </p>
+        )}
+        {isBlankRecord(recordGaps) && (
           <div className="flex flex-col gap-3 rounded-lg border border-sky-200 bg-sky-50 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
               <p className="font-medium text-sky-900">Ficha sin completar</p>
               <p className="text-sm text-sky-800">
-                Faltan alergias, medicación, antecedentes y resumen clínico.
-                Puedes rellenarlo todo de una vez.
+                Faltan {missingFields}. Puedes rellenarlo todo de una vez.
               </p>
             </div>
             <Button asChild variant="outline" className="shrink-0">
