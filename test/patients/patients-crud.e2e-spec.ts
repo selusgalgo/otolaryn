@@ -573,11 +573,11 @@ describe('Patients CRUD', () => {
     const updated = await request(server)
       .patch(`/patients/${body.id}`)
       .set('Authorization', `Bearer ${tokenA}`)
-      .send({ phone: '954.123.456', phone2: '645575702/955761278' })
+      .send({ phone: '954.123.456', phone2: '600111222/954111111' })
       .expect(200);
     const after = updated.body as PatientResponse & { phone2: string | null };
     expect(after.phone).toBe('+34 954 123 456');
-    expect(after.phone2).toBe('645575702/955761278');
+    expect(after.phone2).toBe('600111222/954111111');
   });
 
   it('rejects an incomplete phone, but keeps editable a record that already had one', async () => {

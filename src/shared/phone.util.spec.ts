@@ -19,7 +19,7 @@ describe('formatPhone', () => {
     ['0044 7700 900123', '+447700900123'],
   ])('%s → %s', (input, expected) => expect(formatPhone(input)).toBe(expected));
 
-  it.each(['645575702/955761278', '600123123 ext. 4', '112', '12345', ''])(
+  it.each(['600111222/954111111', '600123123 ext. 4', '112', '12345', ''])(
     'deja como está lo que no es un teléfono claro: «%s»',
     (input) => expect(formatPhone(input)).toBe(input),
   );
