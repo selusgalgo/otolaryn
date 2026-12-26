@@ -16,6 +16,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { AppointmentForm } from "@/components/appointments/appointment-form";
+import {
+  ConsultationActionIcon,
+  useStartConsultation,
+} from "@/components/appointments/start-consultation-button";
+import {
+  canStartConsultation,
+  consultationActionLabel,
+} from "@/lib/start-consultation";
 import { RowActions } from "@/components/ui/row-actions";
 import {
   cancelAppointmentInPlaceAction,
@@ -24,17 +32,21 @@ import {
   type AppointmentFormState,
 } from "@/lib/actions/appointments";
 import type { PractitionerOption } from "@/lib/practitioners";
-import type { Appointment } from "@/lib/types";
-import { confirmDiscardUnsavedChanges } from "@/lib/unsaved-changes";
+import type { Appointment, AppointmentType } from "@/lib/types";
+import { whenDiscardConfirmed } from "@/lib/unsaved-changes";
 
 interface AppointmentRowActionsProps {
   appointment: Appointment;
   patientName?: string;
   practitioners?: PractitionerOption[] | null;
   durationOptions: number[];
+  appointmentTypes?: AppointmentType[];
   // admin/recepcion (el backend ya devuelve 403 a cualquier otro rol) —
   // ver AppointmentsController.remove.
   canDelete: boolean;
+  // «Iniciar consulta»: profesionales y administradores (la API responde 403
+  // a Recepción).
+  canStartConsultation?: boolean;
 }
 
 // Acciones de una cita en la lista del día de la Agenda: cancelar y eliminar
@@ -49,8 +61,11 @@ export function AppointmentRowActions({
   patientName,
   practitioners,
   durationOptions,
+  appointmentTypes,
   canDelete,
+  canStartConsultation: canStart = false,
 }: AppointmentRowActionsProps) {
+  const consultation = useStartConsultation(appointment.id);
   const [editOpen, setEditOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -60,9 +75,14 @@ export function AppointmentRowActions({
   const boundUpdate = updateAppointmentAction.bind(null, appointment.id);
 
   function handleEditOpenChange(next: boolean) {
-    if (!next && !confirmDiscardUnsavedChanges(editDirtyRef.current)) return;
-    if (!next) editDirtyRef.current = false;
-    setEditOpen(next);
+    if (next) {
+      setEditOpen(true);
+      return;
+    }
+    whenDiscardConfirmed(editDirtyRef.current, () => {
+      editDirtyRef.current = false;
+      setEditOpen(false);
+    });
   }
 
   function runAction(
@@ -95,6 +115,22 @@ export function AppointmentRowActions({
       <RowActions
         overflowLabel="Más acciones para esta cita"
         actions={[
+          ...(canStart && canStartConsultation(appointment)
+            ? [
+                {
+                  id: "consultation",
+                  label: consultation.pending
+                    ? "Abriendo consulta..."
+                    : consultationActionLabel(appointment.consultationStatus),
+                  icon: (
+                    <ConsultationActionIcon
+                      status={appointment.consultationStatus}
+                    />
+                  ),
+                  onSelect: consultation.start,
+                },
+              ]
+            : []),
           {
             id: "edit",
             label: "Editar cita",
@@ -127,7 +163,7 @@ export function AppointmentRowActions({
       />
 
       <Dialog open={editOpen} onOpenChange={handleEditOpenChange}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Editar cita</DialogTitle>
           </DialogHeader>
@@ -138,6 +174,7 @@ export function AppointmentRowActions({
             showStatus
             practitioners={practitioners}
             durationOptions={durationOptions}
+            appointmentTypes={appointmentTypes}
             confirmationPatientName={patientName}
             onDirtyChange={(dirty) => {
               editDirtyRef.current = dirty;

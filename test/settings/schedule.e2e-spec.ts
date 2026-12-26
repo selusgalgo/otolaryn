@@ -275,6 +275,15 @@ describe('Clinic schedule (Configuración) — time slots', () => {
       defaultWeek(),
     );
 
+    // Fase 4: nace con los festivos nacionales ya cargados (25-12-2027).
+    const { rows: holidays } = await owner.query<{ reason: string }>(
+      `SELECT reason FROM iam.schedule_absences
+        WHERE tenant_id = $1 AND holiday_scope = 'national'
+          AND starts_on = '2027-12-25'`,
+      [newTenantId],
+    );
+    expect(holidays).toEqual([{ reason: 'Natividad del Señor' }]);
+
     await owner.query(`DELETE FROM iam.clinic_hours WHERE tenant_id = $1`, [
       newTenantId,
     ]);

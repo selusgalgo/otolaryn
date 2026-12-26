@@ -10,9 +10,11 @@ import type {
   AppointmentDefaults,
   ClinicProfile,
   DeviceLock,
+  HolidaySettings,
   InsuranceEntity,
   PractitionerSchedules,
   Schedule,
+  WhatsappConnection,
 } from "@/lib/types";
 
 export interface ScheduleFormState {
@@ -61,29 +63,41 @@ export async function completeWhatsappConnection(input: {
   }
 }
 
+// Marca (o desmarca) a mano la revisión de antecedentes o de aseguradoras.
+export async function setSetupReviewAction(
+  kind: "antecedentes" | "insurers",
+  reviewed: boolean,
+): Promise<{ error?: string }> {
+  try {
+    await apiFetch("/settings/setup-status/reviews", {
+      method: "PATCH",
+      body: { [kind]: reviewed },
+    });
+  } catch (err) {
+    return {
+      error:
+        err instanceof ApiError
+          ? err.message
+          : "No se ha podido guardar la revisión.",
+    };
+  }
+  revalidatePath("/settings");
+  revalidatePath("/dashboard");
+  return {};
+}
+
+// Solo comprueba la conexión ya activa: no activa nada.
 export async function checkWhatsappConnection(): Promise<{
-  status?: string;
+  connection?: WhatsappConnection;
   error?: string;
-  warning?: string;
 }> {
   try {
-    const current = await apiFetch<{ status: string }>(
-      "/settings/whatsapp-connection",
+    const connection = await apiFetch<WhatsappConnection>(
+      "/settings/whatsapp-connection/check",
+      { method: "POST" },
     );
-    if (current.status !== "pending") return current;
-    try {
-      return await apiFetch("/settings/whatsapp-connection/activate", {
-        method: "POST",
-      });
-    } catch (err) {
-      return {
-        status: "pending",
-        warning:
-          err instanceof ApiError
-            ? err.message
-            : "No se ha podido comprobar la activación.",
-      };
-    }
+    revalidatePath("/settings");
+    return { connection };
   } catch (err) {
     return {
       error:
@@ -92,6 +106,29 @@ export async function checkWhatsappConnection(): Promise<{
           : "No se ha podido comprobar la conexión.",
     };
   }
+}
+
+// Activa una cuenta ya vinculada (Meta empieza a enviar sus mensajes) y la
+// comprueba para conocer su número.
+export async function activateWhatsappConnection(): Promise<{
+  connection?: WhatsappConnection;
+  error?: string;
+}> {
+  try {
+    await apiFetch("/settings/whatsapp-connection/activate", {
+      method: "POST",
+    });
+  } catch (err) {
+    return {
+      error:
+        err instanceof ApiError
+          ? err.message
+          : "No se ha podido activar la conexión.",
+    };
+  }
+  const checked = await checkWhatsappConnection();
+  revalidatePath("/settings");
+  return checked.connection ? checked : { connection: { status: "ready" } };
 }
 
 export async function updateWhatsappBookingAction(
@@ -112,8 +149,12 @@ export async function updateWhatsappBookingAction(
         ),
         features: {
           welcome: String(formData.get("welcome") ?? "").trim(),
-          receptionPhone: String(formData.get("receptionPhone") ?? "").trim(),
+          // Otro teléfono u otro horario solo si se marca expresamente.
+          receptionPhone: formData.has("ownReceptionPhone")
+            ? String(formData.get("receptionPhone") ?? "").trim()
+            : "",
           receptionHours: String(formData.get("receptionHours") ?? "").trim(),
+          customReceptionHours: formData.has("customReceptionHours"),
           reschedule: formData.has("reschedule"),
           notifyReception: formData.has("notifyReception"),
           reminderHours: Number(formData.get("reminderHours")),
@@ -124,17 +165,6 @@ export async function updateWhatsappBookingAction(
             formData.get("reminderTemplateLanguage") ?? "es_ES",
           ).trim(),
           restrictHours: formData.has("restrictHours"),
-          visitTypes: formData
-            .getAll("visitTypeId")
-            .map(String)
-            .map((id) => ({
-              id,
-              name: String(formData.get(`typeName-${id}`) ?? "").trim(),
-              durationMinutes: Number(formData.get(`typeDuration-${id}`)),
-              practitionerIds: formData
-                .getAll(`typePractitioner-${id}`)
-                .map(String),
-            })),
           hours: formData
             .getAll("rangeId")
             .map(String)
@@ -193,6 +223,8 @@ async function saveSchedules(
     return { error: err instanceof ApiError ? err.message : fallback };
   }
   revalidatePath("/settings");
+  // El horario de cada uno también se edita desde su usuario.
+  revalidatePath("/users", "layout");
   return { success: true };
 }
 
@@ -215,6 +247,54 @@ export async function resetPractitionerScheduleAction(
     `/settings/practitioner-schedules/${encodeURIComponent(practitionerId)}`,
     { method: "DELETE" },
     "No se pudo quitar el horario propio.",
+  );
+}
+
+function periodBody(formData: FormData) {
+  return {
+    startsOn: String(formData.get("startsOn") ?? ""),
+    endsOn: String(formData.get("endsOn") ?? ""),
+    days: scheduleFromFormData(formData),
+  };
+}
+
+export async function createSchedulePeriodAction(
+  practitionerId: string,
+  _prevState: ScheduleFormState,
+  formData: FormData,
+): Promise<ScheduleFormState> {
+  if (!formData.get("startsOn") || !formData.get("endsOn")) {
+    return { error: "Indica el primer y el último día del turno." };
+  }
+  return saveSchedules(
+    `/settings/practitioner-schedules/${encodeURIComponent(practitionerId)}/periods`,
+    { method: "POST", body: periodBody(formData) },
+    "No se pudo guardar el turno.",
+  );
+}
+
+export async function updateSchedulePeriodAction(
+  id: string,
+  _prevState: ScheduleFormState,
+  formData: FormData,
+): Promise<ScheduleFormState> {
+  if (!formData.get("startsOn") || !formData.get("endsOn")) {
+    return { error: "Indica el primer y el último día del turno." };
+  }
+  return saveSchedules(
+    `/settings/schedule-periods/${encodeURIComponent(id)}`,
+    { method: "PUT", body: periodBody(formData) },
+    "No se pudo guardar el turno.",
+  );
+}
+
+export async function deleteSchedulePeriodAction(
+  id: string,
+): Promise<ScheduleFormState> {
+  return saveSchedules(
+    `/settings/schedule-periods/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+    "No se pudo quitar el turno.",
   );
 }
 
@@ -251,6 +331,67 @@ export async function deleteAbsenceAction(
     `/settings/absences/${encodeURIComponent(id)}`,
     { method: "DELETE" },
     "No se pudo eliminar la ausencia.",
+  );
+}
+
+// Festivos (admin, su clínica). Cada acción devuelve el error de la API para
+// enseñarlo donde se pidió.
+async function saveHolidays(
+  path: string,
+  init: { method: "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown },
+  fallback: string,
+): Promise<ScheduleFormState> {
+  try {
+    await apiFetch<HolidaySettings>(path, init);
+  } catch (err) {
+    return { error: err instanceof ApiError ? err.message : fallback };
+  }
+  revalidatePath("/settings");
+  return { success: true };
+}
+
+// Guarda la comunidad y vuelve a cargar los festivos oficiales desde hoy.
+export async function setHolidayRegionAction(
+  _prevState: ScheduleFormState,
+  formData: FormData,
+): Promise<ScheduleFormState> {
+  const region = String(formData.get("region") ?? "").trim();
+  return saveHolidays(
+    "/settings/holidays/region",
+    { method: "PUT", body: { region: region || null } },
+    "No se pudieron cargar los festivos.",
+  );
+}
+
+export async function saveHolidayAction(
+  id: string | null,
+  _prevState: ScheduleFormState,
+  formData: FormData,
+): Promise<ScheduleFormState> {
+  const date = String(formData.get("date") ?? "").trim();
+  const name = String(formData.get("name") ?? "").trim();
+  if (!date) return { error: "Indica el día del festivo." };
+  if (!name) return { error: "Indica el nombre del festivo." };
+  return id
+    ? saveHolidays(
+        `/settings/holidays/${encodeURIComponent(id)}`,
+        { method: "PATCH", body: { date, name } },
+        "No se pudo guardar el festivo.",
+      )
+    : saveHolidays(
+        "/settings/holidays",
+        { method: "POST", body: { date, name } },
+        "No se pudo guardar el festivo.",
+      );
+}
+
+export async function deleteHolidayAction(
+  id: string,
+): Promise<ScheduleFormState> {
+  return saveHolidays(
+    `/settings/holidays/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+    "No se pudo eliminar el festivo.",
   );
 }
 
@@ -375,9 +516,8 @@ export interface CatalogActionState {
   error?: string;
 }
 
-// Called imperatively from AntecedenteTypesForm (a client component), not
-// bound to a <form> — each row's own add/rename/toggle/delete is its own
-// small mutation, not one big submit like ScheduleForm's whole week.
+// Called from CatalogList's dialogs (antecedentes and aseguradoras): each
+// save, (de)activation or deletion is confirmed there first.
 export async function createAntecedenteTypeAction(
   name: string,
   category: AntecedenteCategory,
@@ -446,19 +586,38 @@ export async function createInsuranceEntityAction(
 
 export async function updateInsuranceEntityAction(
   id: string,
-  name: string,
+  patch: { name?: string; active?: boolean },
 ): Promise<CatalogActionState> {
   try {
     await apiFetch<InsuranceEntity>(`/insurance-entities/${id}`, {
       method: "PATCH",
-      body: { name },
+      body: patch,
     });
   } catch (err) {
     if (err instanceof ApiError) return { error: err.message };
-    return { error: "No se pudo renombrar la aseguradora." };
+    return { error: "No se pudo guardar la aseguradora." };
   }
   revalidatePath("/settings");
   return {};
+}
+
+// Unifica `id` en `targetId`: sus pacientes y consultas pasan a `targetId`
+// y `id` desaparece. Para las duplicadas por erratas de una importación.
+export async function mergeInsuranceEntityAction(
+  id: string,
+  targetId: string,
+): Promise<{ error?: string; patients?: number; clinicalEntries?: number }> {
+  try {
+    const moved = await apiFetch<{ patients: number; clinicalEntries: number }>(
+      `/insurance-entities/${id}/merge`,
+      { method: "POST", body: { targetId } },
+    );
+    revalidatePath("/settings");
+    return moved;
+  } catch (err) {
+    if (err instanceof ApiError) return { error: err.message };
+    return { error: "No se pudo unificar la aseguradora." };
+  }
 }
 
 export async function deleteInsuranceEntityAction(
@@ -472,4 +631,62 @@ export async function deleteInsuranceEntityAction(
   }
   revalidatePath("/settings");
   return {};
+}
+
+// Catálogo de tipos de cita (Configuración → Citas).
+export async function saveAppointmentTypeAction(
+  id: string | null,
+  _prevState: ScheduleFormState,
+  formData: FormData,
+): Promise<ScheduleFormState> {
+  const name = String(formData.get("name") ?? "").trim();
+  const durationMinutes = Number(formData.get("durationMinutes"));
+  if (!name) return { error: "Indica el nombre del tipo de cita." };
+  if (!Number.isInteger(durationMinutes) || durationMinutes < 5) {
+    return { error: "Indica la duración en minutos (5 como mínimo)." };
+  }
+  const body = {
+    name,
+    durationMinutes,
+    practitionerIds: formData.getAll("practitionerIds").map(String),
+    whatsapp: formData.has("whatsapp"),
+  };
+  try {
+    await apiFetch(
+      id
+        ? `/settings/appointment-types/${encodeURIComponent(id)}`
+        : "/settings/appointment-types",
+      { method: id ? "PATCH" : "POST", body },
+    );
+  } catch (err) {
+    return {
+      error:
+        err instanceof ApiError
+          ? err.message
+          : "No se pudo guardar el tipo de cita.",
+    };
+  }
+  revalidatePath("/settings");
+  revalidatePath("/appointments");
+  return { success: true };
+}
+
+export async function archiveAppointmentTypeAction(
+  id: string,
+): Promise<ScheduleFormState> {
+  try {
+    await apiFetch(`/settings/appointment-types/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  } catch (err) {
+    return {
+      error:
+        err instanceof ApiError
+          ? err.message
+          : "No se pudo quitar el tipo de cita.",
+    };
+  }
+  revalidatePath("/settings");
+  revalidatePath("/appointments");
+  return { success: true };
 }

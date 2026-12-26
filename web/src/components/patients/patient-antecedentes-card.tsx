@@ -23,12 +23,12 @@ interface PatientAntecedentesCardProps {
   initialMarked: PatientAntecedente[];
 }
 
-interface RowState {
+export interface RowState {
   checked: boolean;
   detalle: string;
 }
 
-function buildRows(
+export function buildRows(
   visibleTypes: AntecedenteType[],
   markedByType: Map<string, PatientAntecedente>,
 ): Map<string, RowState> {
@@ -37,6 +37,57 @@ function buildRows(
       const existing = markedByType.get(t.id);
       return [t.id, { checked: !!existing, detalle: existing?.detalle ?? "" }];
     }),
+  );
+}
+
+// La lista completa de un tipo de antecedentes: una casilla y un detalle
+// opcional por fila. Controlada: quien la usa guarda las filas y decide
+// cuándo se guardan (la tarjeta de la ficha, con su «Guardar»; «Completar
+// primera ficha», con el guardado único del formulario). Una sola columna:
+// en dos, la etiqueta se cortaba y el detalle se quedaba sin sitio.
+export function AntecedentesChecklist({
+  types,
+  rows,
+  onToggle,
+  onDetalleChange,
+  disabled = false,
+  idPrefix = "antecedente",
+}: {
+  types: AntecedenteType[];
+  rows: Map<string, RowState>;
+  onToggle: (typeId: string, checked: boolean) => void;
+  onDetalleChange: (typeId: string, detalle: string) => void;
+  disabled?: boolean;
+  idPrefix?: string;
+}) {
+  return (
+    <div className="grid grid-cols-1 gap-y-2">
+      {types.map((type) => {
+        const row = rows.get(type.id) ?? { checked: false, detalle: "" };
+        const id = `${idPrefix}-${type.id}`;
+        return (
+          <div key={type.id} className="flex items-center gap-2">
+            <Checkbox
+              id={id}
+              checked={row.checked}
+              onCheckedChange={(checked) => onToggle(type.id, checked === true)}
+              disabled={disabled}
+            />
+            <label htmlFor={id} className="w-40 shrink-0 text-sm">
+              {type.name}
+            </label>
+            <Input
+              value={row.detalle}
+              onChange={(e) => onDetalleChange(type.id, e.target.value)}
+              disabled={disabled || !row.checked}
+              placeholder={row.checked ? "Detalle (opcional)" : ""}
+              aria-label={`Detalle de ${type.name}`}
+              className="h-8 flex-1"
+            />
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -125,21 +176,9 @@ export function PatientAntecedentesCard({
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle className="text-base">{title}</CardTitle>
-        {editing ? (
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={cancelEdit}
-              disabled={pending}
-            >
-              Cancelar
-            </Button>
-            <Button size="sm" onClick={save} disabled={pending}>
-              {pending ? "Guardando..." : "Guardar"}
-            </Button>
-          </div>
-        ) : (
+        {/* Como en las demás tarjetas de la ficha: «Editar» aquí; al
+          editar, «Guardar» y «Cancelar» van debajo de la lista. */}
+        {!editing && (
           <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
             <PencilIcon data-icon="inline-start" />
             Editar
@@ -152,39 +191,28 @@ export function PatientAntecedentesCard({
             No hay antecedentes configurados — añádelos desde Configuración.
           </p>
         ) : editing ? (
-          // Una sola columna: la tarjeta vive en el hueco de la derecha
-          // junto a Historia clínica, donde dos columnas dejaban la
-          // etiqueta cortada y el campo de detalle sin sitio.
-          <div className="grid grid-cols-1 gap-y-2">
-            {visibleTypes.map((type) => {
-              const row = rows.get(type.id)!;
-              return (
-                <div key={type.id} className="flex items-center gap-2">
-                  <Checkbox
-                    id={`antecedente-${type.id}`}
-                    checked={row.checked}
-                    onCheckedChange={(checked) =>
-                      toggle(type.id, checked === true)
-                    }
-                    disabled={pending}
-                  />
-                  <label
-                    htmlFor={`antecedente-${type.id}`}
-                    className="w-40 shrink-0 text-sm"
-                  >
-                    {type.name}
-                  </label>
-                  <Input
-                    value={row.detalle}
-                    onChange={(e) => setDetalle(type.id, e.target.value)}
-                    disabled={pending || !row.checked}
-                    placeholder={row.checked ? "Detalle (opcional)" : ""}
-                    className="h-8 flex-1"
-                  />
-                </div>
-              );
-            })}
-          </div>
+          <>
+            <AntecedentesChecklist
+              types={visibleTypes}
+              rows={rows}
+              onToggle={toggle}
+              onDetalleChange={setDetalle}
+              disabled={pending}
+            />
+            <div className="flex gap-2 pt-1">
+              <Button size="sm" onClick={save} disabled={pending}>
+                {pending ? "Guardando..." : "Guardar"}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={cancelEdit}
+                disabled={pending}
+              >
+                Cancelar
+              </Button>
+            </div>
+          </>
         ) : markedTypes.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             Sin antecedentes marcados.

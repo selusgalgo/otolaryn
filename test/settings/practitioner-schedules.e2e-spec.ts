@@ -25,10 +25,39 @@ interface Absence {
   endTime: string | null;
   reason?: string | null;
 }
+interface Period {
+  id?: string;
+  practitionerId: string | null;
+  startsOn: string;
+  endsOn: string;
+  days: Day[];
+}
 interface Schedules {
   days?: Day[];
   practitioners: { practitionerId: string; days: Day[] }[];
+  periods: Period[];
   absences: Absence[];
+}
+interface Roster {
+  month: string;
+  days: {
+    date: string;
+    closures: {
+      startTime: string | null;
+      endTime: string | null;
+      holiday: string | null;
+    }[];
+  }[];
+  practitioners: {
+    practitionerId: string;
+    firstName: string;
+    days: {
+      date: string;
+      slots: { startTime: string; endTime: string }[];
+      period: boolean;
+      absences: { startTime: string | null; endTime: string | null }[];
+    }[];
+  }[];
 }
 
 const PASSWORD = 'PractitionerSchedules1!';
@@ -68,6 +97,8 @@ describe('Horario por profesional y ausencias', () => {
   let adminB: string;
   let doctorToken: string;
   let receptionToken: string;
+  // Administra la clínica pero no pasa consulta.
+  let managerToken: string;
 
   // El instante de una hora de Madrid, preguntándole a Postgres por el huso.
   const at = async (date: string, time: string) => {
@@ -112,6 +143,7 @@ describe('Horario por profesional y ausencias', () => {
     };
     const doctorUser = await addUser(tenantA, 'doctora', 'profesional');
     const receptionUser = await addUser(tenantA, 'recepcion', 'recepcion');
+    const managerUser = await addUser(tenantA, 'gestora', 'admin');
     doctor = doctorUser.id;
     reception = receptionUser.id;
     colleague = (await addUser(tenantA, 'colega', 'profesional')).id;
@@ -143,6 +175,7 @@ describe('Horario por profesional y ausencias', () => {
     adminB = await login(tenantB.userEmail, tenantB.userPassword);
     doctorToken = await login(doctorUser.email, PASSWORD);
     receptionToken = await login(receptionUser.email, PASSWORD);
+    managerToken = await login(managerUser.email, PASSWORD);
 
     // La clínica abre de lunes a viernes, mañana y tarde.
     const split: [string, string][] = [
@@ -169,6 +202,10 @@ describe('Horario por profesional y ausencias', () => {
   beforeEach(async () => {
     await owner.query(
       `DELETE FROM iam.practitioner_hours WHERE tenant_id = ANY($1::uuid[])`,
+      [[tenantA.id, tenantB.id]],
+    );
+    await owner.query(
+      `DELETE FROM iam.practitioner_schedule_periods WHERE tenant_id = ANY($1::uuid[])`,
       [[tenantA.id, tenantB.id]],
     );
     await owner.query(
@@ -224,6 +261,72 @@ describe('Horario por profesional y ausencias', () => {
     ).expect(200);
     expect((reset.body as Schedules).practitioners).toEqual([]);
     expect((await book(doctor, dayKey(1), '09:00')).status).toBe(201);
+  });
+
+  // Fase 4 · «Otra hora»: urgencia fuera de horario, registrada como tal.
+  it('una urgencia se da fuera de horario y queda registrada como tal', async () => {
+    await setOwn().expect(200);
+    const urgent = (date: string, time: string, token = admin) =>
+      at(date, time).then((scheduledAt) =>
+        call('post', `/patients/${tenantA.patientId}/appointments`, token).send(
+          {
+            scheduledAt,
+            durationMinutes: 30,
+            practitionerId: doctor,
+            outOfHoursUrgent: true,
+          },
+        ),
+      );
+
+    // Martes no pasa consulta: sin la marca se rechaza, con ella se da.
+    expect((await book(doctor, dayKey(1), '09:00')).status).toBe(400);
+    const res = await urgent(dayKey(1), '09:00');
+    expect(res.status).toBe(201);
+    const created = res.body as { id: string; outOfHoursUrgent: boolean };
+    expect(created.outOfHoursUrgent).toBe(true);
+    // También el propio profesional, y en sábado (la clínica cierra).
+    const own = await urgent(dayKey(5), '10:00', doctorToken);
+    expect(own.status).toBe(201);
+    expect((own.body as { outOfHoursUrgent: boolean }).outOfHoursUrgent).toBe(
+      true,
+    );
+
+    // No salta el solape con otra cita.
+    expect((await urgent(dayKey(1), '09:15')).status).toBe(409);
+    // Dentro de su horario no es ninguna excepción.
+    const normal = await urgent(dayKey(0), '09:00');
+    expect(normal.status).toBe(201);
+    expect(
+      (normal.body as { outOfHoursUrgent: boolean }).outOfHoursUrgent,
+    ).toBe(false);
+
+    // No sale entre las citas por recolocar.
+    const outside = await call(
+      'get',
+      '/appointments/outside-schedule',
+      receptionToken,
+    ).expect(200);
+    expect((outside.body as { id: string }[]).map((r) => r.id)).not.toContain(
+      created.id,
+    );
+
+    // Al retocarla sigue siendo urgencia; movida a su horario, deja de serlo.
+    const longer = await call('patch', `/appointments/${created.id}`)
+      .send({ durationMinutes: 45 })
+      .expect(200);
+    expect(
+      (longer.body as { outOfHoursUrgent: boolean }).outOfHoursUrgent,
+    ).toBe(true);
+    const moved = await call('patch', `/appointments/${created.id}`)
+      .send({ scheduledAt: await at(dayKey(2), '10:00') })
+      .expect(200);
+    expect((moved.body as { outOfHoursUrgent: boolean }).outOfHoursUrgent).toBe(
+      false,
+    );
+    // Y ya no se puede volver a sacar de horario sin pedirlo.
+    await call('patch', `/appointments/${created.id}`)
+      .send({ scheduledAt: await at(dayKey(1), '10:00') })
+      .expect(400);
   });
 
   it('cambiar solo de profesional también mira su horario', async () => {
@@ -361,7 +464,11 @@ describe('Horario por profesional y ausencias', () => {
       '/settings/practitioner-schedules',
       adminB,
     ).expect(200);
-    expect(others.body).toEqual({ practitioners: [], absences: [] });
+    expect(others.body).toEqual({
+      practitioners: [],
+      periods: [],
+      absences: [],
+    });
     const own = await call('get', '/settings/practitioner-schedules');
     expect((own.body as Schedules).practitioners).toHaveLength(1);
     expect((own.body as Schedules).absences).toHaveLength(1);
@@ -465,6 +572,7 @@ describe('Horario por profesional y ausencias', () => {
     ]);
     expect(rows[0]).toMatchObject({
       patientName: tenantA.patientName,
+      practitionerId: doctor,
       practitionerName: 'doctora Horarios',
     });
     expect(
@@ -550,6 +658,43 @@ describe('Horario por profesional y ausencias', () => {
     expect(dates.body).toContain(dayKey(7));
   });
 
+  // Fase 4 · un festivo cierra el día a todos: API, Agenda y WhatsApp.
+  it('un festivo cierra el día en la API, la Agenda y WhatsApp', async () => {
+    const slots = async (date: string) => {
+      const res = await request(server)
+        .get('/integrations/whatsapp-booking/slots')
+        .query({ practitionerId: colleague, date })
+        .set('Authorization', `Bearer ${WHATSAPP_TOKEN}`)
+        .expect(200);
+      return res.body as unknown[];
+    };
+    expect(await slots(dayKey(1))).toHaveLength(30);
+    await call('post', '/settings/holidays')
+      .send({ date: dayKey(1), name: 'Fiesta local' })
+      .expect(201);
+
+    expect(await slots(dayKey(1))).toEqual([]);
+    const booked = await book(colleague, dayKey(1), '10:00');
+    expect(booked.status).toBe(400);
+    expect(message(booked)).toContain('cerrada');
+
+    const agenda = await call('get', '/settings/schedule', doctorToken).expect(
+      200,
+    );
+    expect((agenda.body as Schedules).absences).toContainEqual(
+      expect.objectContaining({
+        startsOn: dayKey(1),
+        practitionerId: null,
+        holiday: 'Fiesta local',
+      }),
+    );
+    // No sale entre las vacaciones y ausencias, que tienen su lista.
+    const own = await call('get', '/settings/practitioner-schedules').expect(
+      200,
+    );
+    expect((own.body as Schedules).absences).toEqual([]);
+  });
+
   it('eliminar a un profesional se lleva su horario y sus ausencias', async () => {
     const { rows } = await owner.query<{ id: string }>(
       `INSERT INTO iam.users (tenant_id, email, password_hash, role, first_name, last_name)
@@ -566,6 +711,270 @@ describe('Horario por profesional y ausencias', () => {
       .expect(201);
     await call('delete', `/users/${rows[0].id}`).expect(204);
     const left = await call('get', '/settings/practitioner-schedules');
-    expect(left.body).toEqual({ practitioners: [], absences: [] });
+    expect(left.body).toEqual({ practitioners: [], periods: [], absences: [] });
+  });
+
+  // Fase 4 · turnos que cambian por fechas.
+  // Lunes y miércoles por la tarde, solo la semana siguiente.
+  const AFTERNOONS = week({ 0: [['16:00', '20:00']], 2: [['16:00', '20:00']] });
+  const addPeriod = (
+    startsOn = dayKey(7),
+    endsOn = dayKey(13),
+    days = AFTERNOONS,
+    id = doctor,
+  ) =>
+    call('post', `/settings/practitioner-schedules/${id}/periods`).send({
+      startsOn,
+      endsOn,
+      days,
+    });
+
+  it('un turno por fechas manda esos días en la API, la Agenda y WhatsApp', async () => {
+    await setOwn().expect(200);
+    const created = await addPeriod().expect(201);
+    expect((created.body as Schedules).periods).toEqual([
+      {
+        id: expect.any(String) as string,
+        practitionerId: doctor,
+        startsOn: dayKey(7),
+        endsOn: dayKey(13),
+        days: AFTERNOONS,
+      },
+    ]);
+    // El horario de siempre sigue igual.
+    expect((created.body as Schedules).practitioners).toEqual([
+      { practitionerId: doctor, days: OWN },
+    ]);
+
+    // Antes y después del turno, de mañanas; durante, de tardes.
+    expect((await book(doctor, dayKey(0), '10:00')).status).toBe(201);
+    const outside = await book(doctor, dayKey(7), '10:00');
+    expect(outside.status).toBe(400);
+    expect(message(outside)).toContain('no pasa consulta a esa hora');
+    expect((await book(doctor, dayKey(7), '17:00')).status).toBe(201);
+    expect((await book(doctor, dayKey(14), '10:00')).status).toBe(201);
+    // A los demás no les afecta.
+    expect((await book(colleague, dayKey(7), '10:00')).status).toBe(201);
+
+    const forDoctor = (
+      await call('get', '/settings/schedule', doctorToken).expect(200)
+    ).body as Schedules;
+    expect(forDoctor.days).toEqual(OWN);
+    expect(forDoctor.periods).toEqual([
+      {
+        practitionerId: doctor,
+        startsOn: dayKey(7),
+        endsOn: dayKey(13),
+        days: AFTERNOONS,
+      },
+    ]);
+    const forReception = (
+      await call('get', '/settings/schedule', receptionToken).expect(200)
+    ).body as Schedules;
+    expect(forReception.periods).toHaveLength(1);
+
+    const slots = async (date: string) => {
+      const res = await request(server)
+        .get('/integrations/whatsapp-booking/slots')
+        .query({ practitionerId: doctor, date })
+        .set('Authorization', `Bearer ${WHATSAPP_TOKEN}`)
+        .expect(200);
+      return (res.body as { scheduledAt: string }[]).map((s) => s.scheduledAt);
+    };
+    const before = await slots(dayKey(2));
+    expect(before[0]).toBe(await at(dayKey(2), '09:00'));
+    const during = await slots(dayKey(9));
+    expect(during).toHaveLength(15);
+    expect(during[0]).toBe(await at(dayKey(9), '16:00'));
+    // Un día sin tramos en su turno no pasa consulta, aunque el de siempre sí.
+    await addPeriod(
+      dayKey(21),
+      dayKey(21),
+      week({ 1: [['09:00', '13:00']] }),
+    ).expect(201);
+    expect(await slots(dayKey(21))).toEqual([]);
+  });
+
+  it('no deja solapar turnos y permite cambiarlos y quitarlos', async () => {
+    const created = await addPeriod().expect(201);
+    const id = (created.body as Schedules).periods[0].id as string;
+
+    const overlap = await addPeriod(dayKey(13), dayKey(20)).expect(400);
+    expect(message(overlap)).toContain('Ya tiene otro turno');
+    await addPeriod(dayKey(13), dayKey(7)).expect(400);
+    await addPeriod(dayKey(14), dayKey(20), week({})).expect(400);
+    await addPeriod(
+      dayKey(14),
+      dayKey(20),
+      week({ 5: [['09:00', '13:00']] }),
+    ).expect(400);
+    // Otra persona sí puede tener turno esas mismas fechas.
+    await addPeriod(dayKey(7), dayKey(13), AFTERNOONS, colleague).expect(201);
+
+    const moved = await call('put', `/settings/schedule-periods/${id}`)
+      .send({ startsOn: dayKey(14), endsOn: dayKey(20), days: OWN })
+      .expect(200);
+    expect(
+      (moved.body as Schedules).periods.find((p) => p.id === id),
+    ).toMatchObject({ startsOn: dayKey(14), endsOn: dayKey(20), days: OWN });
+
+    // Volver al horario de la clínica no se lleva los turnos por fechas.
+    await setOwn().expect(200);
+    const reset = await call(
+      'delete',
+      `/settings/practitioner-schedules/${doctor}`,
+    ).expect(200);
+    expect((reset.body as Schedules).practitioners).toEqual([]);
+    expect((reset.body as Schedules).periods).toHaveLength(2);
+
+    await call('delete', `/settings/schedule-periods/${id}`).expect(200);
+    await call('delete', `/settings/schedule-periods/${id}`).expect(404);
+    const { rows } = await owner.query(
+      `SELECT 1 FROM iam.practitioner_hours WHERE period_id = $1`,
+      [id],
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it('solo administración edita los turnos, y cada clínica los suyos', async () => {
+    const created = await addPeriod().expect(201);
+    const id = (created.body as Schedules).periods[0].id as string;
+    const body = { startsOn: dayKey(7), endsOn: dayKey(13), days: AFTERNOONS };
+    for (const token of [doctorToken, receptionToken]) {
+      await call(
+        'post',
+        `/settings/practitioner-schedules/${doctor}/periods`,
+        token,
+      )
+        .send(body)
+        .expect(403);
+      await call('put', `/settings/schedule-periods/${id}`, token)
+        .send(body)
+        .expect(403);
+      await call('delete', `/settings/schedule-periods/${id}`, token).expect(
+        403,
+      );
+    }
+    await addPeriod(dayKey(14), dayKey(20), AFTERNOONS, foreigner).expect(404);
+    await addPeriod(dayKey(14), dayKey(20), AFTERNOONS, reception).expect(404);
+    await call('put', `/settings/schedule-periods/${id}`, adminB)
+      .send(body)
+      .expect(404);
+    await call('delete', `/settings/schedule-periods/${id}`, adminB).expect(
+      404,
+    );
+    const others = await call(
+      'get',
+      '/settings/practitioner-schedules',
+      adminB,
+    ).expect(200);
+    expect((others.body as Schedules).periods).toEqual([]);
+  });
+
+  it('el cuadrante del mes es para administración y recepción, sin motivos', async () => {
+    const month = dayKey(7).slice(0, 7);
+    await setOwn().expect(200);
+    await addPeriod(dayKey(7), dayKey(7)).expect(201);
+    await call('post', '/settings/absences')
+      .send({
+        practitionerId: colleague,
+        startsOn: dayKey(7),
+        endsOn: dayKey(7),
+        startTime: '16:00',
+        endTime: '18:00',
+        reason: 'Baja médica',
+      })
+      .expect(201);
+    await call('post', '/settings/absences')
+      .send({ startsOn: dayKey(8), endsOn: dayKey(8), reason: 'Inventario' })
+      .expect(201);
+
+    for (const token of [admin, managerToken, receptionToken]) {
+      await call('get', `/settings/roster?month=${month}`, token).expect(200);
+    }
+    await call('get', `/settings/roster?month=${month}`, doctorToken).expect(
+      403,
+    );
+    await call('get', '/settings/roster?month=2027-13', admin).expect(400);
+
+    const roster = (
+      await call('get', `/settings/roster?month=${month}`, receptionToken)
+    ).body as Roster;
+    expect(roster.month).toBe(month);
+    expect(JSON.stringify(roster)).not.toMatch(/Baja|Inventario/);
+    const names = roster.practitioners.map((p) => p.practitionerId);
+    expect(names).toEqual(expect.arrayContaining([doctor, colleague]));
+    expect(names).not.toContain(reception);
+    expect(names).not.toContain(foreigner);
+
+    const dayOf = (id: string, date: string) =>
+      roster.practitioners
+        .find((p) => p.practitionerId === id)
+        ?.days.find((d) => d.date === date);
+    expect(dayOf(doctor, dayKey(7))).toEqual({
+      date: dayKey(7),
+      slots: [{ startTime: '16:00', endTime: '20:00' }],
+      period: true,
+      absences: [],
+    });
+    expect(dayOf(colleague, dayKey(7))?.absences).toEqual([
+      { startTime: '16:00', endTime: '18:00' },
+    ]);
+    if (dayKey(8).startsWith(month)) {
+      expect(roster.days.find((d) => d.date === dayKey(8))?.closures).toEqual([
+        { startTime: null, endTime: null, holiday: null },
+      ]);
+    }
+
+    // Cada clínica ve solo a los suyos.
+    const other = (await call('get', `/settings/roster?month=${month}`, adminB))
+      .body as Roster;
+    expect(other.practitioners.map((p) => p.practitionerId)).not.toContain(
+      doctor,
+    );
+  });
+
+  it('«Mi horario» es solo el suyo y solo para quien pasa consulta', async () => {
+    const month = dayKey(7).slice(0, 7);
+    await addPeriod(dayKey(7), dayKey(7)).expect(201);
+    await call('post', '/settings/absences')
+      .send({
+        practitionerId: colleague,
+        startsOn: dayKey(7),
+        endsOn: dayKey(7),
+        reason: 'Baja médica',
+      })
+      .expect(201);
+
+    const mine = (
+      await call(
+        'get',
+        `/settings/my-schedule?month=${month}`,
+        doctorToken,
+      ).expect(200)
+    ).body as Roster;
+    expect(mine.practitioners.map((p) => p.practitionerId)).toEqual([doctor]);
+    expect(
+      mine.practitioners[0].days.find((d) => d.date === dayKey(7)),
+    ).toMatchObject({ period: true, absences: [] });
+    expect(JSON.stringify(mine)).not.toContain('Baja');
+
+    // El administrador de prueba pasa consulta.
+    const adminOwn = (
+      await call('get', `/settings/my-schedule?month=${month}`).expect(200)
+    ).body as Roster;
+    expect(adminOwn.practitioners).toHaveLength(1);
+    expect(adminOwn.practitioners[0].practitionerId).not.toBe(doctor);
+
+    await call(
+      'get',
+      `/settings/my-schedule?month=${month}`,
+      managerToken,
+    ).expect(403);
+    await call(
+      'get',
+      `/settings/my-schedule?month=${month}`,
+      receptionToken,
+    ).expect(403);
   });
 });

@@ -1,6 +1,13 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useActionState,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { PlusIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -8,16 +15,9 @@ import { Label } from "@/components/ui/label";
 import type { ScheduleFormState } from "@/lib/actions/settings";
 import type { DaySchedule, TimeSlot } from "@/lib/types";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
-
-export const WEEKDAY_LABELS = [
-  "Lunes",
-  "Martes",
-  "Miércoles",
-  "Jueves",
-  "Viernes",
-  "Sábado",
-  "Domingo",
-];
+import { WEEKDAY_LABELS } from "@/lib/schedule-summary";
+import { useSavedFormGuard } from "@/lib/unsaved-changes";
+import { cn } from "@/lib/utils";
 
 const DEFAULT_SLOT: TimeSlot = { startTime: "09:00", endTime: "18:00" };
 
@@ -31,6 +31,15 @@ interface ScheduleFormProps {
   // clínica: de ahí salen los tramos al marcar un día y qué días no se pueden.
   clinicDays?: DaySchedule[];
   onSuccess?: () => void;
+  // Dentro de un diálogo: para preguntar antes de cerrarlo con cambios.
+  onDirtyChange?: (dirty: boolean) => void;
+  // «Guardar turno» en un turno por fechas.
+  submitLabel?: string;
+  // En el asistente de configuración: sus botones en lugar de «Guardar».
+  renderFooter?: (pending: boolean) => ReactNode;
+  // Campos que van antes de la semana, en el mismo formulario (las fechas de
+  // un turno por fechas).
+  children?: ReactNode;
 }
 
 const initialState: ScheduleFormState = {};
@@ -40,8 +49,13 @@ export function ScheduleForm({
   initialDays,
   clinicDays,
   onSuccess,
+  onDirtyChange,
+  submitLabel = "Guardar horario",
+  renderFooter,
+  children,
 }: ScheduleFormProps) {
   const [state, formAction, pending] = useActionState(action, initialState);
+  const guard = useSavedFormGuard(state.success ? state : null, onDirtyChange);
   const [days, setDays] = useState(initialDays);
   // En Configuración puede haber dos a la vez: el de la clínica y, en un
   // diálogo, el de un profesional.
@@ -111,9 +125,11 @@ export function ScheduleForm({
 
   return (
     <form
+      {...guard.formProps}
       onSubmit={keepValuesOnSubmit(formAction)}
-      className="grid max-w-2xl gap-4"
+      className={cn("grid gap-4", !renderFooter && "max-w-2xl")}
     >
+      {children}
       <div className="divide-y">
         {days.map((day, dayIndex) => {
           const open = day.slots.length > 0;
@@ -221,13 +237,21 @@ export function ScheduleForm({
           );
         })}
       </div>
-      {state.error && <p className="text-sm text-destructive">{state.error}</p>}
-      {state.success && (
+      {state.error && (
+        <p role="alert" className="text-sm text-destructive">
+          {state.error}
+        </p>
+      )}
+      {state.success && !renderFooter && (
         <p className="text-sm text-success">Horario guardado.</p>
       )}
-      <Button type="submit" disabled={pending} className="w-fit">
-        {pending ? "Guardando..." : "Guardar horario"}
-      </Button>
+      {renderFooter ? (
+        renderFooter(pending)
+      ) : (
+        <Button type="submit" disabled={pending} className="w-fit">
+          {pending ? "Guardando..." : submitLabel}
+        </Button>
+      )}
     </form>
   );
 }

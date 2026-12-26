@@ -20,6 +20,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { memoryStorage } from 'multer';
+import { AccessLogService } from '../access-log/access-log.service';
 import { AntecedenteType } from '../antecedentes/entities/antecedente-type.entity';
 import { MAX_IMPORT_FILE_BYTES } from '../shared/spreadsheet-import.util';
 import { CurrentUser } from '../iam/current-user.decorator';
@@ -63,6 +64,7 @@ export class PatientsController {
   constructor(
     private readonly patients: PatientsService,
     private readonly tenancyContext: TenancyContext,
+    private readonly accessLog: AccessLogService,
   ) {}
 
   // Read directly via TenancyContext rather than injecting
@@ -118,14 +120,25 @@ export class PatientsController {
     return new StreamableFile(buffer);
   }
 
+  // La ficha (y las páginas que la piden para enseñar los datos del paciente:
+  // nueva consulta, primera ficha, la cita): queda en el registro de accesos.
+  // Las listas y los buscadores no lo piden: usan sus propios endpoints.
   @Get(':id')
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.patients.findOneWithFirstConsultationDate(id);
+  async findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: CurrentUserPayload,
+  ) {
+    const patient = await this.patients.findOneWithFirstConsultationDate(id);
+    await this.accessLog.record(user, { action: 'ficha', patientId: id });
+    return patient;
   }
 
   @Post()
-  create(@Body() dto: CreatePatientDto) {
-    return this.patients.create(dto);
+  create(
+    @Body() dto: CreatePatientDto,
+    @CurrentUser() user: CurrentUserPayload,
+  ) {
+    return this.patients.create(dto, 'manual', user.userId);
   }
 
   // Paso 1 del asistente de importación: no crea nada — solo lee las
@@ -316,8 +329,9 @@ export class PatientsController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdatePatientDto,
+    @CurrentUser() user: CurrentUserPayload,
   ) {
-    return this.patients.update(id, dto);
+    return this.patients.update(id, dto, user.userId);
   }
 
   // Bulk version of the same "dar de baja" below (a POST, not DELETE — a

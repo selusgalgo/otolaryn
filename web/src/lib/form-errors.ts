@@ -69,5 +69,9 @@ export function focusFirstFieldError(
   const firstField = Object.keys(fieldErrors ?? {})[0];
   if (!form || !firstField) return;
   const control = form.elements.namedItem(firstField);
-  if (control instanceof HTMLElement) control.focus();
+  if (!(control instanceof HTMLElement)) return;
+  // Dentro de un bloque plegado no se podría enfocar.
+  const details = control.closest("details");
+  if (details) details.open = true;
+  control.focus();
 }

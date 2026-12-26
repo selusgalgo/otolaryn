@@ -3,6 +3,8 @@
 import {
   startTransition,
   useActionState,
+  useEffect,
+  useRef,
   useState,
   type FormEvent,
 } from "react";
@@ -18,6 +20,7 @@ import {
   isValidDuration,
 } from "@/lib/appointment-durations";
 import type { AppointmentDefaults } from "@/lib/types";
+import { useUnsavedChangesWarning } from "@/lib/unsaved-changes";
 
 interface AppointmentDefaultsFormProps {
   action: (
@@ -44,6 +47,17 @@ export function AppointmentDefaultsForm({
   const [draftError, setDraftError] = useState<string | null>(null);
   // Con cambios posteriores, el «Guardado.» de antes ya no es verdad.
   const [edited, setEdited] = useState(false);
+  // Lo último que confirmó el servidor, para avisar al salir con cambios.
+  const [saved, setSaved] = useState(initialDefaults);
+  const submittedRef = useRef(initialDefaults);
+  useEffect(() => {
+    if (state.success) setSaved(submittedRef.current);
+  }, [state]);
+  useUnsavedChangesWarning(
+    defaultMinutes !== saved.defaultDurationMinutes ||
+      options.join() !== saved.durationOptions.join() ||
+      draft.trim() !== "",
+  );
 
   // La lista con la duración escrita, o null si no se puede añadir.
   function addDraft(): number[] | null {
@@ -75,6 +89,10 @@ export function AppointmentDefaultsForm({
       formData.append("durationOptions", String(minutes));
     }
     setEdited(false);
+    submittedRef.current = {
+      defaultDurationMinutes: defaultMinutes,
+      durationOptions: toSave,
+    };
     startTransition(() => formAction(formData));
   }
 

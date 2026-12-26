@@ -12,6 +12,8 @@ import { PatientAntecedente } from './entities/patient-antecedente.entity';
 import { CreateAntecedenteTypeDto } from './dto/create-antecedente-type.dto';
 import { UpdateAntecedenteTypeDto } from './dto/update-antecedente-type.dto';
 import { UpdatePatientAntecedentesDto } from './dto/update-patient-antecedentes.dto';
+import { CompleteFirstRecordDto } from './dto/complete-first-record.dto';
+import { Patient } from '../patients/entities/patient.entity';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -34,8 +36,20 @@ export class AntecedentesService {
     return this.tenancyContext.manager.getRepository(PatientAntecedente);
   }
 
-  async findAllTypes(): Promise<AntecedenteType[]> {
-    return this.typesRepo.find({ order: { displayOrder: 'ASC' } });
+  // Con `inUse`: en cuántos pacientes está marcado. Configuración lo usa
+  // para ofrecer «Desactivar» en vez de «Eliminar».
+  async findAllTypes(): Promise<(AntecedenteType & { inUse: number })[]> {
+    const [types, usage] = await Promise.all([
+      this.typesRepo.find({ order: { displayOrder: 'ASC' } }),
+      this.patientAntecedentesRepo
+        .createQueryBuilder('pa')
+        .select('pa.antecedenteTypeId', 'id')
+        .addSelect('COUNT(*)::int', 'count')
+        .groupBy('pa.antecedenteTypeId')
+        .getRawMany<{ id: string; count: number }>(),
+    ]);
+    const byId = new Map(usage.map((row) => [row.id, Number(row.count)]));
+    return types.map((type) => ({ ...type, inUse: byId.get(type.id) ?? 0 }));
   }
 
   async createType(dto: CreateAntecedenteTypeDto): Promise<AntecedenteType> {
@@ -152,6 +166,26 @@ export class AntecedentesService {
     });
 
     return this.findForPatient(patientId);
+  }
+
+  // «Completar primera ficha»: datos del paciente y todos sus antecedentes
+  // en un solo guardado. Va dentro de la transacción de la petición
+  // (TenantContextInterceptor): si los antecedentes no valen, la excepción
+  // deshace también el cambio del paciente — todo o nada.
+  async completeFirstRecord(
+    patientId: string,
+    dto: CompleteFirstRecordDto,
+    reviewerId: string,
+  ): Promise<{ patient: Patient; antecedentes: PatientAntecedente[] }> {
+    const patient = await this.patients.update(
+      patientId,
+      dto.patient,
+      reviewerId,
+    );
+    const antecedentes = await this.replaceForPatient(patientId, {
+      items: dto.antecedentes,
+    });
+    return { patient, antecedentes };
   }
 
   private mapWriteError(err: unknown): Error {

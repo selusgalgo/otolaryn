@@ -85,7 +85,7 @@ export async function getDistinctDoctorsAction(
     return { doctorNames: result.doctorNames };
   } catch (err) {
     if (err instanceof ApiError) return { error: err.message };
-    return { error: "No se pudieron leer los médicos del fichero." };
+    return { error: "No se pudieron leer los profesionales del fichero." };
   }
 }
 

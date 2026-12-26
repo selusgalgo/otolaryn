@@ -39,9 +39,13 @@ export async function createTestTenants(
     );
 
     const email = `${label.toLowerCase()}-${runId}@rls-test.local`;
+    // El administrador de prueba pasa consulta (staff_function 'profesional'),
+    // como el dueño médico de una clínica pequeña: así puede tener citas y ser
+    // responsable de consultas, que es lo que necesitan casi todos los tests.
+    // Los que prueban a un administrador que no pasa consulta crean el suyo.
     await pool.query(
-      `INSERT INTO iam.users (tenant_id, email, password_hash, role, first_name, last_name)
-       VALUES ($1, $2, $3, 'admin', $4, $5)`,
+      `INSERT INTO iam.users (tenant_id, email, password_hash, role, staff_function, first_name, last_name)
+       VALUES ($1, $2, $3, 'admin', 'profesional', $4, $5)`,
       [tenantId, email, passwordHash, label, `Test-${runId}`],
     );
 

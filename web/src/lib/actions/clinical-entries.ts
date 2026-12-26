@@ -3,12 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { apiFetch, ApiError, isSessionEnded } from "@/lib/api";
-import type { ClinicalEntry } from "@/lib/types";
+import { clinicDateTimeLocalToUtcIso } from "@/lib/clinic-time";
+import type {
+  ClinicalEntry,
+  ClinicalEntryAddendum,
+  ClinicalEntryReassignment,
+} from "@/lib/types";
 
 export interface ClinicalEntryFormState {
   error?: string;
-  // Solo lo usa el modo edición (ClinicalEntryForm's onSuccess) — crear
-  // redirige en vez de devolver success, así que nunca lo necesita.
+  // Guardado correcto (ClinicalEntryForm llama a onSuccess). Firmar y crear
+  // traen además redirectTo.
   success?: boolean;
   // Distingue "la sesión caducó mientras escribías" de cualquier otro
   // fallo (validación, red, etc.) — el formulario usa esto para mostrar
@@ -69,7 +74,11 @@ function entryBodyFromForm(formData: FormData) {
   const body: Record<string, string> = {
     chiefComplaint: String(formData.get("chiefComplaint") ?? "").trim(),
   };
-  if (visitDate) body.visitDate = new Date(visitDate).toISOString();
+  const visitInstant = clinicDateTimeLocalToUtcIso(visitDate);
+  if (visitInstant) body.visitDate = visitInstant;
+  // Profesional responsable (solo viene en el alta y en el borrador).
+  const practitionerId = String(formData.get("practitionerId") ?? "").trim();
+  if (practitionerId) body.practitionerId = practitionerId;
   for (const field of OPTIONAL_FIELDS) {
     const value = String(formData.get(field) ?? "").trim();
     if (value) body[field] = value;
@@ -100,53 +109,11 @@ export async function createClinicalEntryAction(
   revalidatePath(`/patients/${patientId}`);
   return {
     success: true,
-    redirectTo: `/patients/${patientId}/clinical-entries/${entry.id}`,
+    redirectTo: `/patients/${patientId}/clinical-entries/${entry.id}?firmada=1`,
   };
 }
 
-// admin/profesional (ver ClinicalEntriesController) — a diferencia de
-// createClinicalEntryAction, los campos opcionales se mandan siempre
-// (aunque vayan vacíos) en vez de omitirse cuando están en blanco: aquí
-// "vacío" es una edición real (borrar un campo), no "nada que guardar
-// todavía" como en el alta.
-export async function updateClinicalEntryAction(
-  patientId: string,
-  entryId: string,
-  _prevState: ClinicalEntryFormState,
-  formData: FormData,
-): Promise<ClinicalEntryFormState> {
-  const visitDate = String(formData.get("visitDate") ?? "").trim();
-
-  const body: Record<string, string> = {
-    chiefComplaint: String(formData.get("chiefComplaint") ?? "").trim(),
-  };
-  if (visitDate) body.visitDate = new Date(visitDate).toISOString();
-  // Solo los campos que el formulario pinta: uno que no viene (no es de la
-  // plantilla de la clínica y está vacío) no se toca, en vez de mandarse
-  // como "" y borrarse.
-  for (const field of OPTIONAL_FIELDS) {
-    if (formData.has(field))
-      body[field] = String(formData.get(field) ?? "").trim();
-  }
-
-  try {
-    await apiFetch<ClinicalEntry>(`/clinical-entries/${entryId}`, {
-      method: "PATCH",
-      body,
-    });
-  } catch (err) {
-    return clinicalEntryErrorState(err);
-  }
-
-  revalidatePath(`/patients/${patientId}`);
-  revalidatePath(`/patients/${patientId}/clinical-entries/${entryId}`);
-  return { success: true };
-}
-
-// Admin only — el backend ya devuelve 403 para cualquier otro rol (ver
-// ClinicalEntriesController). Soft delete: la consulta desaparece de la
-// ficha del paciente, pero el registro no se borra de verdad.
-// Sugerencias para "Doctor que lo envía" (nombres ya usados en la clínica).
+// Sugerencias para "Profesional que lo envía" (nombres ya usados en la clínica).
 // Un fallo aquí no debe impedir escribir la consulta: sin sugerencias, el
 // campo sigue siendo texto libre.
 export async function getReferringDoctorSuggestions(): Promise<string[]> {
@@ -157,19 +124,10 @@ export async function getReferringDoctorSuggestions(): Promise<string[]> {
   }
 }
 
-export async function deleteClinicalEntryAction(
-  patientId: string,
-  entryId: string,
-): Promise<void> {
-  await apiFetch(`/clinical-entries/${entryId}`, { method: "DELETE" });
-  revalidatePath(`/patients/${patientId}`);
-  redirect(`/patients/${patientId}`);
-}
-
 // ---- Borradores en el servidor (solo altas) -------------------------------
 // Un borrador aparece en la ficha del paciente con la etiqueta "Borrador" para
 // seguir desde cualquier ordenador; solo lo ven su autor y los administradores
-// y se borra solo a los 10 días sin tocarlo. Editar una consulta ya firmada no
+// y, con contenido, no caduca (sale en Inicio hasta que se firma). Editar una consulta ya firmada no
 // usa borradores en el servidor (ver ClinicalEntryForm).
 
 export interface DraftValues {
@@ -182,6 +140,8 @@ export interface DraftValues {
   evolution: string;
   report: string;
   referringDoctor: string;
+  // Profesional responsable elegido; puede faltar mientras se escribe.
+  practitionerId?: string;
 }
 
 export interface DraftSaveResult {
@@ -202,10 +162,9 @@ export async function saveClinicalEntryDraftAction(
   draftId: string | null,
   values: DraftValues,
 ): Promise<DraftSaveResult> {
+  const visitInstant = clinicDateTimeLocalToUtcIso(values.visitDate);
   const body = {
-    ...(values.visitDate
-      ? { visitDate: new Date(values.visitDate).toISOString() }
-      : {}),
+    ...(visitInstant ? { visitDate: visitInstant } : {}),
     chiefComplaint: values.chiefComplaint,
     examinationFindings: values.examinationFindings,
     diagnosis: values.diagnosis,
@@ -214,6 +173,7 @@ export async function saveClinicalEntryDraftAction(
     evolution: values.evolution,
     report: values.report,
     referringDoctor: values.referringDoctor,
+    ...(values.practitionerId ? { practitionerId: values.practitionerId } : {}),
   };
   try {
     const draft = draftId
@@ -266,10 +226,13 @@ export async function finalizeClinicalEntryDraftAction(
     return clinicalEntryErrorState(err);
   }
 
-  revalidatePath(`/patients/${patientId}`);
+  // Sin revalidatePath: revalidar aquí hace que Next devuelva ya pintada la
+  // página del borrador (ahora cerrada), el formulario se desmonta antes de
+  // navegar y se pierde el «?firmada=1» que ofrece la próxima cita. La
+  // navegación del formulario vuelve a pedir la página al servidor.
   return {
     success: true,
-    redirectTo: `/patients/${patientId}/clinical-entries/${draftId}`,
+    redirectTo: `/patients/${patientId}/clinical-entries/${draftId}?firmada=1`,
   };
 }
 
@@ -291,4 +254,153 @@ export async function discardClinicalEntryDraftAction(
   }
   revalidatePath(`/patients/${patientId}`);
   return {};
+}
+
+// ---- Registro de accesos: consulta abierta en el panel de la ficha ---------
+// El panel pinta la consulta con los datos que la ficha ya trae, sin pedirla
+// aparte, así que abrirla no pasaba por la API y no quedaba en el registro de
+// accesos. Al abrirla se pide aquí: la API comprueba que el usuario puede
+// verla y lo apunta (como al abrir su página). Lo que se ve no depende de esto.
+export async function recordConsultaOpenedAction(
+  entryId: string,
+): Promise<void> {
+  try {
+    await apiFetch<ClinicalEntry>(
+      `/clinical-entries/${encodeURIComponent(entryId)}`,
+    );
+  } catch (err) {
+    console.error("No se pudo apuntar la apertura de la consulta", err);
+  }
+}
+
+// ---- Consultas cerradas: adendas (fase 2) ---------------------------------
+// Una consulta firmada o anterior a la firma no se edita: los cambios se
+// añaden como adenda, con autor, fecha y motivo. Las añaden profesionales y
+// administradores (también sin «Pasa consulta»); Recepción no (403).
+
+export async function listClinicalEntryAddendaAction(
+  entryId: string,
+): Promise<{ addenda?: ClinicalEntryAddendum[]; error?: string }> {
+  try {
+    return {
+      addenda: await apiFetch<ClinicalEntryAddendum[]>(
+        `/clinical-entries/${encodeURIComponent(entryId)}/addenda`,
+      ),
+    };
+  } catch (err) {
+    return {
+      error:
+        err instanceof ApiError
+          ? err.message
+          : "No se pudieron cargar las adendas.",
+    };
+  }
+}
+
+export interface AddendumFormState {
+  error?: string;
+  sessionExpired?: boolean;
+  addendum?: ClinicalEntryAddendum;
+}
+
+export async function addClinicalEntryAddendumAction(
+  patientId: string,
+  entryId: string,
+  _prevState: AddendumFormState,
+  formData: FormData,
+): Promise<AddendumFormState> {
+  const reason = String(formData.get("reason") ?? "").trim();
+  const content = String(formData.get("content") ?? "").trim();
+  if (!reason) return { error: "Indica el motivo de la adenda." };
+  if (!content) return { error: "Escribe el contenido de la adenda." };
+  let addendum: ClinicalEntryAddendum;
+  try {
+    addendum = await apiFetch<ClinicalEntryAddendum>(
+      `/clinical-entries/${encodeURIComponent(entryId)}/addenda`,
+      { method: "POST", body: { reason, content } },
+    );
+  } catch (err) {
+    return clinicalEntryErrorState(err);
+  }
+  revalidatePath(`/patients/${patientId}`);
+  revalidatePath(`/patients/${patientId}/clinical-entries/${entryId}`);
+  return { addendum };
+}
+
+// ---- Borradores: reasignar (fase 2) ---------------------------------------
+// Solo un administrador, con motivo; queda registrado quién, cuándo y por
+// qué. Firma después el nuevo responsable.
+
+export async function listClinicalEntryReassignmentsAction(
+  entryId: string,
+): Promise<ClinicalEntryReassignment[]> {
+  try {
+    return await apiFetch<ClinicalEntryReassignment[]>(
+      `/clinical-entries/${encodeURIComponent(entryId)}/reassignments`,
+    );
+  } catch {
+    return [];
+  }
+}
+
+export interface ReassignFormState {
+  error?: string;
+  sessionExpired?: boolean;
+  success?: boolean;
+}
+
+export async function reassignClinicalEntryAction(
+  patientId: string,
+  entryId: string,
+  _prevState: ReassignFormState,
+  formData: FormData,
+): Promise<ReassignFormState> {
+  const practitionerId = String(formData.get("practitionerId") ?? "").trim();
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (!practitionerId) return { error: "Elige el nuevo profesional." };
+  if (!reason) return { error: "Indica el motivo de la reasignación." };
+  try {
+    await apiFetch(
+      `/clinical-entries/${encodeURIComponent(entryId)}/reassign`,
+      {
+        method: "POST",
+        body: { practitionerId, reason },
+      },
+    );
+  } catch (err) {
+    return clinicalEntryErrorState(err);
+  }
+  revalidatePath(`/patients/${patientId}`);
+  revalidatePath(`/patients/${patientId}/clinical-entries/${entryId}`);
+  return { success: true };
+}
+
+// ---- «Iniciar consulta» desde una cita (fase 2) ---------------------------
+// Abre la consulta de esa cita si ya la hay (su borrador, o la firmada) o
+// empieza un borrador con el profesional de la cita y el motivo sacado de
+// sus notas. Solo admin y profesional (la API responde 403 a Recepción).
+
+export async function startConsultationFromAppointmentAction(
+  appointmentId: string,
+): Promise<{ error?: string }> {
+  let entry: ClinicalEntry;
+  try {
+    entry = await apiFetch<ClinicalEntry>(
+      `/appointments/${encodeURIComponent(appointmentId)}/consultation`,
+      { method: "POST" },
+    );
+  } catch (err) {
+    return {
+      error:
+        err instanceof ApiError
+          ? err.message
+          : "No se pudo iniciar la consulta.",
+    };
+  }
+  revalidatePath(`/patients/${entry.patientId}`);
+  // La cita de hoy pasa a «En consulta» (la API): que se vea al volver.
+  revalidatePath("/dashboard");
+  revalidatePath("/appointments");
+  revalidatePath(`/appointments/${appointmentId}`);
+  redirect(`/patients/${entry.patientId}/clinical-entries/${entry.id}`);
 }

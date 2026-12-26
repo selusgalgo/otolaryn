@@ -5,6 +5,7 @@ import {
   Entity,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import type { DrugAllergiesStatus } from '../drug-allergies.util';
 
 export const PATIENT_GENDERS = ['hombre', 'mujer'] as const;
 export type PatientGender = (typeof PATIENT_GENDERS)[number];
@@ -98,6 +99,26 @@ export class Patient {
   // antecedentes) para que se vean de un vistazo en la ficha.
   @Column({ name: 'drug_allergies', type: 'text', nullable: true })
   drugAllergies: string | null;
+
+  // PatientDrugAllergiesStatus1739500000000: distingue «Sin alergias
+  // conocidas» (comprobado, con fecha y quién) de «Sin preguntar». Lo mantiene
+  // coherente con el texto applyDrugAllergiesChange (drug-allergies.util.ts).
+  @Column({
+    name: 'drug_allergies_status',
+    type: 'text',
+    default: 'sin_preguntar',
+  })
+  drugAllergiesStatus: DrugAllergiesStatus;
+
+  @Column({
+    name: 'drug_allergies_reviewed_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  drugAllergiesReviewedAt: Date | null;
+
+  @Column({ name: 'drug_allergies_reviewed_by', type: 'uuid', nullable: true })
+  drugAllergiesReviewedBy: string | null;
 
   @Column({ name: 'current_medications', type: 'text', nullable: true })
   currentMedications: string | null;

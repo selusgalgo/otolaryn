@@ -283,19 +283,12 @@ describe('Clinical entry attachments — PDF e imágenes en las consultas', () =
     ).toBe(403);
   });
 
-  it('en una consulta firmada, otro profesional puede añadir pero no quitar; un administrador sí puede quitar', async () => {
+  // Fase 2: una consulta firmada admite adjuntos nuevos (un resultado que
+  // llega después), pero no pierde ninguno, ni por un administrador.
+  it('en una consulta firmada se añaden adjuntos, pero nadie los quita', async () => {
     const entryId = await signedEntry();
     const byOther = await upload(entryId, tokenOtro, PDF, 'resultado.pdf');
     expect(byOther.status).toBe(201);
-    expect(
-      (
-        await request(server)
-          .delete(
-            `/clinical-entry-attachments/${(byOther.body as AttachmentResponse).id}`,
-          )
-          .set(as(tokenOtro))
-      ).status,
-    ).toBe(403);
     const byAdmin = await upload(
       entryId,
       tokenAdmin,
@@ -304,44 +297,37 @@ describe('Clinical entry attachments — PDF e imágenes en las consultas', () =
       'image/png',
     );
     expect(byAdmin.status).toBe(201);
-    expect(
-      (
-        await request(server)
-          .delete(
-            `/clinical-entry-attachments/${(byOther.body as AttachmentResponse).id}`,
-          )
-          .set(as(tokenAdmin))
-      ).status,
-    ).toBe(204);
+    const otherId = (byOther.body as AttachmentResponse).id;
+    for (const token of [tokenOtro, tokenDoctora, tokenAdmin]) {
+      expect(
+        (
+          await request(server)
+            .delete(`/clinical-entry-attachments/${otherId}`)
+            .set(as(token))
+        ).status,
+      ).toBe(409);
+    }
     const list = await request(server)
       .get(`/clinical-entries/${entryId}/attachments`)
       .set(as(tokenDoctora));
     expect(
-      (list.body as AttachmentResponse[]).map((a) => a.originalName),
-    ).toEqual(['foto.png']);
+      (list.body as AttachmentResponse[]).map((a) => a.originalName).sort(),
+    ).toEqual(['foto.png', 'resultado.pdf']);
   });
 
-  it('una consulta firmada solo la editan su autor o un administrador', async () => {
+  it('una consulta firmada no la edita nadie, ni su autora ni un administrador', async () => {
     const entryId = await signedEntry();
-    const byOther = await request(server)
-      .patch(`/clinical-entries/${entryId}`)
-      .set(as(tokenOtro))
-      .send({ diagnosis: 'Cambiado por otro médico' });
-    expect(byOther.status).toBe(403);
-    const byAuthor = await request(server)
-      .patch(`/clinical-entries/${entryId}`)
-      .set(as(tokenDoctora))
-      .send({ diagnosis: 'Corregido por la autora' });
-    expect(byAuthor.status).toBe(200);
-    const byAdmin = await request(server)
-      .patch(`/clinical-entries/${entryId}`)
-      .set(as(tokenAdmin))
-      .send({ diagnosis: 'Corregido por el administrador' });
-    expect(byAdmin.status).toBe(200);
+    for (const token of [tokenOtro, tokenDoctora, tokenAdmin]) {
+      const res = await request(server)
+        .patch(`/clinical-entries/${entryId}`)
+        .set(as(token))
+        .send({ diagnosis: 'Cambiado' });
+      expect(res.status).toBe(409);
+    }
   });
 
-  it('quitar un adjunto borra también el archivo del disco', async () => {
-    const entryId = await signedEntry();
+  it('quitar un adjunto de un borrador borra también el archivo del disco', async () => {
+    const entryId = await draftEntry();
     const before = filesIn(dir).length;
     const att = (await upload(entryId, tokenDoctora, PDF))
       .body as AttachmentResponse;
@@ -445,17 +431,28 @@ describe('Clinical entry attachments — PDF e imágenes en las consultas', () =
     expect(rows).toHaveLength(0);
   });
 
-  it('un borrador caducado y purgado se lleva sus archivos', async () => {
-    const draftId = await draftEntry();
+  // Fase 1 · borradores: un adjunto es contenido clínico, aunque no haya texto.
+  it('un borrador antiguo sin texto pero con un adjunto no se borra solo y conserva su archivo', async () => {
+    const created = await request(server)
+      .post(`/patients/${tenant.patientId}/clinical-entry-drafts`)
+      .set(as(tokenDoctora))
+      .send({});
+    expect(created.status).toBe(201);
+    const draftId = (created.body as EntryResponse).id;
     const before = filesIn(dir).length;
     await upload(draftId, tokenDoctora, PDF);
     expect(filesIn(dir).length).toBe(before + 1);
     await ownerQuery(
-      `UPDATE public.clinical_entries SET draft_updated_at = now() - interval '11 days' WHERE id = $1`,
+      `UPDATE public.clinical_entries SET draft_updated_at = now() - interval '40 days' WHERE id = $1`,
       [draftId],
     );
-    await app.get(ClinicalEntryDraftsPurgeService).purgeExpiredDrafts();
-    expect(filesIn(dir).length).toBe(before);
+    await app.get(ClinicalEntryDraftsPurgeService).purgeStaleEmptyDrafts();
+    expect(filesIn(dir).length).toBe(before + 1);
+    const rows = await ownerQuery(
+      `SELECT 1 FROM public.clinical_entries WHERE id = $1`,
+      [draftId],
+    );
+    expect(rows).toHaveLength(1);
   });
 
   it('eliminar al autor de un borrador borra los archivos de ese borrador', async () => {

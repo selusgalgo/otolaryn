@@ -55,7 +55,7 @@ export function DiscardDraftButton({
           <DialogTitle>¿Descartar este borrador?</DialogTitle>
           <DialogDescription>
             Se borra por completo y no se puede recuperar. Si lo que quieres es
-            conservar la consulta, vuelve y pulsa «Guardar entrada».
+            conservar la consulta, vuelve y pulsa «Finalizar y firmar».
           </DialogDescription>
         </DialogHeader>
         {error && <p className="text-sm text-destructive">{error}</p>}

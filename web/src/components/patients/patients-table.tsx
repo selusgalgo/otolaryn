@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/table";
 import { InitialsAvatar } from "@/components/ui/initials-avatar";
 import { PatientRowActions } from "@/components/patients/patient-row-actions";
+import { formatPhone } from "@/lib/phone";
 import { bulkDeletePatientsAction } from "@/lib/actions/patients";
 import type { InsuranceOption } from "@/lib/insurance";
 import type { Patient } from "@/lib/types";
@@ -326,7 +327,7 @@ export function PatientsTable({
                   {formatDocumentId(patient.documentId)}
                 </TableCell>
                 <TableCell className="text-muted-foreground">
-                  {patient.phone || "-"}
+                  {patient.phone ? formatPhone(patient.phone) : "-"}
                 </TableCell>
                 {showOrigin && (
                   <TableCell className="text-muted-foreground">

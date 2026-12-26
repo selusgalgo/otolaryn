@@ -21,6 +21,9 @@ export interface PatientLinkSummary {
   legacyId: string | null;
 }
 
+export type DrugAllergiesStatus =
+  "sin_preguntar" | "sin_alergias" | "registradas";
+
 export interface Patient {
   creationSource?: "unknown" | "manual" | "import" | "whatsapp";
   id: string;
@@ -41,6 +44,11 @@ export interface Patient {
   notes: string | null;
   profession: string | null;
   drugAllergies: string | null;
+  // «Registradas» (hay texto), «Sin alergias conocidas» (comprobado, con
+  // fecha) o «Sin preguntar». Lo mantiene la API (drug-allergies.util.ts).
+  drugAllergiesStatus: DrugAllergiesStatus;
+  drugAllergiesReviewedAt: string | null;
+  drugAllergiesReviewedBy: string | null;
   currentMedications: string | null;
   legacyId: string | null;
   insuranceEntityId: string | null;
@@ -77,23 +85,70 @@ export interface WhatsappBookingSettings {
   cancellationNoticeHours: number;
   features: {
     welcome: string;
+    // Vacío: WhatsApp da el de la clínica (clinicContact.phone).
     receptionPhone: string;
+    // Solo se usa con customReceptionHours; si no, el horario real.
     receptionHours: string;
+    customReceptionHours?: boolean;
     reschedule: boolean;
     notifyReception: boolean;
     reminderHours: number;
     reminderTemplateName: string;
     reminderTemplateLanguage: string;
-    visitTypes: {
-      id: string;
-      name: string;
-      durationMinutes: number;
-      practitionerIds: string[];
-    }[];
     restrictHours: boolean;
     hours: { weekday: number; start: string; end: string }[];
   };
   practitionerIds: string[];
+  // Lo que WhatsApp toma de la clínica si no se cambia expresamente.
+  clinicContact?: { phone: string; hours: string };
+}
+
+// Puesta en marcha por hitos (GET /settings/setup-status, solo administración).
+export interface SetupItem {
+  key: string;
+  label: string;
+  done: boolean;
+  required: boolean;
+  // La sección exacta de Configuración donde se resuelve.
+  href: string;
+  hint?: string;
+  // Se marca a mano: la revisión de antecedentes o de aseguradoras.
+  manual?: boolean;
+  reviewedAt?: string;
+  reviewedBy?: string;
+}
+
+export interface SetupMilestone {
+  key: "agenda" | "consultation" | "whatsapp";
+  title: string;
+  optional: boolean;
+  status: "pending" | "in_progress" | "done" | "attention";
+  items: SetupItem[];
+}
+
+export interface SetupState {
+  milestones: SetupMilestone[];
+  showOnDashboard: boolean;
+  // El asistente de configuración. null: la clínica es anterior a él.
+  assistant: {
+    status: "pending" | "later" | "done" | null;
+    confirmedSteps: string[];
+  };
+}
+
+// La conexión de WhatsApp de la clínica (Configuración). «unavailable»: la API
+// no la deja consultar a esta clínica.
+export interface WhatsappConnection {
+  status:
+    | "not_connected"
+    | "pending"
+    | "ready"
+    | "disconnected"
+    | "error"
+    | "unavailable";
+  displayPhoneNumber?: string;
+  lastCheckedAt?: string;
+  lastCheckError?: string;
 }
 
 // Una edición de una consulta firmada: quién, cuándo y cada campo que
@@ -104,6 +159,35 @@ export interface ClinicalEntryRevision {
   editedByUserId: string | null;
   editedByName: string;
   changes: Record<string, { before: string | null; after: string | null }>;
+  createdAt: string;
+}
+
+export type ClinicalEntryStatus = "borrador" | "firmada" | "historica";
+
+// Adenda de una consulta cerrada (firmada o anterior a la firma): la única
+// forma de cambiarla. GET/POST /clinical-entries/:id/addenda.
+export interface ClinicalEntryAddendum {
+  id: string;
+  clinicalEntryId: string;
+  authorUserId: string | null;
+  authorName: string;
+  reason: string;
+  content: string;
+  createdAt: string;
+}
+
+// Reasignación de un borrador a otro profesional, hecha por un
+// administrador. GET /clinical-entries/:id/reassignments.
+export interface ClinicalEntryReassignment {
+  id: string;
+  clinicalEntryId: string;
+  fromPractitionerUserId: string | null;
+  fromPractitionerName: string | null;
+  toPractitionerUserId: string | null;
+  toPractitionerName: string | null;
+  byUserId: string | null;
+  byName: string;
+  reason: string;
   createdAt: string;
 }
 
@@ -136,12 +220,28 @@ export interface ClinicalEntry {
   // "Dr." o "Dra." del autor, resuelto junto a authorName (misma consulta,
   // mismo caso de null).
   authorHonorific: Honorific | null;
-  // "borrador" mientras se está escribiendo (solo lo ven su autor y los
-  // administradores; se borra solo a los 10 días sin tocarlo), "firmada" para
-  // toda consulta que cuenta en la historia clínica.
-  status: "borrador" | "firmada";
-  // Cuándo se borrará el borrador si nadie lo toca; null si está firmada.
-  draftExpiresAt: string | null;
+  // Profesional responsable (pasa consulta), que puede no ser quien la
+  // escribió (authorUserId). Solo un borrador puede no tenerlo todavía. Ver
+  // lib/consultation-people.ts para cómo se muestran los dos.
+  practitionerUserId: string | null;
+  practitionerName: string | null;
+  practitionerHonorific: Honorific | null;
+  // "borrador" mientras se está escribiendo (solo lo ven su autor, su
+  // responsable y los administradores; con contenido no caduca nunca);
+  // "firmada" cuando la firma su profesional responsable; "historica" para
+  // las anteriores a la firma (fase 2): cerradas igual, pero nunca se
+  // muestran como firmadas ni con un firmante inventado. Ver
+  // lib/consultation-signature.ts.
+  status: ClinicalEntryStatus;
+  // Último guardado del borrador; null si está cerrada.
+  draftUpdatedAt: string | null;
+  // Firma: fecha y hora, y quién (siempre el responsable: la base de datos
+  // lo exige, así que su nombre es practitionerName). null si no está
+  // firmada.
+  signedAt: string | null;
+  signedByUserId: string | null;
+  // Cita de la que sale la consulta («Iniciar consulta»), si la hay.
+  appointmentId: string | null;
   // Archivos adjuntos (PDF e imágenes). Solo viene en el listado de la ficha.
   attachmentCount?: number;
   createdAt: string;
@@ -158,7 +258,13 @@ export interface ClinicalEntryAttachment {
 }
 
 export type AppointmentStatus =
-  "scheduled" | "confirmed" | "completed" | "cancelled" | "no_show";
+  | "scheduled"
+  | "confirmed"
+  | "arrived"
+  | "in_consultation"
+  | "completed"
+  | "cancelled"
+  | "no_show";
 
 export interface Appointment {
   id: string;
@@ -167,18 +273,38 @@ export interface Appointment {
   practitionerId: string | null;
   // Resolved by the backend from practitionerId regardless of that user's
   // current active status — see ClinicalEntry.authorName for the same
-  // reasoning. Only present on GET /appointments (list).
+  // reasoning. Present on GET /appointments (list) and GET /appointments/:id.
   practitionerName: string | null;
   // "Dr." o "Dra." del profesional, resuelto junto a practitionerName.
   practitionerHonorific: Honorific | null;
   // Nombre del paciente, resuelto por el backend; null si el paciente está
-  // dado de baja. Only present on GET /appointments (list).
+  // dado de baja. Present on GET /appointments (list) and GET /appointments/:id.
   patientName: string | null;
   scheduledAt: string;
   durationMinutes: number;
   status: AppointmentStatus;
   notes: string | null;
+  // Dada a propósito fuera del horario de quien atiende.
+  outOfHoursUrgent: boolean;
+  // Del catálogo de tipos de cita; puede estar ya fuera de él.
+  appointmentTypeId: string | null;
+  // Su nombre, resuelto por el backend en la lista y el detalle.
+  appointmentTypeName?: string | null;
+  // La consulta que salió de la cita («Iniciar consulta»), en la lista y el
+  // detalle: decide si el botón dice «Iniciar», «Seguir» o «Ver consulta».
+  // Recepción nunca recibe 'borrador'.
+  consultationStatus?: ClinicalEntryStatus | null;
   createdAt: string;
+}
+
+// Catálogo de tipos de cita (Configuración → Citas), el mismo para la Agenda y
+// WhatsApp. practitionerIds vacío: lo atiende cualquiera que pase consulta.
+export interface AppointmentType {
+  id: string;
+  name: string;
+  durationMinutes: number;
+  practitionerIds: string[];
+  whatsapp: boolean;
 }
 
 export interface Paginated<T> {
@@ -217,10 +343,13 @@ export interface TodayDashboard {
   appointments: Appointment[] | null;
   // Omitted (null), not just empty, for recepcion — that role has no
   // access to clinical content at all.
-  clinicalEntries: ClinicalEntry[] | null;
-  // Borradores de consulta pendientes (los propios; todos los de la clínica
-  // para un administrador). null para recepción, que no los ve nunca.
-  drafts: ClinicalEntry[] | null;
+  // Con el nombre del paciente (null si está dado de baja).
+  clinicalEntries: (ClinicalEntry & { patientName: string | null })[] | null;
+  // Borradores de consulta pendientes, todos y sin caducidad (los que escribe
+  // o de los que es responsable; todos los de la clínica para un
+  // administrador, ordenados por profesional responsable). null para
+  // recepción, que no los ve nunca.
+  drafts: (ClinicalEntry & { patientName: string | null })[] | null;
 }
 
 export interface AppUser {
@@ -250,6 +379,8 @@ export interface AccountProfile {
   username: string | null;
   email: string;
   role: Role;
+  // La vista de la Agenda que dejó elegida.
+  agendaView: "month" | "week" | "day";
 }
 
 // Weekly recurring, whole-clinic schedule — index 0=Monday..6=Sunday. A day
@@ -279,13 +410,32 @@ export interface Absence {
   endsOn: string;
   startTime: string | null;
   endTime: string | null;
+  // Nombre del festivo, si lo es.
+  holiday?: string | null;
+}
+
+// Un turno por fechas: del primer al último día, ambos incluidos, esa semana
+// sustituye a su horario de siempre.
+export interface SchedulePeriod {
+  // null solo en lo que recibe un profesional: es su propio turno.
+  practitionerId: string | null;
+  startsOn: string;
+  endsOn: string;
+  days: DaySchedule[];
+}
+
+export interface SchedulePeriodDetail extends SchedulePeriod {
+  id: string;
+  practitionerId: string;
 }
 
 export interface Schedule {
   days: DaySchedule[];
   // Solo en GET /settings/schedule. A un profesional le llega su propio horario
-  // en `days` y sus ausencias como si fueran de la clínica.
+  // en `days`, sus turnos por fechas y sus ausencias como si fueran de la
+  // clínica.
   practitioners?: PractitionerSchedule[];
+  periods?: SchedulePeriod[];
   absences?: Absence[];
 }
 
@@ -294,10 +444,44 @@ export interface AbsenceDetail extends Absence {
   reason: string | null;
 }
 
-// Configuración: los horarios propios tal como se guardaron.
+// Configuración: los horarios propios y los turnos por fechas tal como se
+// guardaron.
 export interface PractitionerSchedules {
   practitioners: PractitionerSchedule[];
+  periods: SchedulePeriodDetail[];
   absences: AbsenceDetail[];
+}
+
+// Un tramo de ausencia o de cierre en un día: sin horas, el día entero.
+export interface RosterBlock {
+  startTime: string | null;
+  endTime: string | null;
+}
+
+export interface RosterPractitionerDay {
+  date: string;
+  // Cuándo pasa consulta ese día, ya recortado al horario de la clínica.
+  slots: TimeSlot[];
+  // Si ese día manda un turno por fechas.
+  period: boolean;
+  absences: RosterBlock[];
+}
+
+// GET /settings/roster y /settings/my-schedule: el mes de cada profesional,
+// sin motivos.
+export interface Roster {
+  month: string;
+  days: {
+    date: string;
+    closures: (RosterBlock & { holiday: string | null })[];
+  }[];
+  practitioners: {
+    practitionerId: string;
+    firstName: string;
+    lastName: string;
+    honorific: Honorific | null;
+    days: RosterPractitionerDay[];
+  }[];
 }
 
 // Una cita futura que ya no cabe en el horario de quien la atiende.
@@ -306,9 +490,42 @@ export interface AppointmentOutsideSchedule {
   scheduledAt: string;
   durationMinutes: number;
   patientName: string | null;
+  practitionerId: string | null;
   practitionerName: string | null;
   practitionerHonorific: Honorific | null;
   reason: "practitioner-hours" | "absence" | "closure";
+}
+
+// «Citas sin cerrar»: ya pasaron y siguen pendientes o con el paciente en la
+// clínica. GET /appointments/unclosed lista las más recientes y da el total.
+export interface UnclosedAppointment {
+  id: string;
+  scheduledAt: string;
+  durationMinutes: number;
+  status: AppointmentStatus;
+  patientName: string | null;
+  practitionerName: string | null;
+  practitionerHonorific: Honorific | null;
+}
+
+export interface UnclosedAppointments {
+  total: number;
+  data: UnclosedAppointment[];
+}
+
+// Festivos de la clínica (Configuración → Horarios y ausencias).
+export interface Holiday {
+  id: string;
+  date: string;
+  name: string;
+  scope: "national" | "regional" | "local";
+}
+
+export interface HolidaySettings {
+  region: string | null;
+  regions: { code: string; name: string }[];
+  officialYears: number[];
+  holidays: Holiday[];
 }
 
 export interface TenantSchedule extends Schedule {
@@ -335,6 +552,12 @@ export interface ClinicProfile {
   tagline: string | null;
   address: string | null;
   phone: string | null;
+  // CIF, email, web y nº de registro sanitario: opcionales, y en los PDF
+  // solo salen si están rellenos.
+  taxId: string | null;
+  email: string | null;
+  website: string | null;
+  healthRegistryNumber: string | null;
   logo: string | null;
 }
 
@@ -520,6 +743,8 @@ export interface AntecedenteType {
   category: AntecedenteCategory;
   active: boolean;
   displayOrder: number;
+  // En cuántos pacientes está marcado (GET /antecedente-types).
+  inUse?: number;
 }
 
 // The row's mere presence in a patient's list means "marcado" — see the
@@ -537,5 +762,70 @@ export interface InsuranceEntity {
   id: string;
   tenantId: string;
   name: string;
+  // Desactivada: no se ofrece en fichas nuevas y sigue en las que la tienen.
+  active: boolean;
+  // En cuántas fichas y consultas está (GET /insurance-entities).
+  inUse?: number;
   createdAt: string;
+}
+
+// Consentimientos (ver src/consents en la API). Los textos los escribe la
+// clínica; cada firma guarda su propia copia.
+export type ConsentKind =
+  "informativa" | "comunicaciones" | "imagen" | "procedimiento";
+
+export interface ConsentTemplate {
+  id: string;
+  kind: ConsentKind;
+  title: string;
+  body: string;
+  version: number;
+  updatedAt: string;
+}
+
+export interface PatientConsentSummary {
+  id: string;
+  // El texto de Configuración del que sale (null si ya no existe).
+  templateId: string | null;
+  kind: ConsentKind;
+  title: string;
+  templateVersion: number;
+  accepted: boolean;
+  signerType: "paciente" | "representante";
+  signerName: string;
+  representativeRelation: string | null;
+  signatureMethod: "trazo" | "nombre";
+  collectedByName: string;
+  signedAt: string;
+  revokedAt: string | null;
+  revokedByName: string | null;
+  // Lo decide la API según el rol (recepción no abre un procedimiento; solo
+  // quien pasa consulta lo revoca).
+  canRead: boolean;
+  canRevoke: boolean;
+}
+
+export interface PatientConsentsView {
+  consents: PatientConsentSummary[];
+  // Los que el usuario actual puede recoger, con su texto.
+  templates: Pick<
+    ConsentTemplate,
+    "id" | "kind" | "title" | "body" | "version"
+  >[];
+  privacyNotice: "none" | "pending" | "signed";
+}
+
+// Registro de accesos (solo administración).
+export interface AccessLogRow {
+  id: string;
+  occurredAt: string;
+  userId: string;
+  userName: string;
+  userRole: string;
+  patientId: string;
+  patientName: string | null;
+  clinicalEntryId: string | null;
+  visitDate: string | null;
+  action: "ficha" | "consulta" | "pdf";
+  detail: "ficha" | "tratamiento" | "informe" | "consentimiento" | null;
 }

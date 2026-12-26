@@ -20,6 +20,9 @@ import {
   deleteAppointmentInPlaceAction,
   getBookingMonthAction,
   getMonthAppointmentsAction,
+  setAppointmentStatusAction,
+  undoAppointmentStatusAction,
+  updateAppointmentAction,
 } from "./appointments";
 
 function form(overrides: Record<string, string> = {}): FormData {
@@ -141,6 +144,18 @@ describe("createAppointmentFromAgendaAction con paciente nuevo", () => {
     expect(result.fieldErrors).not.toHaveProperty("date");
     expect(apiFetch).toHaveBeenCalledTimes(1);
   });
+
+  it("pinta junto al documento el rechazo por la letra del DNI", async () => {
+    const message =
+      "La letra del documento no corresponde a ese DNI. Revisa el número y la letra.";
+    apiFetch.mockRejectedValueOnce(new ApiError(400, message));
+    const result = await createAppointmentFromAgendaAction(
+      {},
+      form({ patientDocumentId: "12345678A" }),
+    );
+    expect(result.fieldErrors).toEqual({ patientDocumentId: message });
+    expect(result.error).toBeUndefined();
+  });
 });
 
 // Simula GET /appointments (pageSize máximo 100) y /settings/schedule sobre
@@ -179,6 +194,22 @@ function appointment(i: number, overrides: Record<string, unknown> = {}) {
   };
 }
 
+// Antes daba «Busca un paciente o crea uno nuevo.» abajo, lejos del buscador.
+describe("cita para un paciente que ya existe", () => {
+  it("sin paciente elegido, el error va junto al buscador", async () => {
+    const result = await createAppointmentFromAgendaAction(
+      {},
+      form({ mode: "existing", patientId: "" }),
+    );
+    expect(result).toEqual({
+      fieldErrors: {
+        patientSearch: "Elige un paciente de la lista o crea uno nuevo.",
+      },
+    });
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+});
+
 describe("getMonthAppointmentsAction", () => {
   it("devuelve las citas posteriores a la 100 y no consulta /patients", async () => {
     mockApi(Array.from({ length: 101 }, (_, i) => appointment(i)));
@@ -206,6 +237,7 @@ describe("getBookingMonthAction", () => {
 
     expect(result.appointments).toHaveLength(101);
     expect(result.appointments[100]).toEqual({
+      id: "a0100",
       scheduledAt: "2026-12-07T08:00:00.000Z",
       durationMinutes: 30,
       status: "scheduled",
@@ -270,5 +302,117 @@ describe("cancelar y eliminar sin redirigir", () => {
     expect(redirect).toHaveBeenCalledWith("/appointments/abc-123");
     await deleteAppointmentAction("abc-123");
     expect(redirect).toHaveBeenCalledWith("/appointments");
+  });
+});
+
+describe("urgencia fuera de horario", () => {
+  it("solo la pide si el formulario la marca", async () => {
+    apiFetch
+      .mockResolvedValueOnce({ id: "p1" })
+      .mockResolvedValueOnce({ id: "a1" });
+    await createAppointmentFromAgendaAction(
+      {},
+      form({ outOfHoursUrgent: "true" }),
+    );
+    expect(apiFetch.mock.calls[1][1].body).toMatchObject({
+      outOfHoursUrgent: true,
+    });
+
+    apiFetch.mockClear();
+    apiFetch
+      .mockResolvedValueOnce({ id: "p1" })
+      .mockResolvedValueOnce({ id: "a1" });
+    await createAppointmentFromAgendaAction({}, form());
+    expect(apiFetch.mock.calls[1][1].body).not.toHaveProperty(
+      "outOfHoursUrgent",
+    );
+  });
+});
+
+describe("cambio de estado de un clic", () => {
+  it("cambia el estado y refresca Agenda, la cita e Inicio", async () => {
+    apiFetch.mockResolvedValue({});
+    expect(await setAppointmentStatusAction("abc-123", "arrived")).toEqual({
+      success: true,
+    });
+    expect(apiFetch).toHaveBeenCalledWith("/appointments/abc-123", {
+      method: "PATCH",
+      body: { status: "arrived" },
+    });
+    expect(revalidatePath).toHaveBeenCalledWith("/appointments");
+    expect(revalidatePath).toHaveBeenCalledWith("/appointments/abc-123");
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("solo acepta los estados de un clic y un id válido", async () => {
+    expect(
+      await setAppointmentStatusAction("abc-123", "cancelled"),
+    ).toHaveProperty("error");
+    expect(await setAppointmentStatusAction("a/b", "completed")).toHaveProperty(
+      "error",
+    );
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("devuelve el error de la API en lugar de lanzarlo", async () => {
+    apiFetch.mockRejectedValue(new ApiError(403, "No tienes permiso."));
+    expect(await setAppointmentStatusAction("abc-123", "no_show")).toEqual({
+      error: "No tienes permiso.",
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+// «Deshacer» en el aviso de un cambio de un clic.
+describe("deshacer un cambio de un clic", () => {
+  it("vuelve al estado de antes y refresca lo mismo", async () => {
+    apiFetch.mockResolvedValue({});
+    expect(await undoAppointmentStatusAction("abc-123", "confirmed")).toEqual({
+      success: true,
+    });
+    expect(apiFetch).toHaveBeenCalledWith("/appointments/abc-123", {
+      method: "PATCH",
+      body: { status: "confirmed" },
+    });
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("solo a un estado desde el que se ofrece un cambio de un clic", async () => {
+    for (const status of ["completed", "cancelled", "no_show"] as const) {
+      expect(
+        await undoAppointmentStatusAction("abc-123", status),
+      ).toHaveProperty("error");
+    }
+    expect(
+      await undoAppointmentStatusAction("a/b", "scheduled"),
+    ).toHaveProperty("error");
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateAppointmentAction cuando no se puede dar a esa hora", () => {
+  const fail = async (message: string) => {
+    apiFetch.mockRejectedValueOnce(new ApiError(400, message));
+    return updateAppointmentAction("a1", {}, form());
+  };
+
+  it("un festivo se señala en la fecha, con su nombre", async () => {
+    const message =
+      "Ese día es festivo (Epifanía del Señor) y la clínica está cerrada";
+    expect((await fail(message)).fieldErrors).toEqual({ date: message });
+  });
+
+  it.each([
+    "La clínica está cerrada a esa hora",
+    "Quien atiende la cita no pasa consulta a esa hora",
+    "La hora elegida está fuera del horario configurado de la clínica para ese día",
+  ])("«%s» se señala en la hora", async (message) => {
+    expect((await fail(message)).fieldErrors).toEqual({ time: message });
+  });
+
+  it("envía la urgencia fuera de horario elegida al buscar hueco", async () => {
+    apiFetch.mockResolvedValueOnce({ id: "a1", patientId: "p1" });
+    await updateAppointmentAction("a1", {}, form({ outOfHoursUrgent: "true" }));
+    expect(apiFetch.mock.calls[0][1].body.outOfHoursUrgent).toBe(true);
   });
 });

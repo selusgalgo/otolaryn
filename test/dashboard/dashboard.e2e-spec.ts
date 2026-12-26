@@ -26,6 +26,7 @@ interface ClinicalEntryResponse {
   id: string;
   patientId: string;
   authorUserId: string;
+  patientName?: string | null;
 }
 
 interface TodayDashboardResponse {
@@ -185,16 +186,32 @@ describe('Dashboard (Escritorio) — Hoy', () => {
   });
 
   it('admin sees every clinical entry today; profesional sees only their own', async () => {
+    // Desde la fase 2 guardar es firmar y solo firma el responsable. Sin
+    // elegirlo, el responsable sería el de la cita de hoy más cercana a la
+    // hora en que corre el test (antes de las 9:30 UTC, la del admin), así que
+    // cada uno se elige a sí mismo para que el test no dependa de la hora.
+    const adminUserId = (
+      await owner.query<{ id: string }>(
+        `SELECT id FROM iam.users WHERE email = $1`,
+        [tenantA.userEmail],
+      )
+    ).rows[0].id;
     const adminEntry = await request(server)
       .post(`/patients/${tenantA.patientId}/clinical-entries`)
       .set('Authorization', `Bearer ${tokenA}`)
-      .send({ chiefComplaint: 'Revision del admin de hoy' });
+      .send({
+        chiefComplaint: 'Revision del admin de hoy',
+        practitionerId: adminUserId,
+      });
     expect(adminEntry.status).toBe(201);
 
     const colleagueEntry = await request(server)
       .post(`/patients/${tenantA.patientId}/clinical-entries`)
       .set('Authorization', `Bearer ${secondProfessionalToken}`)
-      .send({ chiefComplaint: 'Revision del colega de hoy' });
+      .send({
+        chiefComplaint: 'Revision del colega de hoy',
+        practitionerId: secondProfessionalUserId,
+      });
     expect(colleagueEntry.status).toBe(201);
 
     const adminView = await request(server)
@@ -207,6 +224,20 @@ describe('Dashboard (Escritorio) — Hoy', () => {
     expect(adminIds).toContain((adminEntry.body as ClinicalEntryResponse).id);
     expect(adminIds).toContain(
       (colleagueEntry.body as ClinicalEntryResponse).id,
+    );
+    // Con el nombre del paciente: Inicio ya no pide la ficha de cada uno, que
+    // quedaría en el registro de accesos como si se hubiera abierto.
+    const patient = (
+      await request(server)
+        .get(`/patients/${tenantA.patientId}`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .expect(200)
+    ).body as { firstName: string; lastName: string };
+    const ownEntry = (
+      (adminView.body as TodayDashboardResponse).clinicalEntries ?? []
+    ).find((e) => e.id === (adminEntry.body as ClinicalEntryResponse).id);
+    expect(ownEntry?.patientName).toBe(
+      `${patient.firstName} ${patient.lastName}`,
     );
 
     const profesionalView = await request(server)

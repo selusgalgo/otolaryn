@@ -9,18 +9,37 @@ export interface FreeSlot {
   time: string;
   // Profesionales libres a esa hora; null cuando la agenda es de uno solo.
   practitionerIds: string[] | null;
+  // Dada como urgencia fuera de horario.
+  outOfHoursUrgent?: boolean;
 }
 
-// Para una hora que no cae en la lista (las 10:10 con citas de 30 min).
+// Lo que dice SlotPicker de una hora escrita a mano: que se puede dar (y si ya
+// ha pasado) o por qué no y, si solo es por el horario, con quién se podría
+// dar como urgencia.
+export type TimeCheck =
+  | { slot: FreeSlot; past: boolean }
+  | { error: string; urgent?: FreeSlot; past: boolean };
+
+const PAST_WARNING = "Esa hora ya ha pasado.";
+
+// Para una hora que no cae en la lista (las 10:10 con citas de 30 min). Si ya
+// ha pasado, avisa antes de darla; si cae fuera de horario, deja darla como
+// urgencia.
 function OtherTime({
   checkTime,
   onPick,
 }: {
-  checkTime: (time: string) => FreeSlot | string;
+  checkTime: (time: string) => TimeCheck;
   onPick: (slot: FreeSlot) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
+  // Una hora que se puede dar, pero que hay que confirmar antes.
+  const [confirm, setConfirm] = useState<{
+    message: string;
+    label: string;
+    slot: FreeSlot;
+  } | null>(null);
 
   if (!open) {
     return (
@@ -36,19 +55,48 @@ function OtherTime({
     );
   }
 
+  function reset() {
+    setError("");
+    setConfirm(null);
+  }
+
   return (
     <form
       noValidate
       className="space-y-2"
       onSubmit={(event) => {
         event.preventDefault();
+        reset();
         const time = String(new FormData(event.currentTarget).get("otherTime"));
-        const result = time ? checkTime(time) : "Indica la hora.";
-        if (typeof result === "string") {
-          setError(result);
-        } else {
-          setError("");
-          onPick(result);
+        if (!time) {
+          setError("Indica la hora.");
+          return;
+        }
+        const result = checkTime(time);
+        if ("slot" in result) {
+          if (result.past) {
+            setConfirm({
+              message: `${PAST_WARNING} ¿Quieres dar la cita igualmente?`,
+              label: "Dar la cita igualmente",
+              slot: result.slot,
+            });
+          } else {
+            onPick(result.slot);
+          }
+          return;
+        }
+        setError(result.error);
+        if (result.urgent) {
+          setConfirm({
+            message: [
+              result.past ? PAST_WARNING : "",
+              "Si es una urgencia, puedes darla fuera de horario: quedará registrada como urgencia.",
+            ]
+              .filter(Boolean)
+              .join(" "),
+            label: "Dar como urgencia",
+            slot: { ...result.urgent, outOfHoursUrgent: true },
+          });
         }
       }}
     >
@@ -60,7 +108,7 @@ function OtherTime({
           aria-label="Otra hora"
           aria-invalid={!!error}
           aria-describedby={error ? "otherTime-error" : undefined}
-          onChange={() => setError("")}
+          onChange={reset}
         />
         <Button type="submit" variant="outline">
           Elegir
@@ -75,6 +123,23 @@ function OtherTime({
           {error}
         </p>
       )}
+      {confirm && (
+        <div
+          role="status"
+          className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900"
+        >
+          <p>{confirm.message}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="w-full"
+            onClick={() => onPick(confirm.slot)}
+          >
+            {confirm.label}
+          </Button>
+        </div>
+      )}
     </form>
   );
 }
@@ -86,6 +151,7 @@ export function DayFreeSlots({
   slots,
   emptyMessage,
   durationMinutes,
+  countFree,
   onPick,
   checkTime,
   status,
@@ -95,9 +161,11 @@ export function DayFreeSlots({
   // Por qué no hay ninguna hora que ofrecer.
   emptyMessage: string;
   durationMinutes: number;
+  // Decir en cada hora cuántos hay libres, si hay varios entre los que elegir.
+  countFree: boolean;
   onPick: (slot: FreeSlot) => void;
   // Sin definir si ese día no se puede dar ninguna hora.
-  checkTime?: (time: string) => FreeSlot | string;
+  checkTime?: (time: string) => TimeCheck;
   // En lugar de las horas: aún se están buscando, o no se ha podido.
   status?: ReactNode;
 }) {
@@ -151,7 +219,7 @@ export function DayFreeSlots({
                           {slot.time}
                         </span>
                         <span className="text-xs text-muted-foreground">
-                          {slot.practitionerIds
+                          {countFree && slot.practitionerIds
                             ? `${slot.practitionerIds.length} ${slot.practitionerIds.length === 1 ? "libre" : "libres"}`
                             : `${durationMinutes} min`}
                         </span>

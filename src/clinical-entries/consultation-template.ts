@@ -35,7 +35,7 @@ const DEFAULT_LABELS: Record<ConsultationField, string> = {
   treatment: 'Tratamiento',
   report: 'Informe',
   followUpNotes: 'Notas de seguimiento',
-  referringDoctor: 'Doctor que lo envía',
+  referringDoctor: 'Profesional que lo envía',
 };
 
 interface TemplateDefinition {

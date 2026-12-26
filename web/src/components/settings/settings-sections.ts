@@ -4,7 +4,9 @@ import {
   ClipboardDocumentListIcon,
   ChatBubbleLeftRightIcon,
   ClockIcon,
+  DocumentCheckIcon,
   LockClosedIcon,
+  RocketLaunchIcon,
   ShieldCheckIcon,
 } from "@heroicons/react/24/outline";
 
@@ -20,10 +22,17 @@ export const SETTINGS_SECTIONS: {
   icon: typeof ClockIcon;
 }[] = [
   {
+    id: "setup",
+    title: "Puesta en marcha",
+    description:
+      "Lo que falta para dar citas y pasar consulta. Se hace en cualquier orden y se puede dejar a medias.",
+    icon: RocketLaunchIcon,
+  },
+  {
     id: "clinic-profile",
     title: "Perfil de la clínica",
     description:
-      "Nombre, dirección, teléfono y logotipo que aparecen en los PDF exportados.",
+      "Nombre, dirección, contacto, CIF, registro sanitario y logotipo que aparecen en los PDF exportados.",
     icon: BuildingOffice2Icon,
   },
   {
@@ -57,6 +66,13 @@ export const SETTINGS_SECTIONS: {
     title: "Compañías de seguros",
     description: "Aseguradoras con las que trabaja la clínica.",
     icon: ShieldCheckIcon,
+  },
+  {
+    id: "consents",
+    title: "Consentimientos",
+    description:
+      "Los textos que firman los pacientes en la clínica: cláusula informativa, comunicaciones, imagen y consentimientos informados.",
+    icon: DocumentCheckIcon,
   },
   {
     id: "security",

@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { BookingForm } from "@/components/appointments/booking-form";
 import type { Booking } from "@/lib/booking";
-import { confirmDiscardUnsavedChanges } from "@/lib/unsaved-changes";
+import { whenDiscardConfirmed } from "@/lib/unsaved-changes";
 
 // La Agenda ya enseña las tres columnas: al pulsar una hora solo falta el
 // paciente.
@@ -23,7 +23,7 @@ export function BookSlotDialog({
   const dirtyRef = useRef(false);
 
   function close() {
-    if (confirmDiscardUnsavedChanges(dirtyRef.current)) onClose();
+    whenDiscardConfirmed(dirtyRef.current, onClose);
   }
 
   return (

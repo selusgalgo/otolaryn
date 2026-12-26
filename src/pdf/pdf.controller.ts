@@ -12,8 +12,10 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { AccessLogService } from '../access-log/access-log.service';
 import { AntecedentesService } from '../antecedentes/antecedentes.service';
 import { ClinicalEntriesService } from '../clinical-entries/clinical-entries.service';
+import { PatientConsentsService } from '../consents/patient-consents.service';
 import { Tenant } from '../iam/entities/tenant.entity';
 import { User } from '../iam/entities/user.entity';
 import { CurrentUser } from '../iam/current-user.decorator';
@@ -26,6 +28,7 @@ import { PatientsService } from '../patients/patients.service';
 import { TenancyContext } from '../tenancy/tenancy-context';
 import { TenantContextInterceptor } from '../tenancy/tenant-context.interceptor';
 import type { ClinicProfileData } from './clinic-header.util';
+import { buildConsentPdf, consentPdfFilename } from './consent-pdf.util';
 import {
   buildPatientRecordPdf,
   parsePatientRecordSections,
@@ -50,6 +53,8 @@ export class PdfController {
     private readonly clinicalEntries: ClinicalEntriesService,
     private readonly insurance: InsuranceService,
     private readonly tenancyContext: TenancyContext,
+    private readonly accessLog: AccessLogService,
+    private readonly consents: PatientConsentsService,
   ) {}
 
   // iam.tenants e iam.users no tienen RLS: se filtran siempre por la clínica
@@ -68,6 +73,10 @@ export class PdfController {
       tagline: tenant.tagline,
       address: tenant.address,
       phone: tenant.phone,
+      taxId: tenant.taxId,
+      email: tenant.email,
+      website: tenant.website,
+      healthRegistryNumber: tenant.healthRegistryNumber,
       logo: tenant.logo,
     };
   }
@@ -126,6 +135,11 @@ export class PdfController {
         sections,
       }),
     );
+    await this.accessLog.record(user, {
+      action: 'pdf',
+      detail: 'ficha',
+      patientId: id,
+    });
 
     res.set({
       'Content-Type': 'application/pdf',
@@ -136,6 +150,7 @@ export class PdfController {
 
   @Get('clinical-entries/:id/treatment-pdf')
   async treatmentPdf(
+    @CurrentUser() user: CurrentUserPayload,
     @Param('id', ParseUUIDPipe) id: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
@@ -153,6 +168,12 @@ export class PdfController {
     const patient = await this.patients.findOne(entry.patientId);
 
     const buffer = await this.pdf.render(buildTreatmentPdf({ patient, entry }));
+    await this.accessLog.record(user, {
+      action: 'pdf',
+      detail: 'tratamiento',
+      patientId: entry.patientId,
+      clinicalEntryId: entry.id,
+    });
 
     res.set({
       'Content-Type': 'application/pdf',
@@ -166,6 +187,7 @@ export class PdfController {
   // Tratamiento slip above.
   @Get('clinical-entries/:id/report-pdf')
   async reportPdf(
+    @CurrentUser() user: CurrentUserPayload,
     @Param('id', ParseUUIDPipe) id: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
@@ -178,12 +200,14 @@ export class PdfController {
     if (!entry.report) {
       throw new NotFoundException('Esta consulta no tiene informe redactado');
     }
+    // Firma el informe el profesional responsable de la consulta, no quien la
+    // escribió (ver ClinicalEntryPractitioner1739400000000).
     const [patient, tenant, author, insuranceEntities] = await Promise.all([
       this.patients.findOne(entry.patientId),
       this.currentTenant(),
       this.tenancyContext.manager.findOne(User, {
         where: {
-          id: entry.authorUserId,
+          id: entry.practitionerUserId ?? entry.authorUserId,
           tenantId: this.tenancyContext.tenantId,
         },
       }),
@@ -205,10 +229,42 @@ export class PdfController {
         authorName,
       }),
     );
+    await this.accessLog.record(user, {
+      action: 'pdf',
+      detail: 'informe',
+      patientId: entry.patientId,
+      clinicalEntryId: entry.id,
+    });
 
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `inline; filename="informe-${patient.legacyId ?? patient.id}.pdf"`,
+    });
+    return new StreamableFile(buffer);
+  }
+
+  // El documento firmado, tal como se firmó. Recepción no abre el de un
+  // procedimiento (PatientConsentsService.findReadable).
+  @Get('patient-consents/:id/pdf')
+  async consentPdf(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const { consent, patient } = await this.consents.findReadable(id, user);
+    const tenant = await this.currentTenant();
+    const buffer = await this.pdf.render(
+      buildConsentPdf({ clinic: this.clinicProfile(tenant), patient, consent }),
+    );
+    await this.accessLog.record(user, {
+      action: 'pdf',
+      detail: 'consentimiento',
+      patientId: patient.id,
+    });
+
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="${consentPdfFilename(patient, consent)}"`,
     });
     return new StreamableFile(buffer);
   }

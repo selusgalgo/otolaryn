@@ -10,6 +10,8 @@ export interface PatientFormState {
   error?: string;
   fieldErrors?: Record<string, string>;
   success?: boolean;
+  // El que se acaba de dar de alta, para abrir su ficha.
+  patientId?: string;
 }
 
 function patientFormError(
@@ -23,6 +25,8 @@ function patientFormError(
       lastName: ["apellidos"],
       documentId: ["documento", "número de documento", "numero de documento"],
       dateOfBirth: ["fecha de nacimiento"],
+      // Antes que «teléfono», que también lo contiene.
+      phone2: ["teléfono 2"],
       phone: ["teléfono", "telefono"],
       email: ["correo electrónico", "correo electronico"],
       notes: ["notas"],
@@ -33,9 +37,10 @@ function patientFormError(
       lastName: "Apellidos",
       documentId: "Documento",
       dateOfBirth: "Fecha de nacimiento",
+      phone2: "Teléfono 2",
       phone: "Teléfono",
       email: "Email",
-      notes: "Notas",
+      notes: "Resumen clínico",
     },
   );
   return {
@@ -100,7 +105,12 @@ function patientPayloadFromFormData(formData: FormData) {
     insuranceEntityId: insuranceEntityId || null,
     insuranceNumber: insuranceNumber || null,
     gender: gender || null,
-    firstConsultationOverride: firstConsultationOverride || null,
+    // Solo si el formulario la pinta («Datos del paciente» de la ficha): el
+    // de alta y el de edición del listado no la llevan, y mandar null ahí
+    // borraba la fecha puesta a mano.
+    ...(formData.has("firstConsultationOverride")
+      ? { firstConsultationOverride: firstConsultationOverride || null }
+      : {}),
     // Titular/parentesco solo si el formulario los pinta (la ficha): el
     // formulario de alta no los tiene, y mandar null ahí no debe borrar un
     // vínculo existente.
@@ -134,10 +144,18 @@ export async function createPatientAction(
   _prevState: PatientFormState,
   formData: FormData,
 ): Promise<PatientFormState> {
+  const patient = patientPayloadFromFormData(formData);
+  let created: Patient;
   try {
-    await apiFetch<Patient>("/patients", {
+    created = await apiFetch<Patient>("/patients", {
       method: "POST",
-      body: patientPayloadFromFormData(formData),
+      body: {
+        ...patient,
+        // Con alergias escritas la API ya las da por «registradas».
+        ...(!patient.drugAllergies && formData.get("noKnownAllergies") === "on"
+          ? { drugAllergiesStatus: "sin_alergias" }
+          : {}),
+      },
     });
   } catch (err) {
     if (err instanceof ApiError) {
@@ -147,7 +165,7 @@ export async function createPatientAction(
   }
 
   revalidatePath("/patients");
-  return { success: true };
+  return { success: true, patientId: created.id };
 }
 
 export async function updatePatientAction(
@@ -172,6 +190,64 @@ export async function updatePatientAction(
   return { success: true };
 }
 
+export interface FirstRecordAntecedente {
+  antecedenteTypeId: string;
+  detalle?: string;
+}
+
+function parseAntecedentes(raw: FormDataEntryValue | null) {
+  const parsed: unknown = JSON.parse(String(raw ?? "[]"));
+  if (!Array.isArray(parsed)) throw new Error("antecedentes");
+  return parsed.map((item: FirstRecordAntecedente) => ({
+    antecedenteTypeId: String(item.antecedenteTypeId),
+    ...(item.detalle?.trim() ? { detalle: item.detalle.trim() } : {}),
+  }));
+}
+
+// «Completar primera ficha»: los datos del paciente, alergias (texto o
+// «Sin alergias conocidas»), medicación, resumen clínico y todos los
+// antecedentes, con un único guardado (PUT /patients/:id/first-record, todo
+// o nada). Los antecedentes llegan como JSON en un campo oculto.
+export async function completeFirstRecordAction(
+  id: string,
+  _prevState: PatientFormState,
+  formData: FormData,
+): Promise<PatientFormState> {
+  let antecedentes: FirstRecordAntecedente[];
+  try {
+    antecedentes = parseAntecedentes(formData.get("antecedentes"));
+  } catch {
+    return { error: "No se pudieron leer los antecedentes." };
+  }
+  const patient = patientPayloadFromFormData(formData);
+  // Con texto de alergias la API las da por «registradas»; sin texto, la
+  // casilla decide entre «Sin alergias conocidas» y «Sin preguntar».
+  const drugAllergiesStatus = patient.drugAllergies
+    ? undefined
+    : formData.get("noKnownAllergies") === "on"
+      ? "sin_alergias"
+      : "sin_preguntar";
+  try {
+    await apiFetch(`/patients/${id}/first-record`, {
+      method: "PUT",
+      body: {
+        patient: {
+          ...patient,
+          ...(drugAllergiesStatus ? { drugAllergiesStatus } : {}),
+        },
+        antecedentes,
+      },
+    });
+  } catch (err) {
+    if (err instanceof ApiError) {
+      return patientFormError(err.message);
+    }
+    return { error: "No se pudo guardar la primera ficha." };
+  }
+  revalidatePath(`/patients/${id}`);
+  return { success: true };
+}
+
 export type PatientTextField = "drugAllergies" | "currentMedications";
 
 // Guarda un solo campo de texto libre de la ficha (alergias medicamentosas,
@@ -190,6 +266,63 @@ export async function updatePatientTextFieldAction(
     await apiFetch<Patient>(`/patients/${id}`, {
       method: "PATCH",
       body: { [field]: value || null },
+    });
+  } catch (err) {
+    if (err instanceof ApiError) {
+      return { error: err.message };
+    }
+    return { error: "No se pudo guardar." };
+  }
+  revalidatePath(`/patients/${id}`);
+  return { success: true };
+}
+
+// Anotar la primera alergia desde la consulta, donde constaba «Sin preguntar».
+// Guardar sustituye el texto entero, y mientras se escribía la consulta otra
+// persona pudo anotar otra: se mira antes para no borrarla.
+export async function recordDrugAllergiesAction(
+  id: string,
+  text: string,
+): Promise<PatientFormState> {
+  const value = String(text ?? "").trim();
+  if (!value) return { error: "Escribe a qué tiene alergia." };
+  try {
+    const patient = await apiFetch<Patient>(`/patients/${id}`);
+    const known = patient.drugAllergies?.trim();
+    if (known) {
+      return {
+        error: `En la ficha ya consta: «${known}». Añádelo allí para que queden las dos.`,
+      };
+    }
+    await apiFetch<Patient>(`/patients/${id}`, {
+      method: "PATCH",
+      body: { drugAllergies: value },
+    });
+  } catch (err) {
+    if (err instanceof ApiError) {
+      return { error: err.message };
+    }
+    return { error: "No se pudo guardar." };
+  }
+  revalidatePath(`/patients/${id}`);
+  return { success: true };
+}
+
+// «Sin alergias conocidas» (queda la fecha y quién lo marcó) o vuelta a «Sin
+// preguntar» desde la tarjeta de alergias de la ficha. La API rechaza marcar
+// «Sin alergias conocidas» si hay alergias escritas.
+export async function setDrugAllergiesStatusAction(
+  id: string,
+  status: "sin_alergias" | "sin_preguntar",
+  _prevState: PatientFormState,
+): Promise<PatientFormState> {
+  if (status !== "sin_alergias" && status !== "sin_preguntar") {
+    return { error: "Estado no válido." };
+  }
+  try {
+    await apiFetch<Patient>(`/patients/${id}`, {
+      method: "PATCH",
+      body: { drugAllergiesStatus: status },
     });
   } catch (err) {
     if (err instanceof ApiError) {

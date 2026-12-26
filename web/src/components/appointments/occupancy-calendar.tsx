@@ -11,33 +11,11 @@ import {
   toDateKey,
 } from "@/lib/calendar-grid";
 import {
-  closedDayMessage,
-  computeDayOccupancy,
-  type DayOccupancy,
-  type OccupancyAppointment,
-} from "@/lib/occupancy";
+  OccupancyDayButton,
+  OccupancyLegend,
+} from "@/components/appointments/occupancy-day";
+import type { OccupancyAppointment } from "@/lib/occupancy";
 import type { Schedule } from "@/lib/types";
-import { cn } from "@/lib/utils";
-
-// El color solo lo da el punto: verde, naranja o rojo según el hueco que
-// quede. `onActive` es el mismo color en un tono que se lee sobre el gris
-// oscuro del día marcado.
-const DOTS: Record<
-  Exclude<DayOccupancy, "closed">,
-  { label: string; dot: string; onActive: string }
-> = {
-  free: {
-    label: "Bastante hueco",
-    dot: "bg-emerald-600",
-    onActive: "bg-emerald-400",
-  },
-  partial: {
-    label: "Poco hueco",
-    dot: "bg-orange-500",
-    onActive: "bg-orange-400",
-  },
-  full: { label: "Completo", dot: "bg-red-600", onActive: "bg-red-400" },
-};
 
 interface OccupancyCalendarProps {
   year: number;
@@ -108,87 +86,22 @@ export function OccupancyCalendar({
             );
           }
 
-          const isActive = key === activeKey;
-          const isToday = key === todayKey;
-          const isPast = cell.date < parseDateKey(todayKey);
-          const dayAppointments = appointmentsByDay.get(key) ?? [];
-          const count = dayAppointments.filter(
-            (a) => a.status !== "cancelled",
-          ).length;
-          const occupancy = computeDayOccupancy(
-            cell.date,
-            dayAppointments,
-            schedule,
-            practitionerIds,
-          );
-          const isClosed = occupancy === "closed";
-          // Un día pasado o cerrado no tiene hueco que ofrecer: sin fondo y,
-          // si tuvo citas, con un punto gris que solo dice que las hay.
-          const isBookable = !isPast && !isClosed;
-          const dot = isBookable ? DOTS[occupancy] : null;
-          const countLabel =
-            count === 0
-              ? "Sin citas"
-              : `${count} ${count === 1 ? "cita" : "citas"}`;
-          const stateLabel = isClosed
-            ? closedDayMessage(cell.date, schedule, practitionerIds)
-            : dot && count > 0
-              ? dot.label
-              : undefined;
-
           return (
-            <button
+            <OccupancyDayButton
               key={key}
-              type="button"
-              title={[countLabel, stateLabel].filter(Boolean).join(". ")}
-              aria-label={[
-                cell.date.toLocaleDateString("es-ES", {
-                  weekday: "long",
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                }),
-                countLabel,
-                stateLabel,
-              ]
-                .filter(Boolean)
-                .join(". ")}
-              aria-pressed={isActive}
-              aria-current={isToday ? "date" : undefined}
+              date={cell.date}
+              appointments={appointmentsByDay.get(key) ?? []}
+              schedule={schedule}
+              practitionerIds={practitionerIds}
+              isActive={key === activeKey}
+              isToday={key === todayKey}
+              isPast={cell.date < parseDateKey(todayKey)}
               onClick={() => onSelectDay(key)}
-              className={cn(
-                "relative flex h-12 w-full items-center justify-center rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
-                isBookable
-                  ? "bg-gray-100 font-semibold text-gray-900 hover:bg-gray-200"
-                  : "text-muted-foreground hover:bg-muted",
-                isToday && "font-bold ring-1 ring-inset ring-gray-500",
-                isActive && "bg-gray-800 text-white hover:bg-gray-800",
-              )}
-            >
-              {cell.date.getDate()}
-              {count > 0 && (
-                <span
-                  aria-hidden="true"
-                  data-dot={dot ? occupancy : "none"}
-                  className={cn(
-                    "absolute bottom-1.5 size-1.5 rounded-full",
-                    dot ? (isActive ? dot.onActive : dot.dot) : "bg-gray-400",
-                  )}
-                />
-              )}
-            </button>
+            />
           );
         })}
       </div>
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <span>Días con citas:</span>
-        {Object.values(DOTS).map((item) => (
-          <span key={item.label} className="flex items-center gap-2">
-            <span className={cn("size-2 rounded-full", item.dot)} />
-            {item.label}
-          </span>
-        ))}
-      </div>
+      <OccupancyLegend />
     </div>
   );
 }

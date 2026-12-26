@@ -20,6 +20,7 @@ export function middleware(request: NextRequest) {
       pathname === "/" ||
       pathname === "/login" ||
       pathname === "/dashboard" ||
+      pathname === "/setup" ||
       pathname === "/settings" ||
       pathname.startsWith("/settings/") ||
       pathname.startsWith("/session/")

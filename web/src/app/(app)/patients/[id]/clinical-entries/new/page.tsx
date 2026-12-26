@@ -11,6 +11,13 @@ import {
 import { getClinicConsultationConfig } from "@/lib/clinic-consultation-template";
 import { visibleFields } from "@/lib/consultation-template";
 import { getCurrentUser } from "@/lib/auth";
+import { getLastVisit } from "@/lib/last-visit";
+import { LastVisitSummary } from "@/components/clinical-entries/last-visit-summary";
+import { decodeJwtClaims } from "@/lib/jwt";
+import { getSessionToken } from "@/lib/session";
+import { getResponsibleField } from "@/lib/responsible-options";
+import { getPatientClinicalSummary } from "@/lib/patient-clinical-summary-server";
+import { PatientClinicalHeader } from "@/components/patients/patient-clinical-header";
 import type { Patient } from "@/lib/types";
 import { PageHeader } from "@/components/layout/page-header";
 
@@ -40,6 +47,14 @@ export default async function NewClinicalEntryPage({
   }
 
   const boundAction = createClinicalEntryAction.bind(null, id);
+  // Para saber si quien escribe es el responsable elegido (firma solo él).
+  // Leído del JWT sin verificar: solo decide qué se muestra; la API lo exige.
+  const meId = decodeJwtClaims(await getSessionToken())?.sub ?? null;
+  const [responsible, clinicalSummary, lastVisit] = await Promise.all([
+    getResponsibleField(id),
+    getPatientClinicalSummary(patient),
+    getLastVisit(id),
+  ]);
   const { template, fields: enabledFields } =
     await getClinicConsultationConfig();
   const suggestions = visibleFields(
@@ -53,9 +68,17 @@ export default async function NewClinicalEntryPage({
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Nueva entrada de historia clínica"
+        title="Nueva consulta"
         description={`${patient.firstName} ${patient.lastName}`}
       />
+      {/* Fija arriba mientras se escribe: alergias, medicación y
+          antecedentes siempre a la vista. */}
+      <PatientClinicalHeader
+        summary={clinicalSummary}
+        patientId={id}
+        className="sticky top-0 z-20"
+      />
+      {lastVisit && <LastVisitSummary entry={lastVisit} template={template} />}
       {/* Mientras se escribe, el alta se guarda como borrador en el servidor:
           aparece en la ficha del paciente con la etiqueta "Borrador" para
           seguir desde cualquier ordenador. Al firmarlo se convierte en la
@@ -68,6 +91,9 @@ export default async function NewClinicalEntryPage({
         draftKey={`clinical-entry-draft:new:${id}`}
         attachmentsPatientId={id}
         cancelHref={`/patients/${id}`}
+        responsible={responsible}
+        signing={{ currentUserId: meId }}
+        patientAllergies={clinicalSummary}
         serverDraft={{
           save: saveClinicalEntryDraftAction.bind(null, id),
           finalize: finalizeClinicalEntryDraftAction.bind(null, id),

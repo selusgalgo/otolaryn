@@ -7,11 +7,16 @@ import {
 } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { QueryFailedError, SelectQueryBuilder } from 'typeorm';
+import type { ClinicalEntryStatus } from '../clinical-entries/clinical-entry-draft.util';
+import { ClinicalEntry } from '../clinical-entries/entities/clinical-entry.entity';
 import { Tenant } from '../iam/entities/tenant.entity';
+import { AppointmentType } from '../iam/entities/appointment-type.entity';
 import { type Honorific, User } from '../iam/entities/user.entity';
 import type { CurrentUserPayload } from '../iam/current-user.decorator';
+import { isActivePractitioner } from '../iam/practitioner.util';
 import { Patient } from '../patients/entities/patient.entity';
 import { PaginatedResult, PatientsService } from '../patients/patients.service';
+import { assertAppointmentType } from '../settings/appointment-types/appointment-types.service';
 import {
   clinicLocalTime,
   findUnavailability,
@@ -22,7 +27,11 @@ import { TenancyContext } from '../tenancy/tenancy-context';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { ListAppointmentsQueryDto } from './dto/list-appointments-query.dto';
 import { UpdateAppointmentDto } from './dto/update-appointment.dto';
-import { Appointment } from './entities/appointment.entity';
+import {
+  Appointment,
+  type AppointmentStatus,
+  OPEN_APPOINTMENT_STATUSES,
+} from './entities/appointment.entity';
 
 const EXCLUSION_VIOLATION = '23P01';
 
@@ -40,7 +49,27 @@ export interface AppointmentNames {
   practitionerName: string | null;
   practitionerHonorific: Honorific | null;
   patientName: string | null;
+  appointmentTypeName: string | null;
 }
+
+// La consulta que salió de la cita («Iniciar consulta»), para que el botón
+// diga «Iniciar», «Seguir» o «Ver consulta»: 'borrador' mientras se escribe,
+// 'firmada' al cerrarla y null si aún no hay. Recepción nunca ve borradores:
+// a ella solo le llega una firmada.
+export interface AppointmentConsultation {
+  consultationStatus: ClinicalEntryStatus | null;
+}
+
+// Una cita que ya pasó y nadie cerró (ver findUnclosed).
+export interface UnclosedAppointment extends AppointmentNames {
+  id: string;
+  scheduledAt: Date;
+  durationMinutes: number;
+  status: AppointmentStatus;
+}
+
+// Cuántas se listan en el aviso; el total se da aparte.
+const UNCLOSED_LIMIT = 50;
 
 // Una cita futura que se dio antes de cambiar un horario o de apuntar una
 // ausencia, y que ya no se podría dar.
@@ -49,6 +78,8 @@ export interface AppointmentOutsideSchedule {
   scheduledAt: Date;
   durationMinutes: number;
   patientName: string | null;
+  // Para enseñar en la página de cada profesional solo las suyas.
+  practitionerId: string | null;
   practitionerName: string | null;
   practitionerHonorific: Honorific | null;
   reason: Exclude<Unavailability, 'clinic-hours'>;
@@ -64,20 +95,22 @@ export class AppointmentsService {
   // appointments.practitioner_id is a plain FK to iam.users(id), which has
   // no RLS and isn't scoped by tenant (unlike patient_id's composite FK) —
   // so a practitionerId from the body has to be checked here, or an
-  // admin/recepcion could attach a user from another clinic.
+  // admin/recepcion could attach a user from another clinic. Además tiene
+  // que pasar consulta (ver passesConsultation): antes bastaba con ser de la
+  // clínica, y por la API se podía dar una cita a recepción o a un
+  // administrador sin agenda. Solo se comprueba al asignar o cambiar el
+  // profesional: las citas antiguas no se tocan.
   private async assertPractitionerInTenant(
     practitionerId: string,
   ): Promise<void> {
-    const exists = await this.iam.exists(User, {
-      where: {
-        id: practitionerId,
-        tenantId: this.tenancyContext.tenantId,
-        active: true,
-      },
-    });
-    if (!exists) {
+    const ok = await isActivePractitioner(
+      this.iam,
+      this.tenancyContext.tenantId,
+      practitionerId,
+    );
+    if (!ok) {
       throw new BadRequestException(
-        'El profesional seleccionado no existe en esta clínica',
+        'El profesional seleccionado no existe en esta clínica o no pasa consulta',
       );
     }
   }
@@ -99,11 +132,15 @@ export class AppointmentsService {
   // tramos or their own, or during an absence — the calendar's colors and
   // free hours already steer people away from these times, but nothing else
   // would stop a manually typed date/time from landing on one.
+  // Si quien atiende no puede a esa hora, lanza el motivo. Con
+  // `outOfHoursUrgent` lo deja pasar y devuelve si de verdad era fuera de
+  // horario, para registrarla como urgencia.
   private async assertAvailable(
     practitionerId: string | null,
     scheduledAt: Date,
     durationMinutes: number,
-  ): Promise<void> {
+    outOfHoursUrgent = false,
+  ): Promise<boolean> {
     const availability = await loadAvailability(
       this.iam,
       this.tenancyContext.tenantId,
@@ -116,7 +153,24 @@ export class AppointmentsService {
       scheduledAt,
       durationMinutes,
     );
-    if (reason) throw new BadRequestException(UNAVAILABLE_MESSAGES[reason]);
+    if (reason && !outOfHoursUrgent) {
+      const { dateKey } = clinicLocalTime(scheduledAt);
+      const holiday =
+        reason === 'closure' &&
+        availability.absences.find(
+          (a) =>
+            a.holiday &&
+            a.practitionerId === null &&
+            a.startsOn <= dateKey &&
+            dateKey <= a.endsOn,
+        )?.holiday;
+      throw new BadRequestException(
+        holiday
+          ? `Ese día es festivo (${holiday}) y la clínica está cerrada`
+          : UNAVAILABLE_MESSAGES[reason],
+      );
+    }
+    return reason !== null;
   }
 
   // Falls back to the clinic's own configured default (Configuración →
@@ -158,6 +212,10 @@ export class AppointmentsService {
           practitionerId: dto.practitionerId ?? null,
           notes: dto.notes ?? null,
           ...(whatsapp ? { whatsapp } : {}),
+          ...(dto.outOfHoursUrgent ? { outOfHoursUrgent: true } : {}),
+          ...(dto.appointmentTypeId
+            ? { appointmentTypeId: dto.appointmentTypeId }
+            : {}),
         }),
       );
       // Serialize retries inside the tenant transaction, including concurrent
@@ -213,7 +271,25 @@ export class AppointmentsService {
     const scheduledAt = new Date(dto.scheduledAt);
     const durationMinutes =
       dto.durationMinutes ?? (await this.defaultDurationMinutes());
-    await this.assertAvailable(practitionerId, scheduledAt, durationMinutes);
+    // Una urgencia fuera de horario solo se da a mano, nunca por WhatsApp.
+    const outOfHoursUrgent = await this.assertAvailable(
+      practitionerId,
+      scheduledAt,
+      durationMinutes,
+      bookingSource === 'manual' && dto.outOfHoursUrgent === true,
+    );
+    // El de WhatsApp ya viene comprobado con su profesional; aquí se vuelve a
+    // mirar igual, venga de donde venga.
+    const appointmentTypeId =
+      dto.appointmentTypeId ?? whatsapp?.visitTypeId ?? null;
+    if (appointmentTypeId) {
+      await assertAppointmentType(
+        this.tenancyContext.manager,
+        this.tenancyContext.tenantId,
+        appointmentTypeId,
+        practitionerId,
+      );
+    }
 
     const appointment = this.repo.create({
       tenantId: this.tenancyContext.tenantId,
@@ -224,6 +300,8 @@ export class AppointmentsService {
       status: 'scheduled',
       notes: dto.notes ?? null,
       bookingSource,
+      outOfHoursUrgent,
+      appointmentTypeId,
       idempotencyKeyHash: keyHash ?? null,
       idempotencyRequestHash: requestHash ?? null,
     });
@@ -265,7 +343,31 @@ export class AppointmentsService {
           "NULLIF(TRIM(CONCAT(patient.firstName, ' ', patient.lastName)), '')",
           'patientName',
         )
+        .leftJoin(
+          AppointmentType,
+          'appointmentType',
+          'appointmentType.id = a.appointmentTypeId AND appointmentType.tenantId = a.tenantId',
+        )
+        .addSelect('appointmentType.name', 'appointmentTypeName')
     );
+  }
+
+  // Ver AppointmentConsultation. Una cita tiene como mucho una consulta (índice
+  // único en clinical_entries.appointment_id), así que no repite filas.
+  private withConsultation(
+    qb: SelectQueryBuilder<Appointment>,
+    viewer: Pick<CurrentUserPayload, 'role'>,
+  ): SelectQueryBuilder<Appointment> {
+    return qb
+      .leftJoin(
+        ClinicalEntry,
+        'consultation',
+        'consultation.appointmentId = a.id AND consultation.tenantId = a.tenantId AND consultation.deletedAt IS NULL' +
+          (viewer.role === 'recepcion'
+            ? " AND consultation.status <> 'borrador'"
+            : ''),
+      )
+      .addSelect('consultation.status', 'consultationStatus');
   }
 
   // practitionerName is joined in here (not resolved client-side from the
@@ -277,12 +379,18 @@ export class AppointmentsService {
   async findAll(
     query: ListAppointmentsQueryDto,
     user: CurrentUserPayload,
-  ): Promise<PaginatedResult<Appointment & AppointmentNames>> {
-    const qb = this.withNames(this.repo.createQueryBuilder('a'))
+  ): Promise<
+    PaginatedResult<Appointment & AppointmentNames & AppointmentConsultation>
+  > {
+    const direction = query.order === 'desc' ? 'DESC' : 'ASC';
+    const qb = this.withConsultation(
+      this.withNames(this.repo.createQueryBuilder('a')),
+      user,
+    )
       // id as tiebreaker: without it, citas at the same time may repeat or
       // vanish between pages.
-      .orderBy('a.scheduledAt', 'ASC')
-      .addOrderBy('a.id', 'ASC');
+      .orderBy('a.scheduledAt', direction)
+      .addOrderBy('a.id', direction);
 
     if (query.from) {
       qb.andWhere('a.scheduledAt >= :from', { from: query.from });
@@ -307,12 +415,16 @@ export class AppointmentsService {
 
     qb.skip((query.page - 1) * query.pageSize).take(query.pageSize);
 
-    const { entities, raw } = await qb.getRawAndEntities<AppointmentNames>();
+    const { entities, raw } = await qb.getRawAndEntities<
+      AppointmentNames & AppointmentConsultation
+    >();
     const data = entities.map((entry, i) => ({
       ...entry,
       practitionerName: raw[i].practitionerName,
       practitionerHonorific: raw[i].practitionerHonorific,
       patientName: raw[i].patientName,
+      appointmentTypeName: raw[i].appointmentTypeName,
+      consultationStatus: raw[i].consultationStatus ?? null,
     }));
     const total = await qb.getCount();
     return { data, total, page: query.page, pageSize: query.pageSize };
@@ -329,6 +441,7 @@ export class AppointmentsService {
     );
     if (
       availability.practitionerDays.size === 0 &&
+      availability.periods.length === 0 &&
       availability.absences.length === 0
     ) {
       return [];
@@ -340,6 +453,8 @@ export class AppointmentsService {
       .andWhere('a.status IN (:...statuses)', {
         statuses: ['scheduled', 'confirmed'],
       })
+      // Una urgencia ya se dio fuera de horario a propósito.
+      .andWhere('a.outOfHoursUrgent = false')
       .orderBy('a.scheduledAt', 'ASC')
       .addOrderBy('a.id', 'ASC')
       .getRawAndEntities<AppointmentNames>();
@@ -357,6 +472,8 @@ export class AppointmentsService {
           scheduledAt: appointment.scheduledAt,
           durationMinutes: appointment.durationMinutes,
           patientName: raw[i].patientName,
+          appointmentTypeName: raw[i].appointmentTypeName,
+          practitionerId: appointment.practitionerId,
           practitionerName: raw[i].practitionerName,
           practitionerHonorific: raw[i].practitionerHonorific,
           reason,
@@ -365,12 +482,78 @@ export class AppointmentsService {
     });
   }
 
+  // «Citas sin cerrar»: ya terminaron y siguen pendientes o con el paciente
+  // en la clínica, sin completar ni marcar como no presentadas. Las más
+  // recientes primero; `total` cuenta todas. Un profesional, solo las suyas.
+  async findUnclosed(user: CurrentUserPayload): Promise<{
+    total: number;
+    data: UnclosedAppointment[];
+  }> {
+    const qb = this.withNames(this.repo.createQueryBuilder('a'))
+      .where(
+        'a.scheduledAt + make_interval(mins => a.durationMinutes) <= now()',
+      )
+      .andWhere('a.status IN (:...statuses)', {
+        statuses: OPEN_APPOINTMENT_STATUSES,
+      });
+    if (user.role === 'profesional') {
+      qb.andWhere('a.practitionerId = :practitionerId', {
+        practitionerId: user.userId,
+      });
+    }
+    const total = await qb.getCount();
+    const { entities, raw } = await qb
+      .orderBy('a.scheduledAt', 'DESC')
+      .addOrderBy('a.id', 'DESC')
+      .limit(UNCLOSED_LIMIT)
+      .getRawAndEntities<AppointmentNames>();
+    return {
+      total,
+      data: entities.map((appointment, i) => ({
+        id: appointment.id,
+        scheduledAt: appointment.scheduledAt,
+        durationMinutes: appointment.durationMinutes,
+        status: appointment.status,
+        patientName: raw[i].patientName,
+        appointmentTypeName: raw[i].appointmentTypeName,
+        practitionerName: raw[i].practitionerName,
+        practitionerHonorific: raw[i].practitionerHonorific,
+      })),
+    };
+  }
+
   async findOne(id: string): Promise<Appointment> {
     const appointment = await this.repo.findOne({ where: { id } });
     if (!appointment) {
       throw new NotFoundException('Cita no encontrada');
     }
     return appointment;
+  }
+
+  // El detalle de la cita (GET /appointments/:id): con el nombre de quien
+  // atiende y del paciente, como en la lista, para que la pantalla no
+  // dependa de la lista de profesionales (un profesional no la recibe).
+  async findOneWithNames(
+    id: string,
+    viewer: Pick<CurrentUserPayload, 'role'>,
+  ): Promise<Appointment & AppointmentNames & AppointmentConsultation> {
+    const { entities, raw } = await this.withConsultation(
+      this.withNames(this.repo.createQueryBuilder('a')),
+      viewer,
+    )
+      .where('a.id = :id', { id })
+      .getRawAndEntities<AppointmentNames & AppointmentConsultation>();
+    if (entities.length === 0) {
+      throw new NotFoundException('Cita no encontrada');
+    }
+    return {
+      ...entities[0],
+      practitionerName: raw[0].practitionerName,
+      practitionerHonorific: raw[0].practitionerHonorific,
+      patientName: raw[0].patientName,
+      appointmentTypeName: raw[0].appointmentTypeName,
+      consultationStatus: raw[0].consultationStatus ?? null,
+    };
   }
 
   // Admin/recepcion only (see AppointmentsController) — distinct from
@@ -430,6 +613,27 @@ export class AppointmentsService {
     if (dto.notes !== undefined) {
       appointment.notes = dto.notes;
     }
+    if (dto.appointmentTypeId !== undefined) {
+      appointment.appointmentTypeId = dto.appointmentTypeId;
+    }
+    // Uno que ya tenía puede haber salido del catálogo y se conserva; uno
+    // nuevo tiene que estar en él. Los dos, atendidos por quien la lleva.
+    if (
+      appointment.appointmentTypeId &&
+      (appointment.appointmentTypeId !== before.appointmentTypeId ||
+        appointment.practitionerId !== before.practitionerId)
+    ) {
+      await assertAppointmentType(
+        this.tenancyContext.manager,
+        this.tenancyContext.tenantId,
+        appointment.appointmentTypeId,
+        appointment.practitionerId,
+        {
+          allowArchived:
+            appointment.appointmentTypeId === before.appointmentTypeId,
+        },
+      );
+    }
     if (dto.status !== undefined && dto.status !== before.status) {
       appointment.status = dto.status;
     }
@@ -439,18 +643,20 @@ export class AppointmentsService {
     // llevar notas, aunque el formulario reenvíe su misma hora.
     const reactivated =
       before.status === 'cancelled' &&
-      (appointment.status === 'scheduled' ||
-        appointment.status === 'confirmed');
+      OPEN_APPOINTMENT_STATUSES.includes(appointment.status);
     if (
       reactivated ||
       appointment.scheduledAt.getTime() !== before.scheduledAt.getTime() ||
       appointment.durationMinutes !== before.durationMinutes ||
       appointment.practitionerId !== before.practitionerId
     ) {
-      await this.assertAvailable(
+      // Una urgencia sigue siéndolo al retocarla (o se pide al moverla); si
+      // pasa a caer dentro del horario, deja de serlo.
+      appointment.outOfHoursUrgent = await this.assertAvailable(
         appointment.practitionerId,
         appointment.scheduledAt,
         appointment.durationMinutes,
+        dto.outOfHoursUrgent ?? before.outOfHoursUrgent,
       );
     }
 

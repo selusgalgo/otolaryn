@@ -80,3 +80,18 @@ export async function updatePasswordAction(
 
   return { success: true };
 }
+
+// Recuerda la vista de la Agenda (mes, semana o día) para la próxima vez. Si
+// falla no pasa nada: la URL ya lleva la vista elegida.
+export async function saveAgendaViewAction(
+  agendaView: "month" | "week" | "day",
+): Promise<void> {
+  try {
+    await apiFetch("/account/agenda-view", {
+      method: "PATCH",
+      body: { agendaView },
+    });
+  } catch {
+    // Sin consecuencias.
+  }
+}

@@ -13,6 +13,8 @@ import {
 } from 'typeorm';
 import { AntecedenteType } from '../antecedentes/entities/antecedente-type.entity';
 import { defaultAntecedenteTypeRows } from '../antecedentes/default-antecedente-types';
+import { ScheduleAbsence } from '../iam/entities/schedule-absence.entity';
+import { nationalHolidayRows } from '../settings/holidays/holidays.service';
 import { ClinicHour } from '../iam/entities/clinic-hour.entity';
 import { Tenant } from '../iam/entities/tenant.entity';
 import { User } from '../iam/entities/user.entity';
@@ -23,6 +25,7 @@ import {
 } from '../settings/appointment-defaults';
 import { UpdateAppointmentDefaultsDto } from '../settings/dto/update-appointment-defaults.dto';
 import { UpdateScheduleDto } from '../settings/dto/update-schedule.dto';
+import { confirmSetupStep } from '../settings/setup-assistant.util';
 import {
   resolveFields,
   type ConsultationTemplate,
@@ -32,6 +35,10 @@ import type {
   ConsultationTemplateSetting,
   UpdateClinicProfileInput,
 } from '../settings/settings.service';
+import {
+  applyClinicProfile,
+  toClinicProfile,
+} from '../settings/clinic-profile.util';
 import {
   assertNoOverlap,
   DaySchedule,
@@ -136,6 +143,19 @@ export class PlatformService {
         .getRepository(ClinicHour)
         .insert(defaultScheduleRows(tenant.id));
 
+      // Al entrar por primera vez se le abre el asistente de configuración.
+      await manager.query(
+        `UPDATE iam.tenants SET setup_assistant_status = 'pending' WHERE id = $1`,
+        [tenant.id],
+      );
+
+      // Los festivos nacionales, ya cargados; los autonómicos, al elegir la
+      // comunidad en Configuración.
+      const holidays = nationalHolidayRows(tenant.id);
+      if (holidays.length > 0) {
+        await manager.getRepository(ScheduleAbsence).insert(holidays);
+      }
+
       // Same idea for antecedente_types (see PatientAntecedentes1733900000000,
       // which did this same seeding for every tenant that already existed
       // at the time) — but that table has FORCE ROW LEVEL SECURITY, unlike
@@ -191,6 +211,7 @@ export class PlatformService {
         if (rows.length > 0) {
           await transaction.insert(ClinicHour, rows);
         }
+        await confirmSetupStep(transaction, id, 'hours');
       });
 
       const rows = await manager.find(ClinicHour, { where: { tenantId: id } });
@@ -254,13 +275,7 @@ export class PlatformService {
 
   async getClinicProfile(id: string): Promise<ClinicProfile> {
     const tenant = await this.findTenant(id);
-    return {
-      name: tenant.name,
-      tagline: tenant.tagline,
-      address: tenant.address,
-      phone: tenant.phone,
-      logo: tenant.logo,
-    };
+    return toClinicProfile(tenant);
   }
 
   async updateClinicProfile(
@@ -269,21 +284,9 @@ export class PlatformService {
   ): Promise<ClinicProfile> {
     return withTenantSharedLock(this.dataSource, id, async (manager) => {
       const tenant = await this.findTenant(id, manager);
-      tenant.name = input.name;
-      tenant.tagline = input.tagline;
-      tenant.address = input.address;
-      tenant.phone = input.phone;
-      if (input.logo !== undefined) {
-        tenant.logo = input.logo;
-      }
+      applyClinicProfile(tenant, input);
       await manager.save(tenant);
-      return {
-        name: tenant.name,
-        tagline: tenant.tagline,
-        address: tenant.address,
-        phone: tenant.phone,
-        logo: tenant.logo,
-      };
+      return toClinicProfile(tenant);
     });
   }
 

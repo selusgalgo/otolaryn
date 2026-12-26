@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AccessLogModule } from '../access-log/access-log.module';
 import { ImportJobsModule } from '../import-jobs/import-jobs.module';
 import { InsuranceModule } from '../insurance/insurance.module';
 import { PatientsModule } from '../patients/patients.module';
@@ -11,6 +12,9 @@ import { ClinicalEntryAttachmentsService } from './clinical-entry-attachments.se
 import { ClinicalEntryDraftsController } from './clinical-entry-drafts.controller';
 import { ClinicalEntryDraftsPurgeService } from './clinical-entry-drafts-purge.service';
 import { ClinicalEntryDraftsService } from './clinical-entry-drafts.service';
+import { ClinicalEntryPractitionerService } from './clinical-entry-practitioner.service';
+import { ClinicalEntrySigningService } from './clinical-entry-signing.service';
+import { ClinicalEntryAddendaService } from './clinical-entry-addenda.service';
 
 @Module({
   // InsuranceModule for the Consultas importer's aseguradora
@@ -21,6 +25,7 @@ import { ClinicalEntryDraftsService } from './clinical-entry-drafts.service';
     InsuranceModule,
     ImportJobsModule,
     AttachmentStorageModule,
+    AccessLogModule,
   ],
   controllers: [
     ClinicalEntriesController,
@@ -32,6 +37,9 @@ import { ClinicalEntryDraftsService } from './clinical-entry-drafts.service';
     ClinicalEntryDraftsService,
     ClinicalEntryDraftsPurgeService,
     ClinicalEntryAttachmentsService,
+    ClinicalEntryPractitionerService,
+    ClinicalEntrySigningService,
+    ClinicalEntryAddendaService,
   ],
   exports: [ClinicalEntriesService, ClinicalEntryDraftsPurgeService],
 })

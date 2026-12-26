@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -21,7 +22,9 @@ import { JwtAuthGuard } from '../iam/jwt-auth.guard';
 import { Roles } from '../iam/roles.decorator';
 import { RolesGuard } from '../iam/roles.guard';
 import { logoFileToDataUri, MAX_LOGO_UPLOAD_BYTES } from './clinic-logo.util';
+import { parseClinicProfileFields } from './clinic-profile.util';
 import { CreateAbsenceDto } from './dto/create-absence.dto';
+import { RosterQueryDto, SchedulePeriodDto } from './dto/schedule-period.dto';
 import { UpdateAppointmentDefaultsDto } from './dto/update-appointment-defaults.dto';
 import { UpdateDeviceLockDto } from './dto/update-device-lock.dto';
 import { UpdateScheduleDto } from './dto/update-schedule.dto';
@@ -105,6 +108,66 @@ export class SettingsController {
     return this.settings.resetPractitionerSchedule(
       user.tenantId as string,
       practitionerId,
+    );
+  }
+
+  // Turnos por fechas: esos días sustituyen a su horario de siempre.
+  @Post('practitioner-schedules/:practitionerId/periods')
+  @Roles('admin')
+  createSchedulePeriod(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('practitionerId', ParseUUIDPipe) practitionerId: string,
+    @Body() dto: SchedulePeriodDto,
+  ) {
+    return this.settings.createSchedulePeriod(
+      user.tenantId as string,
+      practitionerId,
+      dto,
+    );
+  }
+
+  @Put('schedule-periods/:id')
+  @Roles('admin')
+  updateSchedulePeriod(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SchedulePeriodDto,
+  ) {
+    return this.settings.updateSchedulePeriod(user.tenantId as string, id, dto);
+  }
+
+  @Delete('schedule-periods/:id')
+  @Roles('admin')
+  deleteSchedulePeriod(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.settings.deleteSchedulePeriod(user.tenantId as string, id);
+  }
+
+  // El cuadrante del mes: quién pasa consulta cada día, de mañana o de tarde,
+  // y sus ausencias, sin motivos. Para quien organiza la agenda; un
+  // profesional solo ve el suyo, en my-schedule.
+  @Get('roster')
+  @Roles('admin', 'recepcion')
+  getRoster(
+    @CurrentUser() user: CurrentUserPayload,
+    @Query() query: RosterQueryDto,
+  ) {
+    return this.settings.getRoster(user.tenantId as string, query.month);
+  }
+
+  // «Mi horario» en Mi cuenta. El servicio comprueba que pase consulta.
+  @Get('my-schedule')
+  @Roles('admin', 'profesional')
+  getMySchedule(
+    @CurrentUser() user: CurrentUserPayload,
+    @Query() query: RosterQueryDto,
+  ) {
+    return this.settings.getMySchedule(
+      user.tenantId as string,
+      user,
+      query.month,
     );
   }
 
@@ -214,21 +277,15 @@ export class SettingsController {
   )
   async updateClinicProfile(
     @CurrentUser() user: CurrentUserPayload,
-    @Body('name') name?: string,
-    @Body('tagline') tagline?: string,
-    @Body('address') address?: string,
-    @Body('phone') phone?: string,
-    @Body('removeLogo') removeLogoRaw?: string,
+    @Body() body: Record<string, unknown>,
     @UploadedFile() file?: Express.Multer.File,
   ) {
-    if (!name?.trim()) {
-      throw new BadRequestException('El nombre de la clínica es obligatorio');
-    }
+    const fields = parseClinicProfileFields(body);
     // A submitted <input type="file"> with nothing picked still shows up
     // here as a zero-byte file (empty filename, generic mimetype) rather
     // than undefined — size > 0 is what actually means "a file was chosen".
     const hasFile = Boolean(file && file.size > 0);
-    const removeLogo = removeLogoRaw === 'true';
+    const removeLogo = body.removeLogo === 'true';
     if (hasFile && removeLogo) {
       throw new BadRequestException(
         'No se puede subir un logo nuevo y quitarlo a la vez',
@@ -241,10 +298,7 @@ export class SettingsController {
         : undefined;
 
     return this.settings.updateClinicProfile(user.tenantId as string, {
-      name: name.trim(),
-      tagline: tagline?.trim() || null,
-      address: address?.trim() || null,
-      phone: phone?.trim() || null,
+      ...fields,
       logo,
     });
   }

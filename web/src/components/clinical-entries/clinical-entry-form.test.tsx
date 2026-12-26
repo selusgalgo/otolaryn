@@ -78,7 +78,7 @@ describe("ClinicalEntryForm", () => {
     renderForm(action);
     fillAll();
 
-    fireEvent.click(screen.getByRole("button", { name: "Guardar entrada" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar consulta" }));
     await waitFor(() =>
       expect(screen.getByText(/Tu sesión ha caducado/)).toBeInTheDocument(),
     );
@@ -106,7 +106,7 @@ describe("ClinicalEntryForm", () => {
     renderForm(action);
     fillAll();
 
-    fireEvent.click(screen.getByRole("button", { name: "Guardar entrada" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar consulta" }));
     await waitFor(() =>
       expect(push).toHaveBeenCalledWith("/patients/p1/clinical-entries/e1"),
     );
@@ -131,7 +131,7 @@ describe("ClinicalEntryForm", () => {
     );
     fillAll();
 
-    const save = screen.getByRole("button", { name: "Guardar entrada" });
+    const save = screen.getByRole("button", { name: "Guardar consulta" });
     expect(footer).toContainElement(save);
     expect(save.closest("form")).toBeNull();
 
@@ -152,7 +152,7 @@ describe("ClinicalEntryForm", () => {
       .mockResolvedValue({ success: true, redirectTo: "/x" });
     const { unmount } = renderForm(action);
     fillAll();
-    fireEvent.click(screen.getByRole("button", { name: "Guardar entrada" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar consulta" }));
     await waitFor(() => expect(push).toHaveBeenCalled());
     unmount();
     expect(localStorage.getItem(KEY)).toBeNull();

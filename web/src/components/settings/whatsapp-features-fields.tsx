@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import type { AppUser, WhatsappBookingSettings } from "@/lib/types";
+import type { WhatsappBookingSettings } from "@/lib/types";
+
+type Features = WhatsappBookingSettings["features"];
 
 const days = [
   "Lunes",
@@ -17,126 +19,25 @@ const days = [
   "Domingo",
 ];
 
-export function WhatsappFeaturesFields({
-  settings,
-  practitioners,
-  pending,
-}: {
-  settings: WhatsappBookingSettings["features"];
-  practitioners: AppUser[];
-  pending: boolean;
-}) {
-  const [types, setTypes] = useState(settings.visitTypes);
+// Las franjas solo se ven si se marca la opción. Ocultas se siguen
+// enviando, para no perder las que ya había al guardar.
+export function WhatsappHoursFields({ features }: { features: Features }) {
+  const [restrict, setRestrict] = useState(features.restrictHours);
   const [hours, setHours] = useState(
-    settings.hours.map((range, index) => ({ ...range, id: String(index) })),
+    features.hours.map((range, index) => ({ ...range, id: String(index) })),
   );
   return (
-    <>
-      <fieldset disabled={pending} className="grid gap-3">
-        <legend className="font-medium">Bienvenida y recepción</legend>
-        <Label htmlFor="welcome">Saludo</Label>
-        <Textarea
-          id="welcome"
-          name="welcome"
-          maxLength={300}
-          defaultValue={settings.welcome}
-        />
-        <Label htmlFor="receptionPhone">Teléfono de recepción</Label>
-        <Input
-          id="receptionPhone"
-          name="receptionPhone"
-          type="tel"
-          maxLength={40}
-          defaultValue={settings.receptionPhone}
-        />
-        <Label htmlFor="receptionHours">Horario de atención</Label>
-        <Input
-          id="receptionHours"
-          name="receptionHours"
-          maxLength={160}
-          defaultValue={settings.receptionHours}
-        />
-      </fieldset>
-      <fieldset disabled={pending} className="grid gap-3">
-        <legend className="font-medium">Tipos de cita</legend>
-        {types.map((type, index) => (
-          <fieldset key={type.id} className="grid gap-2 rounded-md border p-3">
-            <legend className="text-sm">Tipo de cita {index + 1}</legend>
-            <input type="hidden" name="visitTypeId" value={type.id} />
-            <Label htmlFor={`typeName-${type.id}`}>Nombre</Label>
-            <Input
-              id={`typeName-${type.id}`}
-              name={`typeName-${type.id}`}
-              required
-              defaultValue={type.name}
-              maxLength={60}
-            />
-            <Label htmlFor={`typeDuration-${type.id}`}>
-              Duración (minutos)
-            </Label>
-            <Input
-              id={`typeDuration-${type.id}`}
-              name={`typeDuration-${type.id}`}
-              type="number"
-              min={5}
-              max={480}
-              required
-              defaultValue={type.durationMinutes}
-            />
-            <span className="text-sm font-medium">Profesionales</span>
-            {practitioners.map((p) => (
-              <label key={p.id} className="flex gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  name={`typePractitioner-${type.id}`}
-                  value={p.id}
-                  defaultChecked={type.practitionerIds.includes(p.id)}
-                />
-                {p.firstName} {p.lastName}
-              </label>
-            ))}
-            <Button
-              type="button"
-              variant="outline"
-              className="w-fit"
-              onClick={() =>
-                setTypes((rows) => rows.filter((row) => row.id !== type.id))
-              }
-            >
-              Quitar tipo
-            </Button>
-          </fieldset>
-        ))}
-        <Button
-          type="button"
-          variant="outline"
-          className="w-fit"
-          disabled={types.length >= 8}
-          onClick={() =>
-            setTypes((rows) => [
-              ...rows,
-              {
-                id: crypto.randomUUID(),
-                name: "",
-                durationMinutes: 30,
-                practitionerIds: [],
-              },
-            ])
-          }
-        >
-          Añadir tipo
-        </Button>
-      </fieldset>
-      <fieldset disabled={pending} className="grid gap-3">
-        <legend className="font-medium">Horarios de WhatsApp</legend>
-        <label className="flex gap-2 text-sm">
-          <input
-            type="checkbox"
-            name="restrictHours"
-            defaultChecked={settings.restrictHours}
-          />{" "}
-          Ofrecer solo estas franjas dentro de la agenda
-        </label>
+    <div className="grid gap-3">
+      <label className="flex gap-2 text-sm">
+        <input
+          type="checkbox"
+          name="restrictHours"
+          defaultChecked={features.restrictHours}
+          onChange={(event) => setRestrict(event.target.checked)}
+        />{" "}
+        Ofrecer solo unas franjas dentro de la agenda
+      </label>
+      <div hidden={!restrict} className="grid gap-3">
         {hours.map((range) => (
           <div className="grid gap-2 rounded-md border p-3" key={range.id}>
             <input type="hidden" name="rangeId" value={range.id} />
@@ -158,7 +59,7 @@ export function WhatsappFeaturesFields({
               id={`start-${range.id}`}
               name={`start-${range.id}`}
               type="time"
-              required
+              required={restrict}
               defaultValue={range.start}
             />
             <Label htmlFor={`end-${range.id}`}>Fin</Label>
@@ -166,7 +67,7 @@ export function WhatsappFeaturesFields({
               id={`end-${range.id}`}
               name={`end-${range.id}`}
               type="time"
-              required
+              required={restrict}
               defaultValue={range.end}
             />
             <Button
@@ -200,26 +101,99 @@ export function WhatsappFeaturesFields({
         >
           Añadir franja
         </Button>
-      </fieldset>
-      <fieldset disabled={pending} className="grid gap-3">
-        <legend className="font-medium">Cambios y avisos</legend>
+      </div>
+    </div>
+  );
+}
+
+// Saludo y contacto de recepción. El teléfono y el horario son los de la
+// clínica; cambiarlos para WhatsApp hay que marcarlo expresamente.
+export function WhatsappMessageFields({
+  features,
+  clinicContact,
+}: {
+  features: Features;
+  clinicContact: { phone: string; hours: string };
+}) {
+  const [ownPhone, setOwnPhone] = useState(features.receptionPhone !== "");
+  const [ownHours, setOwnHours] = useState(!!features.customReceptionHours);
+  return (
+    <div className="grid gap-4">
+      <div className="grid gap-2">
+        <Label htmlFor="welcome">Saludo</Label>
+        <Textarea
+          id="welcome"
+          name="welcome"
+          maxLength={300}
+          defaultValue={features.welcome}
+        />
+      </div>
+      <div className="grid gap-2">
+        <p className="text-sm font-medium">Teléfono de recepción</p>
+        <p className="text-sm text-muted-foreground">
+          {clinicContact.phone
+            ? `El de la clínica: ${clinicContact.phone}.`
+            : "La clínica no tiene teléfono en Datos de la clínica."}
+        </p>
         <label className="flex gap-2 text-sm">
           <input
             type="checkbox"
-            name="reschedule"
-            defaultChecked={settings.reschedule}
+            name="ownReceptionPhone"
+            defaultChecked={ownPhone}
+            onChange={(event) => setOwnPhone(event.target.checked)}
           />{" "}
-          Permitir cambiar citas por WhatsApp con el mismo plazo que para
-          cancelar
+          Dar otro teléfono en WhatsApp
         </label>
+        <div hidden={!ownPhone} className="grid gap-2">
+          <Label htmlFor="receptionPhone">Teléfono para WhatsApp</Label>
+          <Input
+            id="receptionPhone"
+            name="receptionPhone"
+            type="tel"
+            maxLength={40}
+            defaultValue={features.receptionPhone}
+          />
+        </div>
+      </div>
+      <div className="grid gap-2">
+        <p className="text-sm font-medium">Horario de atención</p>
+        <p className="text-sm text-muted-foreground">
+          {clinicContact.hours
+            ? `El de la clínica: ${clinicContact.hours}.`
+            : "La clínica no tiene horario."}{" "}
+          <a href="#schedule" className="text-primary underline">
+            Cambiar el horario
+          </a>
+        </p>
         <label className="flex gap-2 text-sm">
           <input
             type="checkbox"
-            name="notifyReception"
-            defaultChecked={settings.notifyReception}
+            name="customReceptionHours"
+            defaultChecked={ownHours}
+            onChange={(event) => setOwnHours(event.target.checked)}
           />{" "}
-          Mostrar avisos nuevos en la agenda de recepción
+          Dar otro horario en WhatsApp
         </label>
+        <div hidden={!ownHours} className="grid gap-2">
+          <Label htmlFor="receptionHours">Horario para WhatsApp</Label>
+          <Input
+            id="receptionHours"
+            name="receptionHours"
+            maxLength={160}
+            defaultValue={features.receptionHours}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Con 0 horas no hay recordatorio y no se piden los datos de la plantilla.
+export function WhatsappReminderFields({ features }: { features: Features }) {
+  const [hours, setHours] = useState(features.reminderHours);
+  return (
+    <div className="grid gap-3">
+      <div className="grid gap-2">
         <Label htmlFor="reminderHours">
           Recordatorio al paciente (horas antes)
         </Label>
@@ -230,15 +204,21 @@ export function WhatsappFeaturesFields({
           min={0}
           max={168}
           required
-          defaultValue={settings.reminderHours}
+          defaultValue={features.reminderHours}
+          onChange={(event) => setHours(Number(event.target.value))}
         />
+        <p className="text-xs text-muted-foreground">
+          Con 0 no se envían recordatorios.
+        </p>
+      </div>
+      <div hidden={!(hours > 0)} className="grid gap-2">
         <Label htmlFor="reminderTemplateName">Plantilla de Meta</Label>
         <Input
           id="reminderTemplateName"
           name="reminderTemplateName"
           maxLength={128}
           pattern="[a-z][a-z0-9_]{0,127}"
-          defaultValue={settings.reminderTemplateName}
+          defaultValue={features.reminderTemplateName}
         />
         <Label htmlFor="reminderTemplateLanguage">Idioma de la plantilla</Label>
         <Input
@@ -247,14 +227,13 @@ export function WhatsappFeaturesFields({
           maxLength={6}
           pattern="[a-z]{2,3}(_[A-Z]{2})?"
           placeholder="es_ES"
-          defaultValue={settings.reminderTemplateLanguage}
+          defaultValue={features.reminderTemplateLanguage}
         />
         <p className="text-xs text-muted-foreground">
-          Con 0 se desactiva. Configura el nombre e idioma de la plantilla de
-          esta clínica en Meta y una conexión de WhatsApp activa. Sin esos datos
-          no se enviarán recordatorios.
+          La plantilla de esta clínica en Meta, con su nombre e idioma. Sin
+          ellos no se envían recordatorios.
         </p>
-      </fieldset>
-    </>
+      </div>
+    </div>
   );
 }

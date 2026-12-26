@@ -67,6 +67,20 @@ export class Tenant {
   @Column({ type: 'text', nullable: true })
   phone: string | null;
 
+  // CIF, email, web y nº de registro sanitario para los PDF (migración
+  // TenantClinicIdentity1740200000000). Opcionales: solo salen si están.
+  @Column({ name: 'tax_id', type: 'text', nullable: true })
+  taxId: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  email: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  website: string | null;
+
+  @Column({ name: 'health_registry_number', type: 'text', nullable: true })
+  healthRegistryNumber: string | null;
+
   // A data: URI (base64), not a file path — see the migration's comment for
   // why. Expected to be small (logo images, not photos); the upload
   // endpoint enforces a size cap before it ever reaches this column.
@@ -91,4 +105,9 @@ export class Tenant {
   // that's how "revoke" works, there's no separate revoke-only action).
   @Column({ name: 'device_secret_hash', type: 'text', nullable: true })
   deviceSecretHash: string | null;
+
+  // Comunidad autónoma de la clínica ("MD", "AN"…), de la que salen sus
+  // festivos autonómicos. null: aún no se ha elegido (solo los nacionales).
+  @Column({ name: 'holiday_region', type: 'text', nullable: true })
+  holidayRegion: string | null;
 }

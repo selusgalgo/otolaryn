@@ -1,5 +1,11 @@
 import { Transform } from 'class-transformer';
-import { IsDateString, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsDateString,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
 import { trim } from './create-clinical-entry.dto';
 
 // Todos los campos son opcionales y chiefComplaint puede ir vacío: un borrador
@@ -9,6 +15,12 @@ export class SaveClinicalEntryDraftDto {
   @IsOptional()
   @IsDateString()
   visitDate?: string;
+
+  // Profesional responsable. En un borrador puede faltar todavía; se exige al
+  // firmarlo (ver ClinicalEntryPractitionerService).
+  @IsOptional()
+  @IsUUID()
+  practitionerId?: string;
 
   @IsOptional()
   @IsString()

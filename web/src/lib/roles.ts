@@ -19,7 +19,7 @@ export const ASSIGNABLE_ROLES: Role[] = ["admin", "profesional", "recepcion"];
 // ("Profesional") since this picker is about the clinical duty itself, not
 // the access-level role named "profesional".
 export const STAFF_FUNCTION_LABELS: Record<StaffFunction, string> = {
-  profesional: "Doctor",
+  profesional: "Pasa consulta",
   recepcion: "Recepción",
 };
 
@@ -48,4 +48,13 @@ export function practicesMedicine(
     role === "profesional" ||
     (role === "admin" && staffFunction === "profesional")
   );
+}
+
+// Un administrador que aún no pasa consulta: se le ofrece empezar a hacerlo
+// en la puesta en marcha.
+export function canStartPracticing(
+  role: string,
+  staffFunction: string | null | undefined,
+): boolean {
+  return role === "admin" && !practicesMedicine(role, staffFunction);
 }

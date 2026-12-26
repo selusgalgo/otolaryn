@@ -2,9 +2,13 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AntecedenteType } from '../antecedentes/entities/antecedente-type.entity';
+import { ConsentTemplate } from '../consents/entities/consent-template.entity';
+import { PatientConsent } from '../consents/entities/patient-consent.entity';
 import { PatientAntecedente } from '../antecedentes/entities/patient-antecedente.entity';
+import { AppointmentType } from '../iam/entities/appointment-type.entity';
 import { ClinicHour } from '../iam/entities/clinic-hour.entity';
 import { PractitionerHour } from '../iam/entities/practitioner-hour.entity';
+import { PractitionerSchedulePeriod } from '../iam/entities/practitioner-schedule-period.entity';
 import { ScheduleAbsence } from '../iam/entities/schedule-absence.entity';
 import { Tenant } from '../iam/entities/tenant.entity';
 import { User } from '../iam/entities/user.entity';
@@ -15,6 +19,8 @@ import { SigningCertificate } from '../pdf/entities/signing-certificate.entity';
 import { ClinicalEntry } from '../clinical-entries/entities/clinical-entry.entity';
 import { ClinicalEntryAttachment } from '../clinical-entries/entities/clinical-entry-attachment.entity';
 import { ClinicalEntryRevision } from '../clinical-entries/entities/clinical-entry-revision.entity';
+import { ClinicalEntryAddendum } from '../clinical-entries/entities/clinical-entry-addendum.entity';
+import { ClinicalEntryReassignment } from '../clinical-entries/entities/clinical-entry-reassignment.entity';
 import { ImportJob } from '../import-jobs/entities/import-job.entity';
 import { CreditorProfile } from '../sepa/entities/creditor-profile.entity';
 import { SepaMandate } from '../sepa/entities/sepa-mandate.entity';
@@ -41,9 +47,13 @@ import { SepaMandate } from '../sepa/entities/sepa-mandate.entity';
           ClinicalEntry,
           ClinicalEntryAttachment,
           ClinicalEntryRevision,
+          ClinicalEntryAddendum,
+          ClinicalEntryReassignment,
           ClinicHour,
           PractitionerHour,
+          PractitionerSchedulePeriod,
           ScheduleAbsence,
+          AppointmentType,
           InsuranceEntity,
           AntecedenteType,
           PatientAntecedente,
@@ -51,6 +61,8 @@ import { SepaMandate } from '../sepa/entities/sepa-mandate.entity';
           CreditorProfile,
           SepaMandate,
           SigningCertificate,
+          ConsentTemplate,
+          PatientConsent,
         ],
         synchronize: false,
         migrationsRun: false,

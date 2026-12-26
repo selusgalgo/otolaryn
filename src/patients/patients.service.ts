@@ -21,9 +21,11 @@ import {
   sanitizeRichText,
 } from '../shared/rich-text.util';
 import { TenancyContext } from '../tenancy/tenancy-context';
+import { assertBirthDate } from './birth-date.util';
 import { CreatePatientDto } from './dto/create-patient.dto';
 import { ImportPatientDto } from './dto/import-patient.dto';
 import { UpdatePatientDto } from './dto/update-patient.dto';
+import { applyDrugAllergiesChange } from './drug-allergies.util';
 import { type HolderRelationship, Patient } from './entities/patient.entity';
 
 export interface HolderSummary {
@@ -38,6 +40,8 @@ import type {
   PatientSortBy,
   SortDirection,
 } from './dto/list-patients-query.dto';
+import { compactDocumentId, documentIdLetterError } from './document-id.util';
+import { assertCompletePhone, formatPhone } from '../shared/phone.util';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -198,7 +202,7 @@ export class PatientsService {
       .where('ce.patient_id = :id', { id })
       // Un borrador no es una consulta realizada: no adelanta la "primera
       // consulta" del paciente.
-      .andWhere("ce.status = 'firmada'")
+      .andWhere("ce.status <> 'borrador'")
       .getRawOne<{ min: Date | null }>();
     const computed = row?.min ? row.min.toISOString().slice(0, 10) : null;
     const override = patient.firstConsultationOverride;
@@ -223,9 +227,12 @@ export class PatientsService {
   // ImportPatientDto solo lo usa el importador: es CreatePatientDto con
   // fecha de nacimiento y teléfono opcionales (quedan NULL si el fichero no
   // los trae). El alta manual sigue entrando con CreatePatientDto.
+  // reviewerId: quién da el alta (null si la hace el importador o WhatsApp);
+  // queda como quien registró las alergias o marcó «Sin alergias conocidas».
   async create(
     dto: CreatePatientDto | ImportPatientDto,
     creationSource: 'manual' | 'import' | 'whatsapp' = 'manual',
+    reviewerId: string | null = null,
   ): Promise<Patient> {
     // Número de historia (24/09/2026, a petición del usuario): antes solo
     // lo traían los pacientes del importador del legado (NUMHISTORIA) —
@@ -236,13 +243,27 @@ export class PatientsService {
     // NUMHISTORIA) se respeta tal cual; si no, se asigna el siguiente de la
     // secuencia del tenant — cubre tanto el alta normal como una fila
     // importada sin NUMHISTORIA en el legado.
+    // Las fichas importadas entran como vinieran: el legado trae DNI con la
+    // letra mal y no se pueden dejar fuera por eso.
+    if (creationSource !== 'import') {
+      assertDocumentLetter(dto.documentId);
+      assertBirthDate(dto.dateOfBirth, null);
+    }
+    // El de WhatsApp es el del propio mensaje; los del legado, como vinieran.
+    if (creationSource === 'manual') {
+      assertCompletePhone(dto.phone, null);
+      assertCompletePhone(dto.phone2, null, 'El teléfono 2');
+    }
     await this.assertHolder(null, dto);
     if (dto.insuranceEntityId) {
       await this.insurance.assertInOwnTenant(dto.insuranceEntityId);
     }
     const legacyId = dto.legacyId ?? (await this.assignNextPatientNumber());
+    const { drugAllergiesStatus, ...fields } = dto;
     const patient = this.repo.create({
-      ...dto,
+      ...fields,
+      // Ya viene así desde los DTO; WhatsApp llama aquí sin pasar por ellos.
+      ...(dto.phone ? { phone: formatPhone(dto.phone) } : {}),
       creationSource,
       legacyId,
       // Notas is edited as rich text (Tiptap) — sanitized here, not just
@@ -250,7 +271,16 @@ export class PatientsService {
       // anything past the editor's own allowlist.
       ...(dto.notes ? { notes: sanitizeRichText(dto.notes) } : {}),
       tenantId: this.tenancyContext.tenantId,
+      drugAllergiesStatus: 'sin_preguntar',
+      drugAllergiesReviewedAt: null,
+      drugAllergiesReviewedBy: null,
     });
+    applyDrugAllergiesChange(
+      patient,
+      { drugAllergies: null, drugAllergiesStatus: 'sin_preguntar' },
+      drugAllergiesStatus,
+      reviewerId,
+    );
     try {
       return await this.repo.save(patient);
     } catch (err) {
@@ -493,7 +523,15 @@ export class PatientsService {
     if (Object.keys(changes).length === 0) return { changed: false };
 
     const previousDocumentId = patient.documentId;
+    const allergiesBefore = {
+      drugAllergies: patient.drugAllergies,
+      drugAllergiesStatus: patient.drugAllergiesStatus,
+    };
+    delete changes.drugAllergiesStatus;
     this.repo.merge(patient, changes);
+    // Unas alergias que llegan del fichero quedan registradas (sin autor:
+    // las trae el importador).
+    applyDrugAllergiesChange(patient, allergiesBefore, undefined, null);
     const save = async (): Promise<ConflictException | null> => {
       await this.repo.query('SAVEPOINT row_update');
       try {
@@ -647,16 +685,40 @@ export class PatientsService {
     return note ? { created: true, reason: note } : { created: true };
   }
 
-  async update(id: string, dto: UpdatePatientDto): Promise<Patient> {
+  // reviewerId: quien edita; queda como quien registró las alergias o marcó
+  // «Sin alergias conocidas», si eso cambia.
+  async update(
+    id: string,
+    dto: UpdatePatientDto,
+    reviewerId: string | null = null,
+  ): Promise<Patient> {
     const patient = await this.findOne(id);
+    // Solo si cambia: una ficha antigua con la letra mal se sigue pudiendo
+    // editar sin tocar su documento.
+    if (
+      dto.documentId !== undefined &&
+      compactDocumentId(dto.documentId) !==
+        compactDocumentId(patient.documentId)
+    ) {
+      assertDocumentLetter(dto.documentId);
+    }
+    assertBirthDate(dto.dateOfBirth, patient.dateOfBirth);
+    assertCompletePhone(dto.phone, patient.phone);
+    assertCompletePhone(dto.phone2, patient.phone2, 'El teléfono 2');
     await this.assertHolder(patient, dto);
     if (dto.insuranceEntityId) {
       await this.insurance.assertInOwnTenant(dto.insuranceEntityId);
     }
+    const before = {
+      drugAllergies: patient.drugAllergies,
+      drugAllergiesStatus: patient.drugAllergiesStatus,
+    };
+    const { drugAllergiesStatus, ...fields } = dto;
     this.repo.merge(patient, {
-      ...dto,
+      ...fields,
       ...(dto.notes ? { notes: sanitizeRichText(dto.notes) } : {}),
     });
+    applyDrugAllergiesChange(patient, before, drugAllergiesStatus, reviewerId);
     try {
       return await this.repo.save(patient);
     } catch (err) {
@@ -812,4 +874,9 @@ export class PatientsService {
     }
     return err instanceof Error ? err : new Error(String(err));
   }
+}
+
+function assertDocumentLetter(documentId: string | null | undefined): void {
+  const error = documentIdLetterError(documentId);
+  if (error) throw new BadRequestException(error);
 }

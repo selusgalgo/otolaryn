@@ -1,7 +1,8 @@
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 // Un tramo del horario propio de un profesional, con la misma forma que
-// ClinicHour. Quien no tiene ninguna fila sigue el horario de la clínica.
+// ClinicHour. Sin periodId, su horario de siempre: quien no tiene ninguna de
+// esas filas sigue el de la clínica. Con periodId, el de ese turno por fechas.
 @Entity({ schema: 'iam', name: 'practitioner_hours' })
 @Index(['tenantId', 'userId'])
 export class PractitionerHour {
@@ -13,6 +14,9 @@ export class PractitionerHour {
 
   @Column({ name: 'user_id', type: 'uuid' })
   userId: string;
+
+  @Column({ name: 'period_id', type: 'uuid', nullable: true })
+  periodId: string | null;
 
   @Column({ type: 'smallint' })
   weekday: number;

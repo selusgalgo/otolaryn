@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import Link from "next/link";
+import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
+import { StartPracticingButton } from "@/components/users/start-practicing-button";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -10,130 +12,398 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
+  createSchedulePeriodAction,
+  deleteSchedulePeriodAction,
   resetPractitionerScheduleAction,
   updatePractitionerScheduleAction,
+  updateSchedulePeriodAction,
+  type ScheduleFormState,
 } from "@/lib/actions/settings";
-import type { DaySchedule, PractitionerSchedule } from "@/lib/types";
-import { ScheduleForm, WEEKDAY_LABELS } from "./schedule-form";
+import { parseDateKey } from "@/lib/calendar-grid";
+import { scheduleFromFormData } from "@/lib/schedule";
+import {
+  hoursOutsideClinic,
+  sameWeek,
+  weekSummary,
+} from "@/lib/schedule-summary";
+import type {
+  DaySchedule,
+  PractitionerSchedule,
+  SchedulePeriodDetail,
+} from "@/lib/types";
+import { whenDiscardConfirmed } from "@/lib/unsaved-changes";
+import { ConfirmActionButton } from "./confirm-action-button";
+import { ScheduleForm } from "./schedule-form";
 
 export interface PractitionerName {
   id: string;
   name: string;
 }
 
-const listFormat = new Intl.ListFormat("es", { type: "conjunction" });
-
 function summary(days: DaySchedule[] | undefined): string {
   if (!days) return "Sigue el horario de la clínica";
-  const names = days
-    .filter((day) => day.slots.length > 0)
-    .map((day) => WEEKDAY_LABELS[day.weekday].toLowerCase());
-  return `Horario propio: ${listFormat.format(names)}`;
+  return `Horario propio: ${weekSummary(days)}`;
 }
+
+function formatDay(dateKey: string): string {
+  return parseDateKey(dateKey).toLocaleDateString("es-ES", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+export function formatPeriodDates({
+  startsOn,
+  endsOn,
+}: Pick<SchedulePeriodDetail, "startsOn" | "endsOn">): string {
+  return startsOn === endsOn
+    ? formatDay(startsOn)
+    : `Del ${formatDay(startsOn)} al ${formatDay(endsOn)}`;
+}
+
+// Qué se está editando: el horario de siempre de alguien o un turno por
+// fechas suyo (sin `period`, uno nuevo).
+type Editing =
+  | { kind: "base"; practitionerId: string }
+  | {
+      kind: "period";
+      practitionerId: string;
+      period?: SchedulePeriodDetail;
+    };
 
 export function PractitionerSchedulesList({
   practitioners,
   schedules,
+  periods = [],
   clinicDays,
+  todayKey,
+  canStartPracticing = false,
 }: {
   practitioners: PractitionerName[];
   schedules: PractitionerSchedule[];
+  // Los que no han terminado, por orden de fecha.
+  periods?: SchedulePeriodDetail[];
   clinicDays: DaySchedule[];
+  todayKey?: string;
+  // Quien lo mira es administrador y aún no pasa consulta.
+  canStartPracticing?: boolean;
 }) {
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [resetError, setResetError] = useState<string>();
-  const [resetting, startReset] = useTransition();
+  const [editing, setEditing] = useState<Editing | null>(null);
+  // Si el formulario del diálogo tiene cambios sin guardar (para preguntar
+  // antes de cerrarlo con Escape, la X o un clic fuera).
+  const dirtyRef = useRef(false);
+  const setDirty = (dirty: boolean) => {
+    dirtyRef.current = dirty;
+  };
   const daysOf = (id: string) =>
     schedules.find((s) => s.practitionerId === id)?.days;
-  const editing = practitioners.find((p) => p.id === editingId);
-  const ownDays = editing && daysOf(editing.id);
+  const editingName = practitioners.find(
+    (p) => p.id === editing?.practitionerId,
+  )?.name;
+  const ownDays = editing && daysOf(editing.practitionerId);
 
   function close(message?: string) {
-    setEditingId(null);
-    setResetError(undefined);
+    dirtyRef.current = false;
+    setEditing(null);
     if (message) toast.success(message);
   }
 
-  function reset(id: string) {
-    startReset(async () => {
-      const result = await resetPractitionerScheduleAction(id);
-      if (result.error) setResetError(result.error);
-      else close("Vuelve a seguir el horario de la clínica.");
-    });
+  // Quien sigue el horario de la clínica y se guarda tal cual lo sigue
+  // siguiendo. Guardarlo le dejaría una copia fija, y ya no ganaría las horas
+  // que la clínica añadiera después.
+  const unchangedRef = useRef(false);
+  async function saveOwnDays(
+    id: string,
+    prevState: ScheduleFormState,
+    formData: FormData,
+  ): Promise<ScheduleFormState> {
+    unchangedRef.current =
+      !daysOf(id) && sameWeek(scheduleFromFormData(formData), clinicDays);
+    return unchangedRef.current
+      ? { success: true }
+      : updatePractitionerScheduleAction(id, prevState, formData);
+  }
+
+  // Tras confirmarlo (ConfirmActionButton, que avisa de que se hizo).
+  async function reset(id: string): Promise<{ error?: string }> {
+    const result = await resetPractitionerScheduleAction(id);
+    if (!result.error) close();
+    return result;
+  }
+
+  async function removePeriod(id: string): Promise<{ error?: string }> {
+    const result = await deleteSchedulePeriodAction(id);
+    if (!result.error) close();
+    return result;
   }
 
   if (practitioners.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
-        Todavía no hay profesionales que pasen consulta.
-      </p>
+      <div className="space-y-3 text-sm">
+        <p className="text-muted-foreground">
+          Todavía no hay profesionales que pasen consulta. Dales de alta en{" "}
+          <Link href="/users" className="text-primary underline">
+            Usuarios
+          </Link>
+          {canStartPracticing && " o, si eres tú, actívalo aquí"}.
+        </p>
+        {canStartPracticing && <StartPracticingButton />}
+      </div>
     );
   }
 
   return (
     <>
       <ul className="max-w-2xl divide-y">
-        {practitioners.map((p) => (
-          <li
-            key={p.id}
-            className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
-          >
-            <div className="min-w-0">
-              <p className="text-sm font-medium">{p.name}</p>
-              <p className="text-sm text-muted-foreground">
-                {summary(daysOf(p.id))}
-              </p>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label={`Cambiar el horario de ${p.name}`}
-              onClick={() => setEditingId(p.id)}
-            >
-              Cambiar
-            </Button>
-          </li>
-        ))}
-      </ul>
-
-      <Dialog open={!!editing} onOpenChange={(open) => !open && close()}>
-        {editing && (
-          <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
-            <DialogHeader>
-              <DialogTitle>Horario de {editing.name}</DialogTitle>
-              <DialogDescription>
-                Marca los días y horas en que pasa consulta, siempre dentro del
-                horario de la clínica.
-              </DialogDescription>
-            </DialogHeader>
-            <ScheduleForm
-              action={updatePractitionerScheduleAction.bind(null, editing.id)}
-              initialDays={ownDays ?? clinicDays}
-              clinicDays={clinicDays}
-              onSuccess={() => close("Horario guardado.")}
-            />
-            {ownDays && (
-              <div className="space-y-2 border-t pt-4">
+        {practitioners.map((p) => {
+          const own = periods.filter(
+            (period) => period.practitionerId === p.id,
+          );
+          return (
+            <li key={p.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
+              <div className="flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">{p.name}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {summary(daysOf(p.id))}
+                  </p>
+                  <OutsideHours days={daysOf(p.id)} clinicDays={clinicDays} />
+                </div>
                 <Button
                   variant="outline"
-                  disabled={resetting}
-                  onClick={() => reset(editing.id)}
+                  size="sm"
+                  aria-label={`Cambiar el horario de ${p.name}`}
+                  onClick={() =>
+                    setEditing({ kind: "base", practitionerId: p.id })
+                  }
                 >
-                  {resetting
-                    ? "Quitando..."
-                    : "Volver al horario de la clínica"}
+                  Cambiar
                 </Button>
-                {resetError && (
-                  <p role="alert" className="text-sm text-destructive">
-                    {resetError}
-                  </p>
-                )}
               </div>
+              {own.length > 0 && (
+                <ul
+                  aria-label={`Turnos por fechas de ${p.name}`}
+                  className="space-y-1 border-l-2 pl-3"
+                >
+                  {own.map((period) => (
+                    <li
+                      key={period.id}
+                      className="flex items-center justify-between gap-4"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm">
+                          <span className="font-medium">
+                            {formatPeriodDates(period)}
+                          </span>
+                          <span className="text-muted-foreground">
+                            {" "}
+                            · {weekSummary(period.days)}
+                          </span>
+                        </p>
+                        <OutsideHours
+                          days={period.days}
+                          clinicDays={clinicDays}
+                        />
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Cambiar el turno de ${p.name}: ${formatPeriodDates(period)}`}
+                        onClick={() =>
+                          setEditing({
+                            kind: "period",
+                            practitionerId: p.id,
+                            period,
+                          })
+                        }
+                      >
+                        Cambiar
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <button
+                type="button"
+                className="text-sm text-primary hover:underline"
+                aria-label={`Añadir un turno por fechas a ${p.name}`}
+                onClick={() =>
+                  setEditing({ kind: "period", practitionerId: p.id })
+                }
+              >
+                + Añadir turno por fechas
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      <Dialog
+        open={!!editing}
+        onOpenChange={(open) => {
+          if (!open) whenDiscardConfirmed(dirtyRef.current, () => close());
+        }}
+      >
+        {editing && editingName && (
+          <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
+            {editing.kind === "base" ? (
+              <>
+                <DialogHeader>
+                  <DialogTitle>Horario de {editingName}</DialogTitle>
+                  <DialogDescription>
+                    {!ownDays &&
+                      "Ahora sigue el horario de la clínica. Si cambias algo, tendrá el suyo propio y dejará de seguirlo. "}
+                    Marca los días y horas en que pasa consulta, siempre dentro
+                    del horario de la clínica. Sus turnos por fechas mandan
+                    sobre este horario esos días.
+                  </DialogDescription>
+                </DialogHeader>
+                <ScheduleForm
+                  action={saveOwnDays.bind(null, editing.practitionerId)}
+                  initialDays={ownDays ?? clinicDays}
+                  clinicDays={clinicDays}
+                  onDirtyChange={setDirty}
+                  onSuccess={() =>
+                    close(
+                      unchangedRef.current
+                        ? "Sin cambios: sigue el horario de la clínica."
+                        : "Horario guardado.",
+                    )
+                  }
+                />
+                {ownDays && (
+                  <div className="space-y-2 border-t pt-4">
+                    <ConfirmActionButton
+                      variant="outline"
+                      label="Volver al horario de la clínica"
+                      accessibleLabel={`Volver al horario de la clínica: ${editingName}`}
+                      title={`¿${editingName} vuelve al horario de la clínica?`}
+                      description="Se borra su horario propio. Sus turnos por fechas se quedan. Las citas que ya estén dadas no se mueven: te avisaremos de cuáles hay que recolocar."
+                      confirm="Volver al horario de la clínica"
+                      done="Vuelve a seguir el horario de la clínica."
+                      onConfirm={() => reset(editing.practitionerId)}
+                    />
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <DialogHeader>
+                  <DialogTitle>
+                    {editing.period ? "Turno" : "Nuevo turno"} de {editingName}
+                  </DialogTitle>
+                  <DialogDescription>
+                    Entre esas fechas pasa consulta con esta semana en vez de su
+                    horario de siempre. Las citas que ya estén dadas no se
+                    mueven: te avisaremos de cuáles hay que recolocar.
+                  </DialogDescription>
+                </DialogHeader>
+                <ScheduleForm
+                  key={editing.period?.id ?? `nuevo-${editing.practitionerId}`}
+                  action={
+                    editing.period
+                      ? updateSchedulePeriodAction.bind(null, editing.period.id)
+                      : createSchedulePeriodAction.bind(
+                          null,
+                          editing.practitionerId,
+                        )
+                  }
+                  initialDays={editing.period?.days ?? ownDays ?? clinicDays}
+                  clinicDays={clinicDays}
+                  submitLabel="Guardar turno"
+                  onDirtyChange={setDirty}
+                  onSuccess={() => close("Turno guardado.")}
+                >
+                  <PeriodDates period={editing.period} todayKey={todayKey} />
+                </ScheduleForm>
+                {editing.period && (
+                  <div className="space-y-2 border-t pt-4">
+                    <ConfirmActionButton
+                      variant="outline"
+                      label="Quitar este turno"
+                      accessibleLabel={`Quitar este turno de ${editingName}`}
+                      title="¿Quitar este turno por fechas?"
+                      description={`${editingName} vuelve a su horario de siempre esos días. Las citas que ya estén dadas no se mueven: te avisaremos de cuáles hay que recolocar.`}
+                      confirm="Quitar"
+                      done="Turno quitado."
+                      destructive
+                      onConfirm={() => removePeriod(editing.period!.id)}
+                    />
+                  </div>
+                )}
+              </>
             )}
           </DialogContent>
         )}
       </Dialog>
     </>
+  );
+}
+
+function OutsideHours({
+  days,
+  clinicDays,
+}: {
+  days: DaySchedule[] | undefined;
+  clinicDays: DaySchedule[];
+}) {
+  const outside = hoursOutsideClinic(days ?? [], clinicDays);
+  if (outside.length === 0) return null;
+  return (
+    <p className="text-sm text-amber-800">
+      Sin citas porque la clínica no abre: {weekSummary(outside)}.
+    </p>
+  );
+}
+
+function PeriodDates({
+  period,
+  todayKey,
+}: {
+  period?: SchedulePeriodDetail;
+  todayKey?: string;
+}) {
+  const id = useId();
+  const [startsOn, setStartsOn] = useState(period?.startsOn ?? "");
+  const [endsOn, setEndsOn] = useState(period?.endsOn ?? "");
+  return (
+    <div className="grid grid-cols-12 gap-4">
+      <div className="col-span-6 space-y-2">
+        <Label htmlFor={`${id}-from`} required>
+          Primer día
+        </Label>
+        <Input
+          id={`${id}-from`}
+          name="startsOn"
+          type="date"
+          min={period ? undefined : todayKey}
+          value={startsOn}
+          onChange={(e) => {
+            const value = e.target.value;
+            setStartsOn(value);
+            if (value && endsOn && endsOn < value) setEndsOn(value);
+          }}
+          required
+        />
+      </div>
+      <div className="col-span-6 space-y-2">
+        <Label htmlFor={`${id}-to`} required>
+          Último día
+        </Label>
+        <Input
+          id={`${id}-to`}
+          name="endsOn"
+          type="date"
+          min={startsOn || todayKey}
+          value={endsOn}
+          onChange={(e) => setEndsOn(e.target.value)}
+          required
+        />
+      </div>
+    </div>
   );
 }

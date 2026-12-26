@@ -13,6 +13,7 @@ import {
 import { UserForm } from "@/components/users/user-form";
 import { createUserAction } from "@/lib/actions/users";
 import type { UserFormState } from "@/lib/actions/users";
+import type { Role } from "@/lib/types";
 
 interface CreateUserDialogProps {
   // Defaults to the admin's own tenant (createUserAction, tenant comes
@@ -23,27 +24,35 @@ interface CreateUserDialogProps {
     prevState: UserFormState,
     formData: FormData,
   ) => Promise<UserFormState>;
+  // En el asistente de configuración: qué se añade y con qué rol de partida.
+  label?: string;
+  defaultRole?: Role;
+  variant?: "default" | "outline";
 }
 
 export function CreateUserDialog({
   action = createUserAction,
+  label = "Nuevo usuario",
+  defaultRole,
+  variant,
 }: CreateUserDialogProps) {
   const [open, setOpen] = useState(false);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>
+        <Button variant={variant}>
           <PlusIcon data-icon="inline-start" />
-          Nuevo usuario
+          {label}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Nuevo usuario</DialogTitle>
+          <DialogTitle>{label}</DialogTitle>
         </DialogHeader>
         <UserForm
           action={action}
+          defaultRole={defaultRole}
           submitLabel="Crear usuario"
           submitIcon={<PlusIcon data-icon="inline-start" />}
           onSuccess={() => setOpen(false)}

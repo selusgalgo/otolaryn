@@ -1,6 +1,7 @@
 import {
   type Absence,
   type Availability,
+  type SchedulePeriod,
   clinicLocalTime,
   effectiveDays,
   findUnavailability,
@@ -24,10 +25,12 @@ const CLINIC = week({ 0: SPLIT, 1: SPLIT, 2: SPLIT, 3: SPLIT, 4: SPLIT });
 function availability(
   own: Record<string, DaySchedule[]> = {},
   absences: Partial<Absence>[] = [],
+  periods: Omit<SchedulePeriod, 'id'>[] = [],
 ): Availability {
   return {
     clinicDays: CLINIC,
     practitionerDays: new Map(Object.entries(own)),
+    periods: periods.map((period, i) => ({ id: `p${i}`, ...period })),
     absences: absences.map((a) => ({
       practitionerId: null,
       startsOn: '2027-06-01',
@@ -64,6 +67,30 @@ describe('effectiveDays', () => {
     expect(effectiveDays(availability(), null)).toEqual(CLINIC);
   });
 
+  it('con fecha, usa el turno por fechas que la cubre, recortado', () => {
+    const a = availability(
+      { a: week({ 0: '09:00-13:00' }) },
+      [],
+      [
+        {
+          practitionerId: 'a',
+          startsOn: '2027-06-01',
+          endsOn: '2027-06-30',
+          days: week({ 0: '15:00-21:00' }),
+        },
+      ],
+    );
+    expect(effectiveDays(a, 'a', '2027-06-14')[0].slots).toEqual([
+      { startTime: '16:00', endTime: '20:00' },
+    ]);
+    expect(effectiveDays(a, 'a', '2027-07-05')[0].slots).toEqual([
+      { startTime: '09:00', endTime: '13:00' },
+    ]);
+    expect(effectiveDays(a, 'a')[0].slots).toEqual([
+      { startTime: '09:00', endTime: '13:00' },
+    ]);
+  });
+
   it('recorta el propio al de la clínica', () => {
     const own = { a: week({ 1: '08:00-17:00', 5: '09:00-13:00' }) };
     expect(effectiveDays(availability(own), 'a')).toEqual(
@@ -93,6 +120,65 @@ describe('findUnavailability', () => {
     expect(find(a, '10:00')).toBe('practitioner-hours');
     expect(find(a, '10:00', { day: '2027-06-02' })).toBeNull();
     expect(find(a, '10:00', { id: 'b' })).toBeNull();
+  });
+
+  it('un turno por fechas sustituye al horario de siempre solo esos días', () => {
+    const mornings = week({ 1: '09:00-13:00' });
+    const afternoons = week({ 1: '16:00-20:00' });
+    const a = availability(
+      { a: mornings },
+      [],
+      [
+        {
+          practitionerId: 'a',
+          startsOn: '2027-06-01',
+          endsOn: '2027-06-30',
+          days: afternoons,
+        },
+      ],
+    );
+    // En junio, de tardes.
+    expect(find(a, '10:00')).toBe('practitioner-hours');
+    expect(find(a, '17:00')).toBeNull();
+    // En julio vuelve el de siempre (el 6 de julio de 2027 es martes).
+    expect(find(a, '10:00', { day: '2027-07-06' })).toBeNull();
+    expect(find(a, '17:00', { day: '2027-07-06' })).toBe('practitioner-hours');
+    // No afecta a los demás.
+    expect(find(a, '10:00', { id: 'b' })).toBeNull();
+  });
+
+  it('un turno por fechas vale aunque no tenga horario de siempre', () => {
+    const a = availability(
+      {},
+      [],
+      [
+        {
+          practitionerId: 'a',
+          startsOn: '2027-06-01',
+          endsOn: '2027-06-01',
+          days: week({ 1: '16:00-20:00' }),
+        },
+      ],
+    );
+    expect(find(a, '10:00')).toBe('practitioner-hours');
+    // Fuera del turno sigue el de la clínica.
+    expect(find(a, '10:00', { day: '2027-06-08' })).toBeNull();
+  });
+
+  it('un día sin tramos en su turno por fechas no pasa consulta', () => {
+    const a = availability(
+      {},
+      [],
+      [
+        {
+          practitionerId: 'a',
+          startsOn: '2027-06-01',
+          endsOn: '2027-06-30',
+          days: week({ 0: SPLIT }),
+        },
+      ],
+    );
+    expect(find(a, '10:00')).toBe('practitioner-hours');
   });
 
   it('la hora a la que termina también vale, como la de cierre', () => {

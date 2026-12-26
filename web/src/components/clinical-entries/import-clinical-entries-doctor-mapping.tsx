@@ -28,7 +28,7 @@ export function ImportClinicalEntriesDoctorMapping({
   return (
     <div className="space-y-3 rounded-lg border p-3">
       <p className="text-sm font-medium">
-        Relaciona cada médico del fichero con un profesional
+        Relaciona cada nombre del fichero con un profesional de la clínica
       </p>
       <div className="grid gap-3 sm:grid-cols-12">
         {doctorNames.map((name) => (

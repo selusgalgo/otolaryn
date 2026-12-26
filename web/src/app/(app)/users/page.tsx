@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   Table,
@@ -7,6 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
 import { CreateUserDialog } from "@/components/users/create-user-dialog";
 import { RoleBadge } from "@/components/users/role-badge";
 import { UserRowActions } from "@/components/users/user-row-actions";
@@ -22,7 +24,7 @@ import {
 import { getCurrentUser } from "@/lib/auth";
 import { getSessionToken } from "@/lib/session";
 import { decodeJwtClaims } from "@/lib/jwt";
-import { STAFF_FUNCTION_LABELS } from "@/lib/roles";
+import { practicesMedicine, STAFF_FUNCTION_LABELS } from "@/lib/roles";
 import type { AppUser } from "@/lib/types";
 import { PageHeader } from "@/components/layout/page-header";
 
@@ -42,7 +44,18 @@ export default async function UsersPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Usuarios" actions={<CreateUserDialog />} />
+      <PageHeader
+        title="Usuarios"
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {/* Quién ha abierto fichas, consultas y PDF (solo administración). */}
+            <Button asChild variant="outline">
+              <Link href="/users/access-log">Registro de accesos</Link>
+            </Button>
+            <CreateUserDialog />
+          </div>
+        }
+      />
 
       <div className="rounded-md border bg-background">
         <Table>
@@ -102,17 +115,30 @@ export default async function UsersPage() {
                 <TableCell>
                   <div className="flex items-center gap-2">
                     <RoleBadge role={user.role} />
-                    {user.staffFunction && (
-                      <span className="text-xs text-muted-foreground">
-                        · también {STAFF_FUNCTION_LABELS[user.staffFunction]}
-                      </span>
-                    )}
+                    {user.role === "admin" &&
+                      user.staffFunction === "profesional" && (
+                        <span className="text-xs text-muted-foreground">
+                          · Pasa consulta
+                        </span>
+                      )}
+                    {user.role === "admin" &&
+                      user.staffFunction === "recepcion" && (
+                        <span className="text-xs text-muted-foreground">
+                          · también {STAFF_FUNCTION_LABELS.recepcion}
+                        </span>
+                      )}
                   </div>
                 </TableCell>
                 <TableCell className="text-right">
                   <UserRowActions
                     user={user}
                     isSelf={user.id === meId}
+                    scheduleHref={
+                      user.active &&
+                      practicesMedicine(user.role, user.staffFunction)
+                        ? `/users/${user.id}/schedule`
+                        : undefined
+                    }
                     updateAction={updateUserAction.bind(null, user.id)}
                     resetPasswordAction={resetUserPasswordAction.bind(
                       null,

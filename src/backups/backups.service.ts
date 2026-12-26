@@ -35,6 +35,7 @@ import {
 } from '../attachments/attachment-file.util';
 import { withTenantExclusiveLock } from '../tenancy/tenant-operation-lock';
 import { BackupConfigurationService } from './backup-configuration.service';
+import { upgradeLegacyRow } from './legacy-rows';
 
 const OPERATION_LOCK = 1_984_114_993;
 const MAGIC = Buffer.from('MEDERIB1');
@@ -54,7 +55,13 @@ const EXCLUDED_TENANT_TABLES = new Set([
   'iam.backup_artifacts',
   'iam.backup_restorations',
 ]);
-const PRESERVED_ON_RESTORE = new Set(['public.whatsapp_booking_reminders']);
+// Al restaurar no se borran ni se sustituyen: los recordatorios ya enviados,
+// para no repetirlos, y el registro de accesos, que la aplicación no puede
+// borrar (ver AccessLog1740700000000).
+const PRESERVED_ON_RESTORE = new Set([
+  'public.whatsapp_booking_reminders',
+  'public.access_log',
+]);
 
 type TableId = { schema: string; name: string };
 type JsonRow = Record<string, unknown>;
@@ -1065,6 +1072,7 @@ export class BackupsService implements OnModuleInit, OnModuleDestroy {
               copy.storage_key =
                 rekeyed.get(copy.storage_key) ?? copy.storage_key;
             }
+            upgradeLegacyRow(name, copy);
             return copy;
           }),
           tenantId,

@@ -8,7 +8,9 @@ import {
   useRef,
   useState,
 } from "react";
+import { ChooseSlotDialog } from "@/components/appointments/choose-slot-dialog";
 import { DurationPicker } from "@/components/appointments/duration-picker";
+import { CalendarDaysIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,7 +32,7 @@ import {
   formatInClinicTimeZone,
 } from "@/lib/clinic-time";
 import type { PractitionerOption } from "@/lib/practitioners";
-import type { Appointment } from "@/lib/types";
+import type { Appointment, AppointmentType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
 import {
@@ -38,6 +40,7 @@ import {
   useUnsavedChangesWarning,
 } from "@/lib/unsaved-changes";
 import { focusFirstFieldError } from "@/lib/form-errors";
+import { useFieldErrors } from "@/lib/use-field-errors";
 import { toast } from "sonner";
 
 interface AppointmentFormProps {
@@ -59,6 +62,9 @@ interface AppointmentFormProps {
   practitioners?: PractitionerOption[] | null;
   // Las duraciones de Configuración → Citas. Solo al editar, como el anterior.
   durationOptions?: number[];
+  // El catálogo de tipos de cita. Solo al editar: una cita nueva lo trae en
+  // booking.
+  appointmentTypes?: AppointmentType[];
   // Una cita nueva: el día, la hora y la duración ya están elegidos en
   // SlotPicker, así que se enseñan como resumen (y viajan en campos ocultos)
   // junto a los datos del paciente. Solo puede faltar el profesional, cuando
@@ -84,14 +90,27 @@ const initialState: AppointmentFormState = {};
 const PatientFieldsContext = createContext<{
   fieldErrors: Record<string, string>;
   createdPatient?: CreatedPatient;
+  // Cuántas veces se ha intentado guardar: el buscador vuelve a enseñar su
+  // error en cada intento aunque antes lo hubiera quitado al elegir paciente.
+  submitCount?: number;
 }>({ fieldErrors: {} });
+
+// Al pedir la cita sin haber pinchado ningún paciente (el mismo texto que
+// devuelve la acción del servidor).
+const CHOOSE_PATIENT = "Elige un paciente de la lista o crea uno nuevo.";
 
 export function usePatientFields() {
   return useContext(PatientFieldsContext);
 }
 
 // Los errores que dependen de la hora elegida: al elegir otra ya no valen.
-const SLOT_FIELDS = ["date", "time", "durationMinutes", "practitionerId"];
+const SLOT_FIELDS = [
+  "date",
+  "time",
+  "durationMinutes",
+  "practitionerId",
+  "appointmentTypeId",
+];
 
 // Clinic-timezone getters, not the viewer's/process's own — the create/
 // update actions parse "<date>T<time>" as clinic-local (Europe/Madrid)
@@ -109,6 +128,7 @@ export function AppointmentForm({
   showStatus,
   practitioners: editPractitioners,
   durationOptions = [],
+  appointmentTypes = [],
   booking,
   children,
   onSuccess,
@@ -121,6 +141,7 @@ export function AppointmentForm({
   const {
     formRef,
     isDirty,
+    scheduleRefresh,
     captureBaseline,
     onInputCapture,
     onChangeCapture,
@@ -129,6 +150,15 @@ export function AppointmentForm({
   useUnsavedChangesWarning(isDirty);
   const dateInputRef = useRef<HTMLInputElement>(null);
   const timeInputRef = useRef<HTMLInputElement>(null);
+  const slotButtonRef = useRef<HTMLButtonElement>(null);
+  const typeSelectRef = useRef<HTMLSelectElement>(null);
+  // «Ver huecos libres» al editar: lo que había puesto al abrirlo.
+  const [slotSearch, setSlotSearch] = useState<{
+    date: string;
+    appointmentTypeId: string;
+  } | null>(null);
+  // La hora elegida se da como urgencia fuera de horario.
+  const [pickedUrgent, setPickedUrgent] = useState(false);
   // Se decide al enviar: al guardar, initialValues ya trae la cita cambiada.
   const losesConfirmation = useRef(false);
   // The browser's own "completa este campo" bubble (from the fields'
@@ -141,9 +171,15 @@ export function AppointmentForm({
     Record<string, string>
   >({});
   const [submittedBooking, setSubmittedBooking] = useState(booking);
+  const [submitCount, setSubmitCount] = useState(0);
   const slotChanged = booking !== submittedBooking;
+  const currentFieldErrors = useFieldErrors(
+    formRef,
+    state.fieldErrors,
+    clientFieldErrors,
+  );
   const fieldErrors = Object.fromEntries(
-    Object.entries({ ...state.fieldErrors, ...clientFieldErrors }).filter(
+    Object.entries(currentFieldErrors).filter(
       ([field]) => !slotChanged || !SLOT_FIELDS.includes(field),
     ),
   );
@@ -167,12 +203,53 @@ export function AppointmentForm({
         : ""))
     : chosenPractitionerId;
 
+  function applySlot(picked: Booking) {
+    const fill = (
+      field: HTMLInputElement | HTMLSelectElement | null,
+      value: string,
+    ) => {
+      if (!field) return;
+      field.value = value;
+      // Para que se quite el error que tuviera ese campo.
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    fill(dateInputRef.current, picked.dateKey);
+    fill(timeInputRef.current, picked.time);
+    fill(typeSelectRef.current, picked.appointmentTypeId ?? "");
+    setDuration(picked.durationMinutes);
+    setPickedUrgent(!!picked.outOfHoursUrgent);
+    if (picked.practitioners) {
+      // Con varios libres se queda quien la llevaba, si es uno de ellos.
+      setPractitionerId(
+        picked.practitionerId ??
+          (picked.practitioners.some((p) => p.id === practitionerId)
+            ? practitionerId
+            : ""),
+      );
+    }
+    setSlotSearch(null);
+    scheduleRefresh();
+  }
+
   // Valida y, si todo está bien, envía sin que React vacíe el formulario si
   // la acción falla (ver keepValuesOnSubmit).
   const submitKeepingValues = keepValuesOnSubmit(formAction);
 
   function validateBeforeSubmit(e: React.FormEvent<HTMLFormElement>) {
     setSubmittedBooking(booking);
+    setSubmitCount((count) => count + 1);
+    // Buscador de paciente (PatientPicker): escribir el nombre no basta, hay
+    // que pinchar el resultado. Se avisa al momento y junto al buscador.
+    const submitted = new FormData(e.currentTarget);
+    if (
+      submitted.get("mode") === "existing" &&
+      submitted.has("patientId") &&
+      !String(submitted.get("patientId")).trim()
+    ) {
+      e.preventDefault();
+      setClientFieldErrors({ patientSearch: CHOOSE_PATIENT });
+      return;
+    }
     if (practitioners != null && !practitionerId) {
       e.preventDefault();
       setClientFieldErrors({
@@ -283,6 +360,7 @@ export function AppointmentForm({
         <Label htmlFor="date">Fecha</Label>
         <Input
           ref={dateInputRef}
+          onChange={() => setPickedUrgent(false)}
           id="date"
           name="date"
           type="date"
@@ -306,6 +384,7 @@ export function AppointmentForm({
         <Label htmlFor="time">Hora</Label>
         <Input
           ref={timeInputRef}
+          onChange={() => setPickedUrgent(false)}
           id="time"
           name="time"
           type="time"
@@ -325,6 +404,33 @@ export function AppointmentForm({
           </p>
         )}
       </div>
+      {initialValues && (
+        <div className="col-span-12 space-y-2">
+          <Button
+            ref={slotButtonRef}
+            type="button"
+            variant="outline"
+            disabled={pending}
+            onClick={() =>
+              setSlotSearch({
+                date: dateInputRef.current?.value ?? "",
+                appointmentTypeId: typeSelectRef.current?.value ?? "",
+              })
+            }
+          >
+            <CalendarDaysIcon data-icon="inline-start" />
+            Ver huecos libres
+          </Button>
+          {pickedUrgent && (
+            <>
+              <input type="hidden" name="outOfHoursUrgent" value="true" />
+              <p role="status" className="text-xs text-muted-foreground">
+                Se guardará como urgencia fuera de horario.
+              </p>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 
@@ -343,6 +449,51 @@ export function AppointmentForm({
         </p>
       )}
     </fieldset>
+  );
+
+  // El tipo de la cita. Elegir uno propone su duración, que se puede cambiar.
+  // Uno que ya salió del catálogo se conserva.
+  const currentTypeRetired =
+    !!initialValues?.appointmentTypeId &&
+    !appointmentTypes.some((t) => t.id === initialValues.appointmentTypeId);
+  const typeField = (appointmentTypes.length > 0 ||
+    !!initialValues?.appointmentTypeId) && (
+    <div className="space-y-2">
+      <Label htmlFor="appointmentTypeId">Tipo de cita</Label>
+      <select
+        ref={typeSelectRef}
+        id="appointmentTypeId"
+        name="appointmentTypeId"
+        defaultValue={initialValues?.appointmentTypeId ?? ""}
+        onChange={(e) => {
+          const chosen = appointmentTypes.find((t) => t.id === e.target.value);
+          if (chosen) setDuration(chosen.durationMinutes);
+        }}
+        disabled={pending}
+        className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
+        aria-invalid={!!fieldErrors.appointmentTypeId}
+        aria-describedby={
+          fieldErrors.appointmentTypeId ? "appointmentTypeId-error" : undefined
+        }
+      >
+        <option value="">Sin tipo</option>
+        {currentTypeRetired && (
+          <option value={initialValues.appointmentTypeId!}>
+            {initialValues.appointmentTypeName ?? "Tipo retirado"}
+          </option>
+        )}
+        {appointmentTypes.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.name} · {t.durationMinutes} min
+          </option>
+        ))}
+      </select>
+      {fieldErrors.appointmentTypeId && (
+        <p id="appointmentTypeId-error" className="text-xs text-destructive">
+          {fieldErrors.appointmentTypeId}
+        </p>
+      )}
+    </div>
   );
 
   const statusField = showStatus && (
@@ -452,7 +603,13 @@ export function AppointmentForm({
         }),
       ],
       ["Hora", `${booking.time} – ${endTime}`],
+      ...(booking.appointmentTypeName
+        ? [["Tipo de cita", booking.appointmentTypeName] as [string, string]]
+        : []),
       ["Duración", `${booking.durationMinutes} min`],
+      ...(booking.outOfHoursUrgent
+        ? [["Tipo", "Urgencia fuera de horario"] as [string, string]]
+        : []),
       ...(practitioners != null
         ? [
             ["Profesional", practitionerLabel ?? "Por elegir"] as [
@@ -469,6 +626,7 @@ export function AppointmentForm({
         fieldErrors.date,
         fieldErrors.time,
         fieldErrors.durationMinutes,
+        fieldErrors.appointmentTypeId,
         choosesPractitioner ? undefined : fieldErrors.practitionerId,
       ].filter(Boolean),
     );
@@ -503,6 +661,16 @@ export function AppointmentForm({
         {practitioners != null && !choosesPractitioner && (
           <input type="hidden" name="practitionerId" value={practitionerId} />
         )}
+        {booking.outOfHoursUrgent && (
+          <input type="hidden" name="outOfHoursUrgent" value="true" />
+        )}
+        {booking.appointmentTypeId && (
+          <input
+            type="hidden"
+            name="appointmentTypeId"
+            value={booking.appointmentTypeId}
+          />
+        )}
         <div className="grid flex-1 gap-5 overflow-y-auto px-1 pt-1 pb-4 sm:grid-cols-12">
           <div className="h-fit min-w-0 space-y-3 rounded-lg bg-muted p-4 text-sm sm:col-span-4">
             <dl className="grid grid-cols-12 gap-3">
@@ -522,7 +690,11 @@ export function AppointmentForm({
           <div className="min-w-0 space-y-4 sm:col-span-8">
             {choosesPractitioner && practitionerField}
             <PatientFieldsContext.Provider
-              value={{ fieldErrors, createdPatient: state.createdPatient }}
+              value={{
+                fieldErrors,
+                createdPatient: state.createdPatient,
+                submitCount,
+              }}
             >
               {children}
             </PatientFieldsContext.Provider>
@@ -535,21 +707,41 @@ export function AppointmentForm({
   }
 
   return (
-    <form
-      ref={formRef}
-      onSubmit={validateBeforeSubmit}
-      onInputCapture={onInputCapture}
-      onChangeCapture={onChangeCapture}
-      onClickCapture={onClickCapture}
-      noValidate
-      className="grid max-w-md gap-4"
-    >
-      {practitionerField}
-      {dateTimeField}
-      {durationField}
-      {statusField}
-      {notesField}
-      {footer}
-    </form>
+    <>
+      <form
+        ref={formRef}
+        onSubmit={validateBeforeSubmit}
+        onInputCapture={onInputCapture}
+        onChangeCapture={onChangeCapture}
+        onClickCapture={onClickCapture}
+        noValidate
+        className="grid max-w-md gap-4"
+      >
+        {practitionerField}
+        {dateTimeField}
+        {typeField}
+        {durationField}
+        {statusField}
+        {notesField}
+        {footer}
+      </form>
+      {/* Fuera del <form>: el buscador de huecos lleva el suyo («Otra hora»). */}
+      {initialValues && (
+        <ChooseSlotDialog
+          open={slotSearch !== null}
+          onOpenChange={(open) => {
+            if (!open) setSlotSearch(null);
+          }}
+          appointmentId={initialValues.id}
+          practitioners={practitioners}
+          date={slotSearch?.date ?? ""}
+          practitionerId={practitionerId}
+          duration={duration}
+          appointmentTypeId={slotSearch?.appointmentTypeId}
+          onPick={applySlot}
+          returnFocus={() => slotButtonRef.current?.focus()}
+        />
+      )}
+    </>
   );
 }

@@ -36,7 +36,7 @@ export class ClinicalEntryDraftsController {
     @CurrentUser() user: CurrentUserPayload,
     @Body() dto: SaveClinicalEntryDraftDto,
   ) {
-    return this.drafts.create(patientId, user.userId, dto);
+    return this.drafts.create(patientId, user, dto);
   }
 
   @Patch('clinical-entry-drafts/:id')
@@ -45,7 +45,7 @@ export class ClinicalEntryDraftsController {
     @CurrentUser() user: CurrentUserPayload,
     @Body() dto: SaveClinicalEntryDraftDto,
   ) {
-    return this.drafts.update(id, user.userId, dto);
+    return this.drafts.update(id, user, dto);
   }
 
   @Post('clinical-entry-drafts/:id/finalize')
@@ -55,7 +55,19 @@ export class ClinicalEntryDraftsController {
     @CurrentUser() user: CurrentUserPayload,
     @Body() dto: CreateClinicalEntryDto,
   ) {
-    return this.drafts.finalize(id, user.userId, dto);
+    return this.drafts.finalize(id, user, dto);
+  }
+
+  // «Iniciar consulta» desde Inicio, Agenda o el detalle de la cita: devuelve
+  // la consulta de esa cita (su borrador o la ya firmada) o crea el borrador
+  // con el profesional y el motivo de la cita. Recepción no (403 por rol).
+  @Post('appointments/:appointmentId/consultation')
+  @HttpCode(HttpStatus.OK)
+  startFromAppointment(
+    @Param('appointmentId', ParseUUIDPipe) appointmentId: string,
+    @CurrentUser() user: CurrentUserPayload,
+  ) {
+    return this.drafts.startFromAppointment(appointmentId, user);
   }
 
   @Delete('clinical-entry-drafts/:id')

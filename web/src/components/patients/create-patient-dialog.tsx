@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { PlusIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,7 +14,7 @@ import {
 import { PatientForm } from "@/components/patients/patient-form";
 import { createPatientAction } from "@/lib/actions/patients";
 import type { InsuranceOption } from "@/lib/insurance";
-import { confirmDiscardUnsavedChanges } from "@/lib/unsaved-changes";
+import { whenDiscardConfirmed } from "@/lib/unsaved-changes";
 
 interface CreatePatientDialogProps {
   insuranceOptions?: InsuranceOption[];
@@ -22,13 +23,19 @@ interface CreatePatientDialogProps {
 export function CreatePatientDialog({
   insuranceOptions,
 }: CreatePatientDialogProps) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const dirtyRef = useRef(false);
 
   function handleOpenChange(next: boolean) {
-    if (!next && !confirmDiscardUnsavedChanges(dirtyRef.current)) return;
-    if (!next) dirtyRef.current = false;
-    setOpen(next);
+    if (next) {
+      setOpen(true);
+      return;
+    }
+    whenDiscardConfirmed(dirtyRef.current, () => {
+      dirtyRef.current = false;
+      setOpen(false);
+    });
   }
 
   return (
@@ -53,10 +60,13 @@ export function CreatePatientDialog({
             onDirtyChange={(dirty) => {
               dirtyRef.current = dirty;
             }}
-            onSuccess={() => {
+            // A su ficha: lo siguiente es darle cita o seguir rellenándola.
+            onSuccess={({ patientId }) => {
               dirtyRef.current = false;
               setOpen(false);
+              if (patientId) router.push(`/patients/${patientId}`);
             }}
+            allergyStatus="sin_preguntar"
             insuranceOptions={insuranceOptions}
           />
         </div>

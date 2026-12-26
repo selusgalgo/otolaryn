@@ -45,8 +45,35 @@ export function resolveActiveDay(
     : monthStart;
 }
 
-export function agendaHref(date: string, practitionerId?: string): string {
+// Mes (con las horas libres para dar cita), semana o día (por horas, una
+// columna por profesional).
+export type AgendaView = "month" | "week" | "day";
+
+export function isAgendaView(value?: string | null): value is AgendaView {
+  return value === "month" || value === "week" || value === "day";
+}
+
+export function agendaHref(
+  date: string,
+  practitionerId?: string,
+  view: AgendaView = "month",
+): string {
   const search = new URLSearchParams({ date });
+  if (view !== "month") search.set("view", view);
   if (practitionerId) search.set("practitionerId", practitionerId);
   return "/appointments?" + search.toString();
+}
+
+export function shiftDays(dateKey: string, delta: number): string {
+  const date = parseDateKey(dateKey);
+  return toDateKey(
+    new Date(date.getFullYear(), date.getMonth(), date.getDate() + delta),
+  );
+}
+
+// Los siete días, de lunes a domingo, de la semana de ese día.
+export function weekDays(dateKey: string): string[] {
+  const date = parseDateKey(dateKey);
+  const monday = shiftDays(dateKey, -((date.getDay() + 6) % 7));
+  return Array.from({ length: 7 }, (_, i) => shiftDays(monday, i));
 }
