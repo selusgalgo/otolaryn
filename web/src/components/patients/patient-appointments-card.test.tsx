@@ -97,6 +97,36 @@ describe("PatientAppointmentsCard", () => {
     expect(screen.queryByText(/Solo se muestran tus citas/)).toBeNull();
   });
 
+  it("la terminada antes de su hora sale en las pasadas, la primera", () => {
+    render(
+      <PatientAppointmentsCard
+        patient={{ id: "p1", name: "Carmen Domínguez" }}
+        upcoming={page([
+          appt("done", "2031-01-01T09:00:00Z", "completed"),
+          appt("up", "2031-01-03T09:00:00Z"),
+          appt("off", "2031-01-04T09:00:00Z", "cancelled"),
+        ])}
+        past={page([appt("old", "2026-10-01T09:00:00Z", "completed")], 25)}
+        onlyOwn={false}
+      />,
+    );
+    const hrefs = (name: string) =>
+      within(screen.getByRole("region", { name }))
+        .getAllByRole("listitem")
+        .map((r) => r.querySelector("a")?.getAttribute("href"));
+    expect(hrefs("Próximas")).toEqual([
+      "/appointments/up",
+      "/appointments/off",
+    ]);
+    expect(hrefs("Pasadas")).toEqual([
+      "/appointments/done",
+      "/appointments/old",
+    ]);
+    expect(
+      screen.getByText("Se muestran 2 de 26: las más recientes."),
+    ).toBeTruthy();
+  });
+
   it("vacías, y avisa de que un profesional solo ve sus citas", () => {
     render(
       <PatientAppointmentsCard
