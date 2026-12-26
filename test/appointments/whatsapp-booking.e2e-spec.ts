@@ -1,6 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import * as argon2 from 'argon2';
 import type { Server } from 'node:http';
 import { Pool } from 'pg';
@@ -566,7 +566,7 @@ describe('WhatsApp booking isolation and booking', () => {
       const booking = await client.query(
         `SELECT p.creation_source, a.booking_source, a.notes, a.status
          FROM public.patients p JOIN public.appointments a ON a.patient_id = p.id
-         WHERE p.phone = $1`,
+         WHERE regexp_replace(p.phone, '[^0-9]', '', 'g') = regexp_replace($1, '[^0-9]', '', 'g')`,
         [phone],
       );
       expect(booking.rows).toEqual([
@@ -601,7 +601,7 @@ describe('WhatsApp booking isolation and booking', () => {
         tenants[0].id,
       ]);
       const rows = await verifyReuse.query(
-        'SELECT p.id, count(a.id)::int AS appointments FROM public.patients p JOIN public.appointments a ON a.patient_id = p.id WHERE p.phone = $1 GROUP BY p.id',
+        `SELECT p.id, count(a.id)::int AS appointments FROM public.patients p JOIN public.appointments a ON a.patient_id = p.id WHERE regexp_replace(p.phone, '[^0-9]', '', 'g') = regexp_replace($1, '[^0-9]', '', 'g') GROUP BY p.id`,
         [phone],
       );
       expect(rows.rows).toHaveLength(1);
@@ -672,7 +672,6 @@ describe('WhatsApp booking isolation and booking', () => {
   it('enforces clinic-specific types and hours and records a confirmed change for reception', async () => {
     const phone = '+34600000444';
     const auth = `Bearer ${adminTokens[0]}`;
-    const typeId = randomUUID();
     const weekday = (new Date(date + 'T12:00:00Z').getUTCDay() + 6) % 7;
     const defaults = {
       welcome: '',
@@ -683,7 +682,6 @@ describe('WhatsApp booking isolation and booking', () => {
       reminderHours: 0,
       reminderTemplateName: 'appointment_reminder',
       reminderTemplateLanguage: 'es_ES',
-      visitTypes: [],
       restrictHours: false,
       hours: [],
     };
@@ -709,16 +707,33 @@ describe('WhatsApp booking isolation and booking', () => {
       notifyReception: true,
       restrictHours: true,
       reminderHours: 1,
-      visitTypes: [
-        {
-          id: typeId,
+      hours: [{ weekday, start: '10:00', end: '14:00' }],
+    });
+    // Los tipos salen del catálogo único de la clínica.
+    const catalogue = (
+      await request(server)
+        .post('/settings/appointment-types')
+        .set('Authorization', auth)
+        .send({
           name: 'Primera visita',
           durationMinutes: 45,
           practitionerIds: [practitioner],
-        },
-      ],
-      hours: [{ weekday, start: '10:00', end: '14:00' }],
-    });
+          whatsapp: true,
+        })
+        .expect(201)
+    ).body as { id: string; name: string }[];
+    const typeId = catalogue.find((t) => t.name === 'Primera visita')!.id;
+    // Uno que no es de WhatsApp no se ofrece.
+    await request(server)
+      .post('/settings/appointment-types')
+      .set('Authorization', auth)
+      .send({
+        name: 'Cirugía',
+        durationMinutes: 90,
+        practitionerIds: [],
+        whatsapp: false,
+      })
+      .expect(201);
     let sequence = 0;
     const send = async (text: string): Promise<MessageReply> =>
       (
@@ -733,7 +748,9 @@ describe('WhatsApp booking isolation and booking', () => {
         'Bienvenido a Clínica Prueba',
       );
       expect((await send('RECEPCIÓN')).reply).toContain('+34 900 000 000');
-      expect((await send('CITA')).reply).toContain('Primera visita');
+      const menu = (await send('CITA')).reply;
+      expect(menu).toContain('Primera visita');
+      expect(menu).not.toContain('Cirugía');
       await send('1');
       await send('1');
       const choices = await send(date);
@@ -760,6 +777,10 @@ describe('WhatsApp booking isolation and booking', () => {
           .expect(200);
       const original = (await appointment()).body;
       expect(original.durationMinutes).toBe(45);
+      expect(original).toMatchObject({
+        appointmentTypeId: typeId,
+        appointmentTypeName: 'Primera visita',
+      });
       await request(server)
         .patch(`/appointments/${(original as { id: string }).id}`)
         .set('Authorization', auth)
@@ -920,6 +941,17 @@ describe('WhatsApp booking isolation and booking', () => {
       }
     } finally {
       await configure(defaults);
+      const left = (
+        await request(server)
+          .get('/settings/appointment-types')
+          .set('Authorization', auth)
+          .expect(200)
+      ).body as { id: string }[];
+      for (const type of left)
+        await request(server)
+          .delete(`/settings/appointment-types/${type.id}`)
+          .set('Authorization', auth)
+          .expect(200);
     }
   });
 
@@ -1380,7 +1412,7 @@ describe('WhatsApp booking isolation and booking', () => {
           tenants[0].id,
         ]);
         const result = await client.query(
-          "SELECT count(DISTINCT p.id)::int AS patients, count(a.id)::int AS appointments FROM public.patients p JOIN public.appointments a ON a.patient_id = p.id WHERE p.phone = $1 AND p.first_name IN ('Primera', 'Segunda') AND p.last_name = 'Persona'",
+          "SELECT count(DISTINCT p.id)::int AS patients, count(a.id)::int AS appointments FROM public.patients p JOIN public.appointments a ON a.patient_id = p.id WHERE regexp_replace(p.phone, '[^0-9]', '', 'g') = regexp_replace($1, '[^0-9]', '', 'g') AND p.first_name IN ('Primera', 'Segunda') AND p.last_name = 'Persona'",
           [phone],
         );
         expect(result.rows[0]).toEqual({ patients: 2, appointments: 2 });

@@ -14,7 +14,7 @@ export interface OccupancyAppointment {
   practitionerId?: string | null;
 }
 
-interface MinuteRange {
+export interface MinuteRange {
   start: number;
   end: number;
 }
@@ -72,9 +72,11 @@ interface DayCalendar {
   absent: MinuteRange[];
 }
 
-// Cuándo atiende alguien un día: su horario propio o, si no tiene, el de la
-// clínica, sin los tramos en los que está ausente del todo. Misma regla que
-// settings/availability.ts en la API. Sin practitionerId, el de la clínica.
+// Cuándo atiende alguien un día: el de su turno por fechas si ese día cae en
+// uno, si no su horario propio o, si no tiene, el de la clínica, sin los tramos
+// en los que está ausente del todo. Misma regla que settings/availability.ts
+// en la API. Sin practitionerId, el de la clínica (o, para un profesional, el
+// suyo).
 function workingHours(
   date: Date,
   schedule: Schedule,
@@ -94,9 +96,18 @@ function workingHours(
         end: a.endTime ? timeToMinutes(a.endTime) : 24 * 60,
       })),
   );
+  // A un profesional sus turnos le llegan con practitionerId null.
+  const period = schedule.periods?.find(
+    (p) =>
+      (p.practitionerId === null || p.practitionerId === practitionerId) &&
+      p.startsOn <= dateKey &&
+      dateKey <= p.endsOn,
+  );
   const days =
+    period?.days ??
     schedule.practitioners?.find((p) => p.practitionerId === practitionerId)
-      ?.days ?? schedule.days;
+      ?.days ??
+    schedule.days;
   const open = (days.find((d) => d.weekday === weekdayOf(date))?.slots ?? [])
     .map((slot) => ({
       start: timeToMinutes(slot.startTime),
@@ -107,6 +118,17 @@ function workingHours(
         !absent.some((a) => a.start <= range.start && range.end <= a.end),
     );
   return { open, absent };
+}
+
+// El horario de un día de alguien, en minutos desde medianoche: cuándo pasa
+// consulta y cuándo está ausente (festivos y cierres de la clínica incluidos).
+// Para dibujar la Agenda por horas con las mismas reglas que las horas libres.
+export function practitionerDayHours(
+  date: Date,
+  schedule: Schedule,
+  practitionerId?: string,
+): { open: MinuteRange[]; absent: MinuteRange[] } {
+  return workingHours(date, schedule, practitionerId);
 }
 
 // Several practitioners work *in parallel* — one calendar each, not one shared
@@ -204,6 +226,21 @@ export function computeDayOccupancy(
   if (calendars.length === 0) {
     return "closed";
   }
+  // Hoy solo cuenta lo que queda: lo mismo que ofrece computeDayFreeSlots. Un
+  // tramo que ya terminó no tiene hueco, y del que está en curso solo queda
+  // desde ahora. La hora de cierre sigue valiendo mientras no haya pasado.
+  const now = new Date().toISOString();
+  if (toDateKey(date) === clinicDateInputValue(now)) {
+    const nowMinutes = clinicMinutesOfDay(now);
+    for (const calendar of calendars) {
+      calendar.open = calendar.open
+        .filter((range) => range.end >= nowMinutes)
+        .map((range) => ({
+          start: Math.max(range.start, nowMinutes),
+          end: range.end,
+        }));
+    }
+  }
 
   let openMinutes = 0;
   let busyMinutes = 0;
@@ -217,7 +254,7 @@ export function computeDayOccupancy(
       busyMinutes += within(taken) - within(absent);
     }
   }
-  const occupied = busyMinutes / openMinutes;
+  const occupied = openMinutes > 0 ? busyMinutes / openMinutes : 1;
   if (occupied >= 1) {
     const closingTimeFree = calendars.some((calendar) =>
       calendar.open.some(({ end }) => canStart(calendar, end, 1)),
@@ -234,6 +271,15 @@ export function closedDayMessage(
   schedule: Schedule,
   practitionerIds?: string[],
 ): string {
+  const dateKey = toDateKey(date);
+  const holiday = schedule.absences?.find(
+    (a) =>
+      a.holiday &&
+      a.practitionerId === null &&
+      a.startsOn <= dateKey &&
+      dateKey <= a.endsOn,
+  )?.holiday;
+  if (holiday) return `Festivo: ${holiday}`;
   if (!practitionerIds) return "No hay consulta este día";
   if (workingHours(date, schedule).open.length === 0) {
     return "La clínica no atiende este día";
@@ -359,6 +405,20 @@ export function canBookAt(
   );
 }
 
+// Si una cita de esa duración a esa hora se solapa con alguna de las dadas,
+// sin mirar el horario: lo único que una urgencia fuera de horario no salta.
+export function overlapsAppointments(
+  time: string,
+  durationMinutes: number,
+  appointmentsThatDay: OccupancyAppointment[],
+): boolean {
+  const start = timeToMinutes(time);
+  const candidate = { start, end: start + durationMinutes };
+  return busyRangesFor(appointmentsThatDay).some(
+    (busy) => overlapMinutes(candidate, busy) > 0,
+  );
+}
+
 // Which of `practitionerIds` can take a cita of that length at that time —
 // for "Todos los profesionales", where a free hour only says that *someone*
 // is free.
@@ -382,32 +442,24 @@ export function practitionersFreeAt(
   );
 }
 
-// Shared by both calendars that color days by occupancy (Agenda's
-// OccupancyCalendar and Escritorio's AgendaCalendar) — one source of truth
-// for the verde/rojo/gris palette and its legend labels, so the two
-// calendars can't drift out of sync with each other.
-export const OCCUPANCY_STYLES: Record<DayOccupancy, string> = {
-  // Same emerald/orange/red/gray families as the legend's swatch dots
-  // below, but as a pale tint (100 bg / 700 text) rather than a solid
-  // 400 fill — a whole calendar cell filled solid read as too heavy, a
-  // small legend dot doesn't have that problem.
-  free: "bg-emerald-100 text-emerald-700 hover:bg-emerald-200",
-  partial: "bg-orange-100 text-orange-700 hover:bg-orange-200",
-  full: "bg-red-100 text-red-700 hover:bg-red-200",
-  closed: "bg-gray-100 text-gray-700 hover:bg-gray-200",
-};
-
-export const OCCUPANCY_LEGEND: {
-  key: DayOccupancy;
-  label: string;
-  swatch: string;
-}[] = [
-  { key: "free", label: "Disponible", swatch: "bg-emerald-400" },
-  {
-    key: "partial",
-    label: "Poco hueco",
-    swatch: "bg-orange-400",
+// Una sola leyenda para todo lo que pinta la ocupación (el calendario de la
+// Agenda, el de Inicio y los puntos de cada profesional): el color lo da un
+// punto, y `onActive` es el mismo color en un tono que se lee sobre el gris
+// oscuro del día marcado. "closed" no tiene punto de color: ese día no se
+// puede dar cita.
+export const OCCUPANCY_DOTS: Record<
+  Exclude<DayOccupancy, "closed">,
+  { label: string; dot: string; onActive: string }
+> = {
+  free: {
+    label: "Bastante hueco",
+    dot: "bg-emerald-600",
+    onActive: "bg-emerald-400",
   },
-  { key: "full", label: "Completo", swatch: "bg-red-400" },
-  { key: "closed", label: "Cerrado", swatch: "bg-gray-300" },
-];
+  partial: {
+    label: "Poco hueco",
+    dot: "bg-orange-500",
+    onActive: "bg-orange-400",
+  },
+  full: { label: "Completo", dot: "bg-red-600", onActive: "bg-red-400" },
+};

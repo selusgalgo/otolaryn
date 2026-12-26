@@ -6,6 +6,8 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
+export type HolidayScope = 'national' | 'regional' | 'local';
+
 // Vacaciones, ausencias y festivos. Sin userId, de toda la clínica. Sin horas,
 // días enteros; con ellas, ese tramo de cada día del periodo.
 @Entity({ schema: 'iam', name: 'schedule_absences' })
@@ -33,9 +35,16 @@ export class ScheduleAbsence {
   @Column({ name: 'end_time', type: 'time', nullable: true })
   endTime: string | null;
 
-  // Solo lo ven los administradores: puede ser una baja médica.
+  // Solo lo ven los administradores: puede ser una baja médica. En un
+  // festivo, su nombre ("Natividad del Señor"), que sí ve todo el mundo.
   @Column({ type: 'text', nullable: true })
   reason: string | null;
+
+  // Festivo de toda la clínica, de un día: nacional y autonómico salen del
+  // calendario oficial (ver holidays/spain-holidays.ts), local se añade a
+  // mano. null: vacaciones, ausencias y cierres.
+  @Column({ name: 'holiday_scope', type: 'text', nullable: true })
+  holidayScope: HolidayScope | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

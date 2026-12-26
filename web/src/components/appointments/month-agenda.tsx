@@ -10,7 +10,7 @@ import { agendaHref } from "@/lib/agenda-period";
 import type { Booking } from "@/lib/booking";
 import { clinicDateInputValue } from "@/lib/clinic-time";
 import type { PractitionerOption } from "@/lib/practitioners";
-import type { Appointment, Schedule } from "@/lib/types";
+import type { Appointment, AppointmentType, Schedule } from "@/lib/types";
 
 interface MonthAgendaProps {
   year: number;
@@ -25,6 +25,7 @@ interface MonthAgendaProps {
   // Las de Configuración → Citas.
   defaultDurationMinutes: number;
   durationOptions: number[];
+  appointmentTypes?: AppointmentType[];
   todayKey: string;
   canDelete: boolean;
   // «Iniciar consulta» en cada cita: profesionales y administradores.
@@ -54,12 +55,14 @@ export function MonthAgenda({
   practitionerId,
   defaultDurationMinutes,
   durationOptions,
+  appointmentTypes = [],
   todayKey,
   canDelete,
   canStartConsultation = false,
 }: MonthAgendaProps) {
   const activeKey = useAgendaAnchor(todayKey);
   const [duration, setDuration] = useState(defaultDurationMinutes);
+  const [appointmentTypeId, setAppointmentTypeId] = useState("");
   const [wholeMonth, setWholeMonth] = useState(false);
   const [booking, setBooking] = useState<Booking | null>(null);
 
@@ -80,6 +83,9 @@ export function MonthAgenda({
           duration={duration}
           onDurationChange={setDuration}
           durationOptions={durationOptions}
+          appointmentTypes={appointmentTypes}
+          appointmentTypeId={appointmentTypeId}
+          onAppointmentTypeChange={setAppointmentTypeId}
           todayKey={todayKey}
           activeKey={activeKey}
           onSelectDay={(dateKey) => {
@@ -105,6 +111,7 @@ export function MonthAgenda({
         practitioners={practitioners}
         practitionerId={practitionerId}
         durationOptions={durationOptions}
+        appointmentTypes={appointmentTypes}
         canDelete={canDelete}
         canStartConsultation={canStartConsultation}
       />

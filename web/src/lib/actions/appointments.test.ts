@@ -20,6 +20,7 @@ import {
   deleteAppointmentInPlaceAction,
   getBookingMonthAction,
   getMonthAppointmentsAction,
+  setAppointmentStatusAction,
 } from "./appointments";
 
 function form(overrides: Record<string, string> = {}): FormData {
@@ -140,6 +141,18 @@ describe("createAppointmentFromAgendaAction con paciente nuevo", () => {
     });
     expect(result.fieldErrors).not.toHaveProperty("date");
     expect(apiFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("pinta junto al documento el rechazo por la letra del DNI", async () => {
+    const message =
+      "La letra del documento no corresponde a ese DNI. Revisa el número y la letra.";
+    apiFetch.mockRejectedValueOnce(new ApiError(400, message));
+    const result = await createAppointmentFromAgendaAction(
+      {},
+      form({ patientDocumentId: "12345678A" }),
+    );
+    expect(result.fieldErrors).toEqual({ patientDocumentId: message });
+    expect(result.error).toBeUndefined();
   });
 });
 
@@ -270,5 +283,63 @@ describe("cancelar y eliminar sin redirigir", () => {
     expect(redirect).toHaveBeenCalledWith("/appointments/abc-123");
     await deleteAppointmentAction("abc-123");
     expect(redirect).toHaveBeenCalledWith("/appointments");
+  });
+});
+
+describe("urgencia fuera de horario", () => {
+  it("solo la pide si el formulario la marca", async () => {
+    apiFetch
+      .mockResolvedValueOnce({ id: "p1" })
+      .mockResolvedValueOnce({ id: "a1" });
+    await createAppointmentFromAgendaAction(
+      {},
+      form({ outOfHoursUrgent: "true" }),
+    );
+    expect(apiFetch.mock.calls[1][1].body).toMatchObject({
+      outOfHoursUrgent: true,
+    });
+
+    apiFetch.mockClear();
+    apiFetch
+      .mockResolvedValueOnce({ id: "p1" })
+      .mockResolvedValueOnce({ id: "a1" });
+    await createAppointmentFromAgendaAction({}, form());
+    expect(apiFetch.mock.calls[1][1].body).not.toHaveProperty(
+      "outOfHoursUrgent",
+    );
+  });
+});
+
+describe("cambio de estado de un clic", () => {
+  it("cambia el estado y refresca Agenda, la cita e Inicio", async () => {
+    apiFetch.mockResolvedValue({});
+    expect(await setAppointmentStatusAction("abc-123", "arrived")).toEqual({
+      success: true,
+    });
+    expect(apiFetch).toHaveBeenCalledWith("/appointments/abc-123", {
+      method: "PATCH",
+      body: { status: "arrived" },
+    });
+    expect(revalidatePath).toHaveBeenCalledWith("/appointments");
+    expect(revalidatePath).toHaveBeenCalledWith("/appointments/abc-123");
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("solo acepta los estados de un clic y un id válido", async () => {
+    expect(
+      await setAppointmentStatusAction("abc-123", "cancelled"),
+    ).toHaveProperty("error");
+    expect(await setAppointmentStatusAction("a/b", "completed")).toHaveProperty(
+      "error",
+    );
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("devuelve el error de la API en lugar de lanzarlo", async () => {
+    apiFetch.mockRejectedValue(new ApiError(403, "No tienes permiso."));
+    expect(await setAppointmentStatusAction("abc-123", "no_show")).toEqual({
+      error: "No tienes permiso.",
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

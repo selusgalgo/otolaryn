@@ -122,11 +122,7 @@ export function WhatsappBookingForm({
           indica al paciente que contacte con recepción.
         </p>
       </fieldset>
-      <WhatsappFeaturesFields
-        settings={settings.features}
-        practitioners={practitioners}
-        pending={pending}
-      />
+      <WhatsappFeaturesFields settings={settings.features} pending={pending} />
       {state.error && <p className="text-sm text-destructive">{state.error}</p>}
       {state.success && <p className="text-sm text-success">Guardado.</p>}
       <Button type="submit" disabled={pending} className="w-fit">

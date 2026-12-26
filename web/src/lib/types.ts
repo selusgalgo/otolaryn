@@ -92,12 +92,6 @@ export interface WhatsappBookingSettings {
     reminderHours: number;
     reminderTemplateName: string;
     reminderTemplateLanguage: string;
-    visitTypes: {
-      id: string;
-      name: string;
-      durationMinutes: number;
-      practitionerIds: string[];
-    }[];
     restrictHours: boolean;
     hours: { weekday: number; start: string; end: string }[];
   };
@@ -211,7 +205,13 @@ export interface ClinicalEntryAttachment {
 }
 
 export type AppointmentStatus =
-  "scheduled" | "confirmed" | "completed" | "cancelled" | "no_show";
+  | "scheduled"
+  | "confirmed"
+  | "arrived"
+  | "in_consultation"
+  | "completed"
+  | "cancelled"
+  | "no_show";
 
 export interface Appointment {
   id: string;
@@ -220,18 +220,34 @@ export interface Appointment {
   practitionerId: string | null;
   // Resolved by the backend from practitionerId regardless of that user's
   // current active status — see ClinicalEntry.authorName for the same
-  // reasoning. Only present on GET /appointments (list).
+  // reasoning. Present on GET /appointments (list) and GET /appointments/:id.
   practitionerName: string | null;
   // "Dr." o "Dra." del profesional, resuelto junto a practitionerName.
   practitionerHonorific: Honorific | null;
   // Nombre del paciente, resuelto por el backend; null si el paciente está
-  // dado de baja. Only present on GET /appointments (list).
+  // dado de baja. Present on GET /appointments (list) and GET /appointments/:id.
   patientName: string | null;
   scheduledAt: string;
   durationMinutes: number;
   status: AppointmentStatus;
   notes: string | null;
+  // Dada a propósito fuera del horario de quien atiende.
+  outOfHoursUrgent: boolean;
+  // Del catálogo de tipos de cita; puede estar ya fuera de él.
+  appointmentTypeId: string | null;
+  // Su nombre, resuelto por el backend en la lista y el detalle.
+  appointmentTypeName?: string | null;
   createdAt: string;
+}
+
+// Catálogo de tipos de cita (Configuración → Citas), el mismo para la Agenda y
+// WhatsApp. practitionerIds vacío: lo atiende cualquiera que pase consulta.
+export interface AppointmentType {
+  id: string;
+  name: string;
+  durationMinutes: number;
+  practitionerIds: string[];
+  whatsapp: boolean;
 }
 
 export interface Paginated<T> {
@@ -305,6 +321,8 @@ export interface AccountProfile {
   username: string | null;
   email: string;
   role: Role;
+  // La vista de la Agenda que dejó elegida.
+  agendaView: "month" | "week" | "day";
 }
 
 // Weekly recurring, whole-clinic schedule — index 0=Monday..6=Sunday. A day
@@ -334,13 +352,32 @@ export interface Absence {
   endsOn: string;
   startTime: string | null;
   endTime: string | null;
+  // Nombre del festivo, si lo es.
+  holiday?: string | null;
+}
+
+// Un turno por fechas: del primer al último día, ambos incluidos, esa semana
+// sustituye a su horario de siempre.
+export interface SchedulePeriod {
+  // null solo en lo que recibe un profesional: es su propio turno.
+  practitionerId: string | null;
+  startsOn: string;
+  endsOn: string;
+  days: DaySchedule[];
+}
+
+export interface SchedulePeriodDetail extends SchedulePeriod {
+  id: string;
+  practitionerId: string;
 }
 
 export interface Schedule {
   days: DaySchedule[];
   // Solo en GET /settings/schedule. A un profesional le llega su propio horario
-  // en `days` y sus ausencias como si fueran de la clínica.
+  // en `days`, sus turnos por fechas y sus ausencias como si fueran de la
+  // clínica.
   practitioners?: PractitionerSchedule[];
+  periods?: SchedulePeriod[];
   absences?: Absence[];
 }
 
@@ -349,10 +386,44 @@ export interface AbsenceDetail extends Absence {
   reason: string | null;
 }
 
-// Configuración: los horarios propios tal como se guardaron.
+// Configuración: los horarios propios y los turnos por fechas tal como se
+// guardaron.
 export interface PractitionerSchedules {
   practitioners: PractitionerSchedule[];
+  periods: SchedulePeriodDetail[];
   absences: AbsenceDetail[];
+}
+
+// Un tramo de ausencia o de cierre en un día: sin horas, el día entero.
+export interface RosterBlock {
+  startTime: string | null;
+  endTime: string | null;
+}
+
+export interface RosterPractitionerDay {
+  date: string;
+  // Cuándo pasa consulta ese día, ya recortado al horario de la clínica.
+  slots: TimeSlot[];
+  // Si ese día manda un turno por fechas.
+  period: boolean;
+  absences: RosterBlock[];
+}
+
+// GET /settings/roster y /settings/my-schedule: el mes de cada profesional,
+// sin motivos.
+export interface Roster {
+  month: string;
+  days: {
+    date: string;
+    closures: (RosterBlock & { holiday: string | null })[];
+  }[];
+  practitioners: {
+    practitionerId: string;
+    firstName: string;
+    lastName: string;
+    honorific: Honorific | null;
+    days: RosterPractitionerDay[];
+  }[];
 }
 
 // Una cita futura que ya no cabe en el horario de quien la atiende.
@@ -361,9 +432,42 @@ export interface AppointmentOutsideSchedule {
   scheduledAt: string;
   durationMinutes: number;
   patientName: string | null;
+  practitionerId: string | null;
   practitionerName: string | null;
   practitionerHonorific: Honorific | null;
   reason: "practitioner-hours" | "absence" | "closure";
+}
+
+// «Citas sin cerrar»: ya pasaron y siguen pendientes o con el paciente en la
+// clínica. GET /appointments/unclosed lista las más recientes y da el total.
+export interface UnclosedAppointment {
+  id: string;
+  scheduledAt: string;
+  durationMinutes: number;
+  status: AppointmentStatus;
+  patientName: string | null;
+  practitionerName: string | null;
+  practitionerHonorific: Honorific | null;
+}
+
+export interface UnclosedAppointments {
+  total: number;
+  data: UnclosedAppointment[];
+}
+
+// Festivos de la clínica (Configuración → Horarios y ausencias).
+export interface Holiday {
+  id: string;
+  date: string;
+  name: string;
+  scope: "national" | "regional" | "local";
+}
+
+export interface HolidaySettings {
+  region: string | null;
+  regions: { code: string; name: string }[];
+  officialYears: number[];
+  holidays: Holiday[];
 }
 
 export interface TenantSchedule extends Schedule {

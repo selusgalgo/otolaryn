@@ -350,6 +350,34 @@ describe('Agenda (appointments)', () => {
       expect(moved.status).toBe('completed');
     });
 
+    // Fase 4 · «Ha llegado» y «En consulta», con un clic desde Inicio y Agenda.
+    it('marks arrival and consultation, and both keep occupying the slot', async () => {
+      const created = await create('2029-06-05T09:00:00.000Z');
+      expect((await patch(created.id, { status: 'arrived' })).status).toBe(
+        'arrived',
+      );
+      expect(
+        (await patch(created.id, { status: 'in_consultation' })).status,
+      ).toBe('in_consultation');
+      const overlapping = await request(server)
+        .post(`/patients/${tenantA.patientId}/appointments`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send(slot('2029-06-05T09:15:00.000Z', 30, practitionerA));
+      expect(overlapping.status).toBe(409);
+      expect((await patch(created.id, { status: 'completed' })).status).toBe(
+        'completed',
+      );
+    });
+
+    it('rejects an unknown status', async () => {
+      const created = await create('2029-06-06T09:00:00.000Z');
+      const res = await request(server)
+        .patch(`/appointments/${created.id}`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ status: 'waiting' });
+      expect(res.status).toBe(400);
+    });
+
     it('stays confirmed when only notes, duration or the same time change', async () => {
       const created = await create('2029-06-04T09:00:00.000Z');
       await patch(created.id, { status: 'confirmed' });
@@ -430,6 +458,112 @@ describe('Agenda (appointments)', () => {
       .set('Authorization', `Bearer ${tokenA}`)
       .send(slot('2027-06-01T09:00:00.000Z', 30, practitionerA));
     expect(rebooked.status).toBe(201);
+  });
+
+  // Fase 4 · detalle de la cita: quién atiende, aunque quien mira no tenga
+  // la lista de profesionales (un profesional no la recibe).
+  it('GET by id includes the practitioner name', async () => {
+    const created = await request(server)
+      .post(`/patients/${tenantA.patientId}/appointments`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send(slot('2027-07-02T09:00:00.000Z', 30, practitionerA));
+    expect(created.status).toBe(201);
+    const id = (created.body as AppointmentResponse).id;
+
+    const res = await request(server)
+      .get(`/appointments/${id}`)
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(res.status).toBe(200);
+    const body = res.body as AppointmentResponse & {
+      practitionerName: string | null;
+      patientName: string | null;
+    };
+    expect(body.id).toBe(id);
+    expect(body.practitionerName).toBeTruthy();
+    expect(body.patientName).toBeTruthy();
+  });
+
+  // Fase 4 · aviso «Citas sin cerrar»: ya pasaron y siguen pendientes.
+  describe('unclosed appointments', () => {
+    interface UnclosedResponse {
+      total: number;
+      data: {
+        id: string;
+        status: string;
+        patientName: string | null;
+        practitionerName: string | null;
+      }[];
+    }
+    const book = async (isoStart: string, practitionerId: string) =>
+      (
+        await request(server)
+          .post(`/patients/${tenantA.patientId}/appointments`)
+          .set('Authorization', `Bearer ${tokenA}`)
+          .send(slot(isoStart, 30, practitionerId))
+          .expect(201)
+      ).body as AppointmentResponse;
+    const setStatus = (id: string, status: string) =>
+      request(server)
+        .patch(`/appointments/${id}`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ status })
+        .expect(200);
+    const unclosed = async (token: string) =>
+      (
+        await request(server)
+          .get('/appointments/unclosed')
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200)
+      ).body as UnclosedResponse;
+
+    it('lists past appointments still pending or with the patient in, and nothing else', async () => {
+      const pending = await book('2020-03-02T09:00:00.000Z', practitionerA);
+      const arrived = await book('2020-03-02T10:00:00.000Z', practitionerA);
+      await setStatus(arrived.id, 'arrived');
+      const done = await book('2020-03-02T11:00:00.000Z', practitionerA);
+      await setStatus(done.id, 'completed');
+      const noShow = await book('2020-03-02T12:00:00.000Z', practitionerA);
+      await setStatus(noShow.id, 'no_show');
+      const cancelled = await book('2020-03-02T13:00:00.000Z', practitionerA);
+      await setStatus(cancelled.id, 'cancelled');
+      const future = await book('2031-03-03T09:00:00.000Z', practitionerA);
+
+      const body = await unclosed(tokenA);
+      const ids = body.data.map((a) => a.id);
+      expect(ids).toEqual(expect.arrayContaining([pending.id, arrived.id]));
+      for (const id of [done.id, noShow.id, cancelled.id, future.id]) {
+        expect(ids).not.toContain(id);
+      }
+      expect(body.total).toBeGreaterThanOrEqual(2);
+      const row = body.data.find((a) => a.id === pending.id);
+      expect(row?.patientName).toBeTruthy();
+      expect(row?.practitionerName).toBeTruthy();
+
+      // Otra clínica no ve ninguna.
+      const other = await unclosed(tokenB);
+      expect(other.data.map((a) => a.id)).not.toContain(pending.id);
+    });
+
+    it('shows a profesional only their own', async () => {
+      const mine = await book('2020-03-04T09:00:00.000Z', practitionerA2);
+      const theirs = await book('2020-03-04T09:00:00.000Z', practitionerA);
+      const login = await request(server)
+        .post('/auth/login')
+        .send({
+          identifier: (
+            await owner.query<{ email: string }>(
+              'SELECT email FROM iam.users WHERE id = $1',
+              [practitionerA2],
+            )
+          ).rows[0].email,
+          password: SECOND_PRACTITIONER_PASSWORD,
+        });
+      const token = (login.body as LoginResponse).accessToken;
+      expect(token).toBeDefined();
+      const ids = (await unclosed(token)).data.map((a) => a.id);
+      expect(ids).toContain(mine.id);
+      expect(ids).not.toContain(theirs.id);
+    });
   });
 
   it('hides an appointment from a different tenant on GET by id', async () => {

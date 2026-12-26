@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import type { AppUser, WhatsappBookingSettings } from "@/lib/types";
+import type { WhatsappBookingSettings } from "@/lib/types";
 
 const days = [
   "Lunes",
@@ -19,14 +19,11 @@ const days = [
 
 export function WhatsappFeaturesFields({
   settings,
-  practitioners,
   pending,
 }: {
   settings: WhatsappBookingSettings["features"];
-  practitioners: AppUser[];
   pending: boolean;
 }) {
-  const [types, setTypes] = useState(settings.visitTypes);
   const [hours, setHours] = useState(
     settings.hours.map((range, index) => ({ ...range, id: String(index) })),
   );
@@ -57,76 +54,17 @@ export function WhatsappFeaturesFields({
           defaultValue={settings.receptionHours}
         />
       </fieldset>
-      <fieldset disabled={pending} className="grid gap-3">
-        <legend className="font-medium">Tipos de cita</legend>
-        {types.map((type, index) => (
-          <fieldset key={type.id} className="grid gap-2 rounded-md border p-3">
-            <legend className="text-sm">Tipo de cita {index + 1}</legend>
-            <input type="hidden" name="visitTypeId" value={type.id} />
-            <Label htmlFor={`typeName-${type.id}`}>Nombre</Label>
-            <Input
-              id={`typeName-${type.id}`}
-              name={`typeName-${type.id}`}
-              required
-              defaultValue={type.name}
-              maxLength={60}
-            />
-            <Label htmlFor={`typeDuration-${type.id}`}>
-              Duración (minutos)
-            </Label>
-            <Input
-              id={`typeDuration-${type.id}`}
-              name={`typeDuration-${type.id}`}
-              type="number"
-              min={5}
-              max={480}
-              required
-              defaultValue={type.durationMinutes}
-            />
-            <span className="text-sm font-medium">Profesionales</span>
-            {practitioners.map((p) => (
-              <label key={p.id} className="flex gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  name={`typePractitioner-${type.id}`}
-                  value={p.id}
-                  defaultChecked={type.practitionerIds.includes(p.id)}
-                />
-                {p.firstName} {p.lastName}
-              </label>
-            ))}
-            <Button
-              type="button"
-              variant="outline"
-              className="w-fit"
-              onClick={() =>
-                setTypes((rows) => rows.filter((row) => row.id !== type.id))
-              }
-            >
-              Quitar tipo
-            </Button>
-          </fieldset>
-        ))}
-        <Button
-          type="button"
-          variant="outline"
-          className="w-fit"
-          disabled={types.length >= 8}
-          onClick={() =>
-            setTypes((rows) => [
-              ...rows,
-              {
-                id: crypto.randomUUID(),
-                name: "",
-                durationMinutes: 30,
-                practitionerIds: [],
-              },
-            ])
-          }
-        >
-          Añadir tipo
-        </Button>
-      </fieldset>
+      <div className="grid gap-1">
+        <p className="font-medium">Tipos de cita</p>
+        <p className="text-sm text-muted-foreground">
+          Se configuran en{" "}
+          <a href="#appointments" className="text-primary underline">
+            Tipos de cita
+          </a>
+          , el mismo catálogo que usa la Agenda. WhatsApp ofrece los marcados
+          con «Se reserva por WhatsApp».
+        </p>
+      </div>
       <fieldset disabled={pending} className="grid gap-3">
         <legend className="font-medium">Horarios de WhatsApp</legend>
         <label className="flex gap-2 text-sm">

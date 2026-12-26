@@ -10,12 +10,18 @@ const actions = vi.hoisted(() => ({
   reset: vi.fn(),
   create: vi.fn(),
   remove: vi.fn(),
+  createPeriod: vi.fn(),
+  updatePeriod: vi.fn(),
+  deletePeriod: vi.fn(),
 }));
 vi.mock("@/lib/actions/settings", () => ({
   updatePractitionerScheduleAction: actions.update,
   resetPractitionerScheduleAction: actions.reset,
   createAbsenceAction: actions.create,
   deleteAbsenceAction: actions.remove,
+  createSchedulePeriodAction: actions.createPeriod,
+  updateSchedulePeriodAction: actions.updatePeriod,
+  deleteSchedulePeriodAction: actions.deletePeriod,
 }));
 
 const week = (open: Record<number, [string, string][]>): DaySchedule[] =>
@@ -114,6 +120,114 @@ describe("horario por profesional", () => {
   });
 });
 
+describe("turnos por fechas", () => {
+  const period = {
+    id: "p1",
+    practitionerId: "ana",
+    startsOn: "2030-02-01",
+    endsOn: "2030-02-28",
+    days: week({ 2: [["10:00", "13:00"]] }),
+  };
+  const renderList = () =>
+    render(
+      <PractitionerSchedulesList
+        practitioners={practitioners}
+        schedules={[]}
+        periods={[period]}
+        clinicDays={clinicDays}
+        todayKey="2030-01-10"
+      />,
+    );
+
+  it("enseña los turnos de cada uno con sus fechas y días", () => {
+    renderList();
+    const list = screen.getByRole("list", {
+      name: "Turnos por fechas de Dra. Ana Pérez",
+    });
+    expect(list).toHaveTextContent(/Del 1 feb 2030 al 28 feb 2030/);
+    expect(list).toHaveTextContent("miércoles");
+    expect(
+      screen.queryByRole("list", {
+        name: "Turnos por fechas de Dr. Luis Gómez",
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("añade un turno nuevo a quien se elige, con sus fechas y su semana", async () => {
+    renderList();
+    press("Añadir un turno por fechas a Dr. Luis Gómez");
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("Nuevo turno de Dr. Luis Gómez");
+    fireEvent.change(within(dialog).getByLabelText("Primer día*"), {
+      target: { value: "2030-03-01" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Último día*"), {
+      target: { value: "2030-03-31" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Martes" }));
+    press("Guardar horario");
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    const [id, , formData] = actions.createPeriod.mock.lastCall!;
+    expect(id).toBe("luis");
+    expect(formData.get("startsOn")).toBe("2030-03-01");
+    expect(formData.get("endsOn")).toBe("2030-03-31");
+    // Parte del horario de la clínica: se ha quitado el martes.
+    expect(JSON.parse(formData.get("day0"))).toEqual([
+      { startTime: "09:00", endTime: "14:00" },
+    ]);
+    expect(JSON.parse(formData.get("day1"))).toEqual([]);
+  });
+
+  it("si no se puede guardar el turno, lo anuncia y deja el diálogo abierto", async () => {
+    actions.createPeriod.mockResolvedValueOnce({
+      error: "Ya tiene otro turno por fechas que coincide con esos días",
+    });
+    renderList();
+    press("Añadir un turno por fechas a Dr. Luis Gómez");
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Primer día*"), {
+      target: { value: "2030-03-01" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Último día*"), {
+      target: { value: "2030-03-31" },
+    });
+    press("Guardar horario");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Ya tiene otro turno por fechas que coincide con esos días",
+    );
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("cambia y quita un turno que ya existe", async () => {
+    renderList();
+    press(/Cambiar el turno de Dra. Ana Pérez/);
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByLabelText("Primer día*")).toHaveValue(
+      "2030-02-01",
+    );
+    expect(screen.getByLabelText("Miércoles, desde")).toHaveValue("10:00");
+    press("Guardar horario");
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(actions.updatePeriod.mock.lastCall![0]).toBe("p1");
+
+    actions.deletePeriod.mockResolvedValueOnce({ error: "No se pudo." });
+    press(/Cambiar el turno de Dra. Ana Pérez/);
+    press("Quitar este turno");
+    expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo.");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Quitar este turno" }),
+    );
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(actions.deletePeriod).toHaveBeenLastCalledWith("p1");
+  });
+});
+
 describe("vacaciones, ausencias y festivos", () => {
   const absence: AbsenceDetail = {
     id: "a1",
@@ -132,6 +246,28 @@ describe("vacaciones, ausencias y festivos", () => {
         todayKey="2030-01-01"
       />,
     );
+
+  it("en la página de un usuario no pregunta quién y guarda la suya", async () => {
+    render(
+      <AbsencesList
+        practitioners={[practitioners[0]]}
+        absences={[]}
+        todayKey="2030-01-01"
+        fixedPractitioner={practitioners[0]}
+      />,
+    );
+    press("Añadir");
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("Vacaciones o ausencia de Dra. Ana Pérez");
+    expect(within(dialog).queryByLabelText("Quién")).not.toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText("Primer día"), {
+      target: { value: "2030-02-03" },
+    });
+    press("Guardar");
+    await vi.waitFor(() => expect(actions.create).toHaveBeenCalled());
+    const [, formData] = actions.create.mock.lastCall!;
+    expect(formData.get("practitionerId")).toBe("ana");
+  });
 
   it("dice quién, cuándo y por qué", () => {
     renderList([
@@ -209,6 +345,7 @@ describe("aviso de citas por recolocar", () => {
             scheduledAt: "2030-08-05T08:00:00.000Z",
             durationMinutes: 30,
             patientName: "Eva Ruiz",
+            practitionerId: "ana",
             practitionerName: "Ana Pérez",
             practitionerHonorific: "Dra.",
             reason: "absence",
@@ -218,6 +355,7 @@ describe("aviso de citas por recolocar", () => {
             scheduledAt: "2030-08-06T08:00:00.000Z",
             durationMinutes: 30,
             patientName: null,
+            practitionerId: "ana",
             practitionerName: "Ana Pérez",
             practitionerHonorific: "Dra.",
             reason: "closure",
@@ -240,5 +378,33 @@ describe("aviso de citas por recolocar", () => {
     expect(
       screen.getByRole("link", { name: /dado de baja/, hidden: true }),
     ).toHaveAttribute("href", "/appointments?date=2030-08-06");
+  });
+
+  it("en la página de un profesional solo cuenta las suyas", () => {
+    const appointment = {
+      scheduledAt: "2030-08-05T08:00:00.000Z",
+      durationMinutes: 30,
+      patientName: "Eva Ruiz",
+      practitionerName: "Ana Pérez",
+      practitionerHonorific: "Dra." as const,
+      reason: "absence" as const,
+    };
+    const { container, rerender } = render(
+      <OutsideScheduleNotice
+        practitionerId="luis"
+        appointments={[{ ...appointment, id: "c1", practitionerId: "ana" }]}
+      />,
+    );
+    expect(container).toBeEmptyDOMElement();
+    rerender(
+      <OutsideScheduleNotice
+        practitionerId="ana"
+        appointments={[
+          { ...appointment, id: "c1", practitionerId: "ana" },
+          { ...appointment, id: "c2", practitionerId: "luis" },
+        ]}
+      />,
+    );
+    expect(screen.getByText("Hay 1 cita por recolocar")).toBeInTheDocument();
   });
 });

@@ -39,6 +39,8 @@ function appt(
     durationMinutes: 30,
     status,
     notes: null,
+    outOfHoursUrgent: false,
+    appointmentTypeId: null,
     createdAt: scheduledAt,
   };
 }

@@ -8,6 +8,7 @@ vi.mock("@/lib/api", async (importOriginal) => ({
   apiFetch: (...args: unknown[]) => apiFetch(...args),
 }));
 
+import { ApiError } from "@/lib/api";
 import { updatePatientAction } from "./patients";
 
 function form(fields: Record<string, string>): FormData {
@@ -76,5 +77,20 @@ describe("updatePatientAction y la primera consulta", () => {
       "firstConsultationOverride",
       "2020-03-01",
     );
+  });
+});
+
+describe("updatePatientAction y la letra del DNI", () => {
+  it("pinta el rechazo de la API junto al documento", async () => {
+    const message =
+      "La letra del documento no corresponde a ese DNI. Revisa el número y la letra.";
+    apiFetch.mockRejectedValueOnce(new ApiError(400, message));
+    const result = await updatePatientAction(
+      "p1",
+      {},
+      form({ ...base, documentId: "12345678A" }),
+    );
+    expect(result.fieldErrors).toEqual({ documentId: message });
+    expect(result.error).toBeUndefined();
   });
 });

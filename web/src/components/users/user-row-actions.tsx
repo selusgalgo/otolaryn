@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import {
+  CalendarDaysIcon,
   NoSymbolIcon,
   PencilIcon,
   TrashIcon,
@@ -38,6 +39,8 @@ interface UserRowActionsProps {
   // La fila del propio administrador: sin Desactivar ni Eliminar y con el rol
   // bloqueado, porque la API rechaza siempre esas tres cosas sobre uno mismo.
   isSelf?: boolean;
+  // Su horario, turnos y ausencias: solo para quien pasa consulta.
+  scheduleHref?: string;
 }
 
 // Same "dialogs live outside DropdownMenuContent, as siblings" pattern as
@@ -51,6 +54,7 @@ export function UserRowActions({
   deleteAction: deleteActionProp,
   setActiveAction: setActiveActionProp,
   isSelf = false,
+  scheduleHref,
 }: UserRowActionsProps) {
   const setActiveAction = isSelf ? undefined : setActiveActionProp;
   const deleteAction = isSelf ? undefined : deleteActionProp;
@@ -70,6 +74,16 @@ export function UserRowActions({
             icon: <PencilIcon />,
             onSelect: () => setEditOpen(true),
           },
+          ...(scheduleHref
+            ? [
+                {
+                  id: "schedule",
+                  label: `Horario y ausencias de ${userDisplayName(user)}`,
+                  icon: <CalendarDaysIcon />,
+                  href: scheduleHref,
+                },
+              ]
+            : []),
           ...(setActiveAction
             ? [
                 user.active

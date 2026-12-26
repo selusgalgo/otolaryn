@@ -23,7 +23,7 @@ import {
 } from "@/lib/actions/patients";
 import type { InsuranceOption } from "@/lib/insurance";
 import type { Patient } from "@/lib/types";
-import { confirmDiscardUnsavedChanges } from "@/lib/unsaved-changes";
+import { whenDiscardConfirmed } from "@/lib/unsaved-changes";
 
 interface PatientRowActionsProps {
   patient: Patient;
@@ -51,9 +51,14 @@ export function PatientRowActions({
   const fullName = `${patient.firstName} ${patient.lastName}`;
 
   function handleEditOpenChange(next: boolean) {
-    if (!next && !confirmDiscardUnsavedChanges(editDirtyRef.current)) return;
-    if (!next) editDirtyRef.current = false;
-    setEditOpen(next);
+    if (next) {
+      setEditOpen(true);
+      return;
+    }
+    whenDiscardConfirmed(editDirtyRef.current, () => {
+      editDirtyRef.current = false;
+      setEditOpen(false);
+    });
   }
 
   function confirmArchive() {

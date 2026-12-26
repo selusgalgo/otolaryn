@@ -13,7 +13,7 @@ import {
 import { PatientForm } from "@/components/patients/patient-form";
 import { createPatientAction } from "@/lib/actions/patients";
 import type { InsuranceOption } from "@/lib/insurance";
-import { confirmDiscardUnsavedChanges } from "@/lib/unsaved-changes";
+import { whenDiscardConfirmed } from "@/lib/unsaved-changes";
 
 interface CreatePatientDialogProps {
   insuranceOptions?: InsuranceOption[];
@@ -26,9 +26,14 @@ export function CreatePatientDialog({
   const dirtyRef = useRef(false);
 
   function handleOpenChange(next: boolean) {
-    if (!next && !confirmDiscardUnsavedChanges(dirtyRef.current)) return;
-    if (!next) dirtyRef.current = false;
-    setOpen(next);
+    if (next) {
+      setOpen(true);
+      return;
+    }
+    whenDiscardConfirmed(dirtyRef.current, () => {
+      dirtyRef.current = false;
+      setOpen(false);
+    });
   }
 
   return (

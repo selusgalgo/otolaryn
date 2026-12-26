@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   agendaHref,
+  isAgendaView,
   monthRange,
   resolveActiveDay,
+  shiftDays,
   shiftMonth,
+  weekDays,
 } from "./agenda-period";
 
 const today = "2030-01-15";
@@ -46,5 +49,40 @@ describe("agendaHref", () => {
     expect(agendaHref("2030-01-17", "doc")).toBe(
       "/appointments?date=2030-01-17&practitionerId=doc",
     );
+  });
+});
+
+describe("vistas por horas", () => {
+  it("la semana va de lunes a domingo", () => {
+    expect(weekDays("2030-01-15")).toEqual([
+      "2030-01-14",
+      "2030-01-15",
+      "2030-01-16",
+      "2030-01-17",
+      "2030-01-18",
+      "2030-01-19",
+      "2030-01-20",
+    ]);
+    expect(weekDays("2030-01-20")[0]).toBe("2030-01-14");
+    expect(weekDays("2030-01-14")[0]).toBe("2030-01-14");
+  });
+
+  it("se mueve por días, también entre meses", () => {
+    expect(shiftDays("2030-01-31", 1)).toBe("2030-02-01");
+    expect(shiftDays("2030-03-01", -7)).toBe("2030-02-22");
+  });
+
+  it("el enlace lleva la vista salvo la del mes", () => {
+    expect(agendaHref("2030-01-17", undefined, "week")).toBe(
+      "/appointments?date=2030-01-17&view=week",
+    );
+    expect(agendaHref("2030-01-17", "doc", "day")).toBe(
+      "/appointments?date=2030-01-17&view=day&practitionerId=doc",
+    );
+    expect(agendaHref("2030-01-17", "doc", "month")).toBe(
+      "/appointments?date=2030-01-17&practitionerId=doc",
+    );
+    expect(isAgendaView("week")).toBe(true);
+    expect(isAgendaView("year")).toBe(false);
   });
 });

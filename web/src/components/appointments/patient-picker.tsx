@@ -9,6 +9,7 @@ import {
   listInsuranceOptionsAction,
   searchPatientsAction,
 } from "@/lib/actions/patients";
+import { formatPhone } from "@/lib/phone";
 import type { InsuranceOption } from "@/lib/insurance";
 import { PossibleDuplicateWarning } from "@/components/patients/possible-duplicate-warning";
 import { usePatientFields } from "@/components/appointments/appointment-form";
@@ -23,7 +24,10 @@ type Mode = "existing" | "new";
 function patientContactLine(
   p: Pick<Patient, "documentId" | "phone" | "phone2">,
 ): string {
-  const phones = [p.phone, p.phone2].filter(Boolean).join(" / ");
+  const phones = [p.phone, p.phone2]
+    .filter((phone): phone is string => !!phone)
+    .map(formatPhone)
+    .join(" / ");
   return [formatDocumentId(p.documentId), phones && `Tel. ${phones}`]
     .filter(Boolean)
     .join(" · ");
@@ -248,9 +252,14 @@ export function PatientPicker() {
             <ChevronLeftIcon data-icon="inline-start" />
             Volver a buscar
           </Button>
+          <p className="text-xs text-muted-foreground">
+            Los campos con * son obligatorios.
+          </p>
           <div className="grid grid-cols-12 gap-4">
             <div className="col-span-6 min-w-0 space-y-2">
-              <Label htmlFor="patientFirstName">Nombre</Label>
+              <Label htmlFor="patientFirstName" required>
+                Nombre
+              </Label>
               <Input
                 id="patientFirstName"
                 name="patientFirstName"
@@ -279,7 +288,9 @@ export function PatientPicker() {
               )}
             </div>
             <div className="col-span-6 min-w-0 space-y-2">
-              <Label htmlFor="patientLastName">Apellidos</Label>
+              <Label htmlFor="patientLastName" required>
+                Apellidos
+              </Label>
               <Input
                 id="patientLastName"
                 name="patientLastName"
@@ -370,10 +381,11 @@ export function PatientPicker() {
               )}
             </div>
           </div>
-          <PossibleDuplicateWarning values={newIdentity} />
           <div className="grid grid-cols-12 gap-4">
             <div className="col-span-6 min-w-0 space-y-2">
-              <Label htmlFor="patientPhone">Teléfono</Label>
+              <Label htmlFor="patientPhone" required>
+                Teléfono
+              </Label>
               <Input
                 id="patientPhone"
                 name="patientPhone"
@@ -446,6 +458,7 @@ export function PatientPicker() {
               </p>
             )}
           </div>
+          <PossibleDuplicateWarning values={newIdentity} />
         </div>
       )}
     </div>

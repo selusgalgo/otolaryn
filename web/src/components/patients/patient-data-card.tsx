@@ -21,8 +21,10 @@ import {
 import { cn, formatDateOnly, formatDocumentId } from "@/lib/utils";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
 import { focusFirstFieldError } from "@/lib/form-errors";
+import { useFieldErrors } from "@/lib/use-field-errors";
+import { formatPhone } from "@/lib/phone";
 import {
-  confirmDiscardUnsavedChanges,
+  whenDiscardConfirmed,
   useFormDirtyState,
   useUnsavedChangesWarning,
 } from "@/lib/unsaved-changes";
@@ -78,19 +80,25 @@ function InfoGroup({ children }: { children: ReactNode }) {
 function EditField({
   id,
   label,
+  required,
   error,
   className,
   children,
 }: {
   id: string;
   label: string;
+  required?: boolean;
   error?: string;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <div className={cn("space-y-1", className)}>
-      <Label htmlFor={id} className="text-xs text-muted-foreground">
+      <Label
+        htmlFor={id}
+        required={required}
+        className="text-xs text-muted-foreground"
+      >
         {label}
       </Label>
       {children}
@@ -141,6 +149,7 @@ export function PatientDataCard({
     onChangeCapture,
     onClickCapture,
   } = useFormDirtyState();
+  const fieldErrors = useFieldErrors(formRef, state.fieldErrors);
   useUnsavedChangesWarning(editing && isDirty);
 
   useEffect(() => {
@@ -160,9 +169,10 @@ export function PatientDataCard({
   }, [state, formRef]);
 
   function cancelEditing() {
-    if (!confirmDiscardUnsavedChanges(dirtyRef.current)) return;
-    captureBaseline();
-    setEditing(false);
+    whenDiscardConfirmed(dirtyRef.current, () => {
+      captureBaseline();
+      setEditing(false);
+    });
   }
 
   return (
@@ -188,7 +198,8 @@ export function PatientDataCard({
             <EditField
               className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="firstName"
-              error={state.fieldErrors?.firstName}
+              required
+              error={fieldErrors.firstName}
               label="Nombre"
             >
               <Input
@@ -197,13 +208,14 @@ export function PatientDataCard({
                 defaultValue={patient.firstName}
                 required
                 disabled={pending}
-                {...errorProps("firstName", state.fieldErrors?.firstName)}
+                {...errorProps("firstName", fieldErrors.firstName)}
               />
             </EditField>
             <EditField
               className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="lastName"
-              error={state.fieldErrors?.lastName}
+              required
+              error={fieldErrors.lastName}
               label="Apellidos"
             >
               <Input
@@ -212,13 +224,13 @@ export function PatientDataCard({
                 defaultValue={patient.lastName}
                 required
                 disabled={pending}
-                {...errorProps("lastName", state.fieldErrors?.lastName)}
+                {...errorProps("lastName", fieldErrors.lastName)}
               />
             </EditField>
             <EditField
               className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="documentId"
-              error={state.fieldErrors?.documentId}
+              error={fieldErrors.documentId}
               label="Documento (DNI/NIE)"
             >
               <Input
@@ -227,13 +239,14 @@ export function PatientDataCard({
                 defaultValue={patient.documentId ?? ""}
                 maxLength={20}
                 disabled={pending}
-                {...errorProps("documentId", state.fieldErrors?.documentId)}
+                {...errorProps("documentId", fieldErrors.documentId)}
               />
             </EditField>
             <EditField
               className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="dateOfBirth"
-              error={state.fieldErrors?.dateOfBirth}
+              required={!!patient.dateOfBirth}
+              error={fieldErrors.dateOfBirth}
               label="Fecha de nacimiento"
             >
               <Input
@@ -246,7 +259,7 @@ export function PatientDataCard({
                 // puede editar sin tener que inventarla.
                 required={!!patient.dateOfBirth}
                 disabled={pending}
-                {...errorProps("dateOfBirth", state.fieldErrors?.dateOfBirth)}
+                {...errorProps("dateOfBirth", fieldErrors.dateOfBirth)}
               />
             </EditField>
             <EditField
@@ -281,7 +294,8 @@ export function PatientDataCard({
             <EditField
               className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="phone"
-              error={state.fieldErrors?.phone}
+              required={!!patient.phone}
+              error={fieldErrors.phone}
               label="Teléfono"
             >
               <Input
@@ -290,7 +304,7 @@ export function PatientDataCard({
                 defaultValue={patient.phone ?? ""}
                 required={!!patient.phone}
                 disabled={pending}
-                {...errorProps("phone", state.fieldErrors?.phone)}
+                {...errorProps("phone", fieldErrors.phone)}
               />
             </EditField>
             <EditField
@@ -308,7 +322,7 @@ export function PatientDataCard({
             <EditField
               className="min-w-0 sm:col-span-6 lg:col-span-12"
               id="email"
-              error={state.fieldErrors?.email}
+              error={fieldErrors.email}
               label="Email"
             >
               <Input
@@ -317,7 +331,7 @@ export function PatientDataCard({
                 type="email"
                 defaultValue={patient.email ?? ""}
                 disabled={pending}
-                {...errorProps("email", state.fieldErrors?.email)}
+                {...errorProps("email", fieldErrors.email)}
               />
             </EditField>
             <EditField
@@ -479,9 +493,13 @@ export function PatientDataCard({
           </InfoGroup>
 
           <InfoGroup>
-            <InfoRow label="Teléfono">{patient.phone}</InfoRow>
+            <InfoRow label="Teléfono">
+              {patient.phone && formatPhone(patient.phone)}
+            </InfoRow>
             {patient.phone2 && (
-              <InfoRow label="Teléfono 2">{patient.phone2}</InfoRow>
+              <InfoRow label="Teléfono 2">
+                {formatPhone(patient.phone2)}
+              </InfoRow>
             )}
             <InfoRow label="Email">
               {patient.email && (

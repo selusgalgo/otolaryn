@@ -12,7 +12,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { AppointmentRowActions } from "@/components/appointments/appointment-row-actions";
-import { AppointmentStatusBadge } from "@/components/appointments/appointment-status-badge";
+import { AppointmentStatusActions } from "@/components/appointments/appointment-status-actions";
+import {
+  AppointmentStatusBadge,
+  UrgentTag,
+} from "@/components/appointments/appointment-status-badge";
 import { parseDateKey } from "@/lib/calendar-grid";
 import {
   clinicTimeInputValue,
@@ -20,7 +24,7 @@ import {
 } from "@/lib/clinic-time";
 import { withHonorific } from "@/lib/doctor-name";
 import type { PractitionerOption } from "@/lib/practitioners";
-import type { Appointment } from "@/lib/types";
+import type { Appointment, AppointmentType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 // Las citas guardadas, debajo del calendario: las del día activo o, si se
@@ -33,6 +37,7 @@ export function AgendaAppointmentTable({
   practitioners,
   practitionerId,
   durationOptions,
+  appointmentTypes,
   canDelete,
   canStartConsultation = false,
 }: {
@@ -43,6 +48,7 @@ export function AgendaAppointmentTable({
   practitioners?: PractitionerOption[] | null;
   practitionerId?: string;
   durationOptions: number[];
+  appointmentTypes?: AppointmentType[];
   canDelete: boolean;
   canStartConsultation?: boolean;
 }) {
@@ -135,8 +141,16 @@ export function AgendaAppointmentTable({
                         : "—"}
                     </TableCell>
                   )}
-                  <TableCell>
-                    <AppointmentStatusBadge status={appointment.status} />
+                  <TableCell className="space-y-2">
+                    <div className="flex flex-wrap gap-1">
+                      <AppointmentStatusBadge status={appointment.status} />
+                      {appointment.outOfHoursUrgent && <UrgentTag />}
+                    </div>
+                    <AppointmentStatusActions
+                      appointmentId={appointment.id}
+                      status={appointment.status}
+                      patientName={appointment.patientName ?? undefined}
+                    />
                   </TableCell>
                   <TableCell className="text-right">
                     <AppointmentRowActions
@@ -144,6 +158,7 @@ export function AgendaAppointmentTable({
                       patientName={appointment.patientName ?? undefined}
                       practitioners={practitioners}
                       durationOptions={durationOptions}
+                      appointmentTypes={appointmentTypes}
                       canDelete={canDelete}
                       canStartConsultation={canStartConsultation}
                     />

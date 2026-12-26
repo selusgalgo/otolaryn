@@ -1,14 +1,11 @@
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
-  ArrayMinSize,
-  ArrayUnique,
   IsArray,
   IsBoolean,
   IsInt,
   IsObject,
   IsString,
-  IsUUID,
   Matches,
   Max,
   MaxLength,
@@ -17,15 +14,13 @@ import {
   ValidateIf,
 } from 'class-validator';
 
-export class WhatsappVisitTypeDto {
-  @IsUUID('4') id: string;
-  @IsString() @Matches(/\S/) @MaxLength(60) name: string;
-  @IsInt() @Min(5) @Max(480) durationMinutes: number;
-  @IsArray()
-  @ArrayMinSize(1)
-  @ArrayMaxSize(20)
-  @ArrayUnique()
-  @IsUUID('4', { each: true })
+// Un tipo de cita tal como lo ofrece WhatsApp: los del catálogo marcados para
+// WhatsApp, con los profesionales de WhatsApp que lo atienden (ver
+// settings/appointment-types). Ya no se guardan en features.
+export interface WhatsappVisitType {
+  id: string;
+  name: string;
+  durationMinutes: number;
   practitionerIds: string[];
 }
 
@@ -52,14 +47,6 @@ export class WhatsappFeaturesDto {
   @Matches(/^(?:[a-z]{2,3}(?:_[A-Z]{2})?)?$/)
   reminderTemplateLanguage?: string;
 
-  @IsArray()
-  @ArrayMaxSize(8)
-  @ArrayUnique((item: WhatsappVisitTypeDto) => item?.id)
-  @IsObject({ each: true })
-  @ValidateNested({ each: true })
-  @Type(() => WhatsappVisitTypeDto)
-  visitTypes: WhatsappVisitTypeDto[];
-
   @IsBoolean() restrictHours: boolean;
   @IsArray()
   @ArrayMaxSize(28)
@@ -78,7 +65,6 @@ export const defaultWhatsappFeatures: WhatsappFeaturesDto = {
   reminderHours: 0,
   reminderTemplateName: '',
   reminderTemplateLanguage: 'es_ES',
-  visitTypes: [],
   restrictHours: false,
   hours: [],
 };
