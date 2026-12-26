@@ -377,8 +377,15 @@ export class SettingsService {
   async getAgendaSchedule(
     tenantId: string,
     user: CurrentUserPayload,
+    from?: string,
   ): Promise<AgendaSchedule> {
-    const availability = await loadAvailability(this.tenants.manager, tenantId);
+    // Nunca menos de lo que hace falta para dar cita: un día futuro no recorta.
+    const today = clinicLocalTime(new Date()).dateKey;
+    const availability = await loadAvailability(
+      this.tenants.manager,
+      tenantId,
+      from && from < today ? from : today,
+    );
     const periods = (practitionerId: string | null) =>
       availability.periods
         .filter(

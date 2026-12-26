@@ -24,7 +24,11 @@ import { RolesGuard } from '../iam/roles.guard';
 import { logoFileToDataUri, MAX_LOGO_UPLOAD_BYTES } from './clinic-logo.util';
 import { parseClinicProfileFields } from './clinic-profile.util';
 import { CreateAbsenceDto } from './dto/create-absence.dto';
-import { RosterQueryDto, SchedulePeriodDto } from './dto/schedule-period.dto';
+import {
+  AgendaScheduleQueryDto,
+  RosterQueryDto,
+  SchedulePeriodDto,
+} from './dto/schedule-period.dto';
 import { UpdateAppointmentDefaultsDto } from './dto/update-appointment-defaults.dto';
 import { UpdateDeviceLockDto } from './dto/update-device-lock.dto';
 import { UpdateScheduleDto } from './dto/update-schedule.dto';
@@ -60,11 +64,18 @@ export class SettingsController {
   // below.
   @Get('schedule')
   @Roles('admin', 'profesional', 'recepcion')
-  getSchedule(@CurrentUser() user: CurrentUserPayload) {
+  getSchedule(
+    @CurrentUser() user: CurrentUserPayload,
+    @Query() query: AgendaScheduleQueryDto,
+  ) {
     // tenantId is guaranteed non-null here: users_tenant_superadmin_check
     // requires every non-superadmin row to have one, and @Roles(...)
     // already excludes superadmin.
-    return this.settings.getAgendaSchedule(user.tenantId as string, user);
+    return this.settings.getAgendaSchedule(
+      user.tenantId as string,
+      user,
+      query.from,
+    );
   }
 
   @Patch('schedule')
