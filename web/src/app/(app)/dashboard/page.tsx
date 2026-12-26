@@ -4,13 +4,19 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DraftBadge } from "@/components/clinical-entries/draft-badge";
 import { decodeJwtClaims } from "@/lib/jwt";
 import { getSessionToken } from "@/lib/session";
-import { AgendaCalendar } from "@/components/dashboard/agenda-calendar";
-import { UnclosedAppointmentsNotice } from "@/components/appointments/unclosed-appointments-notice";
+import { AttentionTiles } from "@/components/dashboard/attention-tiles";
+import { HomeAgenda } from "@/components/dashboard/home-agenda";
 import { getMonthAppointmentsAction } from "@/lib/actions/appointments";
 import { apiFetch } from "@/lib/api";
+import {
+  fetchAppointmentDefaults,
+  fetchAppointmentTypes,
+} from "@/lib/appointment-defaults";
+import { agendaViewer, daySummaryText } from "@/lib/appointment-next-step";
 import { getCurrentUser } from "@/lib/auth";
 import { canStartPracticing } from "@/lib/roles";
 import { canResumeAssistant } from "@/lib/setup-assistant";
+import { pendingSetupSteps } from "@/lib/setup-status";
 import { Button } from "@/components/ui/button";
 import { isDoctor, withHonorific } from "@/lib/doctor-name";
 import {
@@ -71,9 +77,11 @@ export default async function DashboardPage() {
     schedule,
     unclosed,
     setup,
+    appointmentDefaults,
+    appointmentTypes,
   ] = await Promise.all([
     apiFetch<TodayDashboard>(`/dashboard/today?date=${date}`),
-    // Feeds the calendar's initial month — see AgendaCalendar, which takes
+    // Feeds the calendar's initial month — see HomeAgenda, which takes
     // over with its own fetches (getMonthAppointmentsAction) on navigation.
     canSeeAgenda
       ? getMonthAppointmentsAction(todayYear, todayMonth - 1)
@@ -90,6 +98,8 @@ export default async function DashboardPage() {
     me.role === "admin"
       ? apiFetch<SetupState>("/settings/setup-status").catch(() => null)
       : Promise.resolve(null),
+    fetchAppointmentDefaults(),
+    fetchAppointmentTypes(),
   ]);
 
   // Una clínica recién creada empieza por el asistente de configuración, hasta
@@ -127,6 +137,24 @@ export default async function DashboardPage() {
   }
   const draftCount = dashboard.drafts?.length ?? 0;
 
+  const todayAppointments = monthAppointments.filter(
+    (a) => clinicDateInputValue(a.scheduledAt) === date,
+  );
+  // Las consultas de una cita de hoy ya están en su cita («Ver consulta»):
+  // aquí solo quedan las demás, por ejemplo la de alguien que vino sin cita.
+  const todayIds = new Set(todayAppointments.map((a) => a.id));
+  const otherEntries = (dashboard.clinicalEntries ?? []).filter(
+    (entry) => !entry.appointmentId || !todayIds.has(entry.appointmentId),
+  );
+  // Con la agenda ya lista, lo que falta de la puesta en marcha es un número;
+  // hasta entonces es lo primero que hay que hacer y sale entero.
+  const agendaReady =
+    setup?.milestones.find((m) => m.key === "agenda")?.status === "done";
+  const setupSteps =
+    setup?.showOnDashboard && agendaReady
+      ? pendingSetupSteps(setup.milestones)
+      : 0;
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -138,11 +166,25 @@ export default async function DashboardPage() {
               : me.firstName}
           </>
         }
+        description={
+          <span className="inline-block first-letter:uppercase">
+            {formatInClinicTimeZone(new Date().toISOString(), {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+            })}
+            {canSeeAgenda && ` · ${daySummaryText(todayAppointments)}`}
+          </span>
+        }
       />
 
-      <UnclosedAppointmentsNotice unclosed={unclosed} />
+      <AttentionTiles
+        unclosed={unclosed}
+        drafts={draftCount}
+        setupSteps={setupSteps}
+      />
 
-      {setup?.showOnDashboard && (
+      {setup?.showOnDashboard && !agendaReady && (
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
@@ -173,58 +215,66 @@ export default async function DashboardPage() {
       )}
 
       {canSeeAgenda && (
-        <AgendaCalendar
+        <HomeAgenda
           initialYear={todayYear}
           initialMonth={todayMonth - 1}
           initialAppointments={monthAppointments}
           practitioners={practitioners}
           schedule={schedule}
-          canStartConsultation={me.role !== "recepcion"}
+          viewer={agendaViewer(me.role, currentUserId)}
+          defaultDurationMinutes={appointmentDefaults.defaultDurationMinutes}
+          durationOptions={appointmentDefaults.durationOptions}
+          appointmentTypes={appointmentTypes}
         />
       )}
 
-      {dashboard.clinicalEntries !== null && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Consultas de hoy</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {dashboard.clinicalEntries.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Sin consultas registradas hoy.
-              </p>
-            ) : (
-              <ul className="divide-y">
-                {dashboard.clinicalEntries.map((entry) => (
-                  <li key={entry.id} className="py-2">
-                    <Link
-                      href={`/patients/${entry.patientId}/clinical-entries/${entry.id}`}
-                      className="flex items-center justify-between gap-4 hover:underline"
-                    >
-                      <span className="text-sm">
-                        <span className="font-bold">{patientName(entry)}</span>
-                        {" · "}
-                        {truncateText(
-                          stripHtml(entry.chiefComplaint ?? ""),
-                          MOTIVO_MAX_CHARS,
-                        )}
-                      </span>
-                      <Badge>{formatDateTime(entry.visitDate)}</Badge>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-      )}
+      {dashboard.clinicalEntries !== null &&
+        (otherEntries.length > 0 || !canSeeAgenda) && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">
+                {canSeeAgenda ? "Otras consultas de hoy" : "Consultas de hoy"}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {otherEntries.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Sin consultas registradas hoy.
+                </p>
+              ) : (
+                <ul className="divide-y">
+                  {otherEntries.map((entry) => (
+                    <li key={entry.id} className="py-2">
+                      <Link
+                        href={`/patients/${entry.patientId}/clinical-entries/${entry.id}`}
+                        className="flex items-center justify-between gap-4 hover:underline"
+                      >
+                        <span className="text-sm">
+                          <span className="font-bold">
+                            {patientName(entry)}
+                          </span>
+                          {" · "}
+                          {truncateText(
+                            stripHtml(entry.chiefComplaint ?? ""),
+                            MOTIVO_MAX_CHARS,
+                          )}
+                        </span>
+                        <Badge>{formatDateTime(entry.visitDate)}</Badge>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
       {/* Borradores de consulta pendientes: con contenido no caducan nunca, así
           que siguen aquí hasta que se firman o se descartan. El profesional ve
           los que escribe o de los que es responsable; el administrador, los de
           cada profesional de la clínica, agrupados por responsable. */}
       {dashboard.drafts !== null && draftCount > 0 && (
-        <Card>
+        <Card id="borradores" className="scroll-mt-4">
           <CardHeader>
             <CardTitle className="text-base">
               Borradores pendientes ({draftCount})
