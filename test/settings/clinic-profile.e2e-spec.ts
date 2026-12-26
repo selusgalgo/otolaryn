@@ -197,6 +197,18 @@ describe('Clinic profile (Configuración → Perfil de la clínica)', () => {
     expect((otherTenant.body as ClinicProfileResponse).taxId).toBeNull();
   });
 
+  it('rejects an incomplete phone, which would end up on the PDFs', async () => {
+    const res = await request(server)
+      .patch('/settings/clinic-profile')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .field('name', tenantA.name)
+      .field('phone', '91 555 12')
+      .expect(400);
+    expect((res.body as { message: string }).message).toContain(
+      'El teléfono está incompleto',
+    );
+  });
+
   it('uploads a logo, then removes it', async () => {
     const withLogo = await request(server)
       .patch('/settings/clinic-profile')

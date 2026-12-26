@@ -23,6 +23,8 @@ function patientFormError(
       lastName: ["apellidos"],
       documentId: ["documento", "número de documento", "numero de documento"],
       dateOfBirth: ["fecha de nacimiento"],
+      // Antes que «teléfono», que también lo contiene.
+      phone2: ["teléfono 2"],
       phone: ["teléfono", "telefono"],
       email: ["correo electrónico", "correo electronico"],
       notes: ["notas"],
@@ -33,6 +35,7 @@ function patientFormError(
       lastName: "Apellidos",
       documentId: "Documento",
       dateOfBirth: "Fecha de nacimiento",
+      phone2: "Teléfono 2",
       phone: "Teléfono",
       email: "Email",
       notes: "Resumen clínico",
@@ -253,6 +256,37 @@ export async function updatePatientTextFieldAction(
     await apiFetch<Patient>(`/patients/${id}`, {
       method: "PATCH",
       body: { [field]: value || null },
+    });
+  } catch (err) {
+    if (err instanceof ApiError) {
+      return { error: err.message };
+    }
+    return { error: "No se pudo guardar." };
+  }
+  revalidatePath(`/patients/${id}`);
+  return { success: true };
+}
+
+// Anotar la primera alergia desde la consulta, donde constaba «Sin preguntar».
+// Guardar sustituye el texto entero, y mientras se escribía la consulta otra
+// persona pudo anotar otra: se mira antes para no borrarla.
+export async function recordDrugAllergiesAction(
+  id: string,
+  text: string,
+): Promise<PatientFormState> {
+  const value = String(text ?? "").trim();
+  if (!value) return { error: "Escribe a qué tiene alergia." };
+  try {
+    const patient = await apiFetch<Patient>(`/patients/${id}`);
+    const known = patient.drugAllergies?.trim();
+    if (known) {
+      return {
+        error: `En la ficha ya consta: «${known}». Añádelo allí para que queden las dos.`,
+      };
+    }
+    await apiFetch<Patient>(`/patients/${id}`, {
+      method: "PATCH",
+      body: { drugAllergies: value },
     });
   } catch (err) {
     if (err instanceof ApiError) {

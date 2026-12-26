@@ -573,11 +573,52 @@ describe('Patients CRUD', () => {
     const updated = await request(server)
       .patch(`/patients/${body.id}`)
       .set('Authorization', `Bearer ${tokenA}`)
-      .send({ phone: '954.123.456', phone2: '645575702/955761278' })
+      .send({ phone: '954.123.456', phone2: '600111222/954111111' })
       .expect(200);
     const after = updated.body as PatientResponse & { phone2: string | null };
     expect(after.phone).toBe('+34 954 123 456');
-    expect(after.phone2).toBe('645575702/955761278');
+    expect(after.phone2).toBe('600111222/954111111');
+  });
+
+  it('rejects an incomplete phone, but keeps editable a record that already had one', async () => {
+    const post = (extra: object) =>
+      request(server)
+        .post('/patients')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ ...samplePatient('short-phone'), ...extra });
+    const rejected = await post({ phone: '6123' }).expect(400);
+    expect((rejected.body as { message: string }).message).toContain(
+      'El teléfono está incompleto',
+    );
+    // Uno de otro país, más corto que los de aquí, sí.
+    const created = await post({ phone: '+376 312 345' }).expect(201);
+    const id = (created.body as PatientResponse).id;
+    const patch = (body: object) =>
+      request(server)
+        .patch(`/patients/${id}`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send(body);
+    await patch({ phone2: '91 555' }).expect(400);
+    // Una ficha antigua que ya lo tenía así.
+    const client = await owner.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`SELECT set_config('app.tenant_id', $1, true)`, [
+        tenantA.id,
+      ]);
+      await client.query(
+        `UPDATE public.patients SET phone = '6123' WHERE id = $1`,
+        [id],
+      );
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+    await patch({ phone: '6123', city: 'Sevilla' }).expect(200);
+    await patch({ phone: '61234' }).expect(400);
   });
 
   it('sanitizes rich text in Notas: keeps the allowed formatting tags, strips everything else', async () => {

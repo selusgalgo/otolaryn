@@ -13,13 +13,11 @@ import {
 } from "@/components/ui/dialog";
 import { BookingForm } from "@/components/appointments/booking-form";
 import { SlotPicker } from "@/components/appointments/slot-picker";
-import {
-  getBookingMonthAction,
-  type BookingMonth,
-} from "@/lib/actions/appointments";
+import { useBookingMonth } from "@/components/appointments/use-booking-month";
 import type { Booking } from "@/lib/booking";
 import { clinicDateInputValue } from "@/lib/clinic-time";
 import type { PractitionerOption } from "@/lib/practitioners";
+import { reviewAppointmentType } from "@/lib/review-appointment-type";
 import { whenDiscardConfirmed } from "@/lib/unsaved-changes";
 import { cn } from "@/lib/utils";
 
@@ -35,6 +33,10 @@ interface NewAppointmentDialogProps {
   // Texto del botón; por defecto «Nueva cita» (tras firmar una consulta:
   // «Dar la próxima cita»).
   triggerLabel?: string;
+  triggerVariant?: "default" | "outline";
+  // Tras firmar: quién ha visto al paciente. Sale ya elegido, con el tipo
+  // «Revisión» si la clínica tiene uno que atienda; todo se puede cambiar.
+  suggestReviewWith?: string | null;
 }
 
 // El botón «Nueva cita» fuera de la Agenda. Sigue sus mismos pasos: primero
@@ -43,6 +45,7 @@ interface NewAppointmentDialogProps {
 export function NewAppointmentDialog({
   onCreated,
   triggerLabel = "Nueva cita",
+  triggerVariant,
   ...props
 }: NewAppointmentDialogProps) {
   const [open, setOpen] = useState(false);
@@ -60,7 +63,7 @@ export function NewAppointmentDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button>
+        <Button variant={triggerVariant}>
           <PlusIcon data-icon="inline-start" />
           {triggerLabel}
         </Button>
@@ -77,7 +80,9 @@ export function NewAppointmentDialog({
           <DialogTitle>Nueva cita</DialogTitle>
           <DialogDescription>
             {step === "slot"
-              ? "Paso 1 de 2 · Elige profesional, día y hora"
+              ? props.practitioners == null
+                ? "Paso 1 de 2 · Elige día y hora"
+                : "Paso 1 de 2 · Elige profesional, día y hora"
               : props.patient
                 ? "Paso 2 de 2 · Revisa y confirma"
                 : "Paso 2 de 2 · Busca al paciente o créalo"}
@@ -107,11 +112,15 @@ function Steps({
   practitioners,
   defaultDate,
   patient,
+  suggestReviewWith,
   step,
   onStepChange,
   onDirtyChange,
   onSuccess,
-}: Omit<NewAppointmentDialogProps, "onCreated"> & {
+}: Omit<
+  NewAppointmentDialogProps,
+  "onCreated" | "triggerLabel" | "triggerVariant"
+> & {
   step: "slot" | "patient";
   onStepChange: (step: "slot" | "patient") => void;
   onDirtyChange: (dirty: boolean) => void;
@@ -119,14 +128,23 @@ function Steps({
 }) {
   const todayKey = clinicDateInputValue(new Date().toISOString());
   const [activeKey, setActiveKey] = useState(defaultDate ?? todayKey);
-  const [practitionerId, setPractitionerId] = useState<string>();
+  const [practitionerId, setPractitionerId] = useState(
+    practitioners?.find((p) => p.id === suggestReviewWith)?.id,
+  );
   // null: la que la clínica tenga configurada.
   const [duration, setDuration] = useState<number | null>(null);
-  const [appointmentTypeId, setAppointmentTypeId] = useState("");
+  // null: sin tocar, el propuesto. «Sin tipo» es "".
+  const [chosenTypeId, setChosenTypeId] = useState<string | null>(null);
   const [booking, setBooking] = useState<Booking | null>(null);
   const monthKey = activeKey.slice(0, 7);
   const [year, month] = monthKey.split("-").map(Number); // month is 1-12
-  const { data, ready, failed, reload } = useBookingMonth(monthKey);
+  const { data, ready, status, reload } = useBookingMonth(monthKey);
+
+  const suggestedType =
+    suggestReviewWith !== undefined && data
+      ? reviewAppointmentType(data.appointmentTypes, suggestReviewWith)
+      : undefined;
+  const appointmentTypeId = chosenTypeId ?? suggestedType?.id ?? "";
 
   const slotRef = useRef<HTMLDivElement>(null);
   const patientRef = useRef<HTMLDivElement>(null);
@@ -145,17 +163,6 @@ function Steps({
     }
   }, [step]);
 
-  const status = failed ? (
-    <div className="space-y-2">
-      <p role="alert">No se han podido cargar las horas libres.</p>
-      <Button type="button" variant="outline" size="sm" onClick={reload}>
-        Reintentar
-      </Button>
-    </div>
-  ) : ready ? undefined : (
-    <p role="status">Buscando horas libres…</p>
-  );
-
   return (
     <>
       <div
@@ -172,12 +179,18 @@ function Steps({
             schedule={data.schedule}
             practitioners={practitioners}
             practitionerId={practitionerId}
-            duration={duration ?? data.defaultDurationMinutes}
+            duration={
+              duration ??
+              (chosenTypeId === null
+                ? suggestedType?.durationMinutes
+                : undefined) ??
+              data.defaultDurationMinutes
+            }
             onDurationChange={setDuration}
             durationOptions={data.durationOptions}
             appointmentTypes={data.appointmentTypes}
             appointmentTypeId={appointmentTypeId}
-            onAppointmentTypeChange={setAppointmentTypeId}
+            onAppointmentTypeChange={setChosenTypeId}
             todayKey={todayKey}
             activeKey={activeKey}
             onSelectDay={setActiveKey}
@@ -224,41 +237,4 @@ function Steps({
       )}
     </>
   );
-}
-
-// Las citas del mes visible. Mientras llegan las de otro mes se conserva lo
-// demás (horario y duraciones), pero `ready` es false: sin ellas todas las horas
-// parecerían libres.
-function useBookingMonth(monthKey: string) {
-  const [loaded, setLoaded] = useState<{
-    monthKey: string;
-    attempt: number;
-    data: BookingMonth;
-  } | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    setFailed(false);
-    const [year, month] = monthKey.split("-").map(Number);
-    getBookingMonthAction(year, month - 1).then(
-      (data) => {
-        if (!cancelled) setLoaded({ monthKey, attempt, data });
-      },
-      () => {
-        if (!cancelled) setFailed(true);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [monthKey, attempt]);
-
-  return {
-    data: loaded?.data,
-    ready: loaded?.monthKey === monthKey && loaded.attempt === attempt,
-    failed,
-    reload: () => setAttempt((current) => current + 1),
-  };
 }

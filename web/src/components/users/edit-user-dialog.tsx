@@ -20,6 +20,7 @@ import {
   ROLE_LABELS,
 } from "@/lib/roles";
 import { userDisplayName } from "@/lib/doctor-name";
+import { keepValuesOnSubmit } from "@/lib/form-submit";
 import type { AppUser } from "@/lib/types";
 
 const initialState: UserFormState = {};
@@ -77,23 +78,6 @@ export function EditUserDialog({
     if (passwordState.success) passwordFormRef.current?.reset();
   }, [passwordState.success]);
 
-  // React's <form action={...}> resets the DOM of every named form control
-  // back to its initial state right after a successful action — for the
-  // plain text inputs below that's invisible (defaultValue already matches
-  // what's there), but for these two <select>s it snaps the *raw DOM* back
-  // to their first option, out from under React's own state, which never
-  // actually changed. Left alone, a second "Guardar cambios" click (no
-  // edits, just re-confirming) would then read that stale reset DOM via
-  // FormData and silently blank staffFunction — confirmed by reproducing it
-  // against the real API. Forcing a fresh `key` on every action result
-  // remounts both selects, which reapplies `value={role}`/`value=
-  // {staffFunction}` from React's (still-correct) state and erases the
-  // stray DOM reset before anyone can click again.
-  const [saveCount, setSaveCount] = useState(0);
-  useEffect(() => {
-    setSaveCount((c) => c + 1);
-  }, [dataState]);
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
@@ -101,7 +85,13 @@ export function EditUserDialog({
           <DialogTitle>Editar {userDisplayName(user)}</DialogTitle>
         </DialogHeader>
 
-        <form action={dataFormAction} className="grid gap-4">
+        {/* Sin `action={...}`: React vaciaría el formulario al guardar y la
+            casilla «Pasa consulta» volvería a su valor de partida, así que un
+            segundo «Guardar cambios» quitaba el permiso. */}
+        <form
+          onSubmit={keepValuesOnSubmit(dataFormAction)}
+          className="grid gap-4"
+        >
           <div className="space-y-2">
             <Label htmlFor="editEmail">Email</Label>
             <Input
@@ -119,7 +109,6 @@ export function EditUserDialog({
             <div className="space-y-2">
               <Label htmlFor="editHonorific">Tratamiento</Label>
               <select
-                key={`honorific-${saveCount}`}
                 id="editHonorific"
                 name="honorific"
                 value={honorific}
@@ -169,7 +158,6 @@ export function EditUserDialog({
           <div className="space-y-2">
             <Label htmlFor="editRole">Rol</Label>
             <select
-              key={`role-${saveCount}`}
               id="editRole"
               name="role"
               value={role}
@@ -207,7 +195,6 @@ export function EditUserDialog({
             </div>
           )}
           <PassesConsultationField
-            key={`staff-${saveCount}`}
             id="editPassesConsultation"
             role={role}
             staffFunction={staffFunction}

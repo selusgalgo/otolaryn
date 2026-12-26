@@ -113,9 +113,13 @@ export function buildSetupMilestones(facts: SetupFacts): SetupMilestone[] {
       label: 'Al menos un profesional con horario',
       done: open && facts.practitioners > 0,
       required: true,
-      href: '/settings#practitioner-schedules',
+      // Sin nadie que pase consulta, esa sección está vacía: a Usuarios.
+      href:
+        facts.practitioners === 0
+          ? '/users'
+          : '/settings#practitioner-schedules',
       ...(facts.practitioners === 0 && {
-        hint: 'Da de alta en Usuarios a quien pasa consulta.',
+        hint: 'Da de alta en Usuarios a quien pasa consulta o, si eres tú, márcalo en tu propio usuario.',
       }),
     },
     {
