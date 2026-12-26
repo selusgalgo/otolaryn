@@ -58,13 +58,14 @@ export function useFieldErrors(
       );
     }
 
-    // Tras teclear, y también tras los clics que cambian un valor oculto
-    // cuando React ya lo ha pintado.
+    // Un fotograma después de teclear o de un clic que cambia un valor oculto,
+    // cuando React ya ha atendido el evento. Este oyente va en captura, antes
+    // que los de React: si cambiara el estado aquí, React volvería a pintar el
+    // campo controlado con su valor anterior y se perdería la tecla pulsada.
     function onEvent(event: Event) {
       const form = formRef.current;
       if (!form || !(event.target instanceof Node)) return;
       if (!form.contains(event.target)) return;
-      refresh();
       if (frame !== null) window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(() => {
         frame = null;

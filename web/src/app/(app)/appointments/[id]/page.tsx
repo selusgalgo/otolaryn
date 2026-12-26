@@ -75,6 +75,7 @@ export default async function AppointmentDetailPage({
             {me.role !== "recepcion" && canStartConsultation(appointment) && (
               <StartConsultationButton
                 appointmentId={appointment.id}
+                consultationStatus={appointment.consultationStatus}
                 variant="default"
               />
             )}

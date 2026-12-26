@@ -39,9 +39,15 @@ export type HeadingEditor = Pick<Editor, "isActive" | "chain">;
 export function HeadingMenu({
   editor,
   disabled,
+  tabIndex,
+  onFocus,
 }: {
   editor: HeadingEditor | null;
   disabled?: boolean;
+  // Dentro de la barra de formato, que es una sola parada del tabulador (ver
+  // RichTextEditor).
+  tabIndex?: number;
+  onFocus?: () => void;
 }) {
   const activeLevel = HEADING_OPTIONS.find((o) =>
     editor?.isActive("heading", { level: o.level }),
@@ -56,6 +62,8 @@ export function HeadingMenu({
           disabled={disabled || !editor}
           aria-label="Encabezados"
           title="Encabezados"
+          tabIndex={tabIndex}
+          onFocus={onFocus}
           className={cn(
             "flex h-7 items-center gap-1 rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50",
             hasHeading && "bg-accent text-accent-foreground",

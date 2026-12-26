@@ -76,7 +76,7 @@ export class AppointmentsController {
     @CurrentUser() user: CurrentUserPayload,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    const appointment = await this.appointments.findOneWithNames(id);
+    const appointment = await this.appointments.findOneWithNames(id, user);
     // Same rule as the list and update: a profesional only sees their own
     // citas. 404, not 403, so ids of other doctors' citas aren't confirmed.
     if (

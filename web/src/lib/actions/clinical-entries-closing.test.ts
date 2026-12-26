@@ -168,6 +168,21 @@ describe("iniciar consulta desde una cita", () => {
     expect(redirect).toHaveBeenCalledWith("/patients/p7/clinical-entries/e9");
   });
 
+  // La API pasa la cita de hoy a «En consulta»: que Inicio y la Agenda lo
+  // enseñen al volver.
+  it("refresca la ficha, Inicio, la Agenda y la cita", async () => {
+    apiFetch.mockResolvedValue({ id: "e9", patientId: "p7" });
+    await startConsultationFromAppointmentAction("a1");
+    for (const path of [
+      "/patients/p7",
+      "/dashboard",
+      "/appointments",
+      "/appointments/a1",
+    ]) {
+      expect(revalidatePath).toHaveBeenCalledWith(path);
+    }
+  });
+
   it("devuelve el motivo si no se puede (cita cancelada, borrador ajeno)", async () => {
     apiFetch.mockRejectedValue(
       new ApiError(

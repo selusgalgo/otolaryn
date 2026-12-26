@@ -88,7 +88,14 @@ const initialState: AppointmentFormState = {};
 const PatientFieldsContext = createContext<{
   fieldErrors: Record<string, string>;
   createdPatient?: CreatedPatient;
+  // Cuántas veces se ha intentado guardar: el buscador vuelve a enseñar su
+  // error en cada intento aunque antes lo hubiera quitado al elegir paciente.
+  submitCount?: number;
 }>({ fieldErrors: {} });
+
+// Al pedir la cita sin haber pinchado ningún paciente (el mismo texto que
+// devuelve la acción del servidor).
+const CHOOSE_PATIENT = "Elige un paciente de la lista o crea uno nuevo.";
 
 export function usePatientFields() {
   return useContext(PatientFieldsContext);
@@ -152,6 +159,7 @@ export function AppointmentForm({
     Record<string, string>
   >({});
   const [submittedBooking, setSubmittedBooking] = useState(booking);
+  const [submitCount, setSubmitCount] = useState(0);
   const slotChanged = booking !== submittedBooking;
   const currentFieldErrors = useFieldErrors(
     formRef,
@@ -189,6 +197,19 @@ export function AppointmentForm({
 
   function validateBeforeSubmit(e: React.FormEvent<HTMLFormElement>) {
     setSubmittedBooking(booking);
+    setSubmitCount((count) => count + 1);
+    // Buscador de paciente (PatientPicker): escribir el nombre no basta, hay
+    // que pinchar el resultado. Se avisa al momento y junto al buscador.
+    const submitted = new FormData(e.currentTarget);
+    if (
+      submitted.get("mode") === "existing" &&
+      submitted.has("patientId") &&
+      !String(submitted.get("patientId")).trim()
+    ) {
+      e.preventDefault();
+      setClientFieldErrors({ patientSearch: CHOOSE_PATIENT });
+      return;
+    }
     if (practitioners != null && !practitionerId) {
       e.preventDefault();
       setClientFieldErrors({
@@ -599,7 +620,11 @@ export function AppointmentForm({
           <div className="min-w-0 space-y-4 sm:col-span-8">
             {choosesPractitioner && practitionerField}
             <PatientFieldsContext.Provider
-              value={{ fieldErrors, createdPatient: state.createdPatient }}
+              value={{
+                fieldErrors,
+                createdPatient: state.createdPatient,
+                submitCount,
+              }}
             >
               {children}
             </PatientFieldsContext.Provider>

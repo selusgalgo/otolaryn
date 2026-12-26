@@ -36,6 +36,12 @@ export function quickNextStatuses(
   return QUICK_NEXT[status] ?? [];
 }
 
+// Los estados desde los que se ofrece un cambio de un clic: a ellos vuelve
+// «Deshacer».
+export const QUICK_FROM_STATUSES = Object.keys(
+  QUICK_NEXT,
+) as AppointmentStatus[];
+
 // Los que se pueden pedir con un clic, de cualquier estado.
 export const QUICK_STATUSES: AppointmentStatus[] = [
   "arrived",

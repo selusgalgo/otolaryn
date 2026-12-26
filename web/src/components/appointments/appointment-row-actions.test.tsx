@@ -69,6 +69,28 @@ describe("«Iniciar consulta» desde la Agenda", () => {
     expect(toastError).not.toHaveBeenCalled();
   });
 
+  it("con la consulta ya firmada dice «Ver consulta»; con un borrador, «Seguir consulta»", () => {
+    const { unmount } = renderWith({
+      canStartConsultation: true,
+      appointment: {
+        ...appointment,
+        status: "completed",
+        consultationStatus: "firmada",
+      },
+    });
+    expect(
+      screen.getByRole("button", { name: "Ver consulta" }),
+    ).toBeInTheDocument();
+    unmount();
+    renderWith({
+      canStartConsultation: true,
+      appointment: { ...appointment, consultationStatus: "borrador" },
+    });
+    expect(
+      screen.getByRole("button", { name: "Seguir consulta" }),
+    ).toBeInTheDocument();
+  });
+
   it("si no se puede, lo dice", async () => {
     startConsultation.mockResolvedValue({
       error: "Esta cita ya tiene una consulta en curso de otro profesional",
