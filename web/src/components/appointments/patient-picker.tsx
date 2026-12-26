@@ -5,6 +5,7 @@ import { ChevronLeftIcon, PlusIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   listInsuranceOptionsAction,
   searchPatientsAction,
@@ -490,12 +491,11 @@ export function PatientPicker() {
             </div>
             <div className="col-span-6 min-w-0 space-y-2">
               <Label htmlFor="patientInsuranceEntityId">Aseguradora</Label>
-              <select
+              <NativeSelect
                 id="patientInsuranceEntityId"
                 name="patientInsuranceEntityId"
                 value={insuranceEntityId}
                 onChange={(event) => setInsuranceEntityId(event.target.value)}
-                className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm"
                 aria-busy={insuranceOptions === null}
                 aria-invalid={!!fieldErrors.patientInsuranceEntityId}
                 aria-describedby={
@@ -510,7 +510,7 @@ export function PatientPicker() {
                     {option.label}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
               {fieldErrors.patientInsuranceEntityId && (
                 <p
                   id="patientInsuranceEntityId-error"

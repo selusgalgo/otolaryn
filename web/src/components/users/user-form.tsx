@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import type { UserFormState } from "@/lib/actions/users";
 import {
   ASSIGNABLE_ROLES,
@@ -56,19 +57,19 @@ export function UserForm({
       {practicesMedicine(role, staffFunction) && (
         <div className="space-y-2">
           <Label htmlFor="honorific">Tratamiento</Label>
-          <select
+          <NativeSelect
             id="honorific"
             name="honorific"
             defaultValue="Dr."
             disabled={pending}
-            className="h-9 rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
+            className="w-auto"
           >
             {HONORIFICS.map((value) => (
               <option key={value} value={value}>
                 {HONORIFIC_LABELS[value]}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
       )}
       <div className="grid grid-cols-12 gap-4">
@@ -104,20 +105,20 @@ export function UserForm({
       </div>
       <div className="space-y-2">
         <Label htmlFor="role">Rol</Label>
-        <select
+        <NativeSelect
           id="role"
           name="role"
           value={role}
           onChange={(e) => setRole(e.target.value)}
           disabled={pending}
-          className="h-9 rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
+          className="w-auto"
         >
           {ASSIGNABLE_ROLES.map((value) => (
             <option key={value} value={value}>
               {ROLE_LABELS[value]}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
       <PassesConsultationField
         id="passesConsultation"

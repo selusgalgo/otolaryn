@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { NativeSelect } from "@/components/ui/native-select";
 import type { WhatsappBookingSettings } from "@/lib/types";
 
 type Features = WhatsappBookingSettings["features"];
@@ -42,18 +43,18 @@ export function WhatsappHoursFields({ features }: { features: Features }) {
           <div className="grid gap-2 rounded-md border p-3" key={range.id}>
             <input type="hidden" name="rangeId" value={range.id} />
             <Label htmlFor={`weekday-${range.id}`}>Día</Label>
-            <select
+            <NativeSelect
               id={`weekday-${range.id}`}
               name={`weekday-${range.id}`}
               defaultValue={range.weekday}
-              className="rounded-md border bg-background p-2"
+              className="w-auto"
             >
               {days.map((day, index) => (
                 <option key={day} value={index}>
                   {day}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
             <Label htmlFor={`start-${range.id}`}>Inicio</Label>
             <Input
               id={`start-${range.id}`}

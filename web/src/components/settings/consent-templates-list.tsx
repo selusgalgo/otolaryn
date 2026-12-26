@@ -15,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   archiveConsentTemplateAction,
   saveConsentTemplateAction,
@@ -29,9 +30,6 @@ import { keepValuesOnSubmit } from "@/lib/form-submit";
 import { useGuardedDialog, useSavedFormGuard } from "@/lib/unsaved-changes";
 import type { ConsentKind, ConsentTemplate } from "@/lib/types";
 import { ConfirmActionButton } from "./confirm-action-button";
-
-const SELECT_CLASS =
-  "h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50";
 
 // Los textos que firman los pacientes. Los escribe o pega la clínica: Mederi
 // no propone ninguno. Cambiar uno crea una versión nueva; las firmas ya
@@ -163,21 +161,20 @@ function TemplateForm({
       ) : (
         <div className="space-y-2">
           <Label htmlFor={`${id}-kind`}>Tipo</Label>
-          <select
+          <NativeSelect
             id={`${id}-kind`}
             name="kind"
             value={kind}
             onChange={(e) => setKind(e.target.value as ConsentKind)}
             disabled={pending}
             aria-describedby={`${id}-kind-hint`}
-            className={SELECT_CLASS}
           >
             {CONSENT_KINDS.map((k) => (
               <option key={k} value={k}>
                 {CONSENT_KIND_LABELS[k]}
               </option>
             ))}
-          </select>
+          </NativeSelect>
           <p id={`${id}-kind-hint`} className="text-xs text-muted-foreground">
             {CONSENT_KIND_HINTS[kind]}
           </p>

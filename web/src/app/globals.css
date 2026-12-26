@@ -47,6 +47,17 @@
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-line: var(--success-line);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-line: var(--warning-line);
+  --color-warning-strong: var(--warning-strong);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-line: var(--destructive-line);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-line: var(--info-line);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -124,9 +135,27 @@
   /* Website's danger/success — both readable as text on white, unlike the
      previous #f23d4c / neon #00e492 used for tinted badges and buttons. */
   --destructive: #b42318;
-  --success: #15803d;
+  --success: #166534;
+  --warning: #92400e;
+  --info: var(--primary);
+  /* Cada significado tiene un fondo suave y una línea a juego, para etiquetas
+     y avisos (ver Badge y Notice). Son los únicos colores de estado: no se
+     usan los de la paleta de Tailwind sueltos en cada pantalla. */
+  --destructive-soft: #fef2f2;
+  --destructive-line: #f0a8a1;
+  --success-soft: #ecfdf3;
+  --success-line: #9bd8b2;
+  --warning-soft: #fffbeb;
+  --warning-line: #f0cf7a;
+  /* Solo para puntos y barras junto a un texto, no para letra. */
+  --warning-strong: #d97706;
+  --info-soft: var(--primary-tint);
+  --info-line: color-mix(in srgb, var(--primary) 28%, var(--white));
   --border: var(--stock);
-  --input: var(--stock);
+  /* El borde de lo que se rellena o se pulsa (campos, casillas, botones con
+     borde) llega a 3:1 sobre blanco y sobre el fondo de la aplicación; el de
+     las tarjetas y separadores (--border) es solo decorativo y sigue suave. */
+  --input: color-mix(in srgb, var(--dark) 50%, var(--white));
   --ring: var(--primary-hover);
   --chart-1: #0022b0;
   --chart-2: #3366ff;
@@ -165,7 +194,18 @@
   --accent: #a7d5f2;
   --accent-foreground: #0022b0;
   --destructive: #f23d4c;
-  --success: #00e492;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --info: #a7c0ff;
+  --destructive-soft: color-mix(in srgb, #f23d4c 18%, #1c1c1c);
+  --destructive-line: color-mix(in srgb, #f23d4c 50%, #1c1c1c);
+  --success-soft: color-mix(in srgb, #4ade80 14%, #1c1c1c);
+  --success-line: color-mix(in srgb, #4ade80 40%, #1c1c1c);
+  --warning-soft: color-mix(in srgb, #fbbf24 14%, #1c1c1c);
+  --warning-line: color-mix(in srgb, #fbbf24 40%, #1c1c1c);
+  --warning-strong: #fbbf24;
+  --info-soft: color-mix(in srgb, #3366ff 20%, #1c1c1c);
+  --info-line: color-mix(in srgb, #3366ff 50%, #1c1c1c);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: #0022b0;

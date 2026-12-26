@@ -10,6 +10,7 @@ import {
 } from "@/components/appointments/agenda-time-grid";
 import { NewAppointmentDialog } from "@/components/appointments/new-appointment-dialog";
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import { agendaHref, shiftDays, weekDays } from "@/lib/agenda-period";
 import { hasPractitionerChoice } from "@/lib/booking";
 import { parseDateKey } from "@/lib/calendar-grid";
@@ -136,7 +137,7 @@ export function TimeAgenda({
               <label htmlFor={filterId} className="text-sm font-medium">
                 Profesional
               </label>
-              <select
+              <NativeSelect
                 id={filterId}
                 value={practitionerId ?? ""}
                 onChange={(e) =>
@@ -144,7 +145,7 @@ export function TimeAgenda({
                     agendaHref(activeKey, e.target.value || undefined, view),
                   )
                 }
-                className="h-9 rounded-lg border border-input bg-background px-2 text-sm"
+                className="w-auto"
               >
                 <option value="">Todos</option>
                 {practitioners.map((p) => (
@@ -152,7 +153,7 @@ export function TimeAgenda({
                     {p.label}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
           )}
         <NewAppointmentDialog

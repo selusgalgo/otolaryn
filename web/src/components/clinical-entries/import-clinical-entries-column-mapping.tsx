@@ -1,6 +1,7 @@
 "use client";
 
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import type {
   ClinicalEntriesImportPreview,
   ClinicalEntryColumnMapping,
@@ -111,14 +112,13 @@ export function ImportClinicalEntriesColumnMapping({
                 {label}
                 {required && <span className="text-destructive"> *</span>}
               </Label>
-              <select
+              <NativeSelect
                 id={`ce-mapping-${field}`}
                 value={selected}
                 disabled={disabled}
                 onChange={(e) =>
                   onChange({ ...mapping, [field]: e.target.value || undefined })
                 }
-                className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
               >
                 <option value="">
                   {required ? "Selecciona una columna…" : "No importar"}
@@ -128,7 +128,7 @@ export function ImportClinicalEntriesColumnMapping({
                     {header}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
               <p className="min-h-4 truncate text-xs text-muted-foreground">
                 {sampleFor(preview, selected)}
               </p>
@@ -140,14 +140,13 @@ export function ImportClinicalEntriesColumnMapping({
           return (
             <div key={field} className="min-w-0 space-y-1 sm:col-span-6">
               <Label htmlFor={`ce-mapping-${field}`}>{label}</Label>
-              <select
+              <NativeSelect
                 id={`ce-mapping-${field}`}
                 value={selected}
                 disabled={disabled}
                 onChange={(e) =>
                   onChange({ ...mapping, [field]: e.target.value || undefined })
                 }
-                className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
               >
                 <option value="">No importar</option>
                 {preview.headers.map((header) => (
@@ -155,7 +154,7 @@ export function ImportClinicalEntriesColumnMapping({
                     {header}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
               <p className="min-h-4 truncate text-xs text-muted-foreground">
                 {sampleFor(preview, selected)}
               </p>

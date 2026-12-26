@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   APPOINTMENT_STATUSES,
   APPOINTMENT_STATUS_LABELS,
@@ -324,14 +325,13 @@ export function AppointmentForm({
   const practitionerField = practitioners != null && (
     <div className="space-y-2">
       <Label htmlFor="practitionerId">Profesional</Label>
-      <select
+      <NativeSelect
         id="practitionerId"
         name="practitionerId"
         required
         value={practitionerId}
         onChange={(e) => setPractitionerId(e.target.value)}
         disabled={pending}
-        className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
         aria-invalid={!!fieldErrors.practitionerId}
         aria-describedby={
           fieldErrors.practitionerId ? "practitionerId-error" : undefined
@@ -345,7 +345,7 @@ export function AppointmentForm({
             {p.label}
           </option>
         ))}
-      </select>
+      </NativeSelect>
       {fieldErrors.practitionerId && (
         <p id="practitionerId-error" className="text-xs text-destructive">
           {fieldErrors.practitionerId}
@@ -460,7 +460,7 @@ export function AppointmentForm({
     !!initialValues?.appointmentTypeId) && (
     <div className="space-y-2">
       <Label htmlFor="appointmentTypeId">Tipo de cita</Label>
-      <select
+      <NativeSelect
         ref={typeSelectRef}
         id="appointmentTypeId"
         name="appointmentTypeId"
@@ -470,7 +470,6 @@ export function AppointmentForm({
           if (chosen) setDuration(chosen.durationMinutes);
         }}
         disabled={pending}
-        className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
         aria-invalid={!!fieldErrors.appointmentTypeId}
         aria-describedby={
           fieldErrors.appointmentTypeId ? "appointmentTypeId-error" : undefined
@@ -487,7 +486,7 @@ export function AppointmentForm({
             {t.name} · {t.durationMinutes} min
           </option>
         ))}
-      </select>
+      </NativeSelect>
       {fieldErrors.appointmentTypeId && (
         <p id="appointmentTypeId-error" className="text-xs text-destructive">
           {fieldErrors.appointmentTypeId}
@@ -499,12 +498,12 @@ export function AppointmentForm({
   const statusField = showStatus && (
     <div className="space-y-2">
       <Label htmlFor="status">Estado</Label>
-      <select
+      <NativeSelect
         id="status"
         name="status"
         defaultValue={initialValues?.status}
         disabled={pending}
-        className="h-9 rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
+        className="w-auto"
         aria-invalid={!!fieldErrors.status}
         aria-describedby={fieldErrors.status ? "status-error" : undefined}
       >
@@ -513,7 +512,7 @@ export function AppointmentForm({
             {APPOINTMENT_STATUS_LABELS[s]}
           </option>
         ))}
-      </select>
+      </NativeSelect>
       {fieldErrors.status && (
         <p id="status-error" className="text-xs text-destructive">
           {fieldErrors.status}

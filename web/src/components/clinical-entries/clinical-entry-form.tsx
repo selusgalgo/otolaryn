@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { Textarea } from "@/components/ui/textarea";
+import { NativeSelect } from "@/components/ui/native-select";
 import type {
   ClinicalEntryFormState,
   DraftSaveResult,
@@ -878,7 +879,7 @@ export function ClinicalEntryForm({
           {responsible && (
             <div className="space-y-2">
               <Label htmlFor="practitionerId">Profesional responsable</Label>
-              <select
+              <NativeSelect
                 id="practitionerId"
                 name="practitionerId"
                 required
@@ -893,7 +894,6 @@ export function ClinicalEntryForm({
                 }}
                 disabled={pending || !!responsible.lockedHint}
                 aria-describedby="practitionerId-hint"
-                className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
               >
                 <option value="">Elige un profesional…</option>
                 {responsible.options.map((option) => (
@@ -901,7 +901,7 @@ export function ClinicalEntryForm({
                     {option.label}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
               <p
                 id="practitionerId-hint"
                 className="text-xs text-muted-foreground"

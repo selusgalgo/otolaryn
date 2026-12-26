@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import type { TenantFormState } from "@/lib/actions/platform";
 import {
   ALL_CONSULTATION_FIELDS,
@@ -64,7 +65,7 @@ export function ConsultationTemplateForm({
     >
       <div className="space-y-2">
         <Label htmlFor="template">Plantilla</Label>
-        <select
+        <NativeSelect
           id="template"
           name="template"
           value={template}
@@ -72,14 +73,13 @@ export function ConsultationTemplateForm({
             changeTemplate(e.target.value as ConsultationTemplate)
           }
           disabled={pending}
-          className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
         >
           {CONSULTATION_TEMPLATES.map((t) => (
             <option key={t} value={t}>
               {TEMPLATE_DEFINITIONS[t].name}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         <p className="text-xs text-muted-foreground">
           Al cambiar de plantilla se marcan los campos que le corresponden;
           después puedes ajustarlos.

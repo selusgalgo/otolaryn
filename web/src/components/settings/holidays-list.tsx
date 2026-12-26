@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   deleteHolidayAction,
   saveHolidayAction,
@@ -153,12 +154,12 @@ function RegionForm({ settings }: { settings: HolidaySettings }) {
     >
       <Label htmlFor={`${id}-region`}>Comunidad autónoma</Label>
       <div className="flex flex-col gap-2 sm:flex-row">
-        <select
+        <NativeSelect
           id={`${id}-region`}
           name="region"
           defaultValue={settings.region ?? ""}
           disabled={pending}
-          className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50 sm:max-w-xs"
+          className="sm:max-w-xs"
         >
           <option value="">Solo los nacionales</option>
           {settings.regions.map((r) => (
@@ -166,7 +167,7 @@ function RegionForm({ settings }: { settings: HolidaySettings }) {
               {r.name}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         <Button type="submit" disabled={pending} className="w-fit">
           {pending ? "Cargando..." : "Cargar festivos oficiales"}
         </Button>
