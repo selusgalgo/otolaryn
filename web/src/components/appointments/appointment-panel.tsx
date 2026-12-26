@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 import { AppointmentNextButton } from "@/components/appointments/appointment-next-button";
@@ -251,11 +251,6 @@ export function useAppointmentPanel(
 ) {
   const [openId, setOpenId] = useState<string | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const openerRef = useRef<HTMLElement | null>(null);
-  const open = useCallback((id: string) => {
-    openerRef.current = document.activeElement as HTMLElement | null;
-    setOpenId(id);
-  }, []);
   const appointment = openId
     ? appointments.find((a) => a.id === openId)
     : undefined;
@@ -268,10 +263,6 @@ export function useAppointmentPanel(
           event.preventDefault();
           titleRef.current?.focus();
         }}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          openerRef.current?.focus();
-        }}
         className="top-0 right-0 left-auto flex h-dvh w-full max-w-full translate-x-0 translate-y-0 flex-col gap-0 rounded-none p-0 sm:max-w-md sm:rounded-l-2xl data-open:slide-in-from-right data-open:zoom-in-100"
       >
         <PanelBody
@@ -283,5 +274,5 @@ export function useAppointmentPanel(
       </DialogContent>
     </Dialog>
   );
-  return { open, panel };
+  return { open: setOpenId as (id: string) => void, panel };
 }

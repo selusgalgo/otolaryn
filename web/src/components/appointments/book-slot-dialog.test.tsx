@@ -115,4 +115,23 @@ describe("Nueva cita desde la Agenda", () => {
     cancel();
     await waitFor(() => expect(slot).toHaveFocus());
   });
+
+  it("con varios libres, el foco empieza en elegir profesional", async () => {
+    render(
+      <BookSlotDialog
+        booking={{
+          ...booking,
+          practitionerId: undefined,
+          practitioners: [
+            ...booking.practitioners!,
+            { id: "b", label: "Dr. Gil", firstName: "Luis", lastName: "Gil" },
+          ],
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText("Profesional")).toHaveFocus(),
+    );
+  });
 });

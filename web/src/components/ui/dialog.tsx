@@ -51,10 +51,16 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
 }) {
+  // Al cerrar, Radix solo devuelve el foco a su DialogTrigger. Los diálogos
+  // que se abren de otra forma (una hora de la agenda, una fila) lo perdían, y
+  // con el teclado había que empezar desde el principio de la página.
+  const openerRef = React.useRef<Element | null>(null);
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -64,6 +70,24 @@ function DialogContent({
           "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border border-border/60 bg-popover p-5 text-sm text-popover-foreground shadow-lg duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className,
         )}
+        onOpenAutoFocus={(event) => {
+          openerRef.current = document.activeElement;
+          onOpenAutoFocus?.(event);
+        }}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event);
+          const opener = openerRef.current;
+          if (
+            event.defaultPrevented ||
+            !(opener instanceof HTMLElement) ||
+            opener === document.body ||
+            !opener.isConnected
+          ) {
+            return;
+          }
+          event.preventDefault();
+          opener.focus();
+        }}
         {...props}
       >
         {children}

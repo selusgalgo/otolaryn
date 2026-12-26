@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AttentionTiles } from "./attention-tiles";
 import type { UnclosedAppointments } from "@/lib/types";
@@ -39,6 +45,15 @@ describe("Lo pendiente en Inicio", () => {
       screen.getByRole("link", { name: "1 paso de puesta en marcha" }),
     ).toHaveAttribute("href", "/settings#setup");
     expect(screen.queryByText(/sin cerrar/)).not.toBeInTheDocument();
+  });
+
+  it("al cerrar el diálogo, el foco vuelve al contador", async () => {
+    render(<AttentionTiles unclosed={one} drafts={0} setupSteps={0} />);
+    const tile = screen.getByRole("button", { name: "1 cita sin cerrar" });
+    tile.focus();
+    fireEvent.click(tile);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(tile).toHaveFocus());
   });
 
   it("las citas sin cerrar se cierran en un diálogo, que avisa al acabar", () => {
