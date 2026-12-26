@@ -184,6 +184,18 @@ describe('Antecedentes', () => {
       .get(`/patients/${tenantA.patientId}/antecedentes`)
       .set('Authorization', `Bearer ${tokenA}`);
     expect(read.body as PatientAntecedenteResponse[]).toHaveLength(1);
+
+    // Configuración sabe cuáles están en uso para ofrecer «Desactivar».
+    const types = await request(server)
+      .get('/antecedente-types')
+      .set('Authorization', `Bearer ${tokenA}`);
+    const usage = new Map(
+      (types.body as (AntecedenteTypeResponse & { inUse: number })[]).map(
+        (t) => [t.id, t.inUse],
+      ),
+    );
+    expect(usage.get(tabacoId)).toBe(1);
+    expect(usage.get(alcoholId)).toBe(0);
   });
 
   it('rejects marking an antecedente type that does not exist', async () => {

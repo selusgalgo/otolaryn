@@ -35,6 +35,10 @@ import type {
   UpdateClinicProfileInput,
 } from '../settings/settings.service';
 import {
+  applyClinicProfile,
+  toClinicProfile,
+} from '../settings/clinic-profile.util';
+import {
   assertNoOverlap,
   DaySchedule,
   defaultScheduleRows,
@@ -263,13 +267,7 @@ export class PlatformService {
 
   async getClinicProfile(id: string): Promise<ClinicProfile> {
     const tenant = await this.findTenant(id);
-    return {
-      name: tenant.name,
-      tagline: tenant.tagline,
-      address: tenant.address,
-      phone: tenant.phone,
-      logo: tenant.logo,
-    };
+    return toClinicProfile(tenant);
   }
 
   async updateClinicProfile(
@@ -278,21 +276,9 @@ export class PlatformService {
   ): Promise<ClinicProfile> {
     return withTenantSharedLock(this.dataSource, id, async (manager) => {
       const tenant = await this.findTenant(id, manager);
-      tenant.name = input.name;
-      tenant.tagline = input.tagline;
-      tenant.address = input.address;
-      tenant.phone = input.phone;
-      if (input.logo !== undefined) {
-        tenant.logo = input.logo;
-      }
+      applyClinicProfile(tenant, input);
       await manager.save(tenant);
-      return {
-        name: tenant.name,
-        tagline: tenant.tagline,
-        address: tenant.address,
-        phone: tenant.phone,
-        logo: tenant.logo,
-      };
+      return toClinicProfile(tenant);
     });
   }
 

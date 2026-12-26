@@ -26,6 +26,7 @@ import {
   saveAppointmentTypeAction,
 } from "@/lib/actions/settings";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
+import { useGuardedDialog, useSavedFormGuard } from "@/lib/unsaved-changes";
 import type { AppointmentType } from "@/lib/types";
 import type { PractitionerName } from "./practitioner-schedules-list";
 
@@ -38,7 +39,7 @@ export function AppointmentTypesList({
   types: AppointmentType[];
   practitioners: PractitionerName[];
 }) {
-  const [adding, setAdding] = useState(false);
+  const adding = useGuardedDialog();
   const who = (type: AppointmentType) =>
     type.practitionerIds.length === 0
       ? "Cualquier profesional"
@@ -79,7 +80,7 @@ export function AppointmentTypesList({
           ))}
         </ul>
       )}
-      <Dialog open={adding} onOpenChange={setAdding}>
+      <Dialog open={adding.open} onOpenChange={adding.onOpenChange}>
         <DialogTrigger asChild>
           <Button variant="outline">Añadir tipo de cita</Button>
         </DialogTrigger>
@@ -92,8 +93,9 @@ export function AppointmentTypesList({
           </DialogHeader>
           <TypeForm
             practitioners={practitioners}
+            onDirtyChange={adding.setDirty}
             onSuccess={() => {
-              setAdding(false);
+              adding.close();
               toast.success("Tipo de cita añadido.");
             }}
           />
@@ -107,15 +109,18 @@ function TypeForm({
   type,
   practitioners,
   onSuccess,
+  onDirtyChange,
 }: {
   type?: AppointmentType;
   practitioners: PractitionerName[];
   onSuccess: () => void;
+  onDirtyChange: (dirty: boolean) => void;
 }) {
   const [state, formAction, pending] = useActionState(
     saveAppointmentTypeAction.bind(null, type?.id ?? null),
     {},
   );
+  const guard = useSavedFormGuard(state.success ? state : null, onDirtyChange);
   const id = useId();
 
   useEffect(() => {
@@ -125,7 +130,11 @@ function TypeForm({
   }, [state]);
 
   return (
-    <form onSubmit={keepValuesOnSubmit(formAction)} className="grid gap-4">
+    <form
+      {...guard.formProps}
+      onSubmit={keepValuesOnSubmit(formAction)}
+      className="grid gap-4"
+    >
       <div className="space-y-2">
         <Label htmlFor={`${id}-name`}>Nombre</Label>
         <Input
@@ -200,9 +209,9 @@ function EditTypeButton({
   type: AppointmentType;
   practitioners: PractitionerName[];
 }) {
-  const [open, setOpen] = useState(false);
+  const dialog = useGuardedDialog();
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
       <DialogTrigger asChild>
         <Button
           variant="ghost"
@@ -222,8 +231,9 @@ function EditTypeButton({
         <TypeForm
           type={type}
           practitioners={practitioners}
+          onDirtyChange={dialog.setDirty}
           onSuccess={() => {
-            setOpen(false);
+            dialog.close();
             toast.success("Tipo de cita guardado.");
           }}
         />

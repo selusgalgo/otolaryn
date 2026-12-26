@@ -249,6 +249,161 @@ describe('WhatsApp booking isolation and booking', () => {
     await update(true);
   });
 
+  it('prepara las reglas sin conexión, pero no abre las reservas hasta que esté activa', async () => {
+    const auth = `Bearer ${adminTokens[1]}`;
+    const rules = {
+      clinicEnabled: false,
+      askReason: true,
+      horizonDays: 30,
+      leadMinutes: 0,
+      practitionerIds: [],
+    };
+    await owner.query(
+      `INSERT INTO iam.whatsapp_booking_settings (tenant_id, platform_enabled) VALUES ($1, true)`,
+      [tenants[1].id],
+    );
+    const inTenant1 = async (sql: string, values: unknown[]) => {
+      const client = await owner.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query("SELECT set_config('app.tenant_id',$1,true)", [
+          tenants[1].id,
+        ]);
+        await client.query(sql, values);
+        await client.query('COMMIT');
+      } finally {
+        client.release();
+      }
+    };
+    const connect = (status: string) =>
+      inTenant1(
+        `INSERT INTO public.whatsapp_tenant_connections (tenant_id,waba_id,phone_number_id,encrypted_access_token,status)
+         VALUES ($1,'5501','7701',$2,$3)
+         ON CONFLICT (tenant_id) DO UPDATE SET status = EXCLUDED.status`,
+        [
+          tenants[1].id,
+          new WhatsappCredentialCrypto('ab'.repeat(32)).encrypt(
+            tenants[1].id,
+            'token',
+          ),
+          status,
+        ],
+      );
+    try {
+      await request(server)
+        .patch('/settings/whatsapp-booking')
+        .set('Authorization', auth)
+        .send(rules)
+        .expect(200);
+      const refused = await request(server)
+        .patch('/settings/whatsapp-booking')
+        .set('Authorization', auth)
+        .send({ ...rules, clinicEnabled: true })
+        .expect(400);
+      expect((refused.body as { message: string }).message).toContain(
+        'Conecta y activa',
+      );
+      // Vinculada pero sin activar tampoco basta.
+      await connect('pending');
+      await request(server)
+        .patch('/settings/whatsapp-booking')
+        .set('Authorization', auth)
+        .send({ ...rules, clinicEnabled: true })
+        .expect(400);
+      await connect('ready');
+      const opened = await request(server)
+        .patch('/settings/whatsapp-booking')
+        .set('Authorization', auth)
+        .send({ ...rules, clinicEnabled: true })
+        .expect(200);
+      expect((opened.body as { clinicEnabled: boolean }).clinicEnabled).toBe(
+        true,
+      );
+    } finally {
+      await inTenant1(
+        'DELETE FROM public.whatsapp_tenant_connections WHERE tenant_id = $1',
+        [tenants[1].id],
+      );
+      await owner.query(
+        'DELETE FROM iam.whatsapp_booking_settings WHERE tenant_id = $1',
+        [tenants[1].id],
+      );
+    }
+  });
+
+  it('da el teléfono y el horario de la clínica salvo que se cambien expresamente', async () => {
+    const auth = `Bearer ${adminTokens[0]}`;
+    const features = {
+      welcome: '',
+      receptionPhone: '',
+      receptionHours: 'Lunes a viernes por la mañana',
+      reschedule: false,
+      notifyReception: false,
+      reminderHours: 0,
+      reminderTemplateName: '',
+      reminderTemplateLanguage: 'es_ES',
+      restrictHours: false,
+      hours: [],
+    };
+    const configure = (extra: Record<string, unknown>) =>
+      request(server)
+        .patch('/settings/whatsapp-booking')
+        .set('Authorization', auth)
+        .send({
+          clinicEnabled: true,
+          askReason: true,
+          horizonDays: 30,
+          leadMinutes: 0,
+          practitionerIds: [practitioner],
+          features: { ...features, ...extra },
+        })
+        .expect(200);
+    let sequence = 0;
+    const reception = async () =>
+      (
+        (
+          await request(server)
+            .post(`${prefix}/messages`)
+            .set('Authorization', `Bearer ${token}`)
+            .send({
+              phone: '+34600000111',
+              text: 'RECEPCIÓN',
+              messageId: `reception-contact-${++sequence}`,
+            })
+            .expect(201)
+        ).body as MessageReply
+      ).reply;
+    await owner.query(
+      "UPDATE iam.tenants SET phone = '910 111 222' WHERE id = $1",
+      [tenants[0].id],
+    );
+    try {
+      const saved = await configure({});
+      expect((saved.body as { clinicContact: unknown }).clinicContact).toEqual({
+        phone: '910 111 222',
+        hours: 'De lunes a domingo de 0:00 a 23:59',
+      });
+      const clinic = await reception();
+      expect(clinic).toContain('Teléfono: 910 111 222.');
+      expect(clinic).toContain('Horario: De lunes a domingo de 0:00 a 23:59.');
+      // El texto antiguo no manda sobre el horario real.
+      expect(clinic).not.toContain('por la mañana');
+
+      await configure({
+        receptionPhone: '+34 900 000 000',
+        customReceptionHours: true,
+      });
+      const custom = await reception();
+      expect(custom).toContain('Teléfono: +34 900 000 000.');
+      expect(custom).toContain('Horario: Lunes a viernes por la mañana.');
+    } finally {
+      await configure({ receptionHours: '', customReceptionHours: false });
+      await owner.query('UPDATE iam.tenants SET phone = NULL WHERE id = $1', [
+        tenants[0].id,
+      ]);
+    }
+  });
+
   it('allows distinct fictional identities on the explicitly configured demo phone only', async () => {
     const phone = '+34600000333';
     process.env.WHATSAPP_BOOKING_DEMO_SHARED_PHONE = phone;

@@ -10,7 +10,10 @@ import {
   searchPatientsAction,
 } from "@/lib/actions/patients";
 import { formatPhone } from "@/lib/phone";
-import type { InsuranceOption } from "@/lib/insurance";
+import {
+  choosableInsuranceOptions,
+  type InsuranceOption,
+} from "@/lib/insurance-options";
 import { PossibleDuplicateWarning } from "@/components/patients/possible-duplicate-warning";
 import { usePatientFields } from "@/components/appointments/appointment-form";
 import { cn, formatDocumentId } from "@/lib/utils";
@@ -425,7 +428,7 @@ export function PatientPicker() {
                 }
               >
                 <option value="">Sin especificar</option>
-                {insuranceOptions?.map((option) => (
+                {choosableInsuranceOptions(insuranceOptions).map((option) => (
                   <option key={option.id} value={option.id}>
                     {option.label}
                   </option>

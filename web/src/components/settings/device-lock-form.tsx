@@ -4,12 +4,14 @@ import { useRef, useState, useTransition } from "react";
 import { ClipboardDocumentIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ConfirmActionButton } from "@/components/settings/confirm-action-button";
 import {
   generateDeviceCredentialAction,
   revokeDeviceCredentialAction,
   updateDeviceLockAction,
 } from "@/lib/actions/settings";
 import type { DeviceLock } from "@/lib/types";
+import { useUnsavedChangesWarning } from "@/lib/unsaved-changes";
 
 interface DeviceLockFormProps {
   initialDeviceLock: DeviceLock;
@@ -22,6 +24,11 @@ interface DeviceLockFormProps {
 // nuevo (lo que además revoca el anterior).
 export function DeviceLockForm({ initialDeviceLock }: DeviceLockFormProps) {
   const [deviceLock, setDeviceLock] = useState(initialDeviceLock);
+  // Lo marcado en la casilla, que no se aplica hasta pulsar «Guardar» (el
+  // criterio de toda la página de Configuración: nada se guarda solo).
+  const [enabled, setEnabled] = useState(initialDeviceLock.enabled);
+  const changed = enabled !== deviceLock.enabled;
+  useUnsavedChangesWarning(changed);
   const [newToken, setNewToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -49,13 +56,15 @@ export function DeviceLockForm({ initialDeviceLock }: DeviceLockFormProps) {
       ? `${window.location.origin}/device-auth?t=${newToken}`
       : null;
 
-  function toggleEnabled(enabled: boolean) {
+  function saveEnabled() {
     setError(null);
-    setDeviceLock((prev) => ({ ...prev, enabled }));
     runOnce(async () => {
       const state = await updateDeviceLockAction(enabled);
       if (state.error) setError(state.error);
-      if (state.deviceLock) setDeviceLock(state.deviceLock);
+      if (state.deviceLock) {
+        setDeviceLock(state.deviceLock);
+        setEnabled(state.deviceLock.enabled);
+      }
     });
   }
 
@@ -73,17 +82,13 @@ export function DeviceLockForm({ initialDeviceLock }: DeviceLockFormProps) {
     });
   }
 
-  function revoke() {
+  async function revoke(): Promise<{ error?: string }> {
     setError(null);
     setNewToken(null);
-    runOnce(async () => {
-      const state = await revokeDeviceCredentialAction();
-      if (state.error) {
-        setError(state.error);
-        return;
-      }
-      if (state.deviceLock) setDeviceLock(state.deviceLock);
-    });
+    const state = await revokeDeviceCredentialAction();
+    if (state.error) return { error: state.error };
+    if (state.deviceLock) setDeviceLock(state.deviceLock);
+    return {};
   }
 
   async function copyLink() {
@@ -97,8 +102,8 @@ export function DeviceLockForm({ initialDeviceLock }: DeviceLockFormProps) {
       <label className="flex items-start gap-3">
         <span className="flex h-lh shrink-0 items-center">
           <Checkbox
-            checked={deviceLock.enabled}
-            onCheckedChange={(checked) => toggleEnabled(checked === true)}
+            checked={enabled}
+            onCheckedChange={(checked) => setEnabled(checked === true)}
             disabled={pending}
           />
         </span>
@@ -112,6 +117,27 @@ export function DeviceLockForm({ initialDeviceLock }: DeviceLockFormProps) {
           </span>
         </span>
       </label>
+
+      {changed && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" onClick={saveEnabled} disabled={pending}>
+            {pending ? "Guardando..." : "Guardar"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setEnabled(deviceLock.enabled)}
+            disabled={pending}
+          >
+            Cancelar
+          </Button>
+          <p className="text-sm text-muted-foreground">
+            {enabled
+              ? "Al guardar, los profesionales solo podrán entrar desde los ordenadores autorizados."
+              : "Al guardar, los profesionales podrán entrar desde cualquier ordenador."}
+          </p>
+        </div>
+      )}
 
       {deviceLock.enabled && !deviceLock.hasCredential && (
         <p className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400">
@@ -138,14 +164,20 @@ export function DeviceLockForm({ initialDeviceLock }: DeviceLockFormProps) {
               : "Generar credencial"}
           </Button>
           {deviceLock.hasCredential && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={revoke}
-              disabled={pending}
-            >
-              Revocar
-            </Button>
+            <ConfirmActionButton
+              label="Revocar"
+              accessibleLabel="Revocar la credencial"
+              title="¿Revocar la credencial?"
+              description={
+                deviceLock.enabled
+                  ? "Todos los ordenadores instalados dejan de estar autorizados y, hasta que generes otra, ningún profesional podrá iniciar sesión."
+                  : "Todos los ordenadores instalados dejan de estar autorizados. Si activas la restricción, tendrás que generar otra."
+              }
+              confirm="Revocar"
+              done="Credencial revocada."
+              destructive
+              onConfirm={revoke}
+            />
           )}
         </div>
       </div>
@@ -177,7 +209,11 @@ export function DeviceLockForm({ initialDeviceLock }: DeviceLockFormProps) {
         </div>
       )}
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

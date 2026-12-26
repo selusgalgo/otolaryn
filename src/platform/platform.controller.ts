@@ -21,6 +21,7 @@ import {
   logoFileToDataUri,
   MAX_LOGO_UPLOAD_BYTES,
 } from '../settings/clinic-logo.util';
+import { parseClinicProfileFields } from '../settings/clinic-profile.util';
 import { UpdateAppointmentDefaultsDto } from '../settings/dto/update-appointment-defaults.dto';
 import { UpdateConsultationTemplateDto } from '../settings/dto/update-consultation-template.dto';
 import { UpdateScheduleDto } from '../settings/dto/update-schedule.dto';
@@ -136,20 +137,14 @@ export class PlatformController {
   )
   async updateClinicProfile(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body('name') name?: string,
-    @Body('tagline') tagline?: string,
-    @Body('address') address?: string,
-    @Body('phone') phone?: string,
-    @Body('removeLogo') removeLogoRaw?: string,
+    @Body() body: Record<string, unknown>,
     @UploadedFile() file?: Express.Multer.File,
   ) {
-    if (!name?.trim()) {
-      throw new BadRequestException('El nombre de la clínica es obligatorio');
-    }
+    const fields = parseClinicProfileFields(body);
     // See SettingsController's own clinic-profile PATCH for why size > 0,
     // not just truthiness, is what means "a file was actually chosen".
     const hasFile = Boolean(file && file.size > 0);
-    const removeLogo = removeLogoRaw === 'true';
+    const removeLogo = body.removeLogo === 'true';
     if (hasFile && removeLogo) {
       throw new BadRequestException(
         'No se puede subir un logo nuevo y quitarlo a la vez',
@@ -161,13 +156,7 @@ export class PlatformController {
         ? null
         : undefined;
 
-    return this.platform.updateClinicProfile(id, {
-      name: name.trim(),
-      tagline: tagline?.trim() || null,
-      address: address?.trim() || null,
-      phone: phone?.trim() || null,
-      logo,
-    });
+    return this.platform.updateClinicProfile(id, { ...fields, logo });
   }
 
   // Solo cuántos pacientes tiene la clínica. Eiduo es encargado del

@@ -14,6 +14,7 @@ import type {
   InsuranceEntity,
   PractitionerSchedules,
   Schedule,
+  WhatsappConnection,
 } from "@/lib/types";
 
 export interface ScheduleFormState {
@@ -62,29 +63,41 @@ export async function completeWhatsappConnection(input: {
   }
 }
 
+// Marca (o desmarca) a mano la revisión de antecedentes o de aseguradoras.
+export async function setSetupReviewAction(
+  kind: "antecedentes" | "insurers",
+  reviewed: boolean,
+): Promise<{ error?: string }> {
+  try {
+    await apiFetch("/settings/setup-status/reviews", {
+      method: "PATCH",
+      body: { [kind]: reviewed },
+    });
+  } catch (err) {
+    return {
+      error:
+        err instanceof ApiError
+          ? err.message
+          : "No se ha podido guardar la revisión.",
+    };
+  }
+  revalidatePath("/settings");
+  revalidatePath("/dashboard");
+  return {};
+}
+
+// Solo comprueba la conexión ya activa: no activa nada.
 export async function checkWhatsappConnection(): Promise<{
-  status?: string;
+  connection?: WhatsappConnection;
   error?: string;
-  warning?: string;
 }> {
   try {
-    const current = await apiFetch<{ status: string }>(
-      "/settings/whatsapp-connection",
+    const connection = await apiFetch<WhatsappConnection>(
+      "/settings/whatsapp-connection/check",
+      { method: "POST" },
     );
-    if (current.status !== "pending") return current;
-    try {
-      return await apiFetch("/settings/whatsapp-connection/activate", {
-        method: "POST",
-      });
-    } catch (err) {
-      return {
-        status: "pending",
-        warning:
-          err instanceof ApiError
-            ? err.message
-            : "No se ha podido comprobar la activación.",
-      };
-    }
+    revalidatePath("/settings");
+    return { connection };
   } catch (err) {
     return {
       error:
@@ -93,6 +106,29 @@ export async function checkWhatsappConnection(): Promise<{
           : "No se ha podido comprobar la conexión.",
     };
   }
+}
+
+// Activa una cuenta ya vinculada (Meta empieza a enviar sus mensajes) y la
+// comprueba para conocer su número.
+export async function activateWhatsappConnection(): Promise<{
+  connection?: WhatsappConnection;
+  error?: string;
+}> {
+  try {
+    await apiFetch("/settings/whatsapp-connection/activate", {
+      method: "POST",
+    });
+  } catch (err) {
+    return {
+      error:
+        err instanceof ApiError
+          ? err.message
+          : "No se ha podido activar la conexión.",
+    };
+  }
+  const checked = await checkWhatsappConnection();
+  revalidatePath("/settings");
+  return checked.connection ? checked : { connection: { status: "ready" } };
 }
 
 export async function updateWhatsappBookingAction(
@@ -113,8 +149,12 @@ export async function updateWhatsappBookingAction(
         ),
         features: {
           welcome: String(formData.get("welcome") ?? "").trim(),
-          receptionPhone: String(formData.get("receptionPhone") ?? "").trim(),
+          // Otro teléfono u otro horario solo si se marca expresamente.
+          receptionPhone: formData.has("ownReceptionPhone")
+            ? String(formData.get("receptionPhone") ?? "").trim()
+            : "",
           receptionHours: String(formData.get("receptionHours") ?? "").trim(),
+          customReceptionHours: formData.has("customReceptionHours"),
           reschedule: formData.has("reschedule"),
           notifyReception: formData.has("notifyReception"),
           reminderHours: Number(formData.get("reminderHours")),
@@ -476,9 +516,8 @@ export interface CatalogActionState {
   error?: string;
 }
 
-// Called imperatively from AntecedenteTypesForm (a client component), not
-// bound to a <form> — each row's own add/rename/toggle/delete is its own
-// small mutation, not one big submit like ScheduleForm's whole week.
+// Called from CatalogList's dialogs (antecedentes and aseguradoras): each
+// save, (de)activation or deletion is confirmed there first.
 export async function createAntecedenteTypeAction(
   name: string,
   category: AntecedenteCategory,
@@ -547,19 +586,38 @@ export async function createInsuranceEntityAction(
 
 export async function updateInsuranceEntityAction(
   id: string,
-  name: string,
+  patch: { name?: string; active?: boolean },
 ): Promise<CatalogActionState> {
   try {
     await apiFetch<InsuranceEntity>(`/insurance-entities/${id}`, {
       method: "PATCH",
-      body: { name },
+      body: patch,
     });
   } catch (err) {
     if (err instanceof ApiError) return { error: err.message };
-    return { error: "No se pudo renombrar la aseguradora." };
+    return { error: "No se pudo guardar la aseguradora." };
   }
   revalidatePath("/settings");
   return {};
+}
+
+// Unifica `id` en `targetId`: sus pacientes y consultas pasan a `targetId`
+// y `id` desaparece. Para las duplicadas por erratas de una importación.
+export async function mergeInsuranceEntityAction(
+  id: string,
+  targetId: string,
+): Promise<{ error?: string; patients?: number; clinicalEntries?: number }> {
+  try {
+    const moved = await apiFetch<{ patients: number; clinicalEntries: number }>(
+      `/insurance-entities/${id}/merge`,
+      { method: "POST", body: { targetId } },
+    );
+    revalidatePath("/settings");
+    return moved;
+  } catch (err) {
+    if (err instanceof ApiError) return { error: err.message };
+    return { error: "No se pudo unificar la aseguradora." };
+  }
 }
 
 export async function deleteInsuranceEntityAction(

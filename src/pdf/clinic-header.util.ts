@@ -7,6 +7,11 @@ export interface ClinicProfileData {
   tagline: string | null;
   address: string | null;
   phone: string | null;
+  // CIF, email, web y nº de registro sanitario: cada uno solo si está.
+  taxId?: string | null;
+  email?: string | null;
+  website?: string | null;
+  healthRegistryNumber?: string | null;
   // A data: URI (base64) or null — see Tenant.logo's own comment for why
   // this is never a file path/URL. pdfmake's `image` content accepts a
   // data: URI directly, so this never touches PdfService's
@@ -80,10 +85,31 @@ export function clinicHeader(clinic: ClinicProfileData): Content[] {
       margin: [0, 5, 0, 0],
     });
   }
-  if (clinic.phone) {
+  // Teléfono, email y web en una línea; CIF y registro sanitario en otra.
+  // Cada dato solo si la clínica lo ha rellenado.
+  const contact = [
+    clinic.phone ? `Tel.: ${clinic.phone}` : null,
+    clinic.email,
+    clinic.website,
+  ].filter(Boolean);
+  if (contact.length > 0) {
     textStack.push({
-      text: `Tel.: ${clinic.phone}`,
+      text: contact.join(' · '),
       fontSize: 9,
+      color: HEADER_COLOR,
+      margin: [0, 2, 0, 0],
+    });
+  }
+  const legal = [
+    clinic.taxId ? `CIF: ${clinic.taxId}` : null,
+    clinic.healthRegistryNumber
+      ? `N.º de registro sanitario: ${clinic.healthRegistryNumber}`
+      : null,
+  ].filter(Boolean);
+  if (legal.length > 0) {
+    textStack.push({
+      text: legal.join(' · '),
+      fontSize: 8,
       color: HEADER_COLOR,
       margin: [0, 2, 0, 0],
     });

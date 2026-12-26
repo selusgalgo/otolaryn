@@ -302,3 +302,62 @@ export function useFormDirtyState(onDirtyChange?: (dirty: boolean) => void) {
     onClickCapture,
   };
 }
+
+// Un diálogo con formulario que, al cerrarse por Escape, por un clic fuera
+// o por la X, pregunta antes de perder lo escrito. El formulario de dentro
+// avisa de sus cambios con setDirty (onDirtyChange de useFormDirtyState) y,
+// al guardarse, cierra con close(), que no pregunta.
+export function useGuardedDialog() {
+  const [open, setOpen] = useState(false);
+  const dirtyRef = useRef(false);
+
+  const onOpenChange = useCallback((next: boolean) => {
+    if (next) {
+      setOpen(true);
+      return;
+    }
+    whenDiscardConfirmed(dirtyRef.current, () => {
+      dirtyRef.current = false;
+      setOpen(false);
+    });
+  }, []);
+
+  const close = useCallback(() => {
+    dirtyRef.current = false;
+    setOpen(false);
+  }, []);
+
+  const setDirty = useCallback((dirty: boolean) => {
+    dirtyRef.current = dirty;
+  }, []);
+
+  return { open, onOpenChange, close, setDirty };
+}
+
+// Un formulario con «Guardar» (useActionState): avisa al salir de la página
+// —o, con onDirtyChange, al cerrar el diálogo que lo contiene— si hay
+// cambios, y deja de avisar en cuanto el servidor confirma que se guardó.
+// `saved` cambia con cada respuesta correcta (p. ej. state.success ? state
+// : null). Se reparte formProps en el <form>.
+export function useSavedFormGuard(
+  saved: unknown,
+  onDirtyChange?: (dirty: boolean) => void,
+) {
+  const dirty = useFormDirtyState(onDirtyChange);
+  const { captureBaseline } = dirty;
+  useUnsavedChangesWarning(dirty.isDirty);
+
+  useEffect(() => {
+    if (saved) captureBaseline();
+  }, [saved, captureBaseline]);
+
+  return {
+    isDirty: dirty.isDirty,
+    formProps: {
+      ref: dirty.formRef,
+      onInputCapture: dirty.onInputCapture,
+      onChangeCapture: dirty.onChangeCapture,
+      onClickCapture: dirty.onClickCapture,
+    },
+  };
+}

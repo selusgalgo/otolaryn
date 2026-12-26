@@ -32,8 +32,15 @@ export class WhatsappHoursDto {
 
 export class WhatsappFeaturesDto {
   @IsString() @MaxLength(300) welcome: string;
+  // Vacío: WhatsApp da el teléfono de la clínica (Datos de la clínica). Solo
+  // si se escribe uno, da ese en su lugar.
   @IsString() @MaxLength(40) receptionPhone: string;
+  // Solo se usa con customReceptionHours; si no, WhatsApp da el horario real
+  // de la clínica (Configuración → Horario).
   @IsString() @MaxLength(160) receptionHours: string;
+  @ValidateIf((_, value) => value !== undefined)
+  @IsBoolean()
+  customReceptionHours?: boolean;
   @IsBoolean() reschedule: boolean;
   @IsBoolean() notifyReception: boolean;
   @IsInt() @Min(0) @Max(168) reminderHours: number;
@@ -60,6 +67,7 @@ export const defaultWhatsappFeatures: WhatsappFeaturesDto = {
   welcome: '',
   receptionPhone: '',
   receptionHours: '',
+  customReceptionHours: false,
   reschedule: false,
   notifyReception: false,
   reminderHours: 0,

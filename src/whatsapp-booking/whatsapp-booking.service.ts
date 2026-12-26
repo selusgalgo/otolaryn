@@ -10,6 +10,10 @@ import {
   type WhatsappVisitType,
 } from '../settings/dto/whatsapp-features.dto';
 import { whatsappVisitTypes } from '../settings/appointment-types/appointment-types.service';
+import {
+  clinicContact,
+  receptionContact,
+} from '../settings/whatsapp-reception.util';
 import { AppointmentsService } from '../appointments/appointments.service';
 import { PENDING_APPOINTMENT_STATUSES } from '../appointments/entities/appointment.entity';
 import type { CurrentUserPayload } from '../iam/current-user.decorator';
@@ -92,11 +96,19 @@ export class WhatsappBookingService {
       this.context.tenantId,
       settings.practitionerIds,
     );
+    // El teléfono y el horario que da a los pacientes son los de la clínica,
+    // salvo que se hayan cambiado expresamente para WhatsApp.
+    const features = { ...defaultWhatsappFeatures, ...settings.features };
+    const reception = receptionContact(
+      features,
+      await clinicContact(this.context.manager, this.context.tenantId),
+    );
     return {
       ...settings,
       features: {
-        ...defaultWhatsappFeatures,
-        ...settings.features,
+        ...features,
+        receptionPhone: reception.phone,
+        receptionHours: reception.hours,
         visitTypes,
       },
     };
