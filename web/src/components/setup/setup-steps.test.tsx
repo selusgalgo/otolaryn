@@ -43,6 +43,10 @@ describe("asistente de configuración", () => {
     expect(
       screen.getByRole("heading", { name: "Quién pasa consulta" }),
     ).toBeInTheDocument();
+    // Para quien usa teclado o lector de pantalla.
+    expect(
+      screen.getByRole("heading", { name: "Quién pasa consulta" }),
+    ).toHaveFocus();
     const [first, second] = screen.getAllByRole("link");
     expect(first).toHaveTextContent("Paso 1: Tu clínica (revisado)");
     expect(second).toHaveAttribute("aria-current", "step");

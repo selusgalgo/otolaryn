@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CheckIcon } from "@heroicons/react/24/solid";
 import { stepHref, type SetupStep } from "@/lib/setup-assistant";
 import { cn } from "@/lib/utils";
+import { StepHeading } from "./step-heading";
 
 // «Paso 2 de 6» y un tramo por paso. Se puede ir a cualquiera: nada obliga a
 // seguir el orden.
@@ -64,9 +65,7 @@ export function SetupProgress({
           Paso {position} de {steps.length}
           {current.optional && " · Se puede saltar"}
         </p>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {current.title}
-        </h1>
+        <StepHeading key={current.key}>{current.title}</StepHeading>
         <p className="text-muted-foreground">{current.description}</p>
       </div>
     </div>

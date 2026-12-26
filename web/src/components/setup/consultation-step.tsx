@@ -120,9 +120,7 @@ export function ConsultationStep({
         pending={pending}
         error={error}
         label={
-          toReview.length > 0
-            ? "Marcar listas como revisadas y continuar"
-            : "Continuar"
+          toReview.length > 0 ? "Dar por revisado y continuar" : "Continuar"
         }
         onContinue={() => save(() => saveConsultationStepAction(toReview))}
       />

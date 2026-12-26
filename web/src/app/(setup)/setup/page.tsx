@@ -20,6 +20,7 @@ import {
   currentStep,
   neighbours,
   setupSteps,
+  stepHref,
   type SetupStepKey,
 } from "@/lib/setup-assistant";
 import type {
@@ -65,6 +66,9 @@ export default async function SetupPage({
   const steps = setupSteps(practitioners.length);
   const confirmed = setup.assistant.confirmedSteps;
   const step = currentStep(steps, confirmed, requested);
+  // El paso va siempre en la dirección: «atrás» en el navegador vuelve al que
+  // se estaba viendo, no al primero sin revisar.
+  if (requested !== step.key) redirect(stepHref(step.key));
 
   return (
     <div className="space-y-6">

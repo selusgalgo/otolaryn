@@ -36,28 +36,26 @@ export function StepFooter({
           {error}
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {previous ? (
+      <div className="flex flex-wrap items-center gap-3">
+        {previous && (
           <Button asChild variant="outline">
             <Link href={stepHref(previous)}>Atrás</Link>
           </Button>
-        ) : (
-          <span />
         )}
-        <div className="flex flex-wrap items-center gap-3">
-          {skipTo && (
-            <Button asChild variant="ghost">
-              <Link href={stepHref(skipTo)}>Saltar por ahora</Link>
-            </Button>
-          )}
-          <Button
-            type={onContinue ? "button" : "submit"}
-            disabled={pending}
-            onClick={onContinue}
-          >
-            {pending ? "Guardando..." : label}
+        {skipTo && (
+          <Button asChild variant="ghost" className="ml-auto">
+            <Link href={stepHref(skipTo)}>Saltar por ahora</Link>
           </Button>
-        </div>
+        )}
+        <Button
+          type={onContinue ? "button" : "submit"}
+          disabled={pending}
+          onClick={onContinue}
+          // Con «Saltar» no caben los tres en una fila de móvil.
+          className={skipTo ? "max-sm:w-full" : "ml-auto"}
+        >
+          {pending ? "Guardando..." : label}
+        </Button>
       </div>
     </div>
   );

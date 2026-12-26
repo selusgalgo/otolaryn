@@ -17,6 +17,7 @@ import type { DaySchedule, TimeSlot } from "@/lib/types";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
 import { WEEKDAY_LABELS } from "@/lib/schedule-summary";
 import { useSavedFormGuard } from "@/lib/unsaved-changes";
+import { cn } from "@/lib/utils";
 
 const DEFAULT_SLOT: TimeSlot = { startTime: "09:00", endTime: "18:00" };
 
@@ -126,7 +127,7 @@ export function ScheduleForm({
     <form
       {...guard.formProps}
       onSubmit={keepValuesOnSubmit(formAction)}
-      className="grid max-w-2xl gap-4"
+      className={cn("grid gap-4", !renderFooter && "max-w-2xl")}
     >
       {children}
       <div className="divide-y">
