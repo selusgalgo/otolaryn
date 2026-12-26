@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { RichTextEditor } from "./rich-text-editor";
@@ -69,5 +69,69 @@ describe("RichTextEditor — barra de herramientas", () => {
     await renderEditor("<h2>Ya es subtítulo</h2>");
     const trigger = screen.getByRole("button", { name: "Encabezados" });
     await waitFor(() => expect(trigger.className).toContain("bg-accent"));
+  });
+});
+
+// Para llegar al texto con el tabulador había que pasar por los seis botones
+// de cada barra, y el texto no tenía nombre para un lector de pantalla.
+describe("RichTextEditor — teclado y lectores de pantalla", () => {
+  it("el texto se anuncia con el nombre de su campo", async () => {
+    render(
+      <>
+        <span id="motivo-label">Motivo de consulta</span>
+        <RichTextEditor value="" onChange={vi.fn()} labelledBy="motivo-label" />
+      </>,
+    );
+    expect(
+      await screen.findByRole("textbox", { name: "Motivo de consulta" }),
+    ).toHaveAttribute("aria-multiline", "true");
+  });
+
+  it("con autoFocus el cursor empieza en el texto", async () => {
+    render(<RichTextEditor value="<p>Hola</p>" onChange={vi.fn()} autoFocus />);
+    await waitFor(() =>
+      expect(document.querySelector(".ProseMirror")).toHaveFocus(),
+    );
+  });
+
+  // jsdom no aplica CSS: se comprueba que la caja lleva el mismo anillo de
+  // foco que los demás campos, solo mientras se escribe en el texto.
+  it("la caja se marca como los demás campos mientras se escribe en ella", async () => {
+    render(<RichTextEditor value="" onChange={vi.fn()} />);
+    const text = await screen.findByRole("textbox");
+    const box = screen.getByRole("toolbar").parentElement;
+    expect(box).toContainElement(text);
+    expect(box).toHaveClass(
+      "has-[[role=textbox]:focus]:border-ring",
+      "has-[[role=textbox]:focus]:ring-3",
+      "has-[[role=textbox]:focus]:ring-ring/50",
+    );
+  });
+
+  it("la barra de formato es una sola parada del tabulador y se recorre con las flechas", async () => {
+    await renderEditor("<p>Hola</p>");
+    const user = userEvent.setup();
+    const toolbar = screen.getByRole("toolbar", { name: "Formato del texto" });
+    const buttons = within(toolbar).getAllByRole("button");
+    expect(buttons).toHaveLength(6);
+    expect(buttons.filter((b) => b.tabIndex === 0)).toHaveLength(1);
+
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Negrita" })).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("button", { name: "Cursiva" })).toHaveFocus();
+    await user.keyboard("{End}");
+    expect(screen.getByRole("button", { name: "Cita" })).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("button", { name: "Negrita" })).toHaveFocus();
+    await user.keyboard("{ArrowLeft}");
+    expect(screen.getByRole("button", { name: "Cita" })).toHaveFocus();
+    expect(buttons.filter((b) => b.tabIndex === 0)).toEqual([
+      screen.getByRole("button", { name: "Cita" }),
+    ]);
+
+    // Un Tab más y ya se escribe.
+    await user.tab();
+    expect(document.querySelector(".ProseMirror")).toHaveFocus();
   });
 });

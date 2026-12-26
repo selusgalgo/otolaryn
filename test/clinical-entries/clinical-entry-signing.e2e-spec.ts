@@ -492,6 +492,127 @@ describe('Consultas — firma, adendas y reasignación', () => {
         .post(`/appointments/${appointmentId}/consultation`)
         .set(as(tag));
 
+    // Una cita de hoy, ya empezada: se mete directamente en la base de datos
+    // porque por la API no se da una cita a una hora que ya ha pasado. Cada
+    // una, 5 minutos más tarde desde las 00:00 de la clínica, para que no se
+    // solapen (appointments_no_double_booking).
+    let bookedToday = 0;
+    async function bookNow(
+      status: 'scheduled' | 'confirmed' | 'arrived' = 'scheduled',
+    ): Promise<string> {
+      bookedToday += 1;
+      const client = await owner.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`SELECT set_config('app.tenant_id', $1, true)`, [
+          tenant.id,
+        ]);
+        const {
+          rows: [{ id }],
+        } = await client.query<{ id: string }>(
+          `INSERT INTO public.appointments
+             (tenant_id, patient_id, practitioner_id, scheduled_at, duration_minutes, status)
+           VALUES ($1, $2, $3,
+             (date_trunc('day', now() AT TIME ZONE 'Europe/Madrid')
+               + make_interval(mins => $4 * 5)) AT TIME ZONE 'Europe/Madrid',
+             5, $5)
+           RETURNING id`,
+          [tenant.id, tenant.patientId, ids.profesional, bookedToday, status],
+        );
+        await client.query('COMMIT');
+        return id;
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+    }
+
+    const statusOf = async (appointmentId: string) =>
+      (
+        (
+          await request(server)
+            .get(`/appointments/${appointmentId}`)
+            .set(as('recepcion'))
+        ).body as { status: string }
+      ).status;
+
+    it('una cita de hoy pasa a «En consulta» al iniciar o retomar su consulta', async () => {
+      for (const status of ['scheduled', 'confirmed', 'arrived'] as const) {
+        const appointmentId = await bookNow(status);
+        expect((await start('profesional', appointmentId)).status).toBe(200);
+        expect(await statusOf(appointmentId)).toBe('in_consultation');
+      }
+
+      // Recepción la devuelve a «Ha llegado» y el profesional retoma el
+      // borrador: vuelve a estar «En consulta».
+      const appointmentId = await bookNow();
+      const draft = (await start('profesional', appointmentId))
+        .body as EntryResponse;
+      await request(server)
+        .patch(`/appointments/${appointmentId}`)
+        .set(as('recepcion'))
+        .send({ status: 'arrived' })
+        .expect(200);
+      const again = await start('profesional', appointmentId);
+      expect((again.body as EntryResponse).id).toBe(draft.id);
+      expect(await statusOf(appointmentId)).toBe('in_consultation');
+    });
+
+    it('con la misma regla que cambiarla a mano: un administrador sí, otro profesional no', async () => {
+      const byAdmin = await bookNow();
+      expect((await start('admin-sin', byAdmin)).status).toBe(200);
+      expect(await statusOf(byAdmin)).toBe('in_consultation');
+
+      // Un profesional no cambia las citas de otro (PATCH da 403).
+      const byOther = await bookNow();
+      expect((await start('otro', byOther)).status).toBe(200);
+      expect(await statusOf(byOther)).toBe('scheduled');
+    });
+
+    // Para que el botón diga «Iniciar», «Seguir» o «Ver consulta».
+    it('la cita dice si ya tiene consulta; a recepción, solo si está firmada', async () => {
+      const appointmentId = await book('14:00');
+      const consultationOf = async (tag: string) => {
+        const detail = await request(server)
+          .get(`/appointments/${appointmentId}`)
+          .set(as(tag))
+          .expect(200);
+        const list = await request(server)
+          .get(`/appointments?patientId=${tenant.patientId}&pageSize=100`)
+          .set(as(tag))
+          .expect(200);
+        const status = (detail.body as { consultationStatus: string | null })
+          .consultationStatus;
+        const inList = (
+          list.body as {
+            data: { id: string; consultationStatus: string | null }[];
+          }
+        ).data.find((a) => a.id === appointmentId);
+        expect(inList?.consultationStatus).toBe(status);
+        return status;
+      };
+
+      expect(await consultationOf('profesional')).toBeNull();
+      const draft = (await start('profesional', appointmentId))
+        .body as EntryResponse;
+      expect(await consultationOf('profesional')).toBe('borrador');
+      expect(await consultationOf('admin-sin')).toBe('borrador');
+      // Recepción nunca ve borradores.
+      expect(await consultationOf('recepcion')).toBeNull();
+
+      expect((await finalize('profesional', draft.id)).status).toBe(200);
+      expect(await consultationOf('profesional')).toBe('firmada');
+      expect(await consultationOf('recepcion')).toBe('firmada');
+    });
+
+    it('una cita de otro día sigue pendiente: aún le toca su recordatorio', async () => {
+      const appointmentId = await book('13:00');
+      expect((await start('profesional', appointmentId)).status).toBe(200);
+      expect(await statusOf(appointmentId)).toBe('scheduled');
+    });
+
     // Fase 4: una cita «En consulta» también se completa al firmar.
     it('al firmar completa la cita aunque esté «En consulta»', async () => {
       const appointmentId = await book('12:00');

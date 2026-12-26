@@ -8,7 +8,7 @@ import {
   fetchAppointmentDefaults,
   fetchAppointmentTypes,
 } from "@/lib/appointment-defaults";
-import { QUICK_STATUSES } from "@/lib/appointment-status";
+import { QUICK_FROM_STATUSES, QUICK_STATUSES } from "@/lib/appointment-status";
 import { fetchAllAppointments } from "@/lib/appointments-range";
 import { clinicLocalToUtcIso } from "@/lib/clinic-time";
 import type { OccupancyAppointment } from "@/lib/occupancy";
@@ -18,6 +18,7 @@ import type {
   Appointment,
   AppointmentDefaults,
   AppointmentStatus,
+  ClinicalEntryStatus,
   Honorific,
   Patient,
   Schedule,
@@ -34,7 +35,8 @@ export interface AppointmentFormState {
 export type CreatedPatient = Pick<
   Patient,
   "id" | "firstName" | "lastName" | "documentId" | "phone" | "phone2"
->;
+> &
+  Partial<Pick<Patient, "legacyId" | "dateOfBirth">>;
 
 function appointmentFormError(
   message: string,
@@ -130,6 +132,8 @@ export interface CalendarAppointment {
   practitionerName: string | null;
   practitionerHonorific: Honorific | null;
   notes: string | null;
+  // «Iniciar», «Seguir» o «Ver consulta» (ver Appointment.consultationStatus).
+  consultationStatus?: ClinicalEntryStatus | null;
 }
 
 // Backs the Escritorio's mini-calendar: one call per visible month, called
@@ -169,6 +173,7 @@ export async function getMonthAppointmentsAction(
     practitionerName: a.practitionerName,
     practitionerHonorific: a.practitionerHonorific,
     notes: a.notes,
+    consultationStatus: a.consultationStatus ?? null,
   }));
 }
 
@@ -329,6 +334,8 @@ async function createPatientAndAppointment(
         documentId: patient.documentId,
         phone: patient.phone,
         phone2: patient.phone2,
+        legacyId: patient.legacyId,
+        dateOfBirth: patient.dateOfBirth,
       };
     } catch (err) {
       if (err instanceof ApiError) {
@@ -344,7 +351,13 @@ async function createPatientAndAppointment(
   } else {
     patientId = String(formData.get("patientId") ?? "").trim();
     if (!patientId) {
-      return { error: "Busca un paciente o crea uno nuevo." };
+      // Junto al buscador (PatientPicker), que también lo comprueba antes
+      // de enviar; el mismo texto que AppointmentForm.
+      return {
+        fieldErrors: {
+          patientSearch: "Elige un paciente de la lista o crea uno nuevo.",
+        },
+      };
     }
   }
 
@@ -473,11 +486,31 @@ export async function setAppointmentStatusAction(
   id: string,
   status: AppointmentStatus,
 ): Promise<AppointmentFormState> {
-  if (typeof id !== "string" || !APPOINTMENT_ID.test(id)) {
-    return { error: "La cita no es válida." };
-  }
   if (!QUICK_STATUSES.includes(status)) {
     return { error: "El estado no es válido." };
+  }
+  return patchAppointmentStatus(id, status);
+}
+
+// «Deshacer» en el aviso de un cambio de un clic: vuelve al estado de antes,
+// que solo puede ser uno desde el que se ofrece ese cambio. El mismo permiso
+// que el cambio (lo decide el backend).
+export async function undoAppointmentStatusAction(
+  id: string,
+  status: AppointmentStatus,
+): Promise<AppointmentFormState> {
+  if (!QUICK_FROM_STATUSES.includes(status)) {
+    return { error: "El estado no es válido." };
+  }
+  return patchAppointmentStatus(id, status);
+}
+
+async function patchAppointmentStatus(
+  id: string,
+  status: AppointmentStatus,
+): Promise<AppointmentFormState> {
+  if (typeof id !== "string" || !APPOINTMENT_ID.test(id)) {
+    return { error: "La cita no es válida." };
   }
   try {
     await apiFetch(`/appointments/${id}`, {

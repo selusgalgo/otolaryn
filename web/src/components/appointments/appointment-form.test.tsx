@@ -78,9 +78,11 @@ describe("AppointmentForm con la hora ya elegida", () => {
       target: { value: "otro" },
     });
     // Al elegirlo, el aviso se va sin tener que volver a guardar.
-    expect(
-      screen.queryByText("Selecciona un profesional antes de guardar."),
-    ).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.queryByText("Selecciona un profesional antes de guardar."),
+      ).not.toBeInTheDocument(),
+    );
     submit();
     await waitFor(() => expect(action).toHaveBeenCalled());
     expect((action.mock.calls[0][1] as FormData).get("practitionerId")).toBe(

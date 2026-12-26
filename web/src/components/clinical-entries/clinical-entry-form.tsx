@@ -274,6 +274,14 @@ export function ClinicalEntryForm({
   signing,
 }: ClinicalEntryFormProps) {
   const formId = useId();
+  // «Cambiar fecha o profesional» (ver visitDetailsMissing más abajo). Si se
+  // abre porque falta el responsable, sigue abierto al elegirlo: plegarlo
+  // entonces dejaría al usuario sin el campo que estaba usando.
+  const [visitDetailsOpen, setVisitDetailsOpen] = useState(
+    () =>
+      !!responsible &&
+      !(initialValues?.practitionerUserId ?? responsible.defaultId),
+  );
   // Id del borrador en el servidor: el de la página del borrador, o el que crea
   // el primer autoguardado de un alta. Con él, "Finalizar y firmar" firma ESE
   // borrador en vez de crear una consulta aparte y dejarlo huérfano.
@@ -693,6 +701,15 @@ export function ClinicalEntryForm({
   // escribe.
   const fields = visibleFields(template, initialValues, enabledFields);
 
+  // Fecha y responsable, plegados en una línea con «Cambiar fecha o
+  // profesional»: casi siempre valen como vienen (ahora y el profesional de
+  // la cita) y empujaban lo clínico fuera de la pantalla. Si falta el
+  // responsable se enseñan abiertos para elegirlo. (La fecha solo falta un
+  // instante al montar: se rellena con la hora actual en un efecto.)
+  const visitDetailsMissing = !!responsible && !practitionerId;
+  const showVisitDetails = visitDetailsOpen || visitDetailsMissing;
+  const visitDetailsId = `${formId}-visit-details`;
+
   // Junto a los botones (también en el pie fijo del panel), para que se vea
   // sin subir: cuándo quedó guardado el borrador o por qué no se pudo guardar.
   const draftStatus = serverDraft && (
@@ -817,65 +834,99 @@ export function ClinicalEntryForm({
           lo descartes, para que puedas seguir desde cualquier ordenador.
         </p>
       )}
-      <div className="space-y-2">
-        <Label htmlFor="visitDate">Fecha de la consulta</Label>
-        <Input
-          id="visitDate"
-          name="visitDate"
-          type="datetime-local"
-          value={values.visitDate}
-          onChange={(e) => setField("visitDate", e.target.value)}
-          disabled={pending}
-        />
-        <p className="text-xs text-muted-foreground">
-          Se rellena con la fecha y hora actuales — edítala si la consulta fue
-          en otro momento.
-        </p>
-      </div>
-      {responsible && (
-        <div className="space-y-2">
-          <Label htmlFor="practitionerId">Profesional responsable</Label>
-          <select
-            id="practitionerId"
-            name="practitionerId"
-            required
-            value={practitionerId}
-            onChange={(e) => {
-              setPractitionerId(e.target.value);
-              practitionerIdRef.current = e.target.value;
-              // Que el borrador del servidor recoja el cambio aunque no se
-              // haya tocado ningún texto.
-              lastSyncedRef.current = null;
-              void syncToServer();
-            }}
-            disabled={pending || !!responsible.lockedHint}
-            aria-describedby="practitionerId-hint"
-            className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
-          >
-            <option value="">Elige un profesional…</option>
-            {responsible.options.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <p id="practitionerId-hint" className="text-xs text-muted-foreground">
-            {responsibleHint(responsible, practitionerId)}
+      {!visitDetailsMissing && values.visitDate && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+          <p>
+            Consulta del {readableVisitDate(values.visitDate)}
+            {responsible && responsibleName
+              ? ` · Responsable: ${responsibleName}`
+              : ""}
           </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-expanded={visitDetailsOpen}
+            aria-controls={visitDetailsId}
+            onClick={() => setVisitDetailsOpen((open) => !open)}
+          >
+            Cambiar fecha o profesional
+          </Button>
         </div>
       )}
+      {/* Plegados siguen en el formulario: se envían igual. */}
+      <div id={visitDetailsId} hidden={!showVisitDetails}>
+        <div className="grid gap-4">
+          <div className="space-y-2">
+            <Label htmlFor="visitDate">Fecha de la consulta</Label>
+            <Input
+              id="visitDate"
+              name="visitDate"
+              type="datetime-local"
+              value={values.visitDate}
+              onChange={(e) => setField("visitDate", e.target.value)}
+              disabled={pending}
+            />
+            <p className="text-xs text-muted-foreground">
+              Se rellena con la fecha y hora actuales — edítala si la consulta
+              fue en otro momento.
+            </p>
+          </div>
+          {responsible && (
+            <div className="space-y-2">
+              <Label htmlFor="practitionerId">Profesional responsable</Label>
+              <select
+                id="practitionerId"
+                name="practitionerId"
+                required
+                value={practitionerId}
+                onChange={(e) => {
+                  setPractitionerId(e.target.value);
+                  practitionerIdRef.current = e.target.value;
+                  // Que el borrador del servidor recoja el cambio aunque no se
+                  // haya tocado ningún texto.
+                  lastSyncedRef.current = null;
+                  void syncToServer();
+                }}
+                disabled={pending || !!responsible.lockedHint}
+                aria-describedby="practitionerId-hint"
+                className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
+              >
+                <option value="">Elige un profesional…</option>
+                {responsible.options.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <p
+                id="practitionerId-hint"
+                className="text-xs text-muted-foreground"
+              >
+                {responsibleHint(responsible, practitionerId)}
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
       {fields.map((field) => {
         const label = fieldLabel(template, field);
         const kind = FIELD_KIND[field];
+        // El cursor empieza en el primer campo (normalmente «Motivo»): al
+        // abrir la consulta se quedaba en la barra lateral.
+        const autoFocus = field === fields[0];
         if (kind === "rich") {
+          const labelId = `${formId}-${field}-label`;
           return (
             <div key={field} className="space-y-2">
-              <Label>{label}</Label>
+              <Label id={labelId}>{label}</Label>
               <input type="hidden" name={field} value={values[field]} />
               <RichTextEditor
                 value={values[field]}
                 onChange={(html) => setField(field, html)}
                 disabled={pending}
+                labelledBy={labelId}
+                autoFocus={autoFocus}
               />
             </div>
           );
@@ -891,6 +942,7 @@ export function ClinicalEntryForm({
                 onChange={(e) => setField(field, e.target.value)}
                 disabled={pending}
                 rows={2}
+                autoFocus={autoFocus}
               />
             </div>
           );
@@ -904,6 +956,7 @@ export function ClinicalEntryForm({
               value={values[field]}
               onChange={(e) => setField(field, e.target.value)}
               disabled={pending}
+              autoFocus={autoFocus}
               maxLength={200}
               autoComplete="off"
               list={

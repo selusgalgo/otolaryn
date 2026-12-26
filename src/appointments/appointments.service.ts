@@ -7,6 +7,8 @@ import {
 } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { QueryFailedError, SelectQueryBuilder } from 'typeorm';
+import type { ClinicalEntryStatus } from '../clinical-entries/clinical-entry-draft.util';
+import { ClinicalEntry } from '../clinical-entries/entities/clinical-entry.entity';
 import { Tenant } from '../iam/entities/tenant.entity';
 import { AppointmentType } from '../iam/entities/appointment-type.entity';
 import { type Honorific, User } from '../iam/entities/user.entity';
@@ -48,6 +50,14 @@ export interface AppointmentNames {
   practitionerHonorific: Honorific | null;
   patientName: string | null;
   appointmentTypeName: string | null;
+}
+
+// La consulta que salió de la cita («Iniciar consulta»), para que el botón
+// diga «Iniciar», «Seguir» o «Ver consulta»: 'borrador' mientras se escribe,
+// 'firmada' al cerrarla y null si aún no hay. Recepción nunca ve borradores:
+// a ella solo le llega una firmada.
+export interface AppointmentConsultation {
+  consultationStatus: ClinicalEntryStatus | null;
 }
 
 // Una cita que ya pasó y nadie cerró (ver findUnclosed).
@@ -328,6 +338,24 @@ export class AppointmentsService {
     );
   }
 
+  // Ver AppointmentConsultation. Una cita tiene como mucho una consulta (índice
+  // único en clinical_entries.appointment_id), así que no repite filas.
+  private withConsultation(
+    qb: SelectQueryBuilder<Appointment>,
+    viewer: Pick<CurrentUserPayload, 'role'>,
+  ): SelectQueryBuilder<Appointment> {
+    return qb
+      .leftJoin(
+        ClinicalEntry,
+        'consultation',
+        'consultation.appointmentId = a.id AND consultation.tenantId = a.tenantId AND consultation.deletedAt IS NULL' +
+          (viewer.role === 'recepcion'
+            ? " AND consultation.status <> 'borrador'"
+            : ''),
+      )
+      .addSelect('consultation.status', 'consultationStatus');
+  }
+
   // practitionerName is joined in here (not resolved client-side from the
   // "bookable" practitioner picker list) specifically so a deactivated
   // profesional's name still shows up correctly on their past citas — GET
@@ -337,9 +365,14 @@ export class AppointmentsService {
   async findAll(
     query: ListAppointmentsQueryDto,
     user: CurrentUserPayload,
-  ): Promise<PaginatedResult<Appointment & AppointmentNames>> {
+  ): Promise<
+    PaginatedResult<Appointment & AppointmentNames & AppointmentConsultation>
+  > {
     const direction = query.order === 'desc' ? 'DESC' : 'ASC';
-    const qb = this.withNames(this.repo.createQueryBuilder('a'))
+    const qb = this.withConsultation(
+      this.withNames(this.repo.createQueryBuilder('a')),
+      user,
+    )
       // id as tiebreaker: without it, citas at the same time may repeat or
       // vanish between pages.
       .orderBy('a.scheduledAt', direction)
@@ -368,13 +401,16 @@ export class AppointmentsService {
 
     qb.skip((query.page - 1) * query.pageSize).take(query.pageSize);
 
-    const { entities, raw } = await qb.getRawAndEntities<AppointmentNames>();
+    const { entities, raw } = await qb.getRawAndEntities<
+      AppointmentNames & AppointmentConsultation
+    >();
     const data = entities.map((entry, i) => ({
       ...entry,
       practitionerName: raw[i].practitionerName,
       practitionerHonorific: raw[i].practitionerHonorific,
       patientName: raw[i].patientName,
       appointmentTypeName: raw[i].appointmentTypeName,
+      consultationStatus: raw[i].consultationStatus ?? null,
     }));
     const total = await qb.getCount();
     return { data, total, page: query.page, pageSize: query.pageSize };
@@ -483,12 +519,16 @@ export class AppointmentsService {
   // El detalle de la cita (GET /appointments/:id): con el nombre de quien
   // atiende y del paciente, como en la lista, para que la pantalla no
   // dependa de la lista de profesionales (un profesional no la recibe).
-  async findOneWithNames(id: string): Promise<Appointment & AppointmentNames> {
-    const { entities, raw } = await this.withNames(
-      this.repo.createQueryBuilder('a'),
+  async findOneWithNames(
+    id: string,
+    viewer: Pick<CurrentUserPayload, 'role'>,
+  ): Promise<Appointment & AppointmentNames & AppointmentConsultation> {
+    const { entities, raw } = await this.withConsultation(
+      this.withNames(this.repo.createQueryBuilder('a')),
+      viewer,
     )
       .where('a.id = :id', { id })
-      .getRawAndEntities<AppointmentNames>();
+      .getRawAndEntities<AppointmentNames & AppointmentConsultation>();
     if (entities.length === 0) {
       throw new NotFoundException('Cita no encontrada');
     }
@@ -498,6 +538,7 @@ export class AppointmentsService {
       practitionerHonorific: raw[0].practitionerHonorific,
       patientName: raw[0].patientName,
       appointmentTypeName: raw[0].appointmentTypeName,
+      consultationStatus: raw[0].consultationStatus ?? null,
     };
   }
 

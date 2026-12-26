@@ -27,6 +27,36 @@ describe("StartConsultationButton (Inicio y detalle de la cita)", () => {
     expect(toastError).not.toHaveBeenCalled();
   });
 
+  // Una cita completada ofrecía «Iniciar consulta» y abría la ya firmada.
+  it("dice «Seguir consulta» con un borrador y «Ver consulta» si ya está firmada", () => {
+    const { rerender } = render(
+      <StartConsultationButton
+        appointmentId="a1"
+        consultationStatus="borrador"
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Seguir consulta" }),
+    ).toBeInTheDocument();
+    for (const status of ["firmada", "historica"] as const) {
+      rerender(
+        <StartConsultationButton
+          appointmentId="a1"
+          consultationStatus={status}
+        />,
+      );
+      expect(
+        screen.getByRole("button", { name: "Ver consulta" }),
+      ).toBeInTheDocument();
+    }
+    rerender(
+      <StartConsultationButton appointmentId="a1" consultationStatus={null} />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Iniciar consulta" }),
+    ).toBeInTheDocument();
+  });
+
   it("si el servidor lo rechaza, avisa con su motivo", async () => {
     startConsultation.mockResolvedValue({
       error:
