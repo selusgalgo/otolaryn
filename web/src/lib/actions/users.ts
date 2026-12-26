@@ -170,6 +170,21 @@ export async function setUserActiveAction(
   return {};
 }
 
+// Los borradores de consulta que se perderían al eliminarlo. null si no se ha
+// podido comprobar.
+export async function getUserDeletionImpactAction(
+  userId: string,
+): Promise<{ drafts: number; attachments: number } | null> {
+  if (typeof userId !== "string" || !/^[0-9a-f-]{36}$/i.test(userId)) {
+    return null;
+  }
+  try {
+    return await apiFetch(`/users/${userId}/deletion-impact`);
+  } catch {
+    return null;
+  }
+}
+
 // A hard delete (no form fields, just an id) — called directly from the
 // confirm dialog, not through useActionState/a <form>. The backend rejects
 // deleting your own account, the clinic's last admin, or anyone with
