@@ -334,12 +334,13 @@ export interface TodayDashboard {
   appointments: Appointment[] | null;
   // Omitted (null), not just empty, for recepcion — that role has no
   // access to clinical content at all.
-  clinicalEntries: ClinicalEntry[] | null;
+  // Con el nombre del paciente (null si está dado de baja).
+  clinicalEntries: (ClinicalEntry & { patientName: string | null })[] | null;
   // Borradores de consulta pendientes, todos y sin caducidad (los que escribe
   // o de los que es responsable; todos los de la clínica para un
   // administrador, ordenados por profesional responsable). null para
   // recepción, que no los ve nunca.
-  drafts: ClinicalEntry[] | null;
+  drafts: (ClinicalEntry & { patientName: string | null })[] | null;
 }
 
 export interface AppUser {
@@ -757,4 +758,65 @@ export interface InsuranceEntity {
   // En cuántas fichas y consultas está (GET /insurance-entities).
   inUse?: number;
   createdAt: string;
+}
+
+// Consentimientos (ver src/consents en la API). Los textos los escribe la
+// clínica; cada firma guarda su propia copia.
+export type ConsentKind =
+  "informativa" | "comunicaciones" | "imagen" | "procedimiento";
+
+export interface ConsentTemplate {
+  id: string;
+  kind: ConsentKind;
+  title: string;
+  body: string;
+  version: number;
+  updatedAt: string;
+}
+
+export interface PatientConsentSummary {
+  id: string;
+  // El texto de Configuración del que sale (null si ya no existe).
+  templateId: string | null;
+  kind: ConsentKind;
+  title: string;
+  templateVersion: number;
+  accepted: boolean;
+  signerType: "paciente" | "representante";
+  signerName: string;
+  representativeRelation: string | null;
+  signatureMethod: "trazo" | "nombre";
+  collectedByName: string;
+  signedAt: string;
+  revokedAt: string | null;
+  revokedByName: string | null;
+  // Lo decide la API según el rol (recepción no abre un procedimiento; solo
+  // quien pasa consulta lo revoca).
+  canRead: boolean;
+  canRevoke: boolean;
+}
+
+export interface PatientConsentsView {
+  consents: PatientConsentSummary[];
+  // Los que el usuario actual puede recoger, con su texto.
+  templates: Pick<
+    ConsentTemplate,
+    "id" | "kind" | "title" | "body" | "version"
+  >[];
+  privacyNotice: "none" | "pending" | "signed";
+}
+
+// Registro de accesos (solo administración).
+export interface AccessLogRow {
+  id: string;
+  occurredAt: string;
+  userId: string;
+  userName: string;
+  userRole: string;
+  patientId: string;
+  patientName: string | null;
+  clinicalEntryId: string | null;
+  visitDate: string | null;
+  action: "ficha" | "consulta" | "pdf";
+  detail: "ficha" | "tratamiento" | "informe" | "consentimiento" | null;
 }

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AccessLogModule } from '../access-log/access-log.module';
 import { ImportJobsModule } from '../import-jobs/import-jobs.module';
 import { InsuranceModule } from '../insurance/insurance.module';
 import { PatientsModule } from '../patients/patients.module';
@@ -24,6 +25,7 @@ import { ClinicalEntryAddendaService } from './clinical-entry-addenda.service';
     InsuranceModule,
     ImportJobsModule,
     AttachmentStorageModule,
+    AccessLogModule,
   ],
   controllers: [
     ClinicalEntriesController,

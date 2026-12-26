@@ -28,6 +28,7 @@ interface TenantRow {
   practitioners: number;
   appointment_types: number;
   whatsapp_types: number;
+  privacy_notices: number;
 }
 
 export interface SetupState {
@@ -61,7 +62,10 @@ export class SetupStatusService {
               (SELECT count(*)::int FROM iam.appointment_types a
                  WHERE a.tenant_id = t.id AND a.archived_at IS NULL) AS appointment_types,
               (SELECT count(*)::int FROM iam.appointment_types a
-                 WHERE a.tenant_id = t.id AND a.archived_at IS NULL AND a.whatsapp) AS whatsapp_types
+                 WHERE a.tenant_id = t.id AND a.archived_at IS NULL AND a.whatsapp) AS whatsapp_types,
+              (SELECT count(*)::int FROM public.consent_templates c
+                 WHERE c.tenant_id = t.id AND c.kind = 'informativa'
+                   AND c.archived_at IS NULL) AS privacy_notices
        FROM iam.tenants t
        LEFT JOIN iam.users ua ON ua.id = t.antecedents_reviewed_by
        LEFT JOIN iam.users ui ON ui.id = t.insurers_reviewed_by
@@ -92,6 +96,7 @@ export class SetupStatusService {
         at: row.insurers_reviewed_at,
         by: row.insurers_reviewer,
       },
+      privacyNotices: row.privacy_notices,
       agendaReadyAt: row.agenda_ready_at,
       consultationReadyAt: row.consultation_ready_at,
       whatsapp: await this.whatsapp(row.whatsapp_types),

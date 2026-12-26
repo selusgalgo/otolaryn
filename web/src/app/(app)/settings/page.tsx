@@ -7,6 +7,7 @@ import { AntecedenteTypesForm } from "@/components/settings/antecedente-types-fo
 import { AppointmentDefaultsForm } from "@/components/settings/appointment-defaults-form";
 import { AppointmentTypesList } from "@/components/settings/appointment-types-list";
 import { ClinicProfileForm } from "@/components/settings/clinic-profile-form";
+import { ConsentTemplatesList } from "@/components/settings/consent-templates-list";
 import { DeviceLockForm } from "@/components/settings/device-lock-form";
 import { HolidaysList } from "@/components/settings/holidays-list";
 import { InsuranceEntitiesForm } from "@/components/settings/insurance-entities-form";
@@ -31,6 +32,7 @@ import type {
   AppointmentOutsideSchedule,
   AppointmentType,
   ClinicProfile,
+  ConsentTemplate,
   DeviceLock,
   HolidaySettings,
   InsuranceEntity,
@@ -67,6 +69,7 @@ export default async function SettingsPage() {
     holidays,
     appointmentTypes,
     setup,
+    consentTemplates,
   ] = await Promise.all([
     apiFetch<ClinicProfile>("/settings/clinic-profile"),
     apiFetch<Schedule>("/settings/schedule"),
@@ -81,6 +84,7 @@ export default async function SettingsPage() {
     apiFetch<HolidaySettings>("/settings/holidays"),
     apiFetch<AppointmentType[]>("/settings/appointment-types"),
     apiFetch<SetupState>("/settings/setup-status"),
+    apiFetch<ConsentTemplate[]>("/consent-templates"),
   ]);
   // Solo si la plataforma le ha habilitado WhatsApp. Si la API no deja
   // consultarla (p. ej. un entorno limitado a otra clínica), no se rompe la
@@ -246,6 +250,14 @@ export default async function SettingsPage() {
           </CardHeader>
           <CardContent>
             <InsuranceEntitiesForm initialEntities={insuranceEntities} />
+          </CardContent>
+        </Card>
+      </SettingsSection>
+
+      <SettingsSection id="consents">
+        <Card>
+          <CardContent>
+            <ConsentTemplatesList templates={consentTemplates} />
           </CardContent>
         </Card>
       </SettingsSection>

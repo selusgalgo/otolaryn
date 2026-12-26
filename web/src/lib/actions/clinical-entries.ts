@@ -256,6 +256,23 @@ export async function discardClinicalEntryDraftAction(
   return {};
 }
 
+// ---- Registro de accesos: consulta abierta en el panel de la ficha ---------
+// El panel pinta la consulta con los datos que la ficha ya trae, sin pedirla
+// aparte, así que abrirla no pasaba por la API y no quedaba en el registro de
+// accesos. Al abrirla se pide aquí: la API comprueba que el usuario puede
+// verla y lo apunta (como al abrir su página). Lo que se ve no depende de esto.
+export async function recordConsultaOpenedAction(
+  entryId: string,
+): Promise<void> {
+  try {
+    await apiFetch<ClinicalEntry>(
+      `/clinical-entries/${encodeURIComponent(entryId)}`,
+    );
+  } catch (err) {
+    console.error("No se pudo apuntar la apertura de la consulta", err);
+  }
+}
+
 // ---- Consultas cerradas: adendas (fase 2) ---------------------------------
 // Una consulta firmada o anterior a la firma no se edita: los cambios se
 // añaden como adenda, con autor, fecha y motivo. Las añaden profesionales y

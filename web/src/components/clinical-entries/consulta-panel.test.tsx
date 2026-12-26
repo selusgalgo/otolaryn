@@ -27,9 +27,11 @@ vi.mock("next/navigation", async () => {
     },
   };
 });
+const recordConsultaOpened = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 vi.mock("@/lib/actions/clinical-entries", () => ({
   listClinicalEntryAddendaAction: vi.fn(() => Promise.resolve({ addenda: [] })),
   addClinicalEntryAddendumAction: vi.fn(),
+  recordConsultaOpenedAction: recordConsultaOpened,
 }));
 vi.mock("@/components/clinical-entries/attachments-panel", () => ({
   AttachmentsPanel: () => null,
@@ -201,6 +203,20 @@ describe("ConsultaWorkspace", () => {
     expect(navigationKept).toBe(true);
     expect(consultaParam()).toBeNull();
     expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+  });
+
+  it("cada consulta que se abre en el panel se pide a la API, para que quede en el registro de accesos", () => {
+    recordConsultaOpened.mockClear();
+    renderWorkspace();
+    expect(recordConsultaOpened).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByText("Abrir e1"));
+    expect(recordConsultaOpened).toHaveBeenCalledWith("e1");
+
+    fireEvent.click(
+      within(panel()).getByRole("button", { name: "Consulta anterior" }),
+    );
+    expect(recordConsultaOpened).toHaveBeenLastCalledWith("e2");
   });
 
   it("anterior/siguiente recorren las cerradas saltándose los borradores", () => {

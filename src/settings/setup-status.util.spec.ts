@@ -30,6 +30,7 @@ const facts = (over: Partial<SetupFacts> = {}): SetupFacts => ({
   },
   antecedentsReview: { at: new Date('2026-12-01T10:00:00Z'), by: 'Ana' },
   insurersReview: { at: new Date('2026-12-01T10:00:00Z'), by: null },
+  privacyNotices: 1,
   agendaReadyAt: null,
   consultationReadyAt: null,
   whatsapp: null,
@@ -89,6 +90,19 @@ describe('hitos de la clínica', () => {
       done: false,
       manual: true,
     });
+  });
+
+  it('sin cláusula informativa no está lista para pasar consulta', () => {
+    const [, pending] = buildSetupMilestones(facts({ privacyNotices: 0 }));
+    expect(pending.status).toBe('in_progress');
+    expect(pending.items.find((i) => i.key === 'privacy-notice')).toMatchObject(
+      { done: false, required: true, href: '/settings#consents' },
+    );
+    // Si ya estuvo lista (una clínica que ya funcionaba), requiere atención.
+    const [, wasReady] = buildSetupMilestones(
+      facts({ privacyNotices: 0, consultationReadyAt: new Date() }),
+    );
+    expect(wasReady.status).toBe('attention');
   });
 
   it('WhatsApp es opcional y requiere atención si las reservas están abiertas sin conexión', () => {
