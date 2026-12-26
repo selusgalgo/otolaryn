@@ -77,6 +77,12 @@ export class UsersController {
     return this.users.setActive(id, dto.active, user);
   }
 
+  // Lo que se perdería al eliminarlo: se enseña antes de confirmar.
+  @Get(':id/deletion-impact')
+  deletionImpact(@Param('id', ParseUUIDPipe) id: string) {
+    return this.users.deletionImpact(id);
+  }
+
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(
