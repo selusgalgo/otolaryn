@@ -410,6 +410,16 @@ describe("dar cita desde la Agenda por horas", () => {
     expect(buttons[0]).toHaveFocus();
   });
 
+  it("solo dice que se pulse una hora libre si hay alguna", () => {
+    const hint = "Para dar una cita, pulsa una hora libre.";
+    const { unmount } = renderDay();
+    expect(screen.getByText(hint)).toBeInTheDocument();
+    unmount();
+    // El 16 es festivo.
+    renderDay([], { activeKey: "2030-01-16" });
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+  });
+
   it("un día pasado no ofrece huecos, y el profesional da cita en la suya", () => {
     const { unmount } = renderDay([], { activeKey: "2030-01-14" });
     expect(screen.queryByRole("group", { name: /Huecos libres/ })).toBeNull();

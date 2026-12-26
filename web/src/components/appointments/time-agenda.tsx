@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { agendaHref, shiftDays, weekDays } from "@/lib/agenda-period";
 import type { AgendaViewer } from "@/lib/appointment-next-step";
-import { bookingAt, hasPractitionerChoice } from "@/lib/booking";
+import { bookingAt, hasPractitionerChoice, openHourSlots } from "@/lib/booking";
 import { parseDateKey } from "@/lib/calendar-grid";
 import { clinicDateInputValue } from "@/lib/clinic-time";
 import { practitionerDayHours } from "@/lib/occupancy";
@@ -131,6 +131,27 @@ export function TimeAgenda({
   const grouped = view === "week" && columns.length > MAX_WEEK_COLUMNS;
   const dayHref = (day: string) => agendaHref(day, practitionerId, "day");
 
+  function hasFreeSlots() {
+    return days.some((dateKey) =>
+      columns.some(
+        ({ id }) =>
+          openHourSlots(
+            {
+              dateKey,
+              schedule,
+              appointments: shown.filter(
+                (a) =>
+                  clinicDateInputValue(a.scheduledAt) === dateKey &&
+                  (!id || a.practitionerId === id),
+              ),
+              practitionerIds: id ? [id] : undefined,
+            },
+            defaultDurationMinutes,
+          ).length > 0,
+      ),
+    );
+  }
+
   function pickSlot(
     dateKey: string,
     columnId: string | undefined,
@@ -240,22 +261,24 @@ export function TimeAgenda({
           />
         </>
       ) : (
-        <AgendaTimeGrid
-          days={days}
-          columns={columns}
-          appointments={shown}
-          schedule={schedule}
-          todayKey={todayKey}
-          dayHref={view === "week" ? dayHref : undefined}
-          slotMinutes={defaultDurationMinutes}
-          onPickSlot={pickSlot}
-          onOpen={open}
-        />
-      )}
-      {!grouped && days.some((day) => day >= todayKey) && (
-        <p className="text-sm text-muted-foreground">
-          Para dar una cita, pulsa una hora libre.
-        </p>
+        <>
+          {hasFreeSlots() && (
+            <p className="text-sm text-muted-foreground">
+              Para dar una cita, pulsa una hora libre.
+            </p>
+          )}
+          <AgendaTimeGrid
+            days={days}
+            columns={columns}
+            appointments={shown}
+            schedule={schedule}
+            todayKey={todayKey}
+            dayHref={view === "week" ? dayHref : undefined}
+            slotMinutes={defaultDurationMinutes}
+            onPickSlot={pickSlot}
+            onOpen={open}
+          />
+        </>
       )}
       {panel}
       {slot && booking && (
