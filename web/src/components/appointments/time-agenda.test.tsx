@@ -171,6 +171,38 @@ describe("Agenda por horas", () => {
     ).toHaveAttribute("href", "/appointments?date=2030-01-22&view=week");
   });
 
+  // Con 7rem por columna, dos profesionales por cinco días no cabían a 1440 px
+  // y el viernes salía cortado.
+  it("la semana de dos profesionales cabe en un portátil", () => {
+    const { container } = render(
+      <AgendaTimeGrid
+        days={[
+          "2030-01-14",
+          "2030-01-15",
+          "2030-01-16",
+          "2030-01-17",
+          "2030-01-18",
+        ]}
+        columns={practitioners.map((p) => ({ id: p.id, label: p.label }))}
+        appointments={[]}
+        schedule={schedule}
+        todayKey="2030-01-15"
+      />,
+    );
+    const columns = container.querySelector<HTMLElement>(
+      "[style*='grid-template-columns']",
+    )!.style.gridTemplateColumns;
+    const [, hours, count, min] =
+      /^([\d.]+)rem repeat\((\d+), minmax\(([\d.]+)rem, 1fr\)\)$/.exec(
+        columns,
+      )!;
+    expect(Number(count)).toBe(10);
+    // 1280 px de pantalla menos la barra lateral (240) y los márgenes (32).
+    expect((Number(hours) + 10 * Number(min)) * 16).toBeLessThanOrEqual(
+      1280 - 240 - 32,
+    );
+  });
+
   it("con un profesional filtrado solo sale su columna, y el filtro cambia la URL", () => {
     render(
       <TimeAgenda

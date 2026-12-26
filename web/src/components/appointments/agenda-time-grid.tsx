@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { STATUS_STYLES } from "@/components/appointments/appointment-status-badge";
+import { appointmentBlockClass } from "@/components/appointments/appointment-status-badge";
 import { APPOINTMENT_STATUS_LABELS } from "@/lib/appointment-status";
 import { parseDateKey } from "@/lib/calendar-grid";
 import {
@@ -12,6 +12,7 @@ import {
   practitionerDayHours,
   type MinuteRange,
 } from "@/lib/occupancy";
+import { ScrollX } from "@/components/ui/scroll-x";
 import type { Appointment, Schedule } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -122,7 +123,9 @@ export function AgendaTimeGrid({
 
   const week = days.length > 1;
   const showColumnHeaders = columns.length > 1 || !week;
-  const minWidth = week ? "7rem" : "10rem";
+  // La semana de dos profesionales (diez columnas) cabe entera en un portátil.
+  // Con más, se desplaza.
+  const minWidth = week ? "5.5rem" : "10rem";
   const dayLabel = (dateKey: string, style: "short" | "long") =>
     parseDateKey(dateKey).toLocaleDateString("es-ES", {
       weekday: style,
@@ -131,7 +134,10 @@ export function AgendaTimeGrid({
     });
 
   return (
-    <div className="overflow-x-auto rounded-xl border bg-card">
+    <ScrollX
+      label={week ? "Semana por horas" : "Día por horas"}
+      className="rounded-xl border bg-card"
+    >
       <div
         className="grid"
         style={{
@@ -172,7 +178,7 @@ export function AgendaTimeGrid({
               columns.map((column) => (
                 <div
                   key={`${day}-${column.id ?? "yo"}`}
-                  className="truncate border-b border-l px-2 py-2 text-center text-xs font-medium text-muted-foreground"
+                  className="line-clamp-2 border-b border-l p-2 text-center text-xs leading-4 font-medium text-muted-foreground"
                   title={column.label}
                 >
                   {column.label}
@@ -253,6 +259,17 @@ export function AgendaTimeGrid({
                     );
                     const patient = a.patientName ?? "Paciente dado de baja";
                     const detail = a.appointmentTypeName ?? a.notes;
+                    const summary = [
+                      `${time}–${until}`,
+                      patient,
+                      APPOINTMENT_STATUS_LABELS[a.status],
+                      a.appointmentTypeName,
+                      a.outOfHoursUrgent
+                        ? "Urgencia fuera de horario"
+                        : undefined,
+                    ]
+                      .filter(Boolean)
+                      .join(", ");
                     return (
                       <li
                         key={a.id}
@@ -261,21 +278,12 @@ export function AgendaTimeGrid({
                       >
                         <Link
                           href={`/appointments/${a.id}`}
-                          aria-label={[
-                            `${time}–${until}`,
-                            patient,
-                            APPOINTMENT_STATUS_LABELS[a.status],
-                            a.appointmentTypeName,
-                            a.outOfHoursUrgent
-                              ? "Urgencia fuera de horario"
-                              : undefined,
-                          ]
-                            .filter(Boolean)
-                            .join(", ")}
+                          aria-label={summary}
+                          title={summary}
                           className={cn(
                             "block h-full overflow-hidden rounded-md px-2 py-1 text-xs leading-tight shadow-xs hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                            STATUS_STYLES[a.status],
-                            a.outOfHoursUrgent && "ring-2 ring-amber-400",
+                            appointmentBlockClass(a.status),
+                            a.outOfHoursUrgent && "ring-2 ring-warning-strong",
                           )}
                         >
                           <span className="font-semibold">{time}</span>{" "}
@@ -293,6 +301,6 @@ export function AgendaTimeGrid({
           }),
         )}
       </div>
-    </div>
+    </ScrollX>
   );
 }

@@ -168,16 +168,16 @@ export const HALF_STYLES: Record<
   Exclude<HalfState, "off">,
   { label: string; className: string }
 > = {
-  work: { label: "Pasa consulta", className: "bg-sky-600" },
+  work: { label: "Pasa consulta", className: "bg-chart-3" },
   partial: {
     label: "Ausente unas horas",
     className:
-      "bg-sky-600 bg-[image:repeating-linear-gradient(135deg,transparent_0_3px,rgb(251_191_36)_3px_6px)]",
+      "bg-chart-3 bg-[image:repeating-linear-gradient(135deg,transparent_0_3px,rgb(251_191_36)_3px_6px)]",
   },
   absent: {
     label: "Ausente",
     className:
-      "bg-amber-300 bg-[image:repeating-linear-gradient(135deg,transparent_0_3px,rgb(217_119_6/0.5)_3px_6px)]",
+      "bg-warning-line bg-[image:repeating-linear-gradient(135deg,transparent_0_3px,rgb(217_119_6/0.5)_3px_6px)]",
   },
   closure: {
     label: "Festivo o cierre",
