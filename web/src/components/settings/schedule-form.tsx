@@ -34,6 +34,8 @@ interface ScheduleFormProps {
   onDirtyChange?: (dirty: boolean) => void;
   // «Guardar turno» en un turno por fechas.
   submitLabel?: string;
+  // En el asistente de configuración: sus botones en lugar de «Guardar».
+  renderFooter?: (pending: boolean) => ReactNode;
   // Campos que van antes de la semana, en el mismo formulario (las fechas de
   // un turno por fechas).
   children?: ReactNode;
@@ -48,6 +50,7 @@ export function ScheduleForm({
   onSuccess,
   onDirtyChange,
   submitLabel = "Guardar horario",
+  renderFooter,
   children,
 }: ScheduleFormProps) {
   const [state, formAction, pending] = useActionState(action, initialState);
@@ -238,12 +241,16 @@ export function ScheduleForm({
           {state.error}
         </p>
       )}
-      {state.success && (
+      {state.success && !renderFooter && (
         <p className="text-sm text-success">Horario guardado.</p>
       )}
-      <Button type="submit" disabled={pending} className="w-fit">
-        {pending ? "Guardando..." : submitLabel}
-      </Button>
+      {renderFooter ? (
+        renderFooter(pending)
+      ) : (
+        <Button type="submit" disabled={pending} className="w-fit">
+          {pending ? "Guardando..." : submitLabel}
+        </Button>
+      )}
     </form>
   );
 }

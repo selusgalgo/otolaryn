@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DraftBadge } from "@/components/clinical-entries/draft-badge";
 import { decodeJwtClaims } from "@/lib/jwt";
@@ -9,6 +10,8 @@ import { getMonthAppointmentsAction } from "@/lib/actions/appointments";
 import { apiFetch } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
 import { canStartPracticing } from "@/lib/roles";
+import { canResumeAssistant } from "@/lib/setup-assistant";
+import { Button } from "@/components/ui/button";
 import { isDoctor, withHonorific } from "@/lib/doctor-name";
 import {
   clinicDateInputValue,
@@ -88,6 +91,10 @@ export default async function DashboardPage() {
       : Promise.resolve(null),
   ]);
 
+  // Una clínica recién creada empieza por el asistente de configuración, hasta
+  // que se termina o se deja para más tarde.
+  if (setup?.assistant.status === "pending") redirect("/setup");
+
   // clinicalEntries is null (not just empty) for recepcion — that widget
   // doesn't render for that role at all, see below. La API ya trae el nombre
   // del paciente: pedir aquí la ficha de cada uno quedaría en el registro de
@@ -150,6 +157,11 @@ export default async function DashboardPage() {
               </Link>
               .
             </p>
+            {canResumeAssistant(setup) && (
+              <Button asChild>
+                <Link href="/setup">Continuar la configuración guiada</Link>
+              </Button>
+            )}
             <SetupMilestones
               state={setup}
               compact

@@ -12,6 +12,7 @@ import {
   practicesMedicine,
   ROLE_LABELS,
 } from "@/lib/roles";
+import type { Role } from "@/lib/types";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
 import { PassesConsultationField } from "@/components/users/passes-consultation-field";
 
@@ -23,6 +24,7 @@ interface UserFormProps {
   submitLabel: string;
   submitIcon?: React.ReactNode;
   onSuccess?: () => void;
+  defaultRole?: Role;
 }
 
 const initialState: UserFormState = {};
@@ -32,9 +34,10 @@ export function UserForm({
   submitLabel,
   submitIcon,
   onSuccess,
+  defaultRole = "profesional",
 }: UserFormProps) {
   const [state, formAction, pending] = useActionState(action, initialState);
-  const [role, setRole] = useState<string>("profesional");
+  const [role, setRole] = useState<string>(defaultRole);
   // Controlado (no solo defaultValue) porque el desplegable de tratamiento de
   // más abajo depende de si el administrador ejerce además como médico.
   const [staffFunction, setStaffFunction] = useState<string>("");
@@ -123,7 +126,11 @@ export function UserForm({
         onChange={setStaffFunction}
         disabled={pending}
       />
-      {state.error && <p className="text-sm text-destructive">{state.error}</p>}
+      {state.error && (
+        <p role="alert" className="text-sm text-destructive">
+          {state.error}
+        </p>
+      )}
       <Button type="submit" disabled={pending} className="w-fit">
         {pending ? (
           "Guardando..."

@@ -129,6 +129,11 @@ export interface SetupMilestone {
 export interface SetupState {
   milestones: SetupMilestone[];
   showOnDashboard: boolean;
+  // El asistente de configuración. null: la clínica es anterior a él.
+  assistant: {
+    status: "pending" | "later" | "done" | null;
+    confirmedSteps: string[];
+  };
 }
 
 // La conexión de WhatsApp de la clínica (Configuración). «unavailable»: la API
