@@ -20,8 +20,15 @@ import {
   resetPractitionerScheduleAction,
   updatePractitionerScheduleAction,
   updateSchedulePeriodAction,
+  type ScheduleFormState,
 } from "@/lib/actions/settings";
 import { parseDateKey } from "@/lib/calendar-grid";
+import { scheduleFromFormData } from "@/lib/schedule";
+import {
+  hoursOutsideClinic,
+  sameWeek,
+  weekSummary,
+} from "@/lib/schedule-summary";
 import type {
   DaySchedule,
   PractitionerSchedule,
@@ -29,26 +36,16 @@ import type {
 } from "@/lib/types";
 import { whenDiscardConfirmed } from "@/lib/unsaved-changes";
 import { ConfirmActionButton } from "./confirm-action-button";
-import { ScheduleForm, WEEKDAY_LABELS } from "./schedule-form";
+import { ScheduleForm } from "./schedule-form";
 
 export interface PractitionerName {
   id: string;
   name: string;
 }
 
-const listFormat = new Intl.ListFormat("es", { type: "conjunction" });
-
-function weekdays(days: DaySchedule[]): string {
-  return listFormat.format(
-    days
-      .filter((day) => day.slots.length > 0)
-      .map((day) => WEEKDAY_LABELS[day.weekday].toLowerCase()),
-  );
-}
-
 function summary(days: DaySchedule[] | undefined): string {
   if (!days) return "Sigue el horario de la clínica";
-  return `Horario propio: ${weekdays(days)}`;
+  return `Horario propio: ${weekSummary(days)}`;
 }
 
 function formatDay(dateKey: string): string {
@@ -115,6 +112,22 @@ export function PractitionerSchedulesList({
     if (message) toast.success(message);
   }
 
+  // Quien sigue el horario de la clínica y se guarda tal cual lo sigue
+  // siguiendo. Guardarlo le dejaría una copia fija, y ya no ganaría las horas
+  // que la clínica añadiera después.
+  const unchangedRef = useRef(false);
+  async function saveOwnDays(
+    id: string,
+    prevState: ScheduleFormState,
+    formData: FormData,
+  ): Promise<ScheduleFormState> {
+    unchangedRef.current =
+      !daysOf(id) && sameWeek(scheduleFromFormData(formData), clinicDays);
+    return unchangedRef.current
+      ? { success: true }
+      : updatePractitionerScheduleAction(id, prevState, formData);
+  }
+
   // Tras confirmarlo (ConfirmActionButton, que avisa de que se hizo).
   async function reset(id: string): Promise<{ error?: string }> {
     const result = await resetPractitionerScheduleAction(id);
@@ -158,6 +171,7 @@ export function PractitionerSchedulesList({
                   <p className="text-sm text-muted-foreground">
                     {summary(daysOf(p.id))}
                   </p>
+                  <OutsideHours days={daysOf(p.id)} clinicDays={clinicDays} />
                 </div>
                 <Button
                   variant="outline"
@@ -180,15 +194,21 @@ export function PractitionerSchedulesList({
                       key={period.id}
                       className="flex items-center justify-between gap-4"
                     >
-                      <p className="min-w-0 text-sm">
-                        <span className="font-medium">
-                          {formatPeriodDates(period)}
-                        </span>
-                        <span className="text-muted-foreground">
-                          {" "}
-                          · {weekdays(period.days)}
-                        </span>
-                      </p>
+                      <div className="min-w-0">
+                        <p className="text-sm">
+                          <span className="font-medium">
+                            {formatPeriodDates(period)}
+                          </span>
+                          <span className="text-muted-foreground">
+                            {" "}
+                            · {weekSummary(period.days)}
+                          </span>
+                        </p>
+                        <OutsideHours
+                          days={period.days}
+                          clinicDays={clinicDays}
+                        />
+                      </div>
                       <Button
                         variant="ghost"
                         size="sm"
@@ -235,20 +255,25 @@ export function PractitionerSchedulesList({
                 <DialogHeader>
                   <DialogTitle>Horario de {editingName}</DialogTitle>
                   <DialogDescription>
+                    {!ownDays &&
+                      "Ahora sigue el horario de la clínica. Si cambias algo, tendrá el suyo propio y dejará de seguirlo. "}
                     Marca los días y horas en que pasa consulta, siempre dentro
                     del horario de la clínica. Sus turnos por fechas mandan
                     sobre este horario esos días.
                   </DialogDescription>
                 </DialogHeader>
                 <ScheduleForm
-                  action={updatePractitionerScheduleAction.bind(
-                    null,
-                    editing.practitionerId,
-                  )}
+                  action={saveOwnDays.bind(null, editing.practitionerId)}
                   initialDays={ownDays ?? clinicDays}
                   clinicDays={clinicDays}
                   onDirtyChange={setDirty}
-                  onSuccess={() => close("Horario guardado.")}
+                  onSuccess={() =>
+                    close(
+                      unchangedRef.current
+                        ? "Sin cambios: sigue el horario de la clínica."
+                        : "Horario guardado.",
+                    )
+                  }
                 />
                 {ownDays && (
                   <div className="space-y-2 border-t pt-4">
@@ -316,6 +341,22 @@ export function PractitionerSchedulesList({
         )}
       </Dialog>
     </>
+  );
+}
+
+function OutsideHours({
+  days,
+  clinicDays,
+}: {
+  days: DaySchedule[] | undefined;
+  clinicDays: DaySchedule[];
+}) {
+  const outside = hoursOutsideClinic(days ?? [], clinicDays);
+  if (outside.length === 0) return null;
+  return (
+    <p className="text-sm text-amber-800">
+      Sin citas porque la clínica no abre: {weekSummary(outside)}.
+    </p>
   );
 }
 
