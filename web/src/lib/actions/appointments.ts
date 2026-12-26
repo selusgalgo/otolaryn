@@ -14,15 +14,17 @@ import { clinicLocalToUtcIso } from "@/lib/clinic-time";
 import type { OccupancyAppointment } from "@/lib/occupancy";
 import { mapFormError } from "@/lib/form-errors";
 import type {
+  AgendaAppointment,
   AppointmentType,
   Appointment,
   AppointmentDefaults,
   AppointmentStatus,
-  ClinicalEntryStatus,
-  Honorific,
   Patient,
   Schedule,
 } from "@/lib/types";
+
+// Los identificadores van en la ruta de la API: solo con esa forma.
+const APPOINTMENT_ID = /^[\w-]+$/;
 
 export interface AppointmentFormState {
   error?: string;
@@ -126,22 +128,6 @@ function missingNewPatientFieldErrors(
   );
 }
 
-export interface CalendarAppointment {
-  id: string;
-  scheduledAt: string;
-  durationMinutes: number;
-  status: AppointmentStatus;
-  patientId: string;
-  patientName: string;
-  practitionerId: string | null;
-  // Para Inicio: quién atiende y el motivo (las notas de la cita).
-  practitionerName: string | null;
-  practitionerHonorific: Honorific | null;
-  notes: string | null;
-  // «Iniciar», «Seguir» o «Ver consulta» (ver Appointment.consultationStatus).
-  consultationStatus?: ClinicalEntryStatus | null;
-}
-
 // Backs the Escritorio's mini-calendar: one call per visible month, called
 // imperatively from a Client Component on navigation (same pattern as
 // searchPatientsAction for PatientPicker) rather than a page reload. Reuses
@@ -156,7 +142,7 @@ export async function getMonthAppointmentsAction(
   year: number,
   month: number,
   practitionerId?: string,
-): Promise<CalendarAppointment[]> {
+): Promise<AgendaAppointment[]> {
   const from = clinicLocalToUtcIso(
     toDateKey(new Date(year, month, 1)),
     "00:00",
@@ -174,13 +160,52 @@ export async function getMonthAppointmentsAction(
     durationMinutes: a.durationMinutes,
     status: a.status,
     patientId: a.patientId,
-    patientName: a.patientName ?? "—",
+    patientName: a.patientName,
     practitionerId: a.practitionerId,
     practitionerName: a.practitionerName,
     practitionerHonorific: a.practitionerHonorific,
     notes: a.notes,
+    outOfHoursUrgent: a.outOfHoursUrgent,
+    appointmentTypeId: a.appointmentTypeId,
+    appointmentTypeName: a.appointmentTypeName ?? null,
     consultationStatus: a.consultationStatus ?? null,
   }));
+}
+
+// Lo que el panel de una cita enseña de su paciente. Pide la ficha, como la
+// página de la cita: queda en el registro de accesos, porque enseña datos de
+// salud.
+export type AppointmentPatient = Pick<
+  Patient,
+  | "dateOfBirth"
+  | "phone"
+  | "phone2"
+  | "drugAllergies"
+  | "drugAllergiesStatus"
+  | "drugAllergiesReviewedAt"
+>;
+
+export async function getAppointmentPatientAction(
+  patientId: string,
+): Promise<{ patient?: AppointmentPatient; error?: string }> {
+  if (typeof patientId !== "string" || !APPOINTMENT_ID.test(patientId)) {
+    return { error: "El paciente no es válido." };
+  }
+  try {
+    const p = await apiFetch<Patient>(`/patients/${patientId}`);
+    return {
+      patient: {
+        dateOfBirth: p.dateOfBirth,
+        phone: p.phone,
+        phone2: p.phone2,
+        drugAllergies: p.drugAllergies,
+        drugAllergiesStatus: p.drugAllergiesStatus,
+        drugAllergiesReviewedAt: p.drugAllergiesReviewedAt,
+      },
+    };
+  } catch {
+    return { error: "No se han podido cargar los datos del paciente." };
+  }
 }
 
 export interface BookingMonth extends AppointmentDefaults {
@@ -464,10 +489,7 @@ export async function updateAppointmentAction(
 // Cancelar y eliminar desde la lista del día de la Agenda (vista Mes): se
 // queda en la misma pantalla y, si falla, devuelve el error para mostrarlo
 // en el diálogo en lugar de lanzarlo. Las de abajo redirigen y las siguen
-// usando la ficha de la cita. El id va en la ruta de la API, así que se
-// acepta solo con forma de identificador.
-const APPOINTMENT_ID = /^[\w-]+$/;
-
+// usando la ficha de la cita.
 export async function cancelAppointmentInPlaceAction(
   id: string,
 ): Promise<AppointmentFormState> {

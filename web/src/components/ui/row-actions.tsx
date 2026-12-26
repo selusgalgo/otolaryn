@@ -27,10 +27,12 @@ export function RowActions({
   actions,
   overflowLabel = "Más acciones",
   reserveSpaceWhenEmpty = false,
+  triggerClassName,
 }: {
   actions: RowAction[];
   overflowLabel?: string;
   reserveSpaceWhenEmpty?: boolean;
+  triggerClassName?: string;
 }) {
   const eligibleActions = actions.filter((action) => !action.overflowOnly);
   const visibleActions = eligibleActions.slice(0, 3);
@@ -93,6 +95,7 @@ export function RowActions({
               size="icon"
               aria-label={overflowLabel}
               title={overflowLabel}
+              className={triggerClassName}
             >
               <EllipsisVerticalIcon />
             </Button>

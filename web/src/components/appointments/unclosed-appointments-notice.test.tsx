@@ -55,7 +55,7 @@ describe("Citas sin cerrar", () => {
       within(item)
         .getAllByRole("button")
         .map((b) => b.textContent),
-    ).toEqual(["En consulta", "Completada"]);
+    ).toEqual(["Completada"]);
     expect(within(item).getByRole("link")).toHaveAttribute(
       "href",
       "/appointments/1",

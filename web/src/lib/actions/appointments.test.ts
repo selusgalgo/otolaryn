@@ -219,7 +219,7 @@ describe("getMonthAppointmentsAction", () => {
     expect(result).toHaveLength(101);
     expect(result[100].id).toBe("a0100");
     expect(result[0].patientName).toBe("Paciente 0");
-    expect(result[1].patientName).toBe("—");
+    expect(result[1].patientName).toBeNull();
     const paths = apiFetch.mock.calls.map(([path]) => path as string);
     expect(paths.some((path) => path.startsWith("/patients"))).toBe(false);
   });

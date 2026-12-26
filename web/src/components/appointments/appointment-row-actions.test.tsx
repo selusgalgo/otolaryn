@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppointmentRowActions } from "./appointment-row-actions";
-import type { Appointment } from "@/lib/types";
+import { agendaViewer } from "@/lib/appointment-next-step";
+import type { AgendaAppointment } from "@/lib/types";
 
 const cancel = vi.fn();
 const remove = vi.fn();
@@ -23,20 +24,35 @@ vi.mock("sonner", () => ({
   toast: { error: (...args: unknown[]) => toastError(...args) },
 }));
 
+const TODAY = "2030-01-15";
 const appointment = {
   id: "abc-1",
+  patientId: "p1",
+  patientName: "Paciente 1",
+  practitionerId: "ana",
   status: "scheduled",
-} as Appointment;
+  scheduledAt: `${TODAY}T10:00:00+01:00`,
+} as AgendaAppointment;
 
-function renderActions() {
-  return render(
+function renderActions(
+  viewer = agendaViewer("admin", "laura"),
+  extra: Partial<AgendaAppointment> = {},
+) {
+  const view = render(
     <AppointmentRowActions
-      appointment={appointment}
-      durationOptions={[15, 30]}
-      canDelete
+      appointment={{ ...appointment, ...extra }}
+      tools={{ viewer, todayKey: TODAY, durationOptions: [15, 30] }}
     />,
   );
+  fireEvent.keyDown(screen.getByRole("button", { name: /^Más acciones/ }), {
+    key: "Enter",
+  });
+  return view;
 }
+const items = () =>
+  screen.getAllByRole("menuitem").map((item) => item.textContent);
+const choose = (name: string) =>
+  fireEvent.click(screen.getByRole("menuitem", { name }));
 
 beforeEach(() => {
   cancel.mockReset();
@@ -45,58 +61,43 @@ beforeEach(() => {
   toastError.mockReset();
 });
 
-describe("«Iniciar consulta» desde la Agenda", () => {
-  function renderWith(
-    props: Partial<React.ComponentProps<typeof AppointmentRowActions>>,
-  ) {
-    return render(
-      <AppointmentRowActions
-        appointment={appointment}
-        durationOptions={[15, 30]}
-        canDelete={false}
-        {...props}
-      />,
+describe("el menú de cada cita", () => {
+  it("lleva lo que no es el paso siguiente, según quién mira", () => {
+    const { unmount } = renderActions(agendaViewer("recepcion", "nuria"));
+    expect(items()).not.toContain("Marcar como «Ha llegado»");
+    expect(items()).not.toContain("Iniciar consulta");
+    expect(items()).toEqual(
+      expect.arrayContaining([
+        "Ver ficha del paciente",
+        "Cambiar hora o datos",
+        "Cancelar cita",
+        "Eliminar cita",
+      ]),
     );
-  }
+    unmount();
+    // Quien la atiende tiene la consulta en su botón, y no puede eliminar.
+    renderActions(agendaViewer("profesional", "ana"));
+    expect(items()).toContain("Marcar como «Ha llegado»");
+    expect(items()).not.toContain("Iniciar consulta");
+    expect(items()).not.toContain("Eliminar cita");
+  });
 
-  it("profesionales y administradores la inician (o abren la que ya hay)", async () => {
+  it("un administrador que no la atiende puede iniciar la consulta desde aquí", async () => {
     startConsultation.mockResolvedValue(undefined);
-    renderWith({ canStartConsultation: true });
-    fireEvent.click(screen.getByRole("button", { name: "Iniciar consulta" }));
+    renderActions();
+    choose("Iniciar consulta");
     await waitFor(() =>
       expect(startConsultation).toHaveBeenCalledWith("abc-1"),
     );
     expect(toastError).not.toHaveBeenCalled();
   });
 
-  it("con la consulta ya firmada dice «Ver consulta»; con un borrador, «Seguir consulta»", () => {
-    const { unmount } = renderWith({
-      canStartConsultation: true,
-      appointment: {
-        ...appointment,
-        status: "completed",
-        consultationStatus: "firmada",
-      },
-    });
-    expect(
-      screen.getByRole("button", { name: "Ver consulta" }),
-    ).toBeInTheDocument();
-    unmount();
-    renderWith({
-      canStartConsultation: true,
-      appointment: { ...appointment, consultationStatus: "borrador" },
-    });
-    expect(
-      screen.getByRole("button", { name: "Seguir consulta" }),
-    ).toBeInTheDocument();
-  });
-
   it("si no se puede, lo dice", async () => {
     startConsultation.mockResolvedValue({
       error: "Esta cita ya tiene una consulta en curso de otro profesional",
     });
-    renderWith({ canStartConsultation: true });
-    fireEvent.click(screen.getByRole("button", { name: "Iniciar consulta" }));
+    renderActions();
+    choose("Iniciar consulta");
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith(
         "Esta cita ya tiene una consulta en curso de otro profesional",
@@ -104,16 +105,10 @@ describe("«Iniciar consulta» desde la Agenda", () => {
     );
   });
 
-  it("no se ofrece a Recepción ni en citas canceladas o no presentadas", () => {
-    const { unmount } = renderWith({ canStartConsultation: false });
-    expect(screen.queryByText("Iniciar consulta")).not.toBeInTheDocument();
-    unmount();
+  it("la consulta no se ofrece en citas canceladas o no presentadas", () => {
     for (const status of ["cancelled", "no_show"] as const) {
-      const view = renderWith({
-        canStartConsultation: true,
-        appointment: { ...appointment, status },
-      });
-      expect(screen.queryByText("Iniciar consulta")).not.toBeInTheDocument();
+      const view = renderActions(undefined, { status });
+      expect(items()).not.toContain("Iniciar consulta");
       view.unmount();
     }
   });
@@ -123,7 +118,7 @@ describe("cancelar y eliminar desde la lista del día", () => {
   it("cierra el diálogo cuando la cancelación va bien", async () => {
     cancel.mockResolvedValue({ success: true });
     renderActions();
-    fireEvent.click(screen.getByRole("button", { name: "Cancelar cita" }));
+    choose("Cancelar cita");
     fireEvent.click(
       screen.getByRole("button", { name: "Confirmar cancelación" }),
     );
@@ -136,7 +131,7 @@ describe("cancelar y eliminar desde la lista del día", () => {
   it("muestra el error en el diálogo y lo deja abierto si falla", async () => {
     cancel.mockResolvedValue({ error: "No se pudo cancelar la cita." });
     renderActions();
-    fireEvent.click(screen.getByRole("button", { name: "Cancelar cita" }));
+    choose("Cancelar cita");
     fireEvent.click(
       screen.getByRole("button", { name: "Confirmar cancelación" }),
     );
@@ -149,7 +144,7 @@ describe("cancelar y eliminar desde la lista del día", () => {
   it("cierra el diálogo cuando la eliminación va bien", async () => {
     remove.mockResolvedValue({ success: true });
     renderActions();
-    fireEvent.click(screen.getByRole("button", { name: "Eliminar cita" }));
+    choose("Eliminar cita");
     fireEvent.click(
       screen.getByRole("button", { name: "Confirmar eliminación" }),
     );
@@ -162,7 +157,7 @@ describe("cancelar y eliminar desde la lista del día", () => {
   it("muestra el error de la eliminación, y no lo arrastra al reabrir", async () => {
     remove.mockResolvedValue({ error: "No tienes permiso." });
     renderActions();
-    fireEvent.click(screen.getByRole("button", { name: "Eliminar cita" }));
+    choose("Eliminar cita");
     fireEvent.click(
       screen.getByRole("button", { name: "Confirmar eliminación" }),
     );
@@ -175,7 +170,10 @@ describe("cancelar y eliminar desde la lista del día", () => {
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Eliminar cita" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Más acciones/ }), {
+      key: "Enter",
+    });
+    choose("Eliminar cita");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

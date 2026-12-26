@@ -297,6 +297,9 @@ export interface Appointment {
   createdAt: string;
 }
 
+// Una cita en las listas de Inicio y la Agenda y en su panel.
+export type AgendaAppointment = Omit<Appointment, "tenantId" | "createdAt">;
+
 // Catálogo de tipos de cita (Configuración → Citas), el mismo para la Agenda y
 // WhatsApp. practitionerIds vacío: lo atiende cualquiera que pase consulta.
 export interface AppointmentType {
