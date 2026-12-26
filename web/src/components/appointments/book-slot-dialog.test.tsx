@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BookSlotDialog } from "./book-slot-dialog";
 import { UnsavedChangesDialog } from "@/components/layout/unsaved-changes-dialog";
@@ -88,5 +89,30 @@ describe("Nueva cita desde la Agenda", () => {
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(screen.queryByText("¿Salir sin guardar?")).not.toBeInTheDocument();
+  });
+
+  it("el foco empieza en el buscador de paciente y vuelve a la hora al cerrar", async () => {
+    function Agenda() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            09:45
+          </button>
+          {open && (
+            <BookSlotDialog booking={booking} onClose={() => setOpen(false)} />
+          )}
+        </>
+      );
+    }
+    render(<Agenda />);
+    const slot = screen.getByRole("button", { name: "09:45" });
+    slot.focus();
+    fireEvent.click(slot);
+    await waitFor(() =>
+      expect(screen.getByLabelText(/^Buscar paciente/)).toHaveFocus(),
+    );
+    cancel();
+    await waitFor(() => expect(slot).toHaveFocus());
   });
 });

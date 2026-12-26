@@ -40,6 +40,7 @@ import {
   updateAppointmentAction,
   type AppointmentFormState,
 } from "@/lib/actions/appointments";
+import { clinicDateInputValue } from "@/lib/clinic-time";
 import type { PractitionerOption } from "@/lib/practitioners";
 import type { AgendaAppointment, AppointmentType } from "@/lib/types";
 import { whenDiscardConfirmed } from "@/lib/unsaved-changes";
@@ -131,6 +132,9 @@ export function useAppointmentActions(
   const actions: RowAction[] = [
     ...(viewer.canConsult &&
     canStartConsultation(appointment) &&
+    // Antes de su día solo se puede abrir la que ya esté escrita.
+    (appointment.consultationStatus ||
+      clinicDateInputValue(appointment.scheduledAt) <= todayKey) &&
     next?.kind !== "consultation"
       ? [
           {
@@ -146,7 +150,7 @@ export function useAppointmentActions(
           },
         ]
       : []),
-    ...otherStatusSteps(appointment, next).map((to) => ({
+    ...otherStatusSteps(appointment, next, todayKey).map((to) => ({
       id: to,
       label: `Marcar como «${APPOINTMENT_STATUS_LABELS[to]}»`,
       icon: <ArrowPathIcon />,

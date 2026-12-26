@@ -61,10 +61,7 @@ export function AttentionTiles({
   if (nothing && !open) return null;
   return (
     <>
-      <ul
-        aria-label="Pendiente"
-        className="grid gap-3 sm:auto-cols-fr sm:grid-flow-col"
-      >
+      <ul aria-label="Pendiente" className="grid gap-3 sm:grid-cols-3">
         {unclosed.total > 0 && (
           <li>
             <button

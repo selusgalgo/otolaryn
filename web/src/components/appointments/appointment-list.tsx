@@ -48,9 +48,9 @@ function AppointmentListItem({
       >
         {time}
       </AppointmentLink>
-      {/* Anchura mínima: si no, en el móvil un botón corto cabe en la misma
-          línea y estruja el nombre. */}
-      <div className="min-w-40 flex-1">
+      {/* En el móvil, el nombre ocupa el resto de su línea: el estado y los
+          botones bajan juntos a la siguiente en vez de estrujarlo. */}
+      <div className="min-w-40 flex-1 basis-[calc(100%-4rem)] sm:basis-0">
         {appointment.patientName ? (
           <Link
             href={`/patients/${appointment.patientId}`}
@@ -91,7 +91,7 @@ function AppointmentListItem({
         <AppointmentStatusBadge status={appointment.status} />
         {appointment.outOfHoursUrgent && <UrgentTag />}
       </div>
-      <div className="relative z-10 flex basis-full items-center justify-end gap-1 sm:w-52 sm:basis-auto">
+      <div className="relative z-10 flex flex-1 items-center justify-end gap-1 sm:w-52 sm:flex-none">
         <AppointmentNextButton
           appointment={appointment}
           viewer={tools.viewer}

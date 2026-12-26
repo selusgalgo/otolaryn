@@ -90,13 +90,19 @@ export function appointmentNextStep(
   return step("arrived");
 }
 
-// Los demás cambios de estado de un clic, para el menú.
+// Los demás cambios de estado de un clic, para el menú. En una cita que aún no
+// es, ninguno; en una de otro día, solo si se atendió o no vino.
 export function otherStatusSteps(
   appointment: StepAppointment,
   next: NextStep | null,
+  todayKey: string,
 ): AppointmentStatus[] {
+  const day = clinicDateInputValue(appointment.scheduledAt);
+  if (day > todayKey) return [];
   return quickNextStatuses(appointment.status).filter(
-    (to) => !(next?.kind === "status" && next.to === to),
+    (to) =>
+      !(next?.kind === "status" && next.to === to) &&
+      (day === todayKey || to === "completed" || to === "no_show"),
   );
 }
 

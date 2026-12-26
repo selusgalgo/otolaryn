@@ -128,6 +128,7 @@ export function TimeAgenda({
     appointmentTypes,
   };
   const { open, panel } = useAppointmentPanel(shown, tools);
+  const grouped = view === "week" && columns.length > MAX_WEEK_COLUMNS;
   const dayHref = (day: string) => agendaHref(day, practitionerId, "day");
 
   function pickSlot(
@@ -222,7 +223,7 @@ export function TimeAgenda({
           Quien administra la clínica lo indica en Usuarios, con «Pasa
           consulta».
         </EmptyState>
-      ) : view === "week" && columns.length > MAX_WEEK_COLUMNS ? (
+      ) : grouped ? (
         <>
           <p className="text-sm text-muted-foreground">
             Las citas de todos, por día. Para ver las horas libres, elige un
@@ -250,6 +251,11 @@ export function TimeAgenda({
           onPickSlot={pickSlot}
           onOpen={open}
         />
+      )}
+      {!grouped && days.some((day) => day >= todayKey) && (
+        <p className="text-sm text-muted-foreground">
+          Para dar una cita, pulsa una hora libre.
+        </p>
       )}
       {panel}
       {slot && booking && (

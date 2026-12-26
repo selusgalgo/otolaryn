@@ -37,6 +37,8 @@ export function BookSlotDialog({
 }) {
   const dirtyRef = useRef(false);
   const [booking, setBooking] = useState(initialBooking);
+  // La hora pulsada: al cerrar, el foco vuelve a ella.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
 
   function close() {
     whenDiscardConfirmed(dirtyRef.current, onClose);
@@ -44,7 +46,21 @@ export function BookSlotDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
-      <DialogContent className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-3xl">
+      <DialogContent
+        // Con la hora ya puesta, lo primero es el paciente; el tipo y la
+        // duración quedan justo encima.
+        onOpenAutoFocus={(event) => {
+          const search = document.getElementById("patientSearch");
+          if (!search) return;
+          event.preventDefault();
+          search.focus();
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          opener?.focus();
+        }}
+        className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-3xl"
+      >
         <DialogHeader>
           <DialogTitle>Nueva cita</DialogTitle>
         </DialogHeader>

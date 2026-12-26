@@ -87,14 +87,20 @@ describe("el paso siguiente de una cita", () => {
   it("los demás estados quedan en el menú, sin repetir el del botón", () => {
     const a = cita("scheduled");
     expect(
-      otherStatusSteps(a, appointmentNextStep(a, reception, TODAY)),
+      otherStatusSteps(a, appointmentNextStep(a, reception, TODAY), TODAY),
     ).toEqual(["in_consultation", "completed", "no_show"]);
-    expect(otherStatusSteps(a, appointmentNextStep(a, doctor, TODAY))).toEqual([
-      "arrived",
-      "in_consultation",
-      "completed",
-      "no_show",
-    ]);
+    expect(
+      otherStatusSteps(a, appointmentNextStep(a, doctor, TODAY), TODAY),
+    ).toEqual(["arrived", "in_consultation", "completed", "no_show"]);
+  });
+
+  it("una cita que aún no es no ofrece estados, y una de otro día solo cerrarla", () => {
+    const steps = (day: string) => {
+      const a = cita("scheduled", { scheduledAt: `${day}T10:00:00+01:00` });
+      return otherStatusSteps(a, appointmentNextStep(a, doctor, TODAY), TODAY);
+    };
+    expect(steps("2030-01-16")).toEqual([]);
+    expect(steps("2030-01-14")).toEqual(["no_show"]);
   });
 });
 

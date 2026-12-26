@@ -114,6 +114,18 @@ describe("el menú de cada cita", () => {
   });
 });
 
+describe("una cita que aún no es", () => {
+  it("no ofrece pasar consulta ni marcar estados", () => {
+    renderActions(undefined, { scheduledAt: "2030-01-16T10:00:00+01:00" });
+    expect(items()).toEqual([
+      "Ver ficha del paciente",
+      "Cambiar hora o datos",
+      "Cancelar cita",
+      "Eliminar cita",
+    ]);
+  });
+});
+
 describe("cancelar y eliminar desde la lista del día", () => {
   it("cierra el diálogo cuando la cancelación va bien", async () => {
     cancel.mockResolvedValue({ success: true });

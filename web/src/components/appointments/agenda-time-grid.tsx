@@ -368,7 +368,9 @@ export function AgendaTimeGrid({
                               "shrink-0 font-medium",
                               blockHeight >= 32
                                 ? "line-clamp-2"
-                                : "line-clamp-1",
+                                : // Una sola línea: que se vea lo que quepa del
+                                  // nombre, no solo la hora.
+                                  "truncate",
                             )}
                           >
                             <span className="font-semibold">{time}</span>{" "}
