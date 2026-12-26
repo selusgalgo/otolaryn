@@ -192,13 +192,16 @@ export function PatientTextFieldCard({
           <form action={formAction} className="space-y-3">
             <Textarea
               name="value"
+              aria-label={title}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               disabled={pending}
               rows={3}
             />
             {state.error && (
-              <p className="text-sm text-destructive">{state.error}</p>
+              <p role="alert" className="text-sm text-destructive">
+                {state.error}
+              </p>
             )}
             <div className="flex gap-2">
               <Button type="submit" size="sm" disabled={pending}>

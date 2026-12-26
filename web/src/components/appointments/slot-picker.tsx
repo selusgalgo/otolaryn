@@ -10,7 +10,11 @@ import {
 import { DurationPicker } from "@/components/appointments/duration-picker";
 import { NavItem, type NavTarget } from "@/components/appointments/nav-item";
 import { OccupancyCalendar } from "@/components/appointments/occupancy-calendar";
-import { groupByClinicDay, type Booking } from "@/lib/booking";
+import {
+  groupByClinicDay,
+  hasPractitionerChoice,
+  type Booking,
+} from "@/lib/booking";
 import { parseDateKey } from "@/lib/calendar-grid";
 import { clinicTimeInputValue } from "@/lib/clinic-time";
 import {
@@ -255,77 +259,80 @@ export function SlotPicker({
     <div className="divide-y lg:grid lg:grid-cols-[250px_minmax(0,1fr)_240px] lg:divide-x lg:divide-y-0">
       <div className="space-y-5 p-4">
         {/* Solo admin/recepción: un profesional no tiene a nadie más por
-            quien filtrar. El punto de cada uno dice cómo tiene el día
+            quien filtrar, ni hay a quién elegir si solo la pasa uno. El punto de cada uno dice cómo tiene el día
             activo. */}
-        {practitioners != null && (
-          <section className="space-y-2">
-            <h2 className="text-sm font-semibold">Profesional</h2>
-            <div className="max-h-80 space-y-2 overflow-y-auto">
-              <NavItem
-                to={navigate(activeKey)}
-                aria-current={practitionerId ? undefined : "true"}
-                className={cn(
-                  "flex min-h-10 w-full items-center rounded-lg border px-3 text-left text-sm transition-colors",
-                  practitionerId
-                    ? "border-input bg-background hover:bg-muted"
-                    : "border-primary bg-primary/5 text-primary",
-                )}
-              >
-                Todos los profesionales
-              </NavItem>
-              {practitioners
-                .filter(
-                  (p) =>
-                    p.id === practitionerId ||
-                    roster?.some((r) => r.id === p.id),
-                )
-                .map((p) => {
-                  const selected = practitionerId === p.id;
-                  const status = computeDayOccupancy(
-                    activeDate,
-                    allDayAppointments,
-                    schedule,
-                    [p.id],
-                  );
-                  const dot =
-                    status === "closed"
-                      ? {
-                          label: "No pasa consulta este día",
-                          dot: "bg-gray-300",
-                        }
-                      : OCCUPANCY_DOTS[status];
-                  return (
-                    <NavItem
-                      key={p.id}
-                      to={navigate(activeKey, p.id)}
-                      aria-current={selected ? "true" : undefined}
-                      className={cn(
-                        "flex min-h-10 w-full items-center gap-2 rounded-lg border py-1 pr-3 pl-2 text-left text-sm transition-colors",
-                        selected
-                          ? "border-primary bg-primary/5 text-primary"
-                          : "border-input bg-background hover:bg-muted",
-                      )}
-                    >
-                      <InitialsAvatar
-                        firstName={p.firstName}
-                        lastName={p.lastName}
-                        size="sm"
-                        variant="doctor"
-                      />
-                      <span className="min-w-0 flex-1 truncate">{p.label}</span>
-                      <span
-                        title={dot.label}
+        {practitioners &&
+          hasPractitionerChoice(practitioners, practitionerId) && (
+            <section className="space-y-2">
+              <h2 className="text-sm font-semibold">Profesional</h2>
+              <div className="max-h-80 space-y-2 overflow-y-auto">
+                <NavItem
+                  to={navigate(activeKey)}
+                  aria-current={practitionerId ? undefined : "true"}
+                  className={cn(
+                    "flex min-h-10 w-full items-center rounded-lg border px-3 text-left text-sm transition-colors",
+                    practitionerId
+                      ? "border-input bg-background hover:bg-muted"
+                      : "border-primary bg-primary/5 text-primary",
+                  )}
+                >
+                  Todos los profesionales
+                </NavItem>
+                {practitioners
+                  .filter(
+                    (p) =>
+                      p.id === practitionerId ||
+                      roster?.some((r) => r.id === p.id),
+                  )
+                  .map((p) => {
+                    const selected = practitionerId === p.id;
+                    const status = computeDayOccupancy(
+                      activeDate,
+                      allDayAppointments,
+                      schedule,
+                      [p.id],
+                    );
+                    const dot =
+                      status === "closed"
+                        ? {
+                            label: "No pasa consulta este día",
+                            dot: "bg-gray-300",
+                          }
+                        : OCCUPANCY_DOTS[status];
+                    return (
+                      <NavItem
+                        key={p.id}
+                        to={navigate(activeKey, p.id)}
+                        aria-current={selected ? "true" : undefined}
                         className={cn(
-                          "size-2.5 shrink-0 rounded-full",
-                          dot.dot,
+                          "flex min-h-10 w-full items-center gap-2 rounded-lg border py-1 pr-3 pl-2 text-left text-sm transition-colors",
+                          selected
+                            ? "border-primary bg-primary/5 text-primary"
+                            : "border-input bg-background hover:bg-muted",
                         )}
-                      />
-                    </NavItem>
-                  );
-                })}
-            </div>
-          </section>
-        )}
+                      >
+                        <InitialsAvatar
+                          firstName={p.firstName}
+                          lastName={p.lastName}
+                          size="sm"
+                          variant="doctor"
+                        />
+                        <span className="min-w-0 flex-1 truncate">
+                          {p.label}
+                        </span>
+                        <span
+                          title={dot.label}
+                          className={cn(
+                            "size-2.5 shrink-0 rounded-full",
+                            dot.dot,
+                          )}
+                        />
+                      </NavItem>
+                    );
+                  })}
+              </div>
+            </section>
+          )}
         {appointmentTypes.length > 0 && (
           <section className="space-y-2">
             <h2 className="text-sm font-semibold">
@@ -382,6 +389,7 @@ export function SlotPicker({
           slots={slots}
           emptyMessage={emptyMessage}
           durationMinutes={duration}
+          countFree={hasPractitionerChoice(practitioners, practitionerId)}
           onPick={pick}
           // También en un día cerrado: una urgencia se puede dar igual.
           checkTime={nobodyToBook ? undefined : checkTime}

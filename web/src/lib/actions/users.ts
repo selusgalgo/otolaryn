@@ -2,7 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { apiFetch, ApiError } from "@/lib/api";
-import type { AppUser } from "@/lib/types";
+import { decodeJwtClaims } from "@/lib/jwt";
+import { HONORIFICS } from "@/lib/roles";
+import { getSessionToken } from "@/lib/session";
+import type { AppUser, Honorific } from "@/lib/types";
 
 export interface UserFormState {
   error?: string;
@@ -80,6 +83,32 @@ export async function updateUserAction(
 
   revalidatePath("/users");
   return { success: true };
+}
+
+// «Yo paso consulta», en la puesta en marcha: el administrador activa la
+// función en su propio usuario. Es el mismo PATCH que en Usuarios: que sea
+// administrador de esa clínica lo comprueba la API.
+export async function startPracticingAction(
+  honorific: Honorific,
+): Promise<{ error?: string }> {
+  const userId = decodeJwtClaims(await getSessionToken())?.sub;
+  if (!userId || !HONORIFICS.includes(honorific)) {
+    return { error: "No se pudo guardar. Vuelve a entrar e inténtalo." };
+  }
+  try {
+    await apiFetch<AppUser>(`/users/${encodeURIComponent(userId)}`, {
+      method: "PATCH",
+      body: { staffFunction: "profesional", honorific },
+    });
+  } catch (err) {
+    return {
+      error: err instanceof ApiError ? err.message : "No se pudo guardar.",
+    };
+  }
+  revalidatePath("/users");
+  revalidatePath("/settings");
+  revalidatePath("/dashboard");
+  return {};
 }
 
 // No current-password check here on purpose — this is admin/superadmin

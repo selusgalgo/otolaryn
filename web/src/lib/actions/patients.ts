@@ -10,6 +10,8 @@ export interface PatientFormState {
   error?: string;
   fieldErrors?: Record<string, string>;
   success?: boolean;
+  // El que se acaba de dar de alta, para abrir su ficha.
+  patientId?: string;
 }
 
 function patientFormError(
@@ -23,6 +25,8 @@ function patientFormError(
       lastName: ["apellidos"],
       documentId: ["documento", "número de documento", "numero de documento"],
       dateOfBirth: ["fecha de nacimiento"],
+      // Antes que «teléfono», que también lo contiene.
+      phone2: ["teléfono 2"],
       phone: ["teléfono", "telefono"],
       email: ["correo electrónico", "correo electronico"],
       notes: ["notas"],
@@ -33,6 +37,7 @@ function patientFormError(
       lastName: "Apellidos",
       documentId: "Documento",
       dateOfBirth: "Fecha de nacimiento",
+      phone2: "Teléfono 2",
       phone: "Teléfono",
       email: "Email",
       notes: "Resumen clínico",
@@ -139,10 +144,18 @@ export async function createPatientAction(
   _prevState: PatientFormState,
   formData: FormData,
 ): Promise<PatientFormState> {
+  const patient = patientPayloadFromFormData(formData);
+  let created: Patient;
   try {
-    await apiFetch<Patient>("/patients", {
+    created = await apiFetch<Patient>("/patients", {
       method: "POST",
-      body: patientPayloadFromFormData(formData),
+      body: {
+        ...patient,
+        // Con alergias escritas la API ya las da por «registradas».
+        ...(!patient.drugAllergies && formData.get("noKnownAllergies") === "on"
+          ? { drugAllergiesStatus: "sin_alergias" }
+          : {}),
+      },
     });
   } catch (err) {
     if (err instanceof ApiError) {
@@ -152,7 +165,7 @@ export async function createPatientAction(
   }
 
   revalidatePath("/patients");
-  return { success: true };
+  return { success: true, patientId: created.id };
 }
 
 export async function updatePatientAction(
@@ -253,6 +266,37 @@ export async function updatePatientTextFieldAction(
     await apiFetch<Patient>(`/patients/${id}`, {
       method: "PATCH",
       body: { [field]: value || null },
+    });
+  } catch (err) {
+    if (err instanceof ApiError) {
+      return { error: err.message };
+    }
+    return { error: "No se pudo guardar." };
+  }
+  revalidatePath(`/patients/${id}`);
+  return { success: true };
+}
+
+// Anotar la primera alergia desde la consulta, donde constaba «Sin preguntar».
+// Guardar sustituye el texto entero, y mientras se escribía la consulta otra
+// persona pudo anotar otra: se mira antes para no borrarla.
+export async function recordDrugAllergiesAction(
+  id: string,
+  text: string,
+): Promise<PatientFormState> {
+  const value = String(text ?? "").trim();
+  if (!value) return { error: "Escribe a qué tiene alergia." };
+  try {
+    const patient = await apiFetch<Patient>(`/patients/${id}`);
+    const known = patient.drugAllergies?.trim();
+    if (known) {
+      return {
+        error: `En la ficha ya consta: «${known}». Añádelo allí para que queden las dos.`,
+      };
+    }
+    await apiFetch<Patient>(`/patients/${id}`, {
+      method: "PATCH",
+      body: { drugAllergies: value },
     });
   } catch (err) {
     if (err instanceof ApiError) {

@@ -136,6 +136,10 @@ describe('Festivos', () => {
       practitionerId: doctorId,
     });
     expect(res.status).toBe(400);
+    // Con el motivo: «cerrada a esa hora» hacía probar otras horas.
+    expect((res.body as { message: string }).message).toMatch(
+      /^Ese día es festivo \(.+\) y la clínica está cerrada$/,
+    );
   });
 
   it('los locales se añaden a mano, se editan y sobreviven a cambiar de comunidad', async () => {

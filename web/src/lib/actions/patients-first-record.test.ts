@@ -9,7 +9,7 @@ vi.mock("@/lib/api", async (importOriginal) => ({
 }));
 
 import { ApiError } from "@/lib/api";
-import { completeFirstRecordAction } from "./patients";
+import { completeFirstRecordAction, createPatientAction } from "./patients";
 
 function form(fields: Record<string, string>): FormData {
   const data = new FormData();
@@ -102,5 +102,31 @@ describe("completeFirstRecordAction", () => {
     );
     expect(state.error).toBe("No se pudieron leer los antecedentes.");
     expect(apiFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("createPatientAction", () => {
+  beforeEach(() => {
+    apiFetch.mockImplementation(() => Promise.resolve({ id: "p9" }));
+  });
+
+  it("devuelve quién es, para abrir su ficha", async () => {
+    expect(await createPatientAction({}, form(base))).toEqual({
+      success: true,
+      patientId: "p9",
+    });
+    expect(sent().body).not.toHaveProperty("drugAllergiesStatus");
+  });
+
+  it("manda «Sin alergias conocidas» si se marca y no hay alergias escritas", async () => {
+    await createPatientAction({}, form({ ...base, noKnownAllergies: "on" }));
+    expect(sent().body.drugAllergiesStatus).toBe("sin_alergias");
+
+    apiFetch.mockClear();
+    await createPatientAction(
+      {},
+      form({ ...base, drugAllergies: "Penicilina", noKnownAllergies: "on" }),
+    );
+    expect(sent().body).not.toHaveProperty("drugAllergiesStatus");
   });
 });

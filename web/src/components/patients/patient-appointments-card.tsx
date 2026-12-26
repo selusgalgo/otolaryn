@@ -5,7 +5,7 @@ import { AppointmentStatusBadge } from "@/components/appointments/appointment-st
 import { NewAppointmentDialog } from "@/components/appointments/new-appointment-dialog";
 import { formatInClinicTimeZone } from "@/lib/clinic-time";
 import { withHonorific } from "@/lib/doctor-name";
-import { nextAppointment } from "@/lib/patient-appointments";
+import { nextAppointment, splitByOutcome } from "@/lib/patient-appointments";
 import type { PractitionerOption } from "@/lib/practitioners";
 import type { Appointment, Paginated } from "@/lib/types";
 
@@ -103,6 +103,7 @@ export function PatientAppointmentsCard({
   practitioners?: PractitionerOption[] | null;
   onlyOwn: boolean;
 }) {
+  const lists = splitByOutcome(upcoming, past);
   return (
     <Card id="citas">
       <CardHeader className="flex flex-row items-center justify-between gap-2">
@@ -118,7 +119,7 @@ export function PatientAppointmentsCard({
         <AppointmentList
           id="proximas"
           title="Próximas"
-          page={upcoming}
+          page={lists.upcoming}
           emptyText="Sin citas próximas."
           moreText={(shown, total) =>
             `Se muestran ${shown} de ${total}: las más cercanas.`
@@ -127,7 +128,7 @@ export function PatientAppointmentsCard({
         <AppointmentList
           id="pasadas"
           title="Pasadas"
-          page={past}
+          page={lists.past}
           emptyText="Sin citas anteriores."
           moreText={(shown, total) =>
             `Se muestran ${shown} de ${total}: las más recientes.`

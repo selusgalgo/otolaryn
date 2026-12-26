@@ -15,17 +15,8 @@ import { Label } from "@/components/ui/label";
 import type { ScheduleFormState } from "@/lib/actions/settings";
 import type { DaySchedule, TimeSlot } from "@/lib/types";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
+import { WEEKDAY_LABELS } from "@/lib/schedule-summary";
 import { useSavedFormGuard } from "@/lib/unsaved-changes";
-
-export const WEEKDAY_LABELS = [
-  "Lunes",
-  "Martes",
-  "Miércoles",
-  "Jueves",
-  "Viernes",
-  "Sábado",
-  "Domingo",
-];
 
 const DEFAULT_SLOT: TimeSlot = { startTime: "09:00", endTime: "18:00" };
 

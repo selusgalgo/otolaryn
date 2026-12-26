@@ -32,6 +32,16 @@ function allergiesBox() {
 }
 
 describe("PatientClinicalHeader", () => {
+  // Al leer una consulta ya cerrada no se contesta: solo al escribirla.
+  it("solo ofrece contestar las alergias si se le pasa el paciente", () => {
+    const { rerender } = render(<PatientClinicalHeader summary={summary()} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    rerender(<PatientClinicalHeader summary={summary()} patientId="p1" />);
+    expect(
+      screen.getByRole("button", { name: "Anotar alergia" }),
+    ).toBeInTheDocument();
+  });
+
   it("enseña nombre y edad", () => {
     render(<PatientClinicalHeader summary={summary()} />);
     expect(screen.getByText("Ana Prueba")).toBeTruthy();

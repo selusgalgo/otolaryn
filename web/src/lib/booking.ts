@@ -19,6 +19,18 @@ export interface Booking {
   appointmentTypeName?: string;
 }
 
+// Con un solo profesional no hay nada que elegir: «Todos» y él son lo mismo.
+export function hasPractitionerChoice(
+  practitioners: PractitionerOption[] | null | undefined,
+  practitionerId?: string,
+): boolean {
+  if (practitioners == null) return false;
+  return (
+    practitioners.length !== 1 ||
+    (practitionerId !== undefined && practitionerId !== practitioners[0].id)
+  );
+}
+
 export function groupByClinicDay<T extends { scheduledAt: string }>(
   appointments: T[],
 ): Map<string, T[]> {

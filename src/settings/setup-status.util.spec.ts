@@ -68,6 +68,13 @@ describe('hitos de la clínica', () => {
     expect(whatsapp).toBeUndefined();
   });
 
+  it('sin nadie que pase consulta lleva a Usuarios y dice que puedes ser tú', () => {
+    const [agenda] = buildSetupMilestones(facts({ practitioners: 0 }));
+    const item = agenda.items.find((i) => i.key === 'practitioner');
+    expect(item).toMatchObject({ done: false, href: '/users' });
+    expect(item?.hint).toContain('si eres tú');
+  });
+
   it('sin horario de la clínica no hay profesional con horario, y dice qué falta de los PDF', () => {
     const [agenda, consultation] = buildSetupMilestones(
       facts({

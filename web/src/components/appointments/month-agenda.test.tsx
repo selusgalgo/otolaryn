@@ -342,6 +342,20 @@ describe("horas libres", () => {
     expect(dialog).toHaveAttribute("data-practitioner", "otro");
   });
 
+  it("con un solo profesional no se elige ni se cuenta cuántos hay libres", () => {
+    renderAgenda([], { practitioners: [practitioners[0]] });
+    expect(
+      screen.queryByRole("heading", { name: "Profesional" }),
+    ).not.toBeInTheDocument();
+    expect(slot("16:00")).toHaveTextContent("30 min");
+    // La cita sigue siendo suya.
+    fireEvent.click(slot("16:00"));
+    expect(screen.getByTestId("nueva-cita")).toHaveAttribute(
+      "data-practitioner",
+      "doc",
+    );
+  });
+
   it("las citas de un profesional que ya no atiende no abren huecos", () => {
     const llena = (id: string) =>
       cita(id, "17", {

@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DraftScopeProvider } from "@/components/layout/draft-scope";
 import type {
@@ -12,6 +18,11 @@ import {
 } from "./clinical-entry-form";
 
 const push = vi.fn();
+const recordAllergies = vi.fn();
+vi.mock("@/lib/actions/patients", () => ({
+  recordDrugAllergiesAction: (...args: unknown[]) => recordAllergies(...args),
+  setDrugAllergiesStatusAction: vi.fn(),
+}));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/patients/p1/clinical-entries/d1",
   useRouter: () => ({ push }),
@@ -51,6 +62,10 @@ function renderForm(opts: {
   responsible?: ResponsibleField;
   initialValues?: Partial<ClinicalEntry>;
   action?: Action;
+  patientAllergies?: Parameters<
+    typeof ClinicalEntryForm
+  >[0]["patientAllergies"];
+  patientId?: string;
 }) {
   const action =
     opts.action ??
@@ -73,6 +88,8 @@ function renderForm(opts: {
         }
         responsible={opts.responsible ?? RESPONSIBLE}
         signing={{ currentUserId: opts.currentUserId }}
+        patientAllergies={opts.patientAllergies}
+        attachmentsPatientId={opts.patientId}
         serverDraft={{
           draftId: "d1",
           save: vi
@@ -90,6 +107,7 @@ const signButton = () =>
 
 beforeEach(() => {
   push.mockClear();
+  recordAllergies.mockReset().mockResolvedValue({ success: true });
   localStorage.clear();
 });
 
@@ -119,6 +137,67 @@ describe("ClinicalEntryForm — Finalizar y firmar", () => {
         "/patients/p1/clinical-entries/d1?firmada=1",
       ),
     );
+  });
+
+  // El diálogo tapa la cabecera con las alergias justo al dar por bueno el
+  // tratamiento.
+  it("el resumen enseña las alergias del paciente", async () => {
+    renderForm({
+      currentUserId: "u1",
+      patientAllergies: {
+        drugAllergies: "Penicilina (urticaria)",
+        drugAllergiesStatus: "registradas",
+        drugAllergiesReviewedAt: null,
+      },
+    });
+    fireEvent.click(signButton());
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      /Alergias del paciente\s*Penicilina \(urticaria\)/,
+    );
+  });
+
+  it("y avisa si no consta que se le haya preguntado", async () => {
+    renderForm({
+      currentUserId: "u1",
+      patientAllergies: {
+        drugAllergies: null,
+        drugAllergiesStatus: "sin_preguntar",
+        drugAllergiesReviewedAt: null,
+      },
+    });
+    fireEvent.click(signButton());
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      "No consta si tiene alergias.",
+    );
+  });
+
+  it("se contesta desde el resumen, sin firmar con la alergia a medias", async () => {
+    const action = renderForm({
+      currentUserId: "u1",
+      patientId: "p1",
+      patientAllergies: {
+        drugAllergies: null,
+        drugAllergiesStatus: "sin_preguntar",
+        drugAllergiesReviewedAt: null,
+      },
+    });
+    fireEvent.click(signButton());
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.click(dialog.getByRole("button", { name: "Anotar alergia" }));
+    expect(dialog.getByRole("button", { name: "Firmar" })).toBeDisabled();
+    fireEvent.change(
+      dialog.getByRole("textbox", { name: "Alergias medicamentosas" }),
+      { target: { value: "Penicilina" } },
+    );
+    fireEvent.click(dialog.getByRole("button", { name: "Guardar alergia" }));
+    await waitFor(() =>
+      expect(recordAllergies).toHaveBeenCalledWith("p1", "Penicilina"),
+    );
+    await waitFor(() =>
+      expect(dialog.getByRole("button", { name: "Firmar" })).toBeEnabled(),
+    );
+    // Guardar la alergia no envía la consulta.
+    expect(action).not.toHaveBeenCalled();
   });
 
   it("«Seguir editando» cierra el resumen sin firmar", async () => {

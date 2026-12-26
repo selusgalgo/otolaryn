@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OutsideScheduleNotice } from "@/components/appointments/outside-schedule-notice";
 import type { AbsenceDetail, DaySchedule } from "@/lib/types";
 import { AbsencesList } from "./absences-list";
+import { OutsideClinicHoursNotice } from "./outside-clinic-hours-notice";
 import { PractitionerSchedulesList } from "./practitioner-schedules-list";
 
 const actions = vi.hoisted(() => ({
@@ -73,7 +74,9 @@ describe("horario por profesional", () => {
   it("dice quién tiene horario propio y quién sigue el de la clínica", () => {
     renderList();
     const [ana, luis] = screen.getAllByRole("listitem");
-    expect(ana).toHaveTextContent("Horario propio: lunes y martes");
+    expect(ana).toHaveTextContent(
+      "Horario propio: lunes y martes, de 09:00 a 14:00",
+    );
     expect(luis).toHaveTextContent("Sigue el horario de la clínica");
   });
 
@@ -94,6 +97,72 @@ describe("horario por profesional", () => {
     expect(JSON.parse(formData.get("day2"))).toEqual([
       { startTime: "10:00", endTime: "13:00" },
     ]);
+  });
+
+  // Antes le dejaba una copia fija y ya no ganaba las horas que la clínica
+  // añadiera después.
+  it("guardar sin cambiar nada no deja de seguir el horario de la clínica", async () => {
+    renderList();
+    press("Cambiar el horario de Dr. Luis Gómez");
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "Ahora sigue el horario de la clínica. Si cambias algo, tendrá el suyo propio",
+    );
+    press("Guardar horario");
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(actions.update).not.toHaveBeenCalled();
+
+    // Con un cambio sí se guarda, y quien ya tenía el suyo lo guarda siempre.
+    press("Cambiar el horario de Dr. Luis Gómez");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Martes" }));
+    press("Guardar horario");
+    await vi.waitFor(() =>
+      expect(actions.update.mock.lastCall?.[0]).toBe("luis"),
+    );
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    press("Cambiar el horario de Dra. Ana Pérez");
+    press("Guardar horario");
+    await vi.waitFor(() =>
+      expect(actions.update.mock.lastCall?.[0]).toBe("ana"),
+    );
+  });
+
+  it("al recortar el horario de la clínica dice a quién le quedan horas fuera y cuáles", () => {
+    const shorter = week({ 0: [["10:00", "14:00"]], 1: morning });
+    const schedules = [
+      { practitionerId: "ana", days: week({ 0: morning, 1: morning }) },
+    ];
+    const notice = (days: DaySchedule[]) => (
+      <>
+        <OutsideClinicHoursNotice
+          practitioners={practitioners}
+          schedules={schedules}
+          periods={[]}
+          clinicDays={days}
+        />
+        <PractitionerSchedulesList
+          practitioners={practitioners}
+          schedules={schedules}
+          clinicDays={days}
+        />
+      </>
+    );
+    const { rerender } = render(notice(clinicDays));
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(screen.queryByText(/la clínica no abre/)).not.toBeInTheDocument();
+
+    rerender(notice(shorter));
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Dra. Ana Pérez tiene horas propias fuera de este horario. A esas horas no se le puede dar cita.",
+    );
+    const [ana, luis] = screen.getAllByRole("listitem");
+    expect(ana).toHaveTextContent(
+      "Sin citas porque la clínica no abre: lunes, de 09:00 a 10:00.",
+    );
+    expect(luis).not.toHaveTextContent("Sin citas");
   });
 
   it("solo quien tiene horario propio puede volver al de la clínica, y un error se queda a la vista", async () => {
@@ -148,7 +217,7 @@ describe("turnos por fechas", () => {
       name: "Turnos por fechas de Dra. Ana Pérez",
     });
     expect(list).toHaveTextContent(/Del 1 feb 2030 al 28 feb 2030/);
-    expect(list).toHaveTextContent("miércoles");
+    expect(list).toHaveTextContent("miércoles, de 10:00 a 13:00");
     expect(
       screen.queryByRole("list", {
         name: "Turnos por fechas de Dr. Luis Gómez",

@@ -72,7 +72,13 @@ function appointmentFormError(
       patientPhone: ["phone", "teléfono", "telefono"],
       patientEmail: ["email", "correo electrónico", "correo electronico"],
     },
-    { patientDocumentId: /documento/i },
+    {
+      patientDocumentId: /documento/i,
+      // Por qué no se puede dar a esa hora: junto a la fecha o la hora, no al
+      // final del formulario.
+      date: /festivo/i,
+      time: /hora elegida|a esa hora/i,
+    },
     {
       date: "Fecha",
       time: "Hora",
@@ -178,7 +184,7 @@ export async function getMonthAppointmentsAction(
 }
 
 export interface BookingMonth extends AppointmentDefaults {
-  appointments: OccupancyAppointment[];
+  appointments: (OccupancyAppointment & { id: string })[];
   schedule: Schedule;
   appointmentTypes: AppointmentType[];
 }
@@ -199,6 +205,7 @@ export async function getBookingMonthAction(
     ]);
   return {
     appointments: appointments.map((a) => ({
+      id: a.id,
       scheduledAt: a.scheduledAt,
       durationMinutes: a.durationMinutes,
       status: a.status,
@@ -422,6 +429,10 @@ export async function updateAppointmentAction(
     notes: notes || null,
     ...(status ? { status } : {}),
     ...(practitionerId ? { practitionerId } : {}),
+    // «Urgencia fuera de horario», elegida en «Otra hora» al buscar hueco.
+    ...(formData.get("outOfHoursUrgent") === "true"
+      ? { outOfHoursUrgent: true }
+      : {}),
     // Solo si el formulario lo trae: vacío es quitarle el tipo.
     ...(formData.has("appointmentTypeId")
       ? {

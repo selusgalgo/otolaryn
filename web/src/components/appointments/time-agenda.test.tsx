@@ -192,6 +192,22 @@ describe("Agenda por horas", () => {
     expect(push).toHaveBeenCalledWith("/appointments?date=2030-01-15&view=day");
   });
 
+  it("con un solo profesional no hay filtro", () => {
+    render(
+      <TimeAgenda
+        view="day"
+        activeKey="2030-01-15"
+        appointments={[]}
+        schedule={schedule}
+        practitioners={[practitioners[0]]}
+        ownLabel="—"
+        todayKey="2030-01-15"
+      />,
+    );
+    expect(screen.getAllByRole("region")).toHaveLength(1);
+    expect(screen.queryByLabelText("Profesional")).not.toBeInTheDocument();
+  });
+
   it("un profesional ve solo su propia columna", () => {
     render(
       <TimeAgenda

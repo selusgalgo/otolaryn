@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { Tenant } from '../iam/entities/tenant.entity';
+import { assertCompletePhone } from '../shared/phone.util';
 import {
   isValidSpanishTaxId,
   normalizeCompact,
@@ -46,6 +47,7 @@ export function applyClinicProfile(
   tenant: Tenant,
   input: UpdateClinicProfileInput,
 ): void {
+  assertCompletePhone(input.phone, tenant.phone);
   tenant.name = input.name;
   tenant.tagline = input.tagline;
   tenant.address = input.address;

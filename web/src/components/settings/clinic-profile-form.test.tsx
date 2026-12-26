@@ -56,4 +56,20 @@ describe("Perfil de la clínica en Configuración", () => {
       "El CIF no es válido",
     );
   });
+
+  it("enseña el error del teléfono en su campo y lleva allí el cursor", async () => {
+    action.mockResolvedValue({
+      error: "El teléfono está incompleto: revisa las cifras",
+    });
+    render(<ClinicProfileForm action={action} initialProfile={PROFILE} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "El teléfono está incompleto",
+    );
+    const phone = screen.getByLabelText("Teléfono");
+    expect(phone).toHaveAccessibleDescription(/incompleto/);
+    expect(phone).toHaveFocus();
+  });
 });

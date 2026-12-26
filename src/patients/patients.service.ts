@@ -21,6 +21,7 @@ import {
   sanitizeRichText,
 } from '../shared/rich-text.util';
 import { TenancyContext } from '../tenancy/tenancy-context';
+import { assertBirthDate } from './birth-date.util';
 import { CreatePatientDto } from './dto/create-patient.dto';
 import { ImportPatientDto } from './dto/import-patient.dto';
 import { UpdatePatientDto } from './dto/update-patient.dto';
@@ -40,7 +41,7 @@ import type {
   SortDirection,
 } from './dto/list-patients-query.dto';
 import { compactDocumentId, documentIdLetterError } from './document-id.util';
-import { formatPhone } from '../shared/phone.util';
+import { assertCompletePhone, formatPhone } from '../shared/phone.util';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -244,7 +245,15 @@ export class PatientsService {
     // importada sin NUMHISTORIA en el legado.
     // Las fichas importadas entran como vinieran: el legado trae DNI con la
     // letra mal y no se pueden dejar fuera por eso.
-    if (creationSource !== 'import') assertDocumentLetter(dto.documentId);
+    if (creationSource !== 'import') {
+      assertDocumentLetter(dto.documentId);
+      assertBirthDate(dto.dateOfBirth, null);
+    }
+    // El de WhatsApp es el del propio mensaje; los del legado, como vinieran.
+    if (creationSource === 'manual') {
+      assertCompletePhone(dto.phone, null);
+      assertCompletePhone(dto.phone2, null, 'El teléfono 2');
+    }
     await this.assertHolder(null, dto);
     if (dto.insuranceEntityId) {
       await this.insurance.assertInOwnTenant(dto.insuranceEntityId);
@@ -693,6 +702,9 @@ export class PatientsService {
     ) {
       assertDocumentLetter(dto.documentId);
     }
+    assertBirthDate(dto.dateOfBirth, patient.dateOfBirth);
+    assertCompletePhone(dto.phone, patient.phone);
+    assertCompletePhone(dto.phone2, patient.phone2, 'El teléfono 2');
     await this.assertHolder(patient, dto);
     if (dto.insuranceEntityId) {
       await this.insurance.assertInOwnTenant(dto.insuranceEntityId);

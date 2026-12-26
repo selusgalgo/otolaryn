@@ -151,6 +151,7 @@ export function DayFreeSlots({
   slots,
   emptyMessage,
   durationMinutes,
+  countFree,
   onPick,
   checkTime,
   status,
@@ -160,6 +161,8 @@ export function DayFreeSlots({
   // Por qué no hay ninguna hora que ofrecer.
   emptyMessage: string;
   durationMinutes: number;
+  // Decir en cada hora cuántos hay libres, si hay varios entre los que elegir.
+  countFree: boolean;
   onPick: (slot: FreeSlot) => void;
   // Sin definir si ese día no se puede dar ninguna hora.
   checkTime?: (time: string) => TimeCheck;
@@ -216,7 +219,7 @@ export function DayFreeSlots({
                           {slot.time}
                         </span>
                         <span className="text-xs text-muted-foreground">
-                          {slot.practitionerIds
+                          {countFree && slot.practitionerIds
                             ? `${slot.practitionerIds.length} ${slot.practitionerIds.length === 1 ? "libre" : "libres"}`
                             : `${durationMinutes} min`}
                         </span>

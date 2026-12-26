@@ -11,6 +11,7 @@ import {
 import { NewAppointmentDialog } from "@/components/appointments/new-appointment-dialog";
 import { Button } from "@/components/ui/button";
 import { agendaHref, shiftDays, weekDays } from "@/lib/agenda-period";
+import { hasPractitionerChoice } from "@/lib/booking";
 import { parseDateKey } from "@/lib/calendar-grid";
 import { clinicDateInputValue } from "@/lib/clinic-time";
 import { practitionerDayHours } from "@/lib/occupancy";
@@ -129,30 +130,31 @@ export function TimeAgenda({
         <h2 className="min-w-0 flex-1 text-base font-semibold">
           {periodLabel(view, days)}
         </h2>
-        {practitioners && (
-          <div className="flex items-center gap-2">
-            <label htmlFor={filterId} className="text-sm font-medium">
-              Profesional
-            </label>
-            <select
-              id={filterId}
-              value={practitionerId ?? ""}
-              onChange={(e) =>
-                router.push(
-                  agendaHref(activeKey, e.target.value || undefined, view),
-                )
-              }
-              className="h-9 rounded-lg border border-input bg-background px-2 text-sm"
-            >
-              <option value="">Todos</option>
-              {practitioners.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+        {practitioners &&
+          hasPractitionerChoice(practitioners, practitionerId) && (
+            <div className="flex items-center gap-2">
+              <label htmlFor={filterId} className="text-sm font-medium">
+                Profesional
+              </label>
+              <select
+                id={filterId}
+                value={practitionerId ?? ""}
+                onChange={(e) =>
+                  router.push(
+                    agendaHref(activeKey, e.target.value || undefined, view),
+                  )
+                }
+                className="h-9 rounded-lg border border-input bg-background px-2 text-sm"
+              >
+                <option value="">Todos</option>
+                {practitioners.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         <NewAppointmentDialog
           practitioners={practitioners}
           defaultDate={activeKey < todayKey ? todayKey : activeKey}

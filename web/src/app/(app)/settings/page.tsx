@@ -11,6 +11,7 @@ import { ConsentTemplatesList } from "@/components/settings/consent-templates-li
 import { DeviceLockForm } from "@/components/settings/device-lock-form";
 import { HolidaysList } from "@/components/settings/holidays-list";
 import { InsuranceEntitiesForm } from "@/components/settings/insurance-entities-form";
+import { OutsideClinicHoursNotice } from "@/components/settings/outside-clinic-hours-notice";
 import { PractitionerSchedulesList } from "@/components/settings/practitioner-schedules-list";
 import { ScheduleForm } from "@/components/settings/schedule-form";
 import { WhatsappSetupWizard } from "@/components/settings/whatsapp-setup-wizard";
@@ -24,6 +25,7 @@ import {
 } from "@/lib/actions/settings";
 import { apiFetch } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
+import { canStartPracticing } from "@/lib/roles";
 import { clinicDateInputValue } from "@/lib/clinic-time";
 import { withHonorific } from "@/lib/doctor-name";
 import type {
@@ -109,7 +111,10 @@ export default async function SettingsPage() {
   return (
     <div className="space-y-12">
       <SettingsSection id="setup">
-        <SetupMilestones state={setup} />
+        <SetupMilestones
+          state={setup}
+          canStartPracticing={canStartPracticing(me.role, me.staffFunction)}
+        />
       </SettingsSection>
 
       <SettingsSection id="clinic-profile">
@@ -139,6 +144,12 @@ export default async function SettingsPage() {
               action={updateScheduleAction}
               initialDays={schedule.days}
             />
+            <OutsideClinicHoursNotice
+              practitioners={practitionerNames}
+              schedules={practitionerSchedules.practitioners}
+              periods={practitionerSchedules.periods}
+              clinicDays={schedule.days}
+            />
           </CardContent>
         </Card>
         <Card
@@ -155,6 +166,7 @@ export default async function SettingsPage() {
               periods={practitionerSchedules.periods}
               clinicDays={schedule.days}
               todayKey={todayKey}
+              canStartPracticing={canStartPracticing(me.role, me.staffFunction)}
             />
           </CardContent>
         </Card>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { AskAllergies } from "@/components/patients/ask-allergies";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -9,6 +11,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ALLERGY_TONE } from "@/components/patients/patient-clinical-header";
+import {
+  allergiesDisplay,
+  type PatientClinicalSummary,
+} from "@/lib/patient-clinical-summary";
+import { cn } from "@/lib/utils";
 
 export interface SignSummaryItem {
   label: string;
@@ -25,6 +33,8 @@ export function SignConsultationDialog({
   visitDate,
   responsible,
   items,
+  allergies,
+  patientId,
   fromAppointment,
   pending,
   onConfirm,
@@ -35,12 +45,28 @@ export function SignConsultationDialog({
   visitDate: string;
   responsible: string;
   items: SignSummaryItem[];
+  // Las del paciente. El diálogo tapa la cabecera que las enseña, justo
+  // cuando se da por bueno el tratamiento. Solo informa: no las cruza con él.
+  allergies?: Pick<
+    PatientClinicalSummary,
+    "drugAllergies" | "drugAllergiesStatus" | "drugAllergiesReviewedAt"
+  > | null;
+  // Para contestar «Sin preguntar» antes de firmar.
+  patientId?: string;
   fromAppointment: boolean;
   pending: boolean;
   onConfirm: () => void;
 }) {
+  const allergy = allergies ? allergiesDisplay(allergies) : null;
+  const [writingAllergy, setWritingAllergy] = useState(false);
+
+  function changeOpen(next: boolean) {
+    if (!next) setWritingAllergy(false);
+    onOpenChange(next);
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>¿Finalizar y firmar la consulta?</DialogTitle>
@@ -49,6 +75,38 @@ export function SignConsultationDialog({
             cualquier cambio se añade como adenda, con su motivo.
           </DialogDescription>
         </DialogHeader>
+        {/* Fuera de la parte que se desplaza: siempre a la vista. */}
+        {allergy && (
+          <div
+            data-testid="sign-allergies"
+            data-allergies-box
+            tabIndex={-1}
+            className={cn(
+              "shrink-0 overflow-y-auto rounded-md border px-3 py-2 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+              // Sin preguntar: sitio para los botones y para escribirla.
+              allergy.tone === "unknown" ? "max-h-72" : "max-h-32",
+              ALLERGY_TONE[allergy.tone],
+            )}
+          >
+            <p className="text-xs font-medium">Alergias del paciente</p>
+            <p
+              className={cn(
+                "whitespace-pre-line",
+                allergy.tone === "ok" ? "font-medium" : "font-bold",
+              )}
+            >
+              {allergy.text}
+            </p>
+            {allergy.detail && <p className="text-xs">{allergy.detail}</p>}
+            {patientId && allergies && (
+              <AskAllergies
+                patientId={patientId}
+                allergies={allergies}
+                onWritingChange={setWritingAllergy}
+              />
+            )}
+          </div>
+        )}
         <div className="-mx-1 flex-1 space-y-3 overflow-y-auto px-1 text-sm">
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
             <dt className="text-muted-foreground">Fecha</dt>
@@ -78,16 +136,25 @@ export function SignConsultationDialog({
             </p>
           )}
         </div>
-        <DialogFooter>
+        <DialogFooter className="sm:items-center">
+          {writingAllergy && (
+            <p className="text-sm text-muted-foreground sm:mr-auto">
+              Guarda o cancela la alergia para poder firmar.
+            </p>
+          )}
           <Button
             type="button"
             variant="outline"
-            onClick={() => onOpenChange(false)}
+            onClick={() => changeOpen(false)}
             disabled={pending}
           >
             Seguir editando
           </Button>
-          <Button type="button" onClick={onConfirm} disabled={pending}>
+          <Button
+            type="button"
+            onClick={onConfirm}
+            disabled={pending || writingAllergy}
+          >
             {pending ? "Firmando..." : "Firmar"}
           </Button>
         </DialogFooter>

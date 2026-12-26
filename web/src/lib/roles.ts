@@ -49,3 +49,12 @@ export function practicesMedicine(
     (role === "admin" && staffFunction === "profesional")
   );
 }
+
+// Un administrador que aún no pasa consulta: se le ofrece empezar a hacerlo
+// en la puesta en marcha.
+export function canStartPracticing(
+  role: string,
+  staffFunction: string | null | undefined,
+): boolean {
+  return role === "admin" && !practicesMedicine(role, staffFunction);
+}
