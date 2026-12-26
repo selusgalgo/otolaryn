@@ -62,7 +62,7 @@ export class CreatePatientDto {
   phone: string;
 
   // Muchas filas del legado traen dos teléfonos en una sola celda
-  // ("645575702/955761278") — el importador los separa antes de llegar
+  // ("600111222/954111111") — el importador los separa antes de llegar
   // aquí (ver patients-csv.util.ts), pero el campo en sí es un teléfono
   // secundario normal, igual de editable a mano que el primero.
   @IsOptional()

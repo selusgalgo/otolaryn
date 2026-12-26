@@ -310,7 +310,7 @@ describe('Consultas — import', () => {
     // wrong patient.
     const csv = [
       'Nombre,Apellidos,Motivo,Nº de historia,Doctor',
-      'Isabel,Domínguez Gutiérrez,Revision,NH-500,Dr. Federico',
+      'Persona,Distinta Ejemplo,Revision,NH-500,Dr. Federico',
     ].join('\n');
 
     const res = await runImport(

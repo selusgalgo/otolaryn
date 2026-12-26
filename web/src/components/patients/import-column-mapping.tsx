@@ -20,7 +20,7 @@ const FIELDS: { field: PlainField; label: string; required: boolean }[] = [
   { field: "gender", label: "Género", required: false },
   { field: "phone", label: "Teléfono", required: false },
   // No obligatorio: si el fichero solo trae un Teléfono con dos números
-  // metidos en la misma celda ("645575702/955761278"), el importador ya
+  // metidos en la misma celda ("600111222/954111111"), el importador ya
   // los separa solo — este campo es únicamente para un fichero que además
   // trae su propia columna de segundo teléfono.
   { field: "phone2", label: "Teléfono 2", required: false },
