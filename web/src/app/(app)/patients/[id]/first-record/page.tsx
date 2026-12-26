@@ -46,7 +46,8 @@ export default async function FirstRecordPage({
         description={`${patient.firstName} ${patient.lastName}`}
         back={{ href: `/patients/${id}`, label: "Volver a la ficha" }}
       />
-      <Card>
+      {/* overflow-visible: con el recorte de Card, el pie no se quedaría fijo. */}
+      <Card className="overflow-visible">
         <CardContent>
           <FirstRecordForm
             patient={patient}

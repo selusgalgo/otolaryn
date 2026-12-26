@@ -10,6 +10,8 @@ export interface PatientFormState {
   error?: string;
   fieldErrors?: Record<string, string>;
   success?: boolean;
+  // El que se acaba de dar de alta, para abrir su ficha.
+  patientId?: string;
 }
 
 function patientFormError(
@@ -142,10 +144,18 @@ export async function createPatientAction(
   _prevState: PatientFormState,
   formData: FormData,
 ): Promise<PatientFormState> {
+  const patient = patientPayloadFromFormData(formData);
+  let created: Patient;
   try {
-    await apiFetch<Patient>("/patients", {
+    created = await apiFetch<Patient>("/patients", {
       method: "POST",
-      body: patientPayloadFromFormData(formData),
+      body: {
+        ...patient,
+        // Con alergias escritas la API ya las da por «registradas».
+        ...(!patient.drugAllergies && formData.get("noKnownAllergies") === "on"
+          ? { drugAllergiesStatus: "sin_alergias" }
+          : {}),
+      },
     });
   } catch (err) {
     if (err instanceof ApiError) {
@@ -155,7 +165,7 @@ export async function createPatientAction(
   }
 
   revalidatePath("/patients");
-  return { success: true };
+  return { success: true, patientId: created.id };
 }
 
 export async function updatePatientAction(

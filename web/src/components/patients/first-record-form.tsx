@@ -22,9 +22,9 @@ const CATEGORY_TITLE: Record<AntecedenteCategory, string> = {
   familiar: "Antecedentes familiares",
 };
 
-// «Completar primera ficha»: el formulario del paciente entero (datos,
-// alergias con «Sin alergias conocidas», medicación y resumen clínico) más
-// los antecedentes personales y familiares, con un único «Guardar». Al
+// «Completar primera ficha»: primero lo clínico (alergias con «Sin alergias
+// conocidas», medicación, antecedentes personales y familiares y resumen
+// clínico) y, plegados, los datos del paciente, con un único «Guardar». Al
 // guardar o cancelar se vuelve a la ficha.
 export function FirstRecordForm({
   patient,
@@ -72,6 +72,9 @@ export function FirstRecordForm({
       submitLabel="Guardar primera ficha"
       successMessage="Primera ficha guardada."
       allergyStatus={patient.drugAllergiesStatus}
+      clinicalFirst
+      // Por encima de la barra de navegación del móvil.
+      footerClassName="bottom-16 md:bottom-0"
       insuranceOptions={insuranceOptions}
       onSuccess={backToFicha}
       onCancel={backToFicha}

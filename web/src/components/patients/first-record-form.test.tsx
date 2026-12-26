@@ -106,6 +106,61 @@ describe("FirstRecordForm", () => {
     expect(screen.queryByLabelText("Retirado")).toBeNull();
   });
 
+  it("empieza por lo clínico, con los datos del paciente plegados debajo", () => {
+    const { container } = renderForm();
+    const details = container.querySelector("details")!;
+    expect(details.open).toBe(false);
+    expect(details).toContainElement(screen.getByLabelText("Nombre*"));
+    const before = (a: Element, b: Element) =>
+      expect(
+        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    before(screen.getByLabelText("Alergias medicamentosas"), details);
+    before(screen.getByText("Antecedentes personales"), details);
+    before(screen.getByLabelText("Resumen clínico"), details);
+  });
+
+  it("si un dato plegado no es válido, se despliega para verlo", () => {
+    const { container } = renderForm();
+    const details = container.querySelector("details")!;
+    const name = screen.getByLabelText<HTMLInputElement>("Nombre*");
+    fireEvent.change(name, { target: { value: "" } });
+    expect(name.checkValidity()).toBe(false);
+    expect(details.open).toBe(true);
+  });
+
+  it("si el servidor rechaza un dato plegado, lo despliega y lo enfoca", async () => {
+    complete.mockResolvedValueOnce({
+      success: false,
+      fieldErrors: { phone: "El teléfono está incompleto" },
+    } as never);
+    const { container } = renderForm();
+    fireEvent.submit(container.querySelector("form")!);
+    expect(await screen.findByText("El teléfono está incompleto")).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByLabelText("Teléfono*")).toHaveFocus(),
+    );
+    expect(container.querySelector("details")!.open).toBe(true);
+  });
+
+  // Con un campo de una línea, guardar juntaba las líneas de lo ya escrito.
+  it("conserva los saltos de línea de la medicación", async () => {
+    const { container } = render(
+      <FirstRecordForm
+        patient={{ ...patient, currentMedications: "Enalapril\nOmeprazol" }}
+        types={types}
+        initialMarked={[]}
+      />,
+    );
+    fireEvent.submit(container.querySelector("form")!);
+    await waitFor(() => expect(complete).toHaveBeenCalled());
+    const formData = complete.mock.calls[0].at(-1) as FormData;
+    expect(String(formData.get("currentMedications")).split(/\r?\n/)).toEqual([
+      "Enalapril",
+      "Omeprazol",
+    ]);
+  });
+
   it("«Sin alergias conocidas» se desactiva si se escriben alergias", () => {
     renderForm();
     const sinAlergias = screen.getByRole("checkbox", {
