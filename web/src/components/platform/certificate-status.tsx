@@ -1,43 +1,9 @@
-import {
-  CheckCircleIcon,
-  ExclamationTriangleIcon,
-  XCircleIcon,
-} from "@heroicons/react/24/outline";
 import { CertificateManager } from "@/components/platform/certificate-manager";
-import { cn } from "@/lib/utils";
 import type { CreditorCertificateStatus } from "@/lib/types";
+import { Notice } from "@/components/ui/notice";
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("es-ES", { dateStyle: "long" });
-}
-
-function Notice({
-  tone,
-  children,
-}: {
-  tone: "ok" | "warn" | "error";
-  children: React.ReactNode;
-}) {
-  const Icon =
-    tone === "ok"
-      ? CheckCircleIcon
-      : tone === "warn"
-        ? ExclamationTriangleIcon
-        : XCircleIcon;
-  return (
-    <div
-      role={tone === "ok" ? undefined : "alert"}
-      className={cn(
-        "flex items-start gap-2 rounded-md border p-3 text-sm",
-        tone === "ok" && "border-emerald-300 bg-emerald-50 text-emerald-900",
-        tone === "warn" && "border-amber-300 bg-amber-50 text-amber-900",
-        tone === "error" && "border-red-300 bg-red-50 text-red-900",
-      )}
-    >
-      <Icon className="h-lh w-5 shrink-0" aria-hidden />
-      <div className="space-y-1">{children}</div>
-    </div>
-  );
 }
 
 // The alternative to uploading: the file and passphrase set in the server's
@@ -70,7 +36,7 @@ export function CertificateStatus({
   if (!status.configured) {
     return (
       <div className="space-y-4">
-        <Notice tone="warn">
+        <Notice tone="warning" role="alert">
           <p className="font-medium">No hay certificado instalado.</p>
           <p>Las órdenes de domiciliación se generan sin tu firma digital.</p>
         </Notice>
@@ -87,7 +53,7 @@ export function CertificateStatus({
   if (!status.usable) {
     return (
       <div className="space-y-4">
-        <Notice tone="error">
+        <Notice tone="danger" role="alert">
           <p className="font-medium">El certificado no se puede usar.</p>
           <p>{status.error}</p>
           <p>
@@ -112,7 +78,7 @@ export function CertificateStatus({
 
   return (
     <div className="space-y-4">
-      <Notice tone="ok">
+      <Notice tone="success">
         <p className="font-medium">Certificado operativo.</p>
         <p>
           Cada orden se firma automáticamente con él antes de enviarse al
@@ -120,7 +86,7 @@ export function CertificateStatus({
         </p>
       </Notice>
       {!status.matchesCreditorTaxId && (
-        <Notice tone="error">
+        <Notice tone="danger" role="alert">
           <p className="font-medium">
             El certificado no corresponde al NIF del acreedor ({creditorTaxId}).
           </p>
@@ -131,7 +97,7 @@ export function CertificateStatus({
         </Notice>
       )}
       {status.expiringSoon && (
-        <Notice tone="warn">
+        <Notice tone="warning" role="alert">
           <p className="font-medium">Caduca en {status.daysLeft} días.</p>
           <p>
             Renueva el certificado y sustituye el archivo en el servidor antes

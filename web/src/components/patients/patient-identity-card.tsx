@@ -2,6 +2,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { InitialsAvatar } from "@/components/ui/initials-avatar";
 import type { Patient } from "@/lib/types";
 import { calculateAge, formatLegacyId } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
 
 // Arriba de la columna izquierda de la ficha: quién es (iniciales, nombre,
 // nº de historia y edad). Solo se lee: el nombre se cambia desde «Datos del
@@ -29,9 +30,7 @@ export function PatientIdentityCard({ patient }: { patient: Patient }) {
             </div>
           )}
           {!Number.isNaN(age) && (
-            <span className="inline-flex items-center rounded-full bg-sky-100 px-3 py-1 font-sans text-xs font-medium text-sky-700">
-              {age === 1 ? "1 año" : `${age} años`}
-            </span>
+            <Badge>{age === 1 ? "1 año" : `${age} años`}</Badge>
           )}
         </div>
       </CardContent>

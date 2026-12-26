@@ -453,13 +453,17 @@ export const OCCUPANCY_DOTS: Record<
 > = {
   free: {
     label: "Bastante hueco",
-    dot: "bg-emerald-600",
-    onActive: "bg-emerald-400",
+    dot: "bg-success",
+    onActive: "bg-success-line",
   },
   partial: {
     label: "Poco hueco",
-    dot: "bg-orange-500",
-    onActive: "bg-orange-400",
+    dot: "bg-warning-strong",
+    onActive: "bg-warning-line",
   },
-  full: { label: "Completo", dot: "bg-red-600", onActive: "bg-red-400" },
+  full: {
+    label: "Completo",
+    dot: "bg-destructive",
+    onActive: "bg-destructive-line",
+  },
 };

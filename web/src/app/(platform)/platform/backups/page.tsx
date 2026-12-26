@@ -5,6 +5,7 @@ import {
   type BackupArtifact,
 } from "@/components/platform/backup-operations";
 import { PageHeader } from "@/components/layout/page-header";
+import { Notice } from "@/components/ui/notice";
 
 type Connection = {
   configured: boolean;
@@ -26,21 +27,17 @@ export default async function BackupsPage() {
         description="Protección de las clínicas en Backblaze B2."
       />
       {!connection.configured && (
-        <div
-          role="status"
-          className="rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
-        >
-          Configura primero Backblaze B2 para poder crear copias.
-        </div>
+        <Notice tone="warning" role="status">
+          <p>Configura primero Backblaze B2 para poder crear copias.</p>
+        </Notice>
       )}
       {connection.configured && !connection.connected && (
-        <div
-          role="status"
-          className="rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
-        >
-          No se ha podido comprobar el bucket. Revisa su configuración antes de
-          crear copias.
-        </div>
+        <Notice tone="warning" role="status">
+          <p>
+            No se ha podido comprobar el bucket. Revisa su configuración antes
+            de crear copias.
+          </p>
+        </Notice>
       )}
       <section className="space-y-3 rounded-md border bg-background p-5">
         <h2 className="font-semibold">Conexión con Backblaze B2</h2>

@@ -339,7 +339,7 @@ export function SignConsentForm({
           </NativeSelect>
           {fieldError("template")}
           {signedAt && (
-            <p className="text-sm text-amber-800">
+            <p className="text-sm text-warning">
               Ya lo firmó el {formatConsentDate(signedAt)}. Si firma de nuevo,
               esta firma sustituye a la anterior.
             </p>

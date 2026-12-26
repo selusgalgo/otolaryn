@@ -22,30 +22,25 @@ import {
 import { cn } from "@/lib/utils";
 import type { PatientConsentSummary, PatientConsentsView } from "@/lib/types";
 import { CONSENTS_HEADING_ID, SignConsentDialog } from "./sign-consent-dialog";
+import { Badge, type Tone } from "@/components/ui/badge";
+import { Notice } from "@/components/ui/notice";
 
-function status(consent: PatientConsentSummary) {
+function status(consent: PatientConsentSummary): {
+  label: string;
+  tone: Tone;
+} {
   if (consent.revokedAt)
     return {
       label: `Revocado el ${formatConsentDate(consent.revokedAt)}`,
-      className: "bg-muted text-muted-foreground",
+      tone: "neutral",
     };
-  if (!consent.accepted)
-    return { label: "No acepta", className: "bg-amber-100 text-amber-900" };
-  return { label: "Vigente", className: "bg-emerald-100 text-emerald-800" };
+  if (!consent.accepted) return { label: "No acepta", tone: "warning" };
+  return { label: "Vigente", tone: "success" };
 }
 
 function StatusBadge({ consent }: { consent: PatientConsentSummary }) {
   const badge = status(consent);
-  return (
-    <span
-      className={cn(
-        "inline-flex rounded-full px-2 py-1 text-xs font-medium",
-        badge.className,
-      )}
-    >
-      {badge.label}
-    </span>
-  );
+  return <Badge tone={badge.tone}>{badge.label}</Badge>;
 }
 
 // Versión, cuándo, quién firma y cómo, quién lo recogió y, si se revocó,
@@ -115,30 +110,26 @@ export function PrivacyNoticeBanner({
   if (view.privacyNotice !== "pending") return null;
   const notice = view.templates.find((t) => t.kind === "informativa");
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="space-y-1">
-        <p className="font-medium text-amber-900">
-          Falta la cláusula de protección de datos
-        </p>
-        <p className="text-sm text-amber-800">
-          {patientName} aún no ha firmado la cláusula informativa de la clínica.
-        </p>
-      </div>
-      {notice && (
-        <SignConsentDialog
-          patientId={patientId}
-          patientName={patientName}
-          templates={view.templates}
-          signed={signedTemplates(view.consents)}
-          initialTemplateId={notice.id}
-          trigger={
-            <Button variant="outline" className="shrink-0">
-              Recogerla ahora
-            </Button>
-          }
-        />
-      )}
-    </div>
+    <Notice
+      tone="warning"
+      title="Falta la cláusula de protección de datos"
+      action={
+        notice && (
+          <SignConsentDialog
+            patientId={patientId}
+            patientName={patientName}
+            templates={view.templates}
+            signed={signedTemplates(view.consents)}
+            initialTemplateId={notice.id}
+            trigger={<Button variant="outline">Recogerla ahora</Button>}
+          />
+        )
+      }
+    >
+      <p>
+        {patientName} aún no ha firmado la cláusula informativa de la clínica.
+      </p>
+    </Notice>
   );
 }
 

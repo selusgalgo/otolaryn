@@ -33,6 +33,7 @@ import type {
 import { stripHtml, truncateText } from "@/lib/utils";
 import { PageHeader } from "@/components/layout/page-header";
 import { SetupMilestones } from "@/components/settings/setup-milestones";
+import { Badge } from "@/components/ui/badge";
 
 // Mismo tope que la columna Motivo de la tabla de Consultas — esta tarjeta
 // es más estrecha que esa tabla, pero vive al lado del calendario, no sola
@@ -208,12 +209,7 @@ export default async function DashboardPage() {
                           MOTIVO_MAX_CHARS,
                         )}
                       </span>
-                      {/* Mismo estilo de "tag" que la fecha en la tabla de
-                          Consultas de la ficha del paciente — consistencia
-                          entre ambos listados. */}
-                      <span className="inline-flex shrink-0 items-center rounded-full bg-muted px-3 py-1 font-button text-button font-medium text-foreground">
-                        {formatDateTime(entry.visitDate)}
-                      </span>
+                      <Badge>{formatDateTime(entry.visitDate)}</Badge>
                     </Link>
                   </li>
                 ))}

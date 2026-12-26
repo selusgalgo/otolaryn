@@ -15,10 +15,8 @@ import { calculateAge, cn } from "@/lib/utils";
 const LONG_TEXT = 80;
 
 export const ALLERGY_TONE = {
-  alert:
-    "border-red-300 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200",
-  unknown:
-    "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200",
+  alert: "border-destructive-line bg-destructive-soft text-destructive",
+  unknown: "border-warning-line bg-warning-soft text-warning",
   ok: "border-border bg-muted/40 text-foreground",
 } as const;
 

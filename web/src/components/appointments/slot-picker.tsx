@@ -297,7 +297,7 @@ export function SlotPicker({
                       status === "closed"
                         ? {
                             label: "No pasa consulta este día",
-                            dot: "bg-gray-300",
+                            dot: "bg-border",
                           }
                         : OCCUPANCY_DOTS[status];
                     return (

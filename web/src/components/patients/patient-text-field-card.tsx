@@ -31,7 +31,7 @@ function FieldIcon({
     <span
       className={`inline-flex size-10 shrink-0 items-center justify-center rounded-lg ${
         alert
-          ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300"
+          ? "bg-destructive/10 text-destructive"
           : "bg-muted text-muted-foreground"
       }`}
       aria-hidden
@@ -107,7 +107,7 @@ function AllergyStatusView({
         <p
           className={
             display.tone === "unknown"
-              ? "text-sm font-semibold text-amber-800 dark:text-amber-300"
+              ? "text-sm font-semibold text-warning"
               : "text-sm font-medium text-foreground"
           }
         >
@@ -163,9 +163,7 @@ export function PatientTextFieldCard({
   return (
     <Card
       className={
-        highlighted
-          ? "border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950/40"
-          : undefined
+        highlighted ? "border-destructive-line bg-destructive-soft" : undefined
       }
     >
       <CardHeader className="flex flex-row items-center justify-between">

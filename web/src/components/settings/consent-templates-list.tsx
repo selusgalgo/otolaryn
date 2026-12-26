@@ -30,6 +30,7 @@ import { keepValuesOnSubmit } from "@/lib/form-submit";
 import { useGuardedDialog, useSavedFormGuard } from "@/lib/unsaved-changes";
 import type { ConsentKind, ConsentTemplate } from "@/lib/types";
 import { ConfirmActionButton } from "./confirm-action-button";
+import { Notice } from "@/components/ui/notice";
 
 // Los textos que firman los pacientes. Los escribe o pega la clínica: Mederi
 // no propone ninguno. Cambiar uno crea una versión nueva; las firmas ya
@@ -46,10 +47,12 @@ export function ConsentTemplatesList({
   return (
     <div className="max-w-2xl space-y-4">
       {!hasNotice && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-          Falta la cláusula informativa de protección de datos. Sin ella la
-          clínica no está lista para pasar consulta.
-        </p>
+        <Notice tone="warning">
+          <p>
+            Falta la cláusula informativa de protección de datos. Sin ella la
+            clínica no está lista para pasar consulta.
+          </p>
+        </Notice>
       )}
       {templates.length === 0 ? (
         <p className="text-sm text-muted-foreground">
@@ -181,11 +184,13 @@ function TemplateForm({
           {/* Una sola cláusula: si cambia, se edita la que hay y queda como
               versión nueva, y la ficha sigue sabiendo qué firmó cada uno. */}
           {duplicateNotice && (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-              La clínica ya tiene una cláusula informativa («
-              {duplicateNotice.title}»). Si ha cambiado, mejor edítala: queda
-              como versión nueva y las firmas anteriores conservan su texto.
-            </p>
+            <Notice tone="warning">
+              <p>
+                La clínica ya tiene una cláusula informativa («
+                {duplicateNotice.title}»). Si ha cambiado, mejor edítala: queda
+                como versión nueva y las firmas anteriores conservan su texto.
+              </p>
+            </Notice>
           )}
         </div>
       )}

@@ -14,6 +14,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { runBackupAction, restoreBackupAction } from "@/lib/actions/backups";
+import { Badge, type Tone } from "@/components/ui/badge";
+import { Notice } from "@/components/ui/notice";
 
 export interface BackupArtifact {
   id: string;
@@ -48,25 +50,22 @@ interface BackupClinicGroup {
   artifacts: BackupArtifact[];
 }
 
-const STATUS_LABELS: Record<
-  BackupStatus,
-  { label: string; className: string }
-> = {
+const STATUS_LABELS: Record<BackupStatus, { label: string; tone: Tone }> = {
   running: {
     label: "En curso",
-    className: "border-sky-200 bg-sky-50 text-sky-800",
+    tone: "info",
   },
   succeeded: {
     label: "Completa",
-    className: "border-emerald-200 bg-emerald-50 text-emerald-800",
+    tone: "success",
   },
   partial: {
     label: "Parcial",
-    className: "border-amber-200 bg-amber-50 text-amber-900",
+    tone: "warning",
   },
   failed: {
     label: "Fallida",
-    className: "border-red-200 bg-red-50 text-red-800",
+    tone: "danger",
   },
 };
 
@@ -105,21 +104,11 @@ function modeLabel(mode: BackupArtifact["mode"]): string {
 
 function StatusChip({ status }: { status: BackupStatus }) {
   const item = STATUS_LABELS[status];
-  return (
-    <span
-      className={`inline-flex shrink-0 items-center rounded-full border px-3 py-1 text-xs font-medium ${item.className}`}
-    >
-      {item.label}
-    </span>
-  );
+  return <Badge tone={item.tone}>{item.label}</Badge>;
 }
 
 function ModeChip({ mode }: { mode: BackupArtifact["mode"] }) {
-  return (
-    <span className="inline-flex items-center rounded-full border border-border bg-muted/40 px-3 py-1 text-xs font-medium text-muted-foreground">
-      {modeLabel(mode)}
-    </span>
-  );
+  return <Badge>{modeLabel(mode)}</Badge>;
 }
 
 function groupByRun(artifacts: BackupArtifact[]): BackupRunGroup[] {
@@ -320,7 +309,7 @@ export function BackupOperations({
             Conservación: 30 días.
           </p>
           {!canRun && (
-            <p className="mt-2 text-sm text-amber-800">
+            <p className="mt-2 text-sm text-warning">
               Verifica la conexión con Backblaze B2 para habilitar las copias.
             </p>
           )}
@@ -638,20 +627,14 @@ export function BackupOperations({
         )}
 
         {restoreMessage && (
-          <p
-            role="status"
-            className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"
-          >
-            {restoreMessage}
-          </p>
+          <Notice tone="success" role="status">
+            <p>{restoreMessage}</p>
+          </Notice>
         )}
         {restoreError && (
-          <p
-            role="alert"
-            className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
-          >
-            {restoreError}
-          </p>
+          <Notice tone="danger" role="alert">
+            <p>{restoreError}</p>
+          </Notice>
         )}
       </section>
 

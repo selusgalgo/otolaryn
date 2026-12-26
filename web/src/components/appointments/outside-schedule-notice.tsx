@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 import {
   clinicDateInputValue,
   formatInClinicTimeZone,
 } from "@/lib/clinic-time";
 import { withHonorific } from "@/lib/doctor-name";
 import type { AppointmentOutsideSchedule } from "@/lib/types";
+import { NoticeDetails } from "@/components/ui/notice";
 
 const REASONS: Record<AppointmentOutsideSchedule["reason"], string> = {
   "practitioner-hours": "no pasa consulta a esa hora",
@@ -28,14 +28,15 @@ export function OutsideScheduleNotice({
     : all;
   if (appointments.length === 0) return null;
   return (
-    <details className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-      <summary className="cursor-pointer font-medium">
-        <ExclamationTriangleIcon className="mr-2 inline size-4 align-text-bottom" />
-        {appointments.length === 1
+    <NoticeDetails
+      tone="warning"
+      title={
+        appointments.length === 1
           ? "Hay 1 cita por recolocar"
-          : `Hay ${appointments.length} citas por recolocar`}
-      </summary>
-      <p className="mt-2">
+          : `Hay ${appointments.length} citas por recolocar`
+      }
+    >
+      <p>
         Se dieron antes de cambiar un horario o de apuntar una ausencia. Siguen
         en la Agenda hasta que las cambies de hora o las canceles.
       </p>
@@ -70,6 +71,6 @@ export function OutsideScheduleNotice({
           </li>
         ))}
       </ul>
-    </details>
+    </NoticeDetails>
   );
 }

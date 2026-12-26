@@ -151,7 +151,7 @@ export function PatientNextAppointmentCard({
     <Card className="h-full">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <CalendarDaysIcon className="size-5 text-sky-700" aria-hidden />
+          <CalendarDaysIcon className="size-5 text-primary" aria-hidden />
           Próxima cita
         </CardTitle>
       </CardHeader>

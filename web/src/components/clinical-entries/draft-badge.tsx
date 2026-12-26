@@ -1,4 +1,5 @@
 import { formatInClinicTimeZone } from "@/lib/clinic-time";
+import { Badge } from "@/components/ui/badge";
 
 // Etiqueta "Borrador" de una consulta que aún no está firmada, con cuándo se
 // guardó por última vez. Un borrador con contenido no caduca: se queda hasta
@@ -7,9 +8,7 @@ import { formatInClinicTimeZone } from "@/lib/clinic-time";
 export function DraftBadge({ savedAt }: { savedAt?: string | null }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span className="inline-flex items-center rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-700 dark:text-amber-400">
-        Borrador
-      </span>
+      <Badge tone="warning">Borrador</Badge>
       {savedAt && (
         <span className="text-xs text-muted-foreground">
           Guardado el{" "}

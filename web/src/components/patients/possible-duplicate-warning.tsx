@@ -140,7 +140,7 @@ export function PossibleDuplicateWarning({
 
   return (
     <section
-      className="space-y-2 rounded-md border border-amber-500/50 bg-amber-500/5 p-3 text-sm"
+      className="space-y-2 rounded-lg border border-warning-line bg-warning-soft p-3 text-sm"
       role="status"
     >
       <div>

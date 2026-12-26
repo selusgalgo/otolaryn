@@ -18,6 +18,7 @@ import { clinicDateInputValue } from "@/lib/clinic-time";
 import { practitionerDayHours } from "@/lib/occupancy";
 import type { PractitionerOption } from "@/lib/practitioners";
 import type { Appointment, Schedule } from "@/lib/types";
+import { EmptyState } from "@/components/ui/empty-state";
 
 function periodLabel(view: "week" | "day", days: string[]): string {
   const first = parseDateKey(days[0]);
@@ -164,9 +165,10 @@ export function TimeAgenda({
       </div>
 
       {practitioners?.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          Todavía no hay nadie que pase consulta.
-        </p>
+        <EmptyState title="Todavía no hay nadie que pase consulta.">
+          Quien administra la clínica lo indica en Usuarios, con «Pasa
+          consulta».
+        </EmptyState>
       ) : (
         <AgendaTimeGrid
           days={days}

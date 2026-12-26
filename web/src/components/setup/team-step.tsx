@@ -12,6 +12,7 @@ import {
 import type { Honorific } from "@/lib/types";
 import { useUnsavedChangesWarning } from "@/lib/unsaved-changes";
 import { StepFooter, useStepSave, type StepLinks } from "./step-footer";
+import { Notice } from "@/components/ui/notice";
 
 const CHOICES: { value: TeamChoice; title: string; hint: string }[] = [
   {
@@ -139,10 +140,12 @@ export function TeamStep({
       )}
 
       {iPractice && choice === "others" && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-          Ahora figuras como profesional. Al continuar dejarás de salir en la
-          agenda; tus consultas y tus citas se conservan.
-        </p>
+        <Notice tone="warning">
+          <p>
+            Ahora figuras como profesional. Al continuar dejarás de salir en la
+            agenda; tus consultas y tus citas se conservan.
+          </p>
+        </Notice>
       )}
 
       {(choice === "shared" || choice === "others" || others > 0) && (

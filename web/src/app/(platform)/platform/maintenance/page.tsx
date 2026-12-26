@@ -8,6 +8,8 @@ import {
   type MaintenanceState,
 } from "@/lib/maintenance";
 import { PageHeader } from "@/components/layout/page-header";
+import { Badge, type Tone } from "@/components/ui/badge";
+import { Notice } from "@/components/ui/notice";
 
 type MaintenanceData = {
   state: MaintenanceState;
@@ -17,19 +19,19 @@ type MaintenanceData = {
 
 const HEALTH_STYLES: Record<
   HealthCheck["status"],
-  { label: string; className: string }
+  { label: string; tone: Tone }
 > = {
   ok: {
     label: "Correcto",
-    className: "border-emerald-200 bg-emerald-50 text-emerald-800",
+    tone: "success",
   },
   warning: {
     label: "Revisar",
-    className: "border-amber-200 bg-amber-50 text-amber-900",
+    tone: "warning",
   },
   error: {
     label: "Error",
-    className: "border-red-200 bg-red-50 text-red-800",
+    tone: "danger",
   },
 };
 
@@ -58,14 +60,13 @@ export default async function MaintenancePage() {
       />
 
       {state.revision === -1 && (
-        <div
-          role="alert"
-          className="rounded-md border border-red-300 bg-red-50 p-4 text-sm text-red-900"
-        >
-          El fichero de estado no se puede leer, así que la plataforma está en
-          mantenimiento por seguridad. Revisa el servidor y restablece el
-          servicio cuando esté resuelto.
-        </div>
+        <Notice tone="danger" role="alert">
+          <p>
+            El fichero de estado no se puede leer, así que la plataforma está en
+            mantenimiento por seguridad. Revisa el servidor y restablece el
+            servicio cuando esté resuelto.
+          </p>
+        </Notice>
       )}
 
       <section className="space-y-3 rounded-md border bg-background p-5">
@@ -86,11 +87,9 @@ export default async function MaintenancePage() {
                 key={check.key}
                 className="flex flex-col gap-1 py-3 text-sm sm:flex-row sm:items-start sm:gap-4"
               >
-                <span
-                  className={`inline-flex w-fit shrink-0 items-center rounded-full border px-3 py-1 text-xs font-medium ${HEALTH_STYLES[check.status].className}`}
-                >
+                <Badge tone={HEALTH_STYLES[check.status].tone}>
                   {HEALTH_STYLES[check.status].label}
-                </span>
+                </Badge>
                 <div className="min-w-0">
                   <p className="font-medium">{check.label}</p>
                   <p className="text-muted-foreground">{check.detail}</p>

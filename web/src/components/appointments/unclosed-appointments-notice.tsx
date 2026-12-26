@@ -8,6 +8,7 @@ import {
 } from "@/lib/clinic-time";
 import { withHonorific } from "@/lib/doctor-name";
 import type { UnclosedAppointments } from "@/lib/types";
+import { NoticeDetails } from "@/components/ui/notice";
 
 // Citas que ya pasaron y nadie cerró: siguen «Programada», «Confirmada», «Ha
 // llegado» o «En consulta». Cada una se cierra aquí mismo con un clic.
@@ -19,14 +20,13 @@ export function UnclosedAppointmentsNotice({
   const { total, data } = unclosed;
   if (total === 0) return null;
   return (
-    <details className="rounded-2xl border border-sky-300 bg-sky-50 p-4 text-sm text-sky-950">
-      <summary className="cursor-pointer font-medium">
-        <ClockIcon className="mr-2 inline size-4 align-text-bottom" />
-        {total === 1
-          ? "Hay 1 cita sin cerrar"
-          : `Hay ${total} citas sin cerrar`}
-      </summary>
-      <p className="mt-2">
+    <NoticeDetails
+      icon={ClockIcon}
+      title={
+        total === 1 ? "Hay 1 cita sin cerrar" : `Hay ${total} citas sin cerrar`
+      }
+    >
+      <p>
         Ya pasaron y no se marcaron como completadas ni como no presentadas.
         {total > data.length &&
           ` Se muestran las ${data.length} más recientes.`}
@@ -58,7 +58,7 @@ export function UnclosedAppointmentsNotice({
               {a.patientName ?? "Paciente dado de baja"}
             </Link>
             {a.practitionerName && (
-              <span className="text-sky-900/80">
+              <span className="text-muted-foreground">
                 {withHonorific(a.practitionerName, a.practitionerHonorific)}
               </span>
             )}
@@ -72,6 +72,6 @@ export function UnclosedAppointmentsNotice({
           </li>
         ))}
       </ul>
-    </details>
+    </NoticeDetails>
   );
 }

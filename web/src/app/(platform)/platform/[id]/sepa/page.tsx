@@ -18,6 +18,7 @@ import {
 import { apiFetch } from "@/lib/api";
 import type { CreditorCertificateStatus, TenantSepaMandate } from "@/lib/types";
 import { PageHeader } from "@/components/layout/page-header";
+import { Notice } from "@/components/ui/notice";
 
 export default async function TenantSepaPage({
   params,
@@ -65,15 +66,17 @@ export default async function TenantSepaPage({
         }
       />
       {certificateProblem && (
-        <div
+        <Notice
+          tone="warning"
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+          action={
+            <Link href="/platform/billing" className="font-medium underline">
+              Ver certificado
+            </Link>
+          }
         >
-          <span>{certificateProblem}</span>
-          <Link href="/platform/billing" className="font-medium underline">
-            Ver certificado
-          </Link>
-        </div>
+          <p>{certificateProblem}</p>
+        </Notice>
       )}
 
       {data.mandate && (

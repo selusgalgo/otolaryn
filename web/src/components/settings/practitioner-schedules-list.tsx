@@ -354,7 +354,7 @@ function OutsideHours({
   const outside = hoursOutsideClinic(days ?? [], clinicDays);
   if (outside.length === 0) return null;
   return (
-    <p className="text-sm text-amber-800">
+    <p className="text-sm text-warning">
       Sin citas porque la clínica no abre: {weekSummary(outside)}.
     </p>
   );

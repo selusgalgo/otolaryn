@@ -126,7 +126,7 @@ function OtherTime({
       {confirm && (
         <div
           role="status"
-          className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900"
+          className="space-y-2 rounded-lg border border-warning-line bg-warning-soft p-2 text-xs text-foreground"
         >
           <p>{confirm.message}</p>
           <Button

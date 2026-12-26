@@ -11,6 +11,7 @@ import { updateCreditorProfileAction } from "@/lib/actions/platform";
 import { apiFetch } from "@/lib/api";
 import type { CreditorCertificateStatus, CreditorProfile } from "@/lib/types";
 import { PageHeader } from "@/components/layout/page-header";
+import { Notice } from "@/components/ui/notice";
 
 export default async function BillingPage() {
   const [creditor, certificate] = await Promise.all([
@@ -39,17 +40,17 @@ export default async function BillingPage() {
     <div className="space-y-4">
       <PageHeader title="Datos de facturación" />
       {!creditorComplete && (
-        <div
+        <Notice
+          tone="warning"
           role="alert"
-          className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+          title="Faltan los datos del acreedor."
         >
-          <p className="font-medium">Faltan los datos del acreedor.</p>
           <p>
             Complétalos y guarda el formulario: hasta entonces no se puede
             generar ninguna orden de domiciliación ni instalar el certificado
             digital.
           </p>
-        </div>
+        </Notice>
       )}
       <Card>
         <CardHeader>
