@@ -14,7 +14,7 @@ import {
 import { BookingForm } from "@/components/appointments/booking-form";
 import { SlotPicker } from "@/components/appointments/slot-picker";
 import { useBookingMonth } from "@/components/appointments/use-booking-month";
-import type { Booking } from "@/lib/booking";
+import { hasPractitionerChoice, type Booking } from "@/lib/booking";
 import { clinicDateInputValue } from "@/lib/clinic-time";
 import type { PractitionerOption } from "@/lib/practitioners";
 import { reviewAppointmentType } from "@/lib/review-appointment-type";
@@ -80,9 +80,9 @@ export function NewAppointmentDialog({
           <DialogTitle>Nueva cita</DialogTitle>
           <DialogDescription>
             {step === "slot"
-              ? props.practitioners == null
-                ? "Paso 1 de 2 · Elige día y hora"
-                : "Paso 1 de 2 · Elige profesional, día y hora"
+              ? hasPractitionerChoice(props.practitioners)
+                ? "Paso 1 de 2 · Elige profesional, día y hora"
+                : "Paso 1 de 2 · Elige día y hora"
               : props.patient
                 ? "Paso 2 de 2 · Revisa y confirma"
                 : "Paso 2 de 2 · Busca al paciente o créalo"}
