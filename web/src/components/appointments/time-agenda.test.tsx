@@ -483,6 +483,10 @@ describe("dar cita desde la Agenda por horas", () => {
         .map((li) => li.textContent!.slice(0, 5)),
     ).toEqual(["09:00", "11:00"]);
     expect(thursday).toHaveTextContent("2 citas");
+    // Las columnas, desde sm: en el móvil los días van uno debajo de otro.
+    expect(thursday.parentElement).toHaveClass(
+      "sm:[grid-template-columns:var(--week-columns)]",
+    );
     expect(column(/miércoles, 16 de enero/)).toHaveTextContent(
       "Festivo: Fiesta local",
     );

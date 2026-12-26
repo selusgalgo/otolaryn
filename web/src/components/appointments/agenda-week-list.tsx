@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { AppointmentLink } from "@/components/appointments/appointment-link";
 import { appointmentBlockClass } from "@/components/appointments/appointment-status-badge";
@@ -39,10 +40,13 @@ export function AgendaWeekList({
   return (
     <ScrollX label="Semana por días" className="rounded-xl border bg-card">
       <div
-        className="grid"
-        style={{
-          gridTemplateColumns: `repeat(${days.length}, minmax(9rem, 1fr))`,
-        }}
+        // En el móvil, un día debajo de otro.
+        className="grid sm:[grid-template-columns:var(--week-columns)]"
+        style={
+          {
+            "--week-columns": `repeat(${days.length}, minmax(9rem, 1fr))`,
+          } as CSSProperties
+        }
       >
         {days.map((day) => {
           const date = parseDateKey(day);
@@ -62,13 +66,13 @@ export function AgendaWeekList({
               key={day}
               aria-label={long}
               className={cn(
-                "min-h-80 border-l first:border-l-0",
+                "border-t first:border-t-0 sm:min-h-80 sm:border-t-0 sm:border-l sm:first:border-l-0",
                 !open && "bg-muted/70",
               )}
             >
               <h3
                 className={cn(
-                  "border-b bg-card px-2 py-2 text-center text-sm font-semibold first-letter:uppercase",
+                  "border-b bg-card px-2 py-2 text-sm font-semibold sm:text-center first-letter:uppercase",
                   day === todayKey && "bg-info-soft text-primary",
                 )}
               >
@@ -115,7 +119,7 @@ export function AgendaWeekList({
                           .filter(Boolean)
                           .join(", ")}
                         className={cn(
-                          "block rounded-md px-2 py-1 text-xs shadow-xs hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                          "flex min-h-11 flex-col justify-center rounded-md px-2 py-1 text-xs shadow-xs hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                           appointmentBlockClass(a.status),
                           a.outOfHoursUrgent && "ring-2 ring-warning-strong",
                         )}
