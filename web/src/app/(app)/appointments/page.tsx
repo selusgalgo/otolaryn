@@ -18,10 +18,13 @@ import {
   type AgendaView,
 } from "@/lib/agenda-period";
 import { fetchAllAppointments } from "@/lib/appointments-range";
+import { agendaViewer } from "@/lib/appointment-next-step";
 import { getCurrentUser } from "@/lib/auth";
 import { parseDateKey } from "@/lib/calendar-grid";
 import { clinicDateInputValue, clinicLocalToUtcIso } from "@/lib/clinic-time";
 import { withHonorific } from "@/lib/doctor-name";
+import { decodeJwtClaims } from "@/lib/jwt";
+import { getSessionToken } from "@/lib/session";
 import { getPractitionerOptions } from "@/lib/practitioners";
 import type {
   AccountProfile,
@@ -112,6 +115,11 @@ export default async function AppointmentsPage({
     fetchAppointmentTypes(),
   ]);
 
+  const viewer = agendaViewer(
+    me.role,
+    decodeJwtClaims(await getSessionToken())?.sub,
+  );
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -155,8 +163,7 @@ export default async function AppointmentsPage({
           durationOptions={appointmentDefaults.durationOptions}
           appointmentTypes={appointmentTypes}
           todayKey={todayKey}
-          canDelete={managesAgenda}
-          canStartConsultation={me.role !== "recepcion"}
+          viewer={viewer}
         />
       ) : (
         <TimeAgenda
@@ -171,6 +178,10 @@ export default async function AppointmentsPage({
             me.honorific,
           )}
           todayKey={todayKey}
+          viewer={viewer}
+          defaultDurationMinutes={appointmentDefaults.defaultDurationMinutes}
+          durationOptions={appointmentDefaults.durationOptions}
+          appointmentTypes={appointmentTypes}
         />
       )}
     </div>

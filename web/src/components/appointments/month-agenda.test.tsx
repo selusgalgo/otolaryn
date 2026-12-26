@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useSyncExternalStore } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MonthAgenda } from "./month-agenda";
+import type { AppointmentTools } from "./appointment-row-actions";
+import { agendaViewer } from "@/lib/appointment-next-step";
 import type { Booking } from "@/lib/booking";
 import type { PractitionerOption } from "@/lib/practitioners";
 import type { Appointment, Schedule } from "@/lib/types";
@@ -49,13 +51,14 @@ vi.mock("@/components/appointments/book-slot-dialog", () => ({
 vi.mock("@/components/appointments/appointment-row-actions", () => ({
   AppointmentRowActions: (props: {
     appointment: Appointment;
-    canDelete: boolean;
+    tools: AppointmentTools;
   }) => (
     <span
       data-testid={`acciones-${props.appointment.id}`}
-      data-can-delete={String(props.canDelete)}
+      data-can-delete={String(props.tools.viewer.canDelete)}
     />
   ),
+  useAppointmentActions: () => ({ actions: [], dialogs: null }),
 }));
 
 // Enero de 2030: hoy es martes 15; sábados y domingos cerrado.
@@ -108,7 +111,7 @@ function renderAgenda(
       defaultDurationMinutes={30}
       durationOptions={[15, 30, 45, 60]}
       todayKey="2030-01-15"
-      canDelete
+      viewer={agendaViewer("recepcion")}
       {...extra}
     />,
   );
@@ -131,7 +134,10 @@ const slotTimes = () =>
 const slot = (time: string) =>
   screen.getByRole("button", { name: new RegExp(`^${time}`) });
 const tableTitle = () => screen.getByRole("heading", { name: /^Citas de/ });
-const rows = () => screen.getAllByRole("row").slice(1);
+const rows = () =>
+  screen
+    .getAllByRole("list", { name: /^Citas del/ })
+    .flatMap((list) => within(list).getAllByRole("listitem"));
 const urlDate = () => new URLSearchParams(window.location.search).get("date");
 
 const originalReplaceState = window.history.replaceState.bind(window.history);
@@ -548,12 +554,13 @@ describe("citas guardadas", () => {
   });
 
   it("enlaza a la cita y a la ficha, con sus acciones", () => {
-    renderAgenda([cita("7", "15")], { canDelete: false });
+    renderAgenda([cita("7", "15")], {
+      viewer: agendaViewer("profesional", "doc"),
+    });
     const [row] = rows();
-    expect(within(row).getByRole("link", { name: "10:00" })).toHaveAttribute(
-      "href",
-      "/appointments/7",
-    );
+    expect(
+      within(row).getByRole("link", { name: /^10:00, ver la cita/ }),
+    ).toHaveAttribute("href", "/appointments/7");
     expect(
       within(row).getByRole("link", { name: "Paciente 7" }),
     ).toHaveAttribute("href", "/patients/p7");

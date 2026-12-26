@@ -2,11 +2,14 @@
 
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
-import { AgendaAppointmentTable } from "@/components/appointments/agenda-appointment-table";
+import { AgendaAppointmentList } from "@/components/appointments/agenda-appointment-list";
+import { useAppointmentPanel } from "@/components/appointments/appointment-panel";
+import type { AppointmentTools } from "@/components/appointments/appointment-row-actions";
 import { BookSlotDialog } from "@/components/appointments/book-slot-dialog";
 import { SlotPicker } from "@/components/appointments/slot-picker";
 import { useAgendaAnchor } from "@/components/appointments/use-agenda-anchor";
 import { agendaHref } from "@/lib/agenda-period";
+import type { AgendaViewer } from "@/lib/appointment-next-step";
 import type { Booking } from "@/lib/booking";
 import { clinicDateInputValue } from "@/lib/clinic-time";
 import type { PractitionerOption } from "@/lib/practitioners";
@@ -27,9 +30,7 @@ interface MonthAgendaProps {
   durationOptions: number[];
   appointmentTypes?: AppointmentType[];
   todayKey: string;
-  canDelete: boolean;
-  // «Iniciar consulta» en cada cita: profesionales y administradores.
-  canStartConsultation?: boolean;
+  viewer: AgendaViewer;
 }
 
 // El día activo vive en la URL (?date=) para sobrevivir a recargar, a volver
@@ -57,8 +58,7 @@ export function MonthAgenda({
   durationOptions,
   appointmentTypes = [],
   todayKey,
-  canDelete,
-  canStartConsultation = false,
+  viewer,
 }: MonthAgendaProps) {
   const activeKey = useAgendaAnchor(todayKey);
   const [duration, setDuration] = useState(defaultDurationMinutes);
@@ -69,6 +69,14 @@ export function MonthAgenda({
   const appointments = practitionerId
     ? allAppointments.filter((a) => a.practitionerId === practitionerId)
     : allAppointments;
+  const tools: AppointmentTools = {
+    viewer,
+    todayKey,
+    practitioners,
+    durationOptions,
+    appointmentTypes,
+  };
+  const { open, panel } = useAppointmentPanel(appointments, tools);
 
   return (
     <div className="space-y-4">
@@ -97,7 +105,7 @@ export function MonthAgenda({
         />
       </Card>
 
-      <AgendaAppointmentTable
+      <AgendaAppointmentList
         dateKey={activeKey}
         appointments={
           wholeMonth
@@ -108,13 +116,13 @@ export function MonthAgenda({
         }
         wholeMonth={wholeMonth}
         onToggleWholeMonth={() => setWholeMonth((current) => !current)}
-        practitioners={practitioners}
-        practitionerId={practitionerId}
-        durationOptions={durationOptions}
-        appointmentTypes={appointmentTypes}
-        canDelete={canDelete}
-        canStartConsultation={canStartConsultation}
+        // Con uno filtrado, o siendo el único (rol profesional), el nombre en
+        // cada cita no aporta nada.
+        showPractitioner={practitioners != null && !practitionerId}
+        tools={tools}
+        onOpen={open}
       />
+      {panel}
 
       {booking && (
         <BookSlotDialog booking={booking} onClose={() => setBooking(null)} />
