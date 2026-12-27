@@ -133,7 +133,11 @@ export class VeraniaIaService {
     };
   }
 
-  /** Weekdays and shifts each professional works, for the model to explain. */
+  /**
+   * Weekdays and shifts each professional usually works, for the model to
+   * explain. Date-bound shifts (period_id) are left out: the real slots already
+   * take them into account.
+   */
   private async schedules(ids: string[]) {
     const days = [
       'lunes',
@@ -153,7 +157,7 @@ export class VeraniaIaService {
       }[]
     >(
       `SELECT p.user_id AS "userId", p.weekday, p.start_time AS "startTime", p.end_time AS "endTime"
-       FROM iam.practitioner_hours p WHERE p.tenant_id = $1 AND p.user_id = ANY($2::uuid[])
+       FROM iam.practitioner_hours p WHERE p.tenant_id = $1 AND p.user_id = ANY($2::uuid[]) AND p.period_id IS NULL
        UNION ALL
        SELECT NULL, h.weekday, h.start_time, h.end_time
        FROM iam.clinic_hours h WHERE h.tenant_id = $1`,
@@ -194,6 +198,11 @@ export class VeraniaIaService {
     );
   }
 
+  /** Insurers the clinic still works with; the deactivated ones stay on record. */
+  private async activeInsurers() {
+    return (await this.insurance.findAll()).filter((entity) => entity.active);
+  }
+
   private async insuranceNames() {
     const all = await this.insurance.findAll();
     return new Map(all.map((entity) => [entity.id, entity.name]));
@@ -221,7 +230,7 @@ export class VeraniaIaService {
   async listInsurers(dto: { phoneNumberId: string }) {
     return this.inClinic(dto.phoneNumberId, async () => ({
       ok: true as const,
-      aseguradoras: (await this.insurance.findAll()).map((entity) => ({
+      aseguradoras: (await this.activeInsurers()).map((entity) => ({
         id: entity.id,
         nombre: entity.name,
       })),
@@ -368,13 +377,15 @@ export class VeraniaIaService {
         });
       }
 
-      const names = await this.insuranceNames();
+      const insurer = (await this.activeInsurers()).find(
+        (entity) => entity.id === dto.aseguradoraId,
+      );
       let insuranceEntityId: string | null = null;
       let insurance = dto.aseguradoraTexto?.trim() || 'No indicada';
       if (dto.aseguradoraId === 'NINGUNA') insurance = 'Privado';
-      else if (isUUID(dto.aseguradoraId) && names.has(dto.aseguradoraId)) {
-        insuranceEntityId = dto.aseguradoraId;
-        insurance = names.get(dto.aseguradoraId)!;
+      else if (insurer) {
+        insuranceEntityId = insurer.id;
+        insurance = insurer.name;
       }
 
       // Serialise bookings from the same number (patient lookup + creation).

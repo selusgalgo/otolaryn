@@ -88,18 +88,14 @@ describe('Verania IA (asistente de WhatsApp con IA)', () => {
         [
           clinic.id,
           practitionerId,
-          JSON.stringify({
-            receptionPhone: '954000000',
-            visitTypes: [
-              {
-                id: visitTypeId,
-                name: 'Revisión',
-                durationMinutes: 30,
-                practitionerIds: [practitionerId],
-              },
-            ],
-          }),
+          JSON.stringify({ receptionPhone: '954000000' }),
         ],
+      );
+      await client.query(
+        `INSERT INTO iam.appointment_types
+           (id, tenant_id, name, duration_minutes, practitioner_ids, whatsapp)
+         VALUES ($1, $2, 'Revisión', 30, ARRAY[$3]::uuid[], true)`,
+        [visitTypeId, clinic.id, practitionerId],
       );
       const {
         rows: [row],
@@ -200,6 +196,90 @@ describe('Verania IA (asistente de WhatsApp con IA)', () => {
     });
   });
 
+  it('no ofrece las aseguradoras desactivadas ni las acepta al reservar', async () => {
+    const retired = randomUUID();
+    await asTenant(owner, tenants[0].id, async (client) => {
+      await client.query(
+        `INSERT INTO public.insurance_entities (id, tenant_id, name, active)
+         VALUES ($1, $2, 'Retirada', false)`,
+        [retired, tenants[0].id],
+      );
+    });
+    const insurers = await post('aseguradoras', {}).expect(200);
+    expect(insurers.body).toEqual({
+      ok: true,
+      aseguradoras: [{ id: insuranceId, nombre: 'Adeslas' }],
+    });
+    const slots = await post('huecos', {
+      profesionalId: practitionerId,
+      desde: monday,
+      dias: 1,
+      tipo: 'revision',
+    }).expect(200);
+    const booked = await post('citas', {
+      telefonoWhatsapp: '+34611000004',
+      telefono: '+34611000004',
+      profesionalId: practitionerId,
+      inicio: (slots.body as { huecos: { inicio: string }[] }).huecos[0].inicio,
+      tipo: 'revision',
+      nombre: 'Rosa Vega Sanz',
+      aseguradoraId: retired,
+      aseguradoraTexto: 'Retirada',
+      motivo: 'Revisión anual',
+      ultimoMensajePaciente: 'Sí',
+    }).expect(200);
+    const { id } = (booked.body as { cita: { id: string } }).cita;
+    await asTenant(owner, tenants[0].id, async (client) => {
+      const {
+        rows: [row],
+      } = await client.query<{ insurance: string | null }>(
+        `SELECT p.insurance_entity_id AS insurance
+         FROM public.appointments a JOIN public.patients p ON p.id = a.patient_id
+         WHERE a.id = $1`,
+        [id],
+      );
+      expect(row.insurance).toBeNull();
+      await client.query(
+        `UPDATE public.appointments SET status = 'cancelled' WHERE id = $1`,
+        [id],
+      );
+    });
+  });
+
+  it('explica el horario de siempre de cada uno, no el de un turno por fechas', async () => {
+    const period = randomUUID();
+    await asTenant(owner, tenants[0].id, async (client) => {
+      await client.query(
+        `INSERT INTO iam.practitioner_schedule_periods (id, tenant_id, user_id, starts_on, ends_on)
+         VALUES ($1, $2, $3, '2099-01-01', '2099-01-31')`,
+        [period, tenants[0].id, practitionerId],
+      );
+      await client.query(
+        `INSERT INTO iam.practitioner_hours (tenant_id, user_id, weekday, start_time, end_time, period_id)
+         VALUES ($1, $2, 5, '10:00', '12:00', $3)`,
+        [tenants[0].id, practitionerId, period],
+      );
+    });
+    try {
+      const people = await post('profesionales', { tipo: 'revision' }).expect(
+        200,
+      );
+      expect(
+        (people.body as { profesionales: object[] }).profesionales[0],
+      ).toMatchObject({
+        dias: ['lunes', 'martes', 'miércoles', 'jueves', 'viernes'],
+        turnos: ['manana', 'tarde'],
+      });
+    } finally {
+      await asTenant(owner, tenants[0].id, async (client) => {
+        await client.query(
+          'DELETE FROM iam.practitioner_schedule_periods WHERE id = $1',
+          [period],
+        );
+      });
+    }
+  });
+
   it('ofrece solo huecos reales del turno pedido', async () => {
     const res = await post('huecos', {
       profesionalId: practitionerId,
@@ -281,6 +361,7 @@ describe('Verania IA (asistente de WhatsApp con IA)', () => {
         notes: string;
         source: string;
         visit: string;
+        type: string;
         reminder: string;
         phone: string;
         insurance: string;
@@ -288,6 +369,7 @@ describe('Verania IA (asistente de WhatsApp con IA)', () => {
         activity: string;
       }>(
         `SELECT a.notes, a.booking_source AS source, a.whatsapp_visit_type AS visit,
+           a.appointment_type_id AS type,
            a.whatsapp_reminder_phone AS reminder, p.phone, p.insurance_entity_id AS insurance,
            p.creation_source AS origin,
            (SELECT kind FROM public.whatsapp_booking_activity w WHERE w.appointment_id = a.id) AS activity
@@ -300,8 +382,9 @@ describe('Verania IA (asistente de WhatsApp con IA)', () => {
           'Revisión · Motivo: Dolor de oído\nAseguradora: Adeslas | Tel. contacto: +34611000001\nPedida por WhatsApp (Verania)',
         source: 'whatsapp',
         visit: visitTypeId,
+        type: visitTypeId,
         reminder: SENDER,
-        phone: '+34611000001',
+        phone: '+34 611 000 001',
         insurance: insuranceId,
         origin: 'whatsapp',
         activity: 'booked',
