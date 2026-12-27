@@ -72,7 +72,7 @@ export function TypeDuration({
       {minutes !== own && fits && (
         <div className="flex flex-wrap items-center gap-x-2 text-sm">
           <p className="text-muted-foreground">
-            «{type.name}» dura {own} min.
+            Por defecto, «{type.name}» dura {own} min.
           </p>
           <button
             type="button"

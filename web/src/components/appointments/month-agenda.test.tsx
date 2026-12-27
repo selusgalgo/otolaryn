@@ -780,7 +780,9 @@ describe("tipo de cita", () => {
     expect(screen.getByRole("button", { name: "15 min" })).toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: "30 min" }));
     expect(slotTimes().slice(0, 2)).toEqual(["09:00", "09:30"]);
-    expect(screen.getByText("«Revisión» dura 15 min.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Por defecto, «Revisión» dura 15 min."),
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Volver a 15 min" }));
     expect(slotTimes().slice(0, 2)).toEqual(["09:00", "09:15"]);
