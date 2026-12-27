@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgendaTimeGrid } from "./agenda-time-grid";
 import { TimeAgenda } from "./time-agenda";
 import type { PractitionerOption } from "@/lib/practitioners";
-import type { Appointment, Schedule } from "@/lib/types";
+import { agendaViewer } from "@/lib/appointment-next-step";
+import type { Booking } from "@/lib/booking";
+import type { Appointment, AppointmentType, Schedule } from "@/lib/types";
 
 const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
@@ -11,6 +13,32 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/components/appointments/new-appointment-dialog", () => ({
   NewAppointmentDialog: () => <button type="button">Nueva cita</button>,
+}));
+
+vi.mock("@/lib/actions/appointments", () => ({
+  getAppointmentPatientAction: vi.fn(async () => ({
+    patient: { phone: null, phone2: null, drugAllergies: null },
+  })),
+  updateAppointmentAction: vi.fn(),
+  cancelAppointmentInPlaceAction: vi.fn(),
+  deleteAppointmentInPlaceAction: vi.fn(),
+}));
+vi.mock("@/lib/actions/clinical-entries", () => ({}));
+vi.mock("@/components/appointments/appointment-form", () => ({
+  AppointmentForm: () => null,
+}));
+vi.mock("@/components/appointments/booking-form", () => ({
+  BookingForm: ({ booking }: { booking: Booking }) => (
+    <output data-testid="cita">
+      {[
+        booking.dateKey,
+        booking.time,
+        booking.durationMinutes,
+        booking.practitionerId ?? "propia",
+        booking.appointmentTypeId ?? "sin tipo",
+      ].join(" ")}
+    </output>
+  ),
 }));
 
 // Martes 15 de enero de 2030. La clínica abre de lunes a viernes de 9 a 14; Ana
@@ -68,6 +96,13 @@ function cita(
     ...overrides,
   };
 }
+
+const agenda = {
+  viewer: agendaViewer("recepcion", "nuria"),
+  defaultDurationMinutes: 30,
+  durationOptions: [15, 30, 45],
+  appointmentTypes: [] as AppointmentType[],
+};
 
 const column = (name: RegExp) => screen.getByRole("region", { name });
 
@@ -143,6 +178,7 @@ describe("Agenda por horas", () => {
   it("la semana deja fuera los días que nadie atiende y lleva al día al pulsarlo", () => {
     render(
       <TimeAgenda
+        {...agenda}
         view="week"
         activeKey="2030-01-15"
         appointments={[cita("1", "luis", "2030-01-17T09:00")]}
@@ -223,6 +259,7 @@ describe("Agenda por horas", () => {
   it("con un profesional filtrado solo sale su columna, y el filtro cambia la URL", () => {
     render(
       <TimeAgenda
+        {...agenda}
         view="day"
         activeKey="2030-01-15"
         appointments={[]}
@@ -244,6 +281,7 @@ describe("Agenda por horas", () => {
   it("con un solo profesional no hay filtro", () => {
     render(
       <TimeAgenda
+        {...agenda}
         view="day"
         activeKey="2030-01-15"
         appointments={[]}
@@ -260,6 +298,7 @@ describe("Agenda por horas", () => {
   it("un profesional ve solo su propia columna", () => {
     render(
       <TimeAgenda
+        {...agenda}
         view="day"
         activeKey="2030-01-15"
         appointments={[cita("1", "ana", "2030-01-15T10:00")]}
@@ -275,5 +314,181 @@ describe("Agenda por horas", () => {
         name: /Paciente 1/,
       }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("dar cita desde la Agenda por horas", () => {
+  const renderDay = (
+    appointments: Appointment[] = [],
+    extra: Partial<React.ComponentProps<typeof TimeAgenda>> = {},
+  ) =>
+    render(
+      <TimeAgenda
+        {...agenda}
+        view="day"
+        activeKey="2030-01-15"
+        appointments={appointments}
+        schedule={schedule}
+        practitioners={practitioners}
+        ownLabel="—"
+        todayKey="2030-01-15"
+        {...extra}
+      />,
+    );
+  const slots = (name: RegExp) =>
+    within(within(column(name)).getByRole("group", { name: /Huecos libres/ }))
+      .getAllByRole("button")
+      .map((b) => b.getAttribute("aria-label")!.slice(-5));
+
+  it("ofrece los huecos de cada uno dentro de su horario, sin la hora de cierre", () => {
+    renderDay([cita("1", "ana", "2030-01-15T10:30")]);
+    expect(slots(/^Dra\. Ana Pérez/)).toEqual(["10:00", "11:00", "11:30"]);
+    expect(slots(/^Dr\. Luis Gil/)).toHaveLength(10);
+  });
+
+  it("al pulsar uno, la cita ya trae día, hora, duración y profesional", () => {
+    renderDay();
+    fireEvent.click(
+      within(column(/^Dra\. Ana Pérez/)).getByRole("button", {
+        name: "Dar cita a las 11:30",
+      }),
+    );
+    expect(screen.getByTestId("cita")).toHaveTextContent(
+      "2030-01-15 11:30 30 ana sin tipo",
+    );
+  });
+
+  it("deja elegir tipo y duración: solo los que atiende y lo que cabe", () => {
+    const type = (id: string, minutes: number, ids: string[]) =>
+      ({
+        id,
+        name: id,
+        durationMinutes: minutes,
+        practitionerIds: ids,
+      }) as AppointmentType;
+    renderDay([cita("1", "ana", "2030-01-15T10:30")], {
+      appointmentTypes: [
+        type("corta", 15, []),
+        type("larga", 45, ["ana"]),
+        type("de-luis", 15, ["luis"]),
+      ],
+    });
+    fireEvent.click(
+      within(column(/^Dra\. Ana Pérez/)).getByRole("button", {
+        name: "Dar cita a las 10:00",
+      }),
+    );
+    expect(
+      screen.getByRole("option", { name: "45 min (no cabe)" }),
+    ).toBeDisabled();
+    expect(screen.queryByRole("option", { name: /de-luis/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Tipo de cita"), {
+      target: { value: "corta" },
+    });
+    expect(screen.getByTestId("cita")).toHaveTextContent(
+      "2030-01-15 10:00 15 ana corta",
+    );
+    // La suya no cabe: se queda la que había.
+    fireEvent.change(screen.getByLabelText("Tipo de cita"), {
+      target: { value: "larga" },
+    });
+    expect(screen.getByTestId("cita")).toHaveTextContent(
+      "2030-01-15 10:00 15 ana larga",
+    );
+  });
+
+  it("con el teclado se entra una vez por columna y se recorre con las flechas", () => {
+    renderDay();
+    const buttons = within(column(/^Dra\. Ana Pérez/)).getAllByRole("button");
+    expect(buttons.map((b) => b.tabIndex)).toEqual([0, -1, -1, -1]);
+    buttons[0].focus();
+    fireEvent.keyDown(buttons[0], { key: "ArrowDown" });
+    expect(buttons[1]).toHaveFocus();
+    fireEvent.keyDown(buttons[1], { key: "ArrowUp" });
+    expect(buttons[0]).toHaveFocus();
+    fireEvent.keyDown(buttons[0], { key: "ArrowUp" });
+    expect(buttons[0]).toHaveFocus();
+  });
+
+  it("solo dice que se pulse una hora libre si hay alguna", () => {
+    const hint = "Para dar una cita, pulsa una hora libre.";
+    const { unmount } = renderDay();
+    expect(screen.getByText(hint)).toBeInTheDocument();
+    unmount();
+    // El 16 es festivo.
+    renderDay([], { activeKey: "2030-01-16" });
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+  });
+
+  it("un día pasado no ofrece huecos, y el profesional da cita en la suya", () => {
+    const { unmount } = renderDay([], { activeKey: "2030-01-14" });
+    expect(screen.queryByRole("group", { name: /Huecos libres/ })).toBeNull();
+    unmount();
+    renderDay([], {
+      practitioners: null,
+      ownLabel: "Dr. Luis Gil",
+      viewer: agendaViewer("profesional", "luis"),
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dar cita a las 09:00" }),
+    );
+    expect(screen.getByTestId("cita")).toHaveTextContent(
+      "2030-01-15 09:00 30 propia",
+    );
+  });
+
+  it("una cita se abre en su panel, sin salir de la Agenda", async () => {
+    renderDay([cita("1", "ana", "2030-01-15T10:30")]);
+    fireEvent.click(screen.getByRole("link", { name: /Paciente 1/ }));
+    expect(
+      await screen.findByRole("dialog", { name: /Paciente 1/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("dice cuántas citas tiene cada uno y marca la hora actual solo hoy", () => {
+    vi.setSystemTime(new Date("2030-01-15T10:15:00+01:00"));
+    const { container, unmount } = renderDay([
+      cita("1", "ana", "2030-01-15T10:30"),
+      cita("2", "ana", "2030-01-15T11:30", { status: "cancelled" }),
+    ]);
+    expect(screen.getByText("1 cita")).toBeInTheDocument();
+    expect(screen.getByText("0 citas")).toBeInTheDocument();
+    expect(container.querySelectorAll("[data-now]")).toHaveLength(2);
+    unmount();
+    const other = renderDay([], { activeKey: "2030-01-17" });
+    expect(other.container.querySelector("[data-now]")).toBeNull();
+  });
+
+  // Una columna por profesional y día no cabe en la pantalla con más de dos.
+  it("la semana de tres profesionales agrupa las citas de todos por día", () => {
+    renderDay(
+      [
+        cita("tarde", "luis", "2030-01-17T11:00"),
+        cita("pronto", "eva", "2030-01-17T09:00"),
+        cita("no", "eva", "2030-01-17T10:00", { status: "cancelled" }),
+      ],
+      {
+        view: "week",
+        practitioners: [
+          ...practitioners,
+          { id: "eva", label: "Eva Sanz", firstName: "Eva", lastName: "Sanz" },
+        ],
+      },
+    );
+    expect(screen.getAllByRole("region", { name: /de enero/ })).toHaveLength(5);
+    const thursday = column(/jueves, 17 de enero/);
+    expect(
+      within(thursday)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent!.slice(0, 5)),
+    ).toEqual(["09:00", "11:00"]);
+    expect(thursday).toHaveTextContent("2 citas");
+    // Las columnas, desde sm: en el móvil los días van uno debajo de otro.
+    expect(thursday.parentElement).toHaveClass(
+      "sm:[grid-template-columns:var(--week-columns)]",
+    );
+    expect(column(/miércoles, 16 de enero/)).toHaveTextContent(
+      "Festivo: Fiesta local",
+    );
   });
 });

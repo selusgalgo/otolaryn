@@ -8,12 +8,12 @@ import { agendaHref, type AgendaView } from "@/lib/agenda-period";
 import { cn } from "@/lib/utils";
 
 const VIEWS: { view: AgendaView; label: string }[] = [
-  { view: "month", label: "Mes" },
-  { view: "week", label: "Semana" },
   { view: "day", label: "Día" },
+  { view: "week", label: "Semana" },
+  { view: "month", label: "Mes" },
 ];
 
-// Mes, semana o día, sobre el mismo día y profesional. La elegida se recuerda
+// Día, semana o mes, sobre el mismo día y profesional. La elegida se recuerda
 // para la próxima vez que se entre en la Agenda.
 export function AgendaViewSwitch({
   current,

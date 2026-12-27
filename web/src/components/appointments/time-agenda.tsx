@@ -2,22 +2,27 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import {
   AgendaTimeGrid,
   type GridColumn,
 } from "@/components/appointments/agenda-time-grid";
+import { AgendaWeekList } from "@/components/appointments/agenda-week-list";
+import { useAppointmentPanel } from "@/components/appointments/appointment-panel";
+import type { AppointmentTools } from "@/components/appointments/appointment-row-actions";
+import { BookSlotDialog } from "@/components/appointments/book-slot-dialog";
 import { NewAppointmentDialog } from "@/components/appointments/new-appointment-dialog";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { agendaHref, shiftDays, weekDays } from "@/lib/agenda-period";
-import { hasPractitionerChoice } from "@/lib/booking";
+import type { AgendaViewer } from "@/lib/appointment-next-step";
+import { bookingAt, hasPractitionerChoice, openHourSlots } from "@/lib/booking";
 import { parseDateKey } from "@/lib/calendar-grid";
 import { clinicDateInputValue } from "@/lib/clinic-time";
 import { practitionerDayHours } from "@/lib/occupancy";
 import type { PractitionerOption } from "@/lib/practitioners";
-import type { Appointment, Schedule } from "@/lib/types";
+import type { Appointment, AppointmentType, Schedule } from "@/lib/types";
 import { EmptyState } from "@/components/ui/empty-state";
 
 function periodLabel(view: "week" | "day", days: string[]): string {
@@ -38,9 +43,13 @@ function periodLabel(view: "week" | "day", days: string[]): string {
     : `Del ${first.getDate()} de ${month(first)} al ${last.getDate()} de ${month(last)} de ${last.getFullYear()}`;
 }
 
+// Con más, la semana por horas no cabe en la pantalla: se agrupa por día.
+const MAX_WEEK_COLUMNS = 2;
+
 // La Agenda por horas, de un día o de una semana: una columna por cada
 // profesional que pasa consulta (también los administradores que la pasan),
-// o solo la del filtrado. Para dar una cita, «Nueva cita» o la vista Mes.
+// o solo la del filtrado. Al pulsar un hueco se da la cita con el día, la hora
+// y el profesional ya puestos; al pulsar una cita se abre su panel.
 export function TimeAgenda({
   view,
   activeKey,
@@ -50,6 +59,10 @@ export function TimeAgenda({
   practitionerId,
   ownLabel,
   todayKey,
+  viewer,
+  defaultDurationMinutes,
+  durationOptions,
+  appointmentTypes,
 }: {
   view: "week" | "day";
   activeKey: string;
@@ -61,8 +74,19 @@ export function TimeAgenda({
   // El nombre del profesional que mira su propia agenda.
   ownLabel: string;
   todayKey: string;
+  viewer: AgendaViewer;
+  // Las de Configuración → Citas.
+  defaultDurationMinutes: number;
+  durationOptions: number[];
+  appointmentTypes: AppointmentType[];
 }) {
   const router = useRouter();
+  const [slot, setSlot] = useState<{
+    agenda: Parameters<typeof bookingAt>[0];
+    time: string;
+  } | null>(null);
+  const booking =
+    slot && bookingAt(slot.agenda, slot.time, defaultDurationMinutes);
   const filterId = useId();
   const columns: GridColumn[] = practitioners
     ? practitioners
@@ -96,6 +120,57 @@ export function TimeAgenda({
         );
   const step = view === "day" ? 1 : 7;
   const unit = view === "day" ? "Día" : "Semana";
+  const tools: AppointmentTools = {
+    viewer,
+    todayKey,
+    practitioners,
+    durationOptions,
+    appointmentTypes,
+  };
+  const { open, panel } = useAppointmentPanel(shown, tools);
+  const grouped = view === "week" && columns.length > MAX_WEEK_COLUMNS;
+  const dayHref = (day: string) => agendaHref(day, practitionerId, "day");
+
+  function hasFreeSlots() {
+    return days.some((dateKey) =>
+      columns.some(
+        ({ id }) =>
+          openHourSlots(
+            {
+              dateKey,
+              schedule,
+              appointments: shown.filter(
+                (a) =>
+                  clinicDateInputValue(a.scheduledAt) === dateKey &&
+                  (!id || a.practitionerId === id),
+              ),
+              practitionerIds: id ? [id] : undefined,
+            },
+            defaultDurationMinutes,
+          ).length > 0,
+      ),
+    );
+  }
+
+  function pickSlot(
+    dateKey: string,
+    columnId: string | undefined,
+    time: string,
+  ) {
+    setSlot({
+      agenda: {
+        dateKey,
+        schedule,
+        appointments: shown.filter(
+          (a) =>
+            clinicDateInputValue(a.scheduledAt) === dateKey &&
+            (!columnId || a.practitionerId === columnId),
+        ),
+        practitioners: practitioners?.filter((p) => p.id === columnId) ?? null,
+      },
+      time,
+    });
+  }
 
   return (
     <div className="space-y-4">
@@ -169,18 +244,53 @@ export function TimeAgenda({
           Quien administra la clínica lo indica en Usuarios, con «Pasa
           consulta».
         </EmptyState>
+      ) : grouped ? (
+        <>
+          <p className="text-sm text-muted-foreground">
+            Las citas de todos, por día. Para ver las horas libres, elige un
+            profesional o abre un día.
+          </p>
+          <AgendaWeekList
+            days={days}
+            practitionerIds={columns.flatMap((c) => (c.id ? [c.id] : []))}
+            appointments={shown}
+            schedule={schedule}
+            todayKey={todayKey}
+            dayHref={dayHref}
+            onOpen={open}
+          />
+        </>
       ) : (
-        <AgendaTimeGrid
-          days={days}
-          columns={columns}
-          appointments={shown}
-          schedule={schedule}
-          todayKey={todayKey}
-          dayHref={
-            view === "week"
-              ? (day) => agendaHref(day, practitionerId, "day")
-              : undefined
-          }
+        <>
+          {hasFreeSlots() && (
+            <p className="text-sm text-muted-foreground">
+              Para dar una cita, pulsa una hora libre.
+            </p>
+          )}
+          <AgendaTimeGrid
+            days={days}
+            columns={columns}
+            appointments={shown}
+            schedule={schedule}
+            todayKey={todayKey}
+            dayHref={view === "week" ? dayHref : undefined}
+            slotMinutes={defaultDurationMinutes}
+            onPickSlot={pickSlot}
+            onOpen={open}
+          />
+        </>
+      )}
+      {panel}
+      {slot && booking && (
+        <BookSlotDialog
+          booking={booking}
+          choices={{
+            appointmentTypes,
+            durationOptions,
+            bookingFor: (minutes, type) =>
+              bookingAt(slot.agenda, slot.time, minutes, type),
+          }}
+          onClose={() => setSlot(null)}
         />
       )}
     </div>

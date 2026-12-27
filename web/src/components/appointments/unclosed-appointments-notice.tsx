@@ -9,6 +9,7 @@ import {
 import { withHonorific } from "@/lib/doctor-name";
 import type { UnclosedAppointments } from "@/lib/types";
 import { NoticeDetails } from "@/components/ui/notice";
+import { cn } from "@/lib/utils";
 
 // Citas que ya pasaron y nadie cerró: siguen «Programada», «Confirmada», «Ha
 // llegado» o «En consulta». Cada una se cierra aquí mismo con un clic.
@@ -17,7 +18,7 @@ export function UnclosedAppointmentsNotice({
 }: {
   unclosed: UnclosedAppointments;
 }) {
-  const { total, data } = unclosed;
+  const { total } = unclosed;
   if (total === 0) return null;
   return (
     <NoticeDetails
@@ -26,12 +27,30 @@ export function UnclosedAppointmentsNotice({
         total === 1 ? "Hay 1 cita sin cerrar" : `Hay ${total} citas sin cerrar`
       }
     >
+      <UnclosedAppointmentsList
+        unclosed={unclosed}
+        listClassName="max-h-80 overflow-y-auto"
+      />
+    </NoticeDetails>
+  );
+}
+
+// La misma lista, también en el contador de Inicio.
+export function UnclosedAppointmentsList({
+  unclosed: { total, data },
+  listClassName,
+}: {
+  unclosed: UnclosedAppointments;
+  listClassName?: string;
+}) {
+  return (
+    <>
       <p>
         Ya pasaron y no se marcaron como completadas ni como no presentadas.
         {total > data.length &&
           ` Se muestran las ${data.length} más recientes.`}
       </p>
-      <ul className="mt-2 max-h-80 space-y-3 overflow-y-auto">
+      <ul className={cn("mt-2 space-y-3", listClassName)}>
         {data.map((a) => (
           <li
             key={a.id}
@@ -67,11 +86,13 @@ export function UnclosedAppointmentsNotice({
               appointmentId={a.id}
               status={a.status}
               patientName={a.patientName ?? undefined}
+              // Ya pasó: solo queda decir si se atendió o no vino.
+              only={["completed", "no_show"]}
               className="basis-full sm:basis-auto"
             />
           </li>
         ))}
       </ul>
-    </NoticeDetails>
+    </>
   );
 }

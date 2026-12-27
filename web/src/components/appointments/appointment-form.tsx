@@ -33,7 +33,7 @@ import {
   formatInClinicTimeZone,
 } from "@/lib/clinic-time";
 import type { PractitionerOption } from "@/lib/practitioners";
-import type { Appointment, AppointmentType } from "@/lib/types";
+import type { AgendaAppointment, AppointmentType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
 import {
@@ -49,7 +49,7 @@ interface AppointmentFormProps {
     prevState: AppointmentFormState,
     formData: FormData,
   ) => Promise<AppointmentFormState>;
-  initialValues?: Appointment;
+  initialValues?: AgendaAppointment;
   submitLabel: string;
   submitIcon?: React.ReactNode;
   // Status is only editable once an appointment exists — a new one always

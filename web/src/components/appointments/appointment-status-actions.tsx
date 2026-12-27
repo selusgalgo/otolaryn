@@ -1,12 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { toast } from "sonner";
+import { useState } from "react";
+import { useAppointmentStatus } from "@/components/appointments/use-appointment-status";
 import { Button } from "@/components/ui/button";
-import {
-  setAppointmentStatusAction,
-  undoAppointmentStatusAction,
-} from "@/lib/actions/appointments";
 import {
   APPOINTMENT_STATUS_LABELS,
   quickNextStatuses,
@@ -18,66 +14,34 @@ interface AppointmentStatusActionsProps {
   appointmentId: string;
   status: AppointmentStatus;
   patientName?: string;
-  // Inicio guarda las citas del mes en su propio estado: así se entera del
-  // cambio sin volver a pedirlas. La Agenda se refresca sola (revalidatePath).
   onChanged?: (status: AppointmentStatus) => void;
+  // Solo estos cambios, de los que admita su estado.
+  only?: AppointmentStatus[];
   className?: string;
 }
 
-// Cuánto se queda el aviso con «Deshacer».
-const UNDO_TOAST_MS = 10_000;
-
-// Los siguientes pasos de una cita, cada uno a un clic: «Ha llegado», «En
-// consulta», «Completada» y «No presentado», según dónde esté. Con «Marcar
-// como:» delante y del tamaño de un botón normal, para que no se confundan
-// con la etiqueta del estado. Sin confirmar, pero con un aviso que permite
-// deshacerlo: equivocarse de botón no deja la cita mal.
+// Los siguientes pasos de una cita que quedó sin cerrar, cada uno a un clic.
+// Con «Marcar como:» delante, para que no se confundan con la etiqueta del
+// estado. En las listas de citas hay uno solo (AppointmentNextButton).
 export function AppointmentStatusActions({
   appointmentId,
   status,
   patientName,
   onChanged,
+  only,
   className,
 }: AppointmentStatusActionsProps) {
-  const [pending, startTransition] = useTransition();
-  const [saving, setSaving] = useState<AppointmentStatus | null>(null);
+  const { change, pending, saving } = useAppointmentStatus({
+    appointmentId,
+    status,
+    patientName,
+    onChanged,
+  });
   const [error, setError] = useState<string | null>(null);
-  const next = quickNextStatuses(status);
+  const next = quickNextStatuses(status).filter(
+    (to) => !only || only.includes(to),
+  );
   if (next.length === 0) return null;
-
-  async function undo(previous: AppointmentStatus) {
-    const result = await undoAppointmentStatusAction(appointmentId, previous);
-    if (result.error) {
-      toast.error(result.error);
-      return;
-    }
-    onChanged?.(previous);
-    toast.success(
-      `Deshecho: la cita vuelve a estar «${APPOINTMENT_STATUS_LABELS[previous]}».`,
-    );
-  }
-
-  function change(to: AppointmentStatus) {
-    const previous = status;
-    setError(null);
-    setSaving(to);
-    startTransition(async () => {
-      const result = await setAppointmentStatusAction(appointmentId, to);
-      setSaving(null);
-      if (result.error) {
-        setError(result.error);
-        return;
-      }
-      onChanged?.(to);
-      toast.success(
-        `${patientName ? `Cita de ${patientName}` : "Cita"}: ${APPOINTMENT_STATUS_LABELS[to]}.`,
-        {
-          duration: UNDO_TOAST_MS,
-          action: { label: "Deshacer", onClick: () => void undo(previous) },
-        },
-      );
-    });
-  }
 
   return (
     <div className={cn("space-y-1", className)}>
@@ -98,7 +62,10 @@ export function AppointmentStatusActions({
             variant="outline"
             size="sm"
             disabled={pending}
-            onClick={() => change(to)}
+            onClick={() => {
+              setError(null);
+              change(to, setError);
+            }}
           >
             {saving === to ? "Guardando..." : APPOINTMENT_STATUS_LABELS[to]}
           </Button>

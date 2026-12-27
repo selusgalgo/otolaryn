@@ -1,9 +1,11 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import {
+  ArrowPathIcon,
   PencilIcon,
   TrashIcon,
+  UserIcon,
   XCircleIcon,
 } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
@@ -24,47 +26,62 @@ import {
   canStartConsultation,
   consultationActionLabel,
 } from "@/lib/start-consultation";
-import { RowActions } from "@/components/ui/row-actions";
+import { RowActions, type RowAction } from "@/components/ui/row-actions";
+import { useAppointmentStatus } from "@/components/appointments/use-appointment-status";
+import {
+  appointmentNextStep,
+  otherStatusSteps,
+  type AgendaViewer,
+} from "@/lib/appointment-next-step";
+import { APPOINTMENT_STATUS_LABELS } from "@/lib/appointment-status";
 import {
   cancelAppointmentInPlaceAction,
   deleteAppointmentInPlaceAction,
   updateAppointmentAction,
   type AppointmentFormState,
 } from "@/lib/actions/appointments";
+import { clinicDateInputValue } from "@/lib/clinic-time";
 import type { PractitionerOption } from "@/lib/practitioners";
-import type { Appointment, AppointmentType } from "@/lib/types";
+import type { AgendaAppointment, AppointmentType } from "@/lib/types";
 import { whenDiscardConfirmed } from "@/lib/unsaved-changes";
 
-interface AppointmentRowActionsProps {
-  appointment: Appointment;
-  patientName?: string;
+// Lo que una lista de citas necesita para enseñarlas y cambiarlas.
+export interface AppointmentTools {
+  viewer: AgendaViewer;
+  todayKey: string;
   practitioners?: PractitionerOption[] | null;
   durationOptions: number[];
   appointmentTypes?: AppointmentType[];
-  // admin/recepcion (el backend ya devuelve 403 a cualquier otro rol) —
-  // ver AppointmentsController.remove.
-  canDelete: boolean;
-  // «Iniciar consulta»: profesionales y administradores (la API responde 403
-  // a Recepción).
-  canStartConsultation?: boolean;
+  // Para quien guarda las citas en su propio estado (Inicio); la Agenda se
+  // refresca sola (revalidatePath).
+  onChanged?: () => void;
 }
 
-// Acciones de una cita en la lista del día de la Agenda: cancelar y eliminar
-// no redirigen (se sigue en el mismo día), y si fallan el error se ve en el
-// diálogo, que se queda abierto.
+// Todo lo que se puede hacer con una cita además de su paso siguiente, con sus
+// diálogos. Lo comparten el menú de cada fila y el panel de la cita. Cancelar
+// y eliminar no redirigen (se sigue en el mismo sitio), y si fallan el error
+// se ve en el diálogo, que se queda abierto.
 //
-// Same "dialogs live outside DropdownMenuContent, as siblings" pattern as
-// PatientRowActions — each dialog keeps its own open state independent of
-// the menu, so it stays open after the menu itself closes on select.
-export function AppointmentRowActions({
-  appointment,
-  patientName,
-  practitioners,
-  durationOptions,
-  appointmentTypes,
-  canDelete,
-  canStartConsultation: canStart = false,
-}: AppointmentRowActionsProps) {
+// Los diálogos van aparte del menú, no dentro: así siguen abiertos cuando el
+// menú se cierra al elegir.
+export function useAppointmentActions(
+  appointment: AgendaAppointment,
+  {
+    viewer,
+    todayKey,
+    practitioners,
+    durationOptions,
+    appointmentTypes,
+    onChanged,
+  }: AppointmentTools,
+): { actions: RowAction[]; dialogs: ReactNode } {
+  const patientName = appointment.patientName ?? undefined;
+  const status = useAppointmentStatus({
+    appointmentId: appointment.id,
+    status: appointment.status,
+    patientName,
+    onChanged,
+  });
   const consultation = useStartConsultation(appointment.id);
   const [editOpen, setEditOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -97,6 +114,7 @@ export function AppointmentRowActions({
         return;
       }
       close();
+      onChanged?.();
     });
   }
 
@@ -110,58 +128,77 @@ export function AppointmentRowActions({
     setDeleteOpen(next);
   }
 
-  return (
-    <>
-      <RowActions
-        overflowLabel="Más acciones para esta cita"
-        actions={[
-          ...(canStart && canStartConsultation(appointment)
-            ? [
-                {
-                  id: "consultation",
-                  label: consultation.pending
-                    ? "Abriendo consulta..."
-                    : consultationActionLabel(appointment.consultationStatus),
-                  icon: (
-                    <ConsultationActionIcon
-                      status={appointment.consultationStatus}
-                    />
-                  ),
-                  onSelect: consultation.start,
-                },
-              ]
-            : []),
+  const next = appointmentNextStep(appointment, viewer, todayKey);
+  const actions: RowAction[] = [
+    ...(viewer.canConsult &&
+    canStartConsultation(appointment) &&
+    // Antes de su día solo se puede abrir la que ya esté escrita.
+    (appointment.consultationStatus ||
+      clinicDateInputValue(appointment.scheduledAt) <= todayKey) &&
+    next?.kind !== "consultation"
+      ? [
           {
-            id: "edit",
-            label: "Editar cita",
-            icon: <PencilIcon />,
-            onSelect: () => setEditOpen(true),
+            id: "consultation",
+            label: consultation.pending
+              ? "Abriendo consulta..."
+              : consultationActionLabel(appointment.consultationStatus),
+            icon: (
+              <ConsultationActionIcon status={appointment.consultationStatus} />
+            ),
+            onSelect: consultation.start,
+            disabled: consultation.pending,
           },
-          ...(appointment.status !== "cancelled"
-            ? [
-                {
-                  id: "cancel",
-                  label: "Cancelar cita",
-                  icon: <XCircleIcon />,
-                  onSelect: () => setCancelOpen(true),
-                  destructive: true,
-                },
-              ]
-            : []),
-          ...(canDelete
-            ? [
-                {
-                  id: "delete",
-                  label: "Eliminar cita",
-                  icon: <TrashIcon />,
-                  onSelect: () => setDeleteOpen(true),
-                  destructive: true,
-                },
-              ]
-            : []),
-        ]}
-      />
+        ]
+      : []),
+    ...otherStatusSteps(appointment, next, todayKey).map((to) => ({
+      id: to,
+      label: `Marcar como «${APPOINTMENT_STATUS_LABELS[to]}»`,
+      icon: <ArrowPathIcon />,
+      onSelect: () => status.change(to),
+      disabled: status.pending,
+    })),
+    ...(appointment.patientName
+      ? [
+          {
+            id: "patient",
+            label: "Ver ficha del paciente",
+            icon: <UserIcon />,
+            href: `/patients/${appointment.patientId}`,
+          },
+        ]
+      : []),
+    {
+      id: "edit",
+      label: "Cambiar hora o datos",
+      icon: <PencilIcon />,
+      onSelect: () => setEditOpen(true),
+    },
+    ...(appointment.status !== "cancelled"
+      ? [
+          {
+            id: "cancel",
+            label: "Cancelar cita",
+            icon: <XCircleIcon />,
+            onSelect: () => setCancelOpen(true),
+            destructive: true,
+          },
+        ]
+      : []),
+    ...(viewer.canDelete
+      ? [
+          {
+            id: "delete",
+            label: "Eliminar cita",
+            icon: <TrashIcon />,
+            onSelect: () => setDeleteOpen(true),
+            destructive: true,
+          },
+        ]
+      : []),
+  ];
 
+  const dialogs = (
+    <>
       <Dialog open={editOpen} onOpenChange={handleEditOpenChange}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
@@ -182,6 +219,7 @@ export function AppointmentRowActions({
             onSuccess={() => {
               editDirtyRef.current = false;
               setEditOpen(false);
+              onChanged?.();
             }}
           />
         </DialogContent>
@@ -261,6 +299,33 @@ export function AppointmentRowActions({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </>
+  );
+
+  return { actions, dialogs };
+}
+
+// El menú «⋯» de una cita en una lista.
+export function AppointmentRowActions({
+  appointment,
+  tools,
+}: {
+  appointment: AgendaAppointment;
+  tools: AppointmentTools;
+}) {
+  const { actions, dialogs } = useAppointmentActions(appointment, tools);
+  return (
+    <>
+      <RowActions
+        overflowLabel={
+          appointment.patientName
+            ? `Más acciones para la cita de ${appointment.patientName}`
+            : "Más acciones para esta cita"
+        }
+        triggerClassName="size-11 sm:size-9"
+        actions={actions.map((action) => ({ ...action, overflowOnly: true }))}
+      />
+      {dialogs}
     </>
   );
 }

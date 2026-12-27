@@ -1,6 +1,12 @@
+"use client";
+
 import Link from "next/link";
+import { AppointmentLink } from "@/components/appointments/appointment-link";
+import { FreeSlotButtons } from "@/components/appointments/free-slot-buttons";
+import { useNowMinutes } from "@/components/appointments/use-now-minutes";
 import { appointmentBlockClass } from "@/components/appointments/appointment-status-badge";
 import { APPOINTMENT_STATUS_LABELS } from "@/lib/appointment-status";
+import { openHourSlots } from "@/lib/booking";
 import { parseDateKey } from "@/lib/calendar-grid";
 import {
   clinicDateInputValue,
@@ -13,7 +19,7 @@ import {
   type MinuteRange,
 } from "@/lib/occupancy";
 import { ScrollX } from "@/components/ui/scroll-x";
-import type { Appointment, Schedule } from "@/lib/types";
+import type { AgendaAppointment, Schedule } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 // Una columna por cada profesional que pasa consulta. Sin id: el propio
@@ -26,6 +32,11 @@ export interface GridColumn {
 // Alto de una hora, en píxeles.
 const HOUR_HEIGHT = 64;
 const OTHERS_ID = "__otros";
+
+function minutesOf(time: string): number {
+  const [hours, minutes] = time.split(":").map(Number);
+  return hours * 60 + minutes;
+}
 
 function hhmm(minutes: number): string {
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
@@ -50,10 +61,13 @@ function closedRanges(
   return closed.filter((r) => r.end > r.start);
 }
 
+const citasLabel = (count: number) =>
+  count === 1 ? "1 cita" : `${count} citas`;
+
 // La Agenda por horas: los días en vertical, uno o los siete de la semana,
 // cada uno con una columna por profesional. Lo que queda fuera del horario
-// de cada uno (o es festivo, o está ausente) sale sombreado. Cada cita lleva a
-// su detalle. Las canceladas no se dibujan: dejan libre su hueco.
+// de cada uno (o es festivo, o está ausente) sale sombreado. Cada cita abre su
+// panel y cada hueco libre, la nueva cita. Las canceladas no se dibujan: dejan libre su hueco.
 export function AgendaTimeGrid({
   days,
   columns: baseColumns,
@@ -61,15 +75,29 @@ export function AgendaTimeGrid({
   schedule,
   todayKey,
   dayHref,
+  slotMinutes = 30,
+  onPickSlot,
+  onOpen,
 }: {
   days: string[];
   columns: GridColumn[];
-  appointments: Appointment[];
+  appointments: AgendaAppointment[];
   schedule: Schedule;
   todayKey: string;
   // A dónde lleva la cabecera de un día en la vista de semana.
   dayHref?: (dateKey: string) => string;
+  // Lo que dura una cita nueva: de ahí salen los huecos libres.
+  slotMinutes?: number;
+  // Al pulsar un hueco. Sin él, los huecos no se ofrecen.
+  onPickSlot?: (
+    dateKey: string,
+    columnId: string | undefined,
+    time: string,
+  ) => void;
+  // Abrir una cita en su panel.
+  onOpen?: (id: string) => void;
 }) {
+  const now = useNowMinutes();
   const appointments = allAppointments.filter((a) => a.status !== "cancelled");
   const knownIds = new Set(baseColumns.map((c) => c.id));
   const byColumns = baseColumns.some((c) => c.id);
@@ -79,7 +107,7 @@ export function AgendaTimeGrid({
     byColumns && appointments.some((a) => !knownIds.has(a.practitionerId ?? ""))
       ? [...baseColumns, { id: OTHERS_ID, label: "Otros" }]
       : baseColumns;
-  const columnOf = (a: Appointment) =>
+  const columnOf = (a: AgendaAppointment) =>
     !byColumns
       ? undefined
       : knownIds.has(a.practitionerId ?? "")
@@ -178,10 +206,24 @@ export function AgendaTimeGrid({
               columns.map((column) => (
                 <div
                   key={`${day}-${column.id ?? "yo"}`}
-                  className="line-clamp-2 border-b border-l p-2 text-center text-xs leading-4 font-medium text-muted-foreground"
+                  className={cn(
+                    "border-b border-l p-2 text-center text-xs leading-4 font-medium text-muted-foreground",
+                    week && "line-clamp-2",
+                  )}
                   title={column.label}
                 >
                   {column.label}
+                  {!week && (
+                    <span className="block font-normal">
+                      {citasLabel(
+                        appointments.filter(
+                          (a) =>
+                            clinicDateInputValue(a.scheduledAt) === day &&
+                            columnOf(a) === column.id,
+                        ).length,
+                      )}
+                    </span>
+                  )}
                 </div>
               )),
             )}
@@ -215,6 +257,18 @@ export function AgendaTimeGrid({
                   columnOf(a) === column.id,
               )
               .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
+            const free =
+              onPickSlot && column.id !== OTHERS_ID
+                ? openHourSlots(
+                    {
+                      dateKey: day,
+                      appointments: items,
+                      schedule,
+                      practitionerIds: column.id ? [column.id] : undefined,
+                    },
+                    slotMinutes,
+                  )
+                : [];
             const closedAllDay = open.length === 0 && column.id !== OTHERS_ID;
             return (
               <section
@@ -248,6 +302,26 @@ export function AgendaTimeGrid({
                     )}
                   </p>
                 )}
+                {onPickSlot && (
+                  <FreeSlotButtons
+                    label={`Huecos libres de ${column.label}, ${dayLabel(day, "long")}`}
+                    times={free}
+                    top={(time) => y(minutesOf(time))}
+                    height={(slotMinutes / 60) * HOUR_HEIGHT - 2}
+                    onPick={(time) => onPickSlot(day, column.id, time)}
+                  />
+                )}
+                {day === todayKey &&
+                  now !== null &&
+                  now >= start &&
+                  now <= end && (
+                    <div
+                      aria-hidden
+                      data-now
+                      className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-destructive"
+                      style={{ top: y(now) }}
+                    />
+                  )}
                 <ul>
                   {items.map((a) => {
                     const from = clinicMinutesOfDay(a.scheduledAt);
@@ -276,8 +350,9 @@ export function AgendaTimeGrid({
                         className="absolute inset-x-1"
                         style={{ top: y(from), height: blockHeight }}
                       >
-                        <Link
-                          href={`/appointments/${a.id}`}
+                        <AppointmentLink
+                          appointmentId={a.id}
+                          onOpen={onOpen}
                           aria-label={summary}
                           title={summary}
                           className={cn(
@@ -293,7 +368,9 @@ export function AgendaTimeGrid({
                               "shrink-0 font-medium",
                               blockHeight >= 32
                                 ? "line-clamp-2"
-                                : "line-clamp-1",
+                                : // Una sola línea: que se vea lo que quepa del
+                                  // nombre, no solo la hora.
+                                  "truncate",
                             )}
                           >
                             <span className="font-semibold">{time}</span>{" "}
@@ -302,7 +379,7 @@ export function AgendaTimeGrid({
                           {detail && blockHeight >= 40 && (
                             <span className="block truncate">{detail}</span>
                           )}
-                        </Link>
+                        </AppointmentLink>
                       </li>
                     );
                   })}
