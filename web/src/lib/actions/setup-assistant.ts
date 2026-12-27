@@ -2,13 +2,24 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { agendaHref, shiftDays } from "@/lib/agenda-period";
 import { apiFetch, ApiError } from "@/lib/api";
+import { fetchAppointmentDefaults } from "@/lib/appointment-defaults";
+import { fetchAllAppointments } from "@/lib/appointments-range";
 import { getCurrentUser } from "@/lib/auth";
+import { firstDayWithSlots, groupByClinicDay } from "@/lib/booking";
+import { clinicDateInputValue, clinicLocalToUtcIso } from "@/lib/clinic-time";
 import { decodeJwtClaims } from "@/lib/jwt";
+import { getPractitionerOptions } from "@/lib/practitioners";
 import { HONORIFICS, practicesMedicine } from "@/lib/roles";
 import { getSessionToken } from "@/lib/session";
 import type { ConfirmableStep, TeamChoice } from "@/lib/setup-assistant";
-import type { AppointmentType, HolidaySettings, Honorific } from "@/lib/types";
+import type {
+  AppointmentType,
+  HolidaySettings,
+  Honorific,
+  Schedule,
+} from "@/lib/types";
 import {
   setHolidayRegionAction,
   updateClinicProfileAction,
@@ -176,6 +187,42 @@ export async function saveConsultationStepAction(
   return confirmSetupStepAction("consultation");
 }
 
+// Hasta cuándo se busca hueco para la primera cita.
+const FIRST_BOOKING_DAYS = 31;
+
+// La Agenda en el primer día en que se puede dar una cita: terminar un domingo
+// llevaba a «La clínica no atiende este día». Si no se puede saber, la de hoy.
+async function firstBookingHref(): Promise<string> {
+  const today = clinicDateInputValue(new Date().toISOString());
+  const startOf = (dateKey: string) => clinicLocalToUtcIso(dateKey, "00:00");
+  try {
+    const [schedule, practitioners, defaults, appointments] = await Promise.all(
+      [
+        apiFetch<Schedule>("/settings/schedule"),
+        getPractitionerOptions(),
+        fetchAppointmentDefaults(),
+        fetchAllAppointments(
+          startOf(today),
+          startOf(shiftDays(today, FIRST_BOOKING_DAYS)),
+        ),
+      ],
+    );
+    const first = firstDayWithSlots(
+      Array.from({ length: FIRST_BOOKING_DAYS }, (_, i) => shiftDays(today, i)),
+      {
+        byDay: groupByClinicDay(appointments),
+        schedule,
+        practitionerIds: practitioners?.map(({ id }) => id),
+      },
+      defaults.defaultDurationMinutes,
+    );
+    if (first) return agendaHref(first.dateKey);
+  } catch {
+    // Elegir el día es una ayuda: sin ella también se puede dar la cita.
+  }
+  return "/appointments";
+}
+
 // Sale del asistente: para seguir otro día o porque ya está. Si no se pudo
 // apuntar, se dice: entrar en Inicio lo volvería a abrir.
 export async function leaveSetupAction(
@@ -191,5 +238,7 @@ export async function leaveSetupAction(
     return failure(err, "No se pudo salir del asistente. Inténtalo de nuevo.");
   }
   revalidatePath("/dashboard");
-  redirect(destination);
+  redirect(
+    destination === "/appointments" ? await firstBookingHref() : destination,
+  );
 }

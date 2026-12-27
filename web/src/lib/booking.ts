@@ -94,6 +94,35 @@ export function openHourSlots(
   });
 }
 
+// El primero de esos días al que le queda alguna hora libre, y cuáles.
+export function firstDayWithSlots(
+  dateKeys: string[],
+  {
+    byDay,
+    schedule,
+    practitionerIds,
+  }: {
+    byDay: Map<string, OccupancyAppointment[]>;
+    schedule: Schedule;
+    practitionerIds?: string[];
+  },
+  durationMinutes: number,
+): { dateKey: string; times: string[] } | null {
+  for (const dateKey of dateKeys) {
+    const times = openHourSlots(
+      {
+        dateKey,
+        appointments: byDay.get(dateKey) ?? [],
+        schedule,
+        practitionerIds,
+      },
+      durationMinutes,
+    );
+    if (times.length > 0) return { dateKey, times };
+  }
+  return null;
+}
+
 // La cita que se puede dar a esa hora, con quienes están libres (y atienden
 // ese tipo). null si no cabe con nadie.
 export function bookingAt(
