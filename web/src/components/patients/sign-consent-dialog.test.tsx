@@ -218,8 +218,10 @@ describe("recoger una firma", () => {
     });
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Guardar firma" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "El nombre escrito tiene que ser el de quien firma.",
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "El nombre escrito tiene que ser el de quien firma.",
+      ),
     );
     expect(onSigned).not.toHaveBeenCalled();
   });

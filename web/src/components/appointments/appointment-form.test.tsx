@@ -298,9 +298,10 @@ describe("AppointmentForm: tipo de cita", () => {
     fireEvent.change(screen.getByLabelText("Tipo de cita"), {
       target: { value: "t1" },
     });
-    expect(screen.getByRole("button", { name: "15 min" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
+    expect(screen.getByText("Dura 15 min")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "45 min" })).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Cambiar la duración" }),
     );
     fireEvent.click(screen.getByRole("button", { name: "45 min" }));
     submit();
@@ -308,6 +309,23 @@ describe("AppointmentForm: tipo de cita", () => {
     const data = action.mock.calls[0][1] as FormData;
     expect(data.get("appointmentTypeId")).toBe("t1");
     expect(data.get("durationMinutes")).toBe("45");
+  });
+
+  it("si la cita dura otra cosa que su tipo, lo dice", () => {
+    render(
+      form({
+        initialValues: {
+          ...base,
+          durationMinutes: 30,
+          appointmentTypeId: "t1",
+          appointmentTypeName: "Revisión",
+        },
+        practitioners,
+        durationOptions: [15, 30, 45],
+        appointmentTypes: types,
+      }),
+    );
+    expect(screen.getByText("Dura 30 min, en vez de 15")).toBeInTheDocument();
   });
 
   it("conserva uno que ya salió del catálogo", () => {

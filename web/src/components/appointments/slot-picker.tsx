@@ -11,6 +11,7 @@ import {
 import { DurationPicker } from "@/components/appointments/duration-picker";
 import { NavItem, type NavTarget } from "@/components/appointments/nav-item";
 import { OccupancyCalendar } from "@/components/appointments/occupancy-calendar";
+import { TypeDuration } from "@/components/appointments/type-duration";
 import {
   groupByClinicDay,
   hasPractitionerChoice,
@@ -45,8 +46,10 @@ interface SlotPickerProps {
   duration: number;
   onDurationChange: (minutes: number) => void;
   durationOptions: number[];
-  // El catálogo de tipos de cita. Elegir uno propone su duración (se puede
-  // cambiar) y deja solo a quien lo atiende.
+  // La de la clínica: la que vuelve al quitar el tipo.
+  defaultDuration: number;
+  // El catálogo de tipos de cita. Elegir uno pone su duración (cambiarla se
+  // pide aparte) y deja solo a quien lo atiende.
   appointmentTypes?: AppointmentType[];
   appointmentTypeId?: string;
   onAppointmentTypeChange?: (id: string) => void;
@@ -74,6 +77,7 @@ export function SlotPicker({
   duration,
   onDurationChange,
   durationOptions,
+  defaultDuration,
   appointmentTypes = [],
   appointmentTypeId,
   onAppointmentTypeChange,
@@ -256,6 +260,14 @@ export function SlotPicker({
     });
   }
 
+  const durationPicker = (
+    <DurationPicker
+      options={durationOptions}
+      value={duration}
+      onChange={onDurationChange}
+    />
+  );
+
   return (
     <div className="divide-y lg:grid lg:grid-cols-[250px_minmax(0,1fr)_240px] lg:divide-x lg:divide-y-0">
       <div className="space-y-5 p-4">
@@ -347,7 +359,7 @@ export function SlotPicker({
                 const chosen = appointmentTypes.find(
                   (t) => t.id === e.target.value,
                 );
-                if (chosen) onDurationChange(chosen.durationMinutes);
+                onDurationChange(chosen?.durationMinutes ?? defaultDuration);
               }}
             >
               <option value="">Sin tipo</option>
@@ -357,16 +369,26 @@ export function SlotPicker({
                 </option>
               ))}
             </NativeSelect>
+            {appointmentType && (
+              <TypeDuration
+                key={appointmentType.id}
+                type={appointmentType}
+                minutes={duration}
+                onReset={() =>
+                  onDurationChange(appointmentType.durationMinutes)
+                }
+              >
+                {durationPicker}
+              </TypeDuration>
+            )}
           </section>
         )}
-        <section className="space-y-2">
-          <h2 className="text-sm font-semibold">Duración de la cita</h2>
-          <DurationPicker
-            options={durationOptions}
-            value={duration}
-            onChange={onDurationChange}
-          />
-        </section>
+        {!appointmentType && (
+          <section className="space-y-2">
+            <h2 className="text-sm font-semibold">Duración de la cita</h2>
+            {durationPicker}
+          </section>
+        )}
       </div>
 
       <div className="p-4">

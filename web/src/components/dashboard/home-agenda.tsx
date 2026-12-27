@@ -19,7 +19,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { getMonthAppointmentsAction } from "@/lib/actions/appointments";
 import { agendaHref } from "@/lib/agenda-period";
 import { daySummary, type AgendaViewer } from "@/lib/appointment-next-step";
-import { bookingAt, groupByClinicDay, openHourSlots } from "@/lib/booking";
+import { bookingAt, firstDayWithSlots, groupByClinicDay } from "@/lib/booking";
 import {
   WEEKDAYS,
   buildGrid,
@@ -163,28 +163,18 @@ export function HomeAgenda({
   // Las próximas horas libres: del día marcado o, si no le quedan, del
   // siguiente que tenga alguna en el mes que se ve.
   const practitionerIds = practitioners?.map((p) => p.id);
-  const next = loaded && firstDayWithSlots();
-  function firstDayWithSlots() {
-    const start = selectedKey.startsWith(viewKey)
-      ? selectedKey
-      : `${viewKey}-01`;
-    const lastDay = new Date(viewYear, viewMonth + 1, 0).getDate();
-    for (let day = Number(start.slice(8)); day <= lastDay; day++) {
-      const dateKey = `${viewKey}-${String(day).padStart(2, "0")}`;
-      if (dateKey < todayKey) continue;
-      const times = openHourSlots(
-        {
-          dateKey,
-          appointments: byDay.get(dateKey) ?? [],
-          schedule,
-          practitionerIds,
-        },
-        defaultDurationMinutes,
-      );
-      if (times.length > 0) return { dateKey, times };
-    }
-    return null;
-  }
+  const lastDay = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const from = selectedKey.startsWith(viewKey) ? selectedKey : `${viewKey}-01`;
+  const next =
+    loaded &&
+    firstDayWithSlots(
+      Array.from(
+        { length: lastDay },
+        (_, i) => `${viewKey}-${String(i + 1).padStart(2, "0")}`,
+      ).filter((dateKey) => dateKey >= from && dateKey >= todayKey),
+      { byDay, schedule, practitionerIds },
+      defaultDurationMinutes,
+    );
 
   const slotAgenda = slot && {
     dateKey: slot.dateKey,

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import {
   leaveSetupAction,
@@ -132,5 +132,79 @@ describe("guardar cada paso", () => {
     expect(redirect).not.toHaveBeenCalled();
     await leaveSetupAction("later", "/dashboard");
     expect(redirect).toHaveBeenCalledWith("/dashboard");
+  });
+});
+
+describe("«Dar la primera cita»", () => {
+  // Domingo 13 de enero de 2030. De lunes a viernes, de 9 a 10.
+  const day = (weekday: number) => ({
+    weekday,
+    slots: weekday < 5 ? [{ startTime: "09:00", endTime: "10:00" }] : [],
+  });
+  const schedule = { days: [0, 1, 2, 3, 4, 5, 6].map(day) };
+  const appointment = (scheduledAt: string) => ({
+    scheduledAt,
+    durationMinutes: 60,
+    status: "scheduled",
+    practitionerId: "ana",
+  });
+
+  function clinic(responses: Record<string, unknown>) {
+    apiFetch.mockImplementation(async (path: string) => {
+      const key = Object.keys(responses).find((start) =>
+        path.startsWith(start),
+      );
+      if (!key) return {};
+      if (responses[key] instanceof Error) throw responses[key];
+      return responses[key];
+    });
+  }
+  const responses = {
+    "/settings/schedule": schedule,
+    "/users": [{ id: "ana", firstName: "Ana", lastName: "Pérez" }],
+    "/settings/appointment-defaults": {
+      defaultDurationMinutes: 30,
+      durationOptions: [30],
+    },
+    "/appointments": { data: [], total: 0 },
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2030-01-13T10:00:00Z"));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("en un día cerrado abre la Agenda en el siguiente con hueco", async () => {
+    clinic(responses);
+    await leaveSetupAction("done", "/appointments");
+    expect(redirect).toHaveBeenCalledWith("/appointments?date=2030-01-14");
+  });
+
+  it("se salta los días completos", async () => {
+    clinic({
+      ...responses,
+      "/appointments": {
+        data: [appointment("2030-01-14T08:00:00.000Z")],
+        total: 1,
+      },
+    });
+    await leaveSetupAction("done", "/appointments");
+    expect(redirect).toHaveBeenCalledWith("/appointments?date=2030-01-15");
+  });
+
+  it("si no se puede calcular o no hay ninguno, abre la Agenda sin más", async () => {
+    clinic({ ...responses, "/settings/schedule": new Error("red") });
+    await leaveSetupAction("done", "/appointments");
+    expect(redirect).toHaveBeenLastCalledWith("/appointments");
+    clinic({
+      ...responses,
+      "/settings/schedule": {
+        days: schedule.days.map((d) => ({ ...d, slots: [] })),
+      },
+    });
+    await leaveSetupAction("done", "/appointments");
+    expect(redirect).toHaveBeenLastCalledWith("/appointments");
+    expect(redirect).toHaveBeenCalledTimes(2);
   });
 });

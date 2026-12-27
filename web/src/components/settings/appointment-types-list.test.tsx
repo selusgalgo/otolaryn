@@ -62,9 +62,12 @@ describe("tipos de cita", () => {
     fireEvent.change(within(dialog).getByLabelText("Nombre"), {
       target: { value: "Audiometría" },
     });
-    fireEvent.change(within(dialog).getByLabelText("Duración (minutos)"), {
-      target: { value: "20" },
-    });
+    fireEvent.change(
+      within(dialog).getByLabelText("Duración por defecto (minutos)"),
+      {
+        target: { value: "20" },
+      },
+    );
     fireEvent.click(within(dialog).getByLabelText("Dr. Luis Gómez"));
     fireEvent.click(within(dialog).getByLabelText("Se reserva por WhatsApp"));
     press("Guardar");

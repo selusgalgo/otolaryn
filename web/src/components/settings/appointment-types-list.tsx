@@ -147,7 +147,7 @@ function TypeForm({
         />
       </div>
       <div className="space-y-2">
-        <Label htmlFor={`${id}-duration`}>Duración (minutos)</Label>
+        <Label htmlFor={`${id}-duration`}>Duración por defecto (minutos)</Label>
         <Input
           id={`${id}-duration`}
           name="durationMinutes"

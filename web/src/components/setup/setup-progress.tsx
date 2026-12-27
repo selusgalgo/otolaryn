@@ -1,6 +1,10 @@
 import Link from "next/link";
-import { CheckIcon } from "@heroicons/react/24/solid";
-import { stepHref, type SetupStep } from "@/lib/setup-assistant";
+import { CheckIcon, ExclamationTriangleIcon } from "@heroicons/react/24/solid";
+import {
+  stepHref,
+  type SetupStep,
+  type SetupStepKey,
+} from "@/lib/setup-assistant";
 import { cn } from "@/lib/utils";
 import { StepHeading } from "./step-heading";
 
@@ -10,11 +14,17 @@ export function SetupProgress({
   steps,
   current,
   confirmed,
+  missing,
 }: {
   steps: SetupStep[];
   current: SetupStep;
   confirmed: string[];
+  // Lo obligatorio que falta en cada paso. Solo se dice de los que ya se han
+  // visto: los demás están por hacer.
+  missing: Partial<Record<SetupStepKey, string[]>>;
 }) {
+  const incomplete = (key: SetupStepKey) =>
+    confirmed.includes(key) && !!missing[key]?.length;
   const position = steps.findIndex((step) => step.key === current.key) + 1;
   return (
     <div className="space-y-4">
@@ -22,7 +32,8 @@ export function SetupProgress({
         <ol className="flex gap-1 sm:gap-2">
           {steps.map((step, index) => {
             const isCurrent = step.key === current.key;
-            const done = confirmed.includes(step.key);
+            const lacking = incomplete(step.key);
+            const done = confirmed.includes(step.key) && !lacking;
             return (
               <li key={step.key} className="min-w-0 flex-1">
                 <Link
@@ -35,12 +46,14 @@ export function SetupProgress({
                     className={cn(
                       "block h-2 rounded-full bg-border group-hover:bg-primary-hover",
                       done && "bg-success",
+                      lacking && "bg-warning-strong",
                       isCurrent && "bg-primary",
                     )}
                   />
                   <span className="sr-only">
                     Paso {index + 1}: {step.title}
                     {done && " (revisado)"}
+                    {lacking && " (faltan datos)"}
                   </span>
                   <span
                     aria-hidden
@@ -51,6 +64,9 @@ export function SetupProgress({
                   >
                     {done && (
                       <CheckIcon className="mr-1 inline size-3 text-success" />
+                    )}
+                    {lacking && (
+                      <ExclamationTriangleIcon className="mr-1 inline size-3 text-warning" />
                     )}
                     {step.title}
                   </span>
@@ -67,6 +83,12 @@ export function SetupProgress({
         </p>
         <StepHeading key={current.key}>{current.title}</StepHeading>
         <p className="text-muted-foreground">{current.description}</p>
+        {incomplete(current.key) &&
+          missing[current.key]!.map((message) => (
+            <p key={message} className="text-sm text-warning">
+              {message}
+            </p>
+          ))}
       </div>
     </div>
   );

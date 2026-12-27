@@ -23,7 +23,7 @@ function slotsLabel(slots: TimeSlot[]): string {
 }
 
 // «lunes a jueves» si van tres o más seguidos; si no, uno a uno.
-function weekdaysLabel(weekdays: number[]): string {
+export function weekdaysLabel(weekdays: number[]): string {
   const runs: number[][] = [];
   for (const weekday of weekdays) {
     const run = runs[runs.length - 1];

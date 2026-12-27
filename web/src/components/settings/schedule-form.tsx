@@ -8,14 +8,18 @@ import {
   useRef,
   useState,
 } from "react";
-import { PlusIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import {
+  DocumentDuplicateIcon,
+  PlusIcon,
+  XMarkIcon,
+} from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import type { ScheduleFormState } from "@/lib/actions/settings";
 import type { DaySchedule, TimeSlot } from "@/lib/types";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
-import { WEEKDAY_LABELS } from "@/lib/schedule-summary";
+import { WEEKDAY_LABELS, weekdaysLabel } from "@/lib/schedule-summary";
 import { useSavedFormGuard } from "@/lib/unsaved-changes";
 import { cn } from "@/lib/utils";
 
@@ -57,6 +61,11 @@ export function ScheduleForm({
   const [state, formAction, pending] = useActionState(action, initialState);
   const guard = useSavedFormGuard(state.success ? state : null, onDirtyChange);
   const [days, setDays] = useState(initialDays);
+  // Lo que se dice tras copiar un día, hasta que se cambia algo más.
+  const [copied, setCopied] = useState<{
+    days: DaySchedule[];
+    message: string;
+  } | null>(null);
   // En Configuración puede haber dos a la vez: el de la clínica y, en un
   // diálogo, el de un profesional.
   const id = useId();
@@ -121,6 +130,23 @@ export function ScheduleForm({
           : day,
       ),
     );
+  }
+
+  // Casi todas las semanas se repiten: se rellena el primer día marcado y se
+  // copia. Un día sin marcar no se abre por copiar.
+  const openDays = days.filter((day) => day.slots.length > 0);
+  const copyFrom = openDays.length > 1 ? openDays[0].weekday : undefined;
+
+  function copyToOpenDays() {
+    const [source, ...targets] = openDays;
+    const next = days.map((day) =>
+      targets.includes(day) ? { ...day, slots: source.slots } : day,
+    );
+    setDays(next);
+    setCopied({
+      days: next,
+      message: `Copiado: ${weekdaysLabel(targets.map((day) => day.weekday))}.`,
+    });
   }
 
   return (
@@ -205,15 +231,36 @@ export function ScheduleForm({
                       </button>
                     </div>
                   ))}
-                  <button
-                    type="button"
-                    onClick={() => addSlot(dayIndex)}
-                    disabled={pending}
-                    className="flex items-center gap-1 text-sm text-primary hover:underline disabled:opacity-50"
-                  >
-                    <PlusIcon className="size-4" />
-                    Añadir tramo
-                  </button>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <button
+                      type="button"
+                      onClick={() => addSlot(dayIndex)}
+                      disabled={pending}
+                      className="flex items-center gap-1 text-sm text-primary hover:underline disabled:opacity-50"
+                    >
+                      <PlusIcon className="size-4" />
+                      Añadir tramo
+                    </button>
+                    {day.weekday === copyFrom && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={copyToOpenDays}
+                          disabled={pending}
+                          className="flex items-center gap-1 text-sm text-primary hover:underline disabled:opacity-50"
+                        >
+                          <DocumentDuplicateIcon className="size-4" />
+                          Copiar a los demás días marcados
+                        </button>
+                        <span
+                          role="status"
+                          className="text-sm text-muted-foreground"
+                        >
+                          {copied?.days === days && copied.message}
+                        </span>
+                      </>
+                    )}
+                  </div>
                 </div>
               ) : (
                 <p className="ml-6 text-sm text-muted-foreground sm:ml-0 sm:flex-1 sm:pt-2">
