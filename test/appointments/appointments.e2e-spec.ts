@@ -483,8 +483,17 @@ describe('Agenda (appointments)', () => {
     expect(body.patientName).toBeTruthy();
   });
 
-  // Fase 4 · aviso «Citas sin cerrar»: ya pasaron y siguen pendientes.
+  // Fase 4 · aviso «Citas sin cerrar»: pasaron en los últimos 30 días y siguen
+  // pendientes.
   describe('unclosed appointments', () => {
+    // Un día laborable de hace `days` días o algo antes, a esa hora UTC.
+    const past = (days: number, hhmm: string) => {
+      const day = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      while ([0, 6].includes(day.getUTCDay())) {
+        day.setUTCDate(day.getUTCDate() - 1);
+      }
+      return `${day.toISOString().slice(0, 10)}T${hhmm}:00.000Z`;
+    };
     interface UnclosedResponse {
       total: number;
       data: {
@@ -517,14 +526,14 @@ describe('Agenda (appointments)', () => {
       ).body as UnclosedResponse;
 
     it('lists past appointments still pending or with the patient in, and nothing else', async () => {
-      const pending = await book('2020-03-02T09:00:00.000Z', practitionerA);
-      const arrived = await book('2020-03-02T10:00:00.000Z', practitionerA);
+      const pending = await book(past(3, '09:00'), practitionerA);
+      const arrived = await book(past(3, '10:00'), practitionerA);
       await setStatus(arrived.id, 'arrived');
-      const done = await book('2020-03-02T11:00:00.000Z', practitionerA);
+      const done = await book(past(3, '11:00'), practitionerA);
       await setStatus(done.id, 'completed');
-      const noShow = await book('2020-03-02T12:00:00.000Z', practitionerA);
+      const noShow = await book(past(3, '12:00'), practitionerA);
       await setStatus(noShow.id, 'no_show');
-      const cancelled = await book('2020-03-02T13:00:00.000Z', practitionerA);
+      const cancelled = await book(past(3, '13:00'), practitionerA);
       await setStatus(cancelled.id, 'cancelled');
       const future = await book('2031-03-03T09:00:00.000Z', practitionerA);
 
@@ -544,9 +553,21 @@ describe('Agenda (appointments)', () => {
       expect(other.data.map((a) => a.id)).not.toContain(pending.id);
     });
 
+    it('leaves out the ones older than 30 days, also from the total', async () => {
+      const before = (await unclosed(tokenA)).total;
+      const recent = await book(past(20, '09:00'), practitionerA);
+      const old = await book(past(31, '09:00'), practitionerA);
+
+      const body = await unclosed(tokenA);
+      const ids = body.data.map((a) => a.id);
+      expect(ids).toContain(recent.id);
+      expect(ids).not.toContain(old.id);
+      expect(body.total).toBe(before + 1);
+    });
+
     it('shows a profesional only their own', async () => {
-      const mine = await book('2020-03-04T09:00:00.000Z', practitionerA2);
-      const theirs = await book('2020-03-04T09:00:00.000Z', practitionerA);
+      const mine = await book(past(10, '09:00'), practitionerA2);
+      const theirs = await book(past(10, '09:00'), practitionerA);
       const login = await request(server)
         .post('/auth/login')
         .send({

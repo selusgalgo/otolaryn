@@ -71,6 +71,10 @@ export interface UnclosedAppointment extends AppointmentNames {
 // Cuántas se listan en el aviso; el total se da aparte.
 const UNCLOSED_LIMIT = 50;
 
+// Solo avisa de las de los últimos días: las anteriores ya no se van a cerrar
+// y taparían las que sí. La web lo dice en el texto del aviso.
+const UNCLOSED_DAYS = 30;
+
 // Una cita futura que se dio antes de cambiar un horario o de apuntar una
 // ausencia, y que ya no se podría dar.
 export interface AppointmentOutsideSchedule {
@@ -483,8 +487,9 @@ export class AppointmentsService {
   }
 
   // «Citas sin cerrar»: ya terminaron y siguen pendientes o con el paciente
-  // en la clínica, sin completar ni marcar como no presentadas. Las más
-  // recientes primero; `total` cuenta todas. Un profesional, solo las suyas.
+  // en la clínica, sin completar ni marcar como no presentadas. Solo las de
+  // los últimos UNCLOSED_DAYS días, las más recientes primero; `total` cuenta
+  // todas esas. Un profesional, solo las suyas.
   async findUnclosed(user: CurrentUserPayload): Promise<{
     total: number;
     data: UnclosedAppointment[];
@@ -493,6 +498,9 @@ export class AppointmentsService {
       .where(
         'a.scheduledAt + make_interval(mins => a.durationMinutes) <= now()',
       )
+      .andWhere('a.scheduledAt >= now() - make_interval(days => :days)', {
+        days: UNCLOSED_DAYS,
+      })
       .andWhere('a.status IN (:...statuses)', {
         statuses: OPEN_APPOINTMENT_STATUSES,
       });

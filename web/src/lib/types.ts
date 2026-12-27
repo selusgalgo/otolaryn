@@ -499,8 +499,9 @@ export interface AppointmentOutsideSchedule {
   reason: "practitioner-hours" | "absence" | "closure";
 }
 
-// «Citas sin cerrar»: ya pasaron y siguen pendientes o con el paciente en la
-// clínica. GET /appointments/unclosed lista las más recientes y da el total.
+// «Citas sin cerrar»: pasaron en los últimos 30 días y siguen pendientes o con
+// el paciente en la clínica. GET /appointments/unclosed lista las más recientes
+// y da el total.
 export interface UnclosedAppointment {
   id: string;
   scheduledAt: string;
