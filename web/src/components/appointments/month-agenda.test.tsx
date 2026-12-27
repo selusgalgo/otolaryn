@@ -788,8 +788,10 @@ describe("tipo de cita", () => {
     expect(
       screen.getByRole("button", { name: "Cambiar la duración" }),
     ).toHaveFocus();
+    // Sin tipo, la de la clínica: no se quedan los minutos del que se quitó.
     fireEvent.change(type, { target: { value: "" } });
-    expect(screen.getByLabelText("Duración en minutos")).toBeInTheDocument();
+    expect(screen.getByLabelText("Duración en minutos")).toHaveValue(30);
+    expect(slotTimes().slice(0, 2)).toEqual(["09:00", "09:30"]);
   });
 
   it("con un profesional que no lo atiende, lo dice en vez de dar horas", () => {

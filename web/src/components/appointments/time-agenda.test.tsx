@@ -406,6 +406,13 @@ describe("dar cita desde la Agenda por horas", () => {
     );
     expect(screen.getByLabelText("Duración")).toHaveFocus();
     expect(screen.queryByRole("button", { name: /Volver a/ })).toBeNull();
+    // Sin tipo, vuelve la duración con la que se abrió.
+    fireEvent.change(screen.getByLabelText("Tipo de cita"), {
+      target: { value: "" },
+    });
+    expect(screen.getByTestId("cita")).toHaveTextContent(
+      "2030-01-15 10:00 30 ana sin tipo",
+    );
   });
 
   it("con el teclado se entra una vez por columna y se recorre con las flechas", () => {

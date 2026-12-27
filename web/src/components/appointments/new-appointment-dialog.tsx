@@ -188,6 +188,7 @@ function Steps({
             }
             onDurationChange={setDuration}
             durationOptions={data.durationOptions}
+            defaultDuration={data.defaultDurationMinutes}
             appointmentTypes={data.appointmentTypes}
             appointmentTypeId={appointmentTypeId}
             onAppointmentTypeChange={setChosenTypeId}

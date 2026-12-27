@@ -67,6 +67,7 @@ export function BookSlotDialog({
           <SlotChoiceFields
             booking={booking}
             choices={choices}
+            defaultMinutes={initialBooking.durationMinutes}
             onChange={setBooking}
           />
         )}
@@ -90,17 +91,20 @@ export function BookSlotDialog({
 function SlotChoiceFields({
   booking,
   choices: { appointmentTypes, durationOptions, bookingFor },
+  defaultMinutes,
   onChange,
 }: {
   booking: Booking;
   choices: SlotChoices;
+  // Con la que se abrió: la que vuelve al quitar el tipo.
+  defaultMinutes: number;
   onChange: (booking: Booking) => void;
 }) {
   const id = useId();
   const type = appointmentTypes.find((t) => t.id === booking.appointmentTypeId);
   // Con su duración si cabe; si no, con la que hay.
   const withType = (chosen?: AppointmentType) =>
-    (chosen && bookingFor(chosen.durationMinutes, chosen)) ??
+    bookingFor(chosen?.durationMinutes ?? defaultMinutes, chosen) ??
     bookingFor(booking.durationMinutes, chosen);
   const minutes = [
     ...new Set([...durationOptions, booking.durationMinutes]),

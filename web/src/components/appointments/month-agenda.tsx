@@ -91,6 +91,7 @@ export function MonthAgenda({
           duration={duration}
           onDurationChange={setDuration}
           durationOptions={durationOptions}
+          defaultDuration={defaultDurationMinutes}
           appointmentTypes={appointmentTypes}
           appointmentTypeId={appointmentTypeId}
           onAppointmentTypeChange={setAppointmentTypeId}

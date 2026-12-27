@@ -46,6 +46,8 @@ interface SlotPickerProps {
   duration: number;
   onDurationChange: (minutes: number) => void;
   durationOptions: number[];
+  // La de la clínica: la que vuelve al quitar el tipo.
+  defaultDuration: number;
   // El catálogo de tipos de cita. Elegir uno pone su duración (cambiarla se
   // pide aparte) y deja solo a quien lo atiende.
   appointmentTypes?: AppointmentType[];
@@ -75,6 +77,7 @@ export function SlotPicker({
   duration,
   onDurationChange,
   durationOptions,
+  defaultDuration,
   appointmentTypes = [],
   appointmentTypeId,
   onAppointmentTypeChange,
@@ -356,7 +359,7 @@ export function SlotPicker({
                 const chosen = appointmentTypes.find(
                   (t) => t.id === e.target.value,
                 );
-                if (chosen) onDurationChange(chosen.durationMinutes);
+                onDurationChange(chosen?.durationMinutes ?? defaultDuration);
               }}
             >
               <option value="">Sin tipo</option>
