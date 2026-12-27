@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { BookingForm } from "@/components/appointments/booking-form";
+import { TypeDuration } from "@/components/appointments/type-duration";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { Booking } from "@/lib/booking";
 import type { AppointmentType } from "@/lib/types";
@@ -104,6 +105,33 @@ function SlotChoiceFields({
   const minutes = [
     ...new Set([...durationOptions, booking.durationMinutes]),
   ].sort((a, b) => a - b);
+  // La cita con lo que dura su tipo; null si no cabe en este hueco.
+  const ownDuration = type && bookingFor(type.durationMinutes, type);
+  const durationSelect = (
+    <div className="grid min-w-32 gap-2">
+      <label htmlFor={`${id}-duration`} className="text-sm font-medium">
+        Duración
+      </label>
+      <NativeSelect
+        id={`${id}-duration`}
+        value={booking.durationMinutes}
+        onChange={(e) => {
+          const next = bookingFor(Number(e.target.value), type);
+          if (next) onChange(next);
+        }}
+      >
+        {minutes.map((option) => {
+          const fits =
+            option === booking.durationMinutes || !!bookingFor(option, type);
+          return (
+            <option key={option} value={option} disabled={!fits}>
+              {option} min{fits ? "" : " (no cabe)"}
+            </option>
+          );
+        })}
+      </NativeSelect>
+    </div>
+  );
   return (
     <div className="flex flex-wrap items-end gap-3 px-1">
       {appointmentTypes.length > 0 && (
@@ -133,29 +161,21 @@ function SlotChoiceFields({
           </NativeSelect>
         </div>
       )}
-      <div className="grid min-w-32 gap-2">
-        <label htmlFor={`${id}-duration`} className="text-sm font-medium">
-          Duración
-        </label>
-        <NativeSelect
-          id={`${id}-duration`}
-          value={booking.durationMinutes}
-          onChange={(e) => {
-            const next = bookingFor(Number(e.target.value), type);
-            if (next) onChange(next);
-          }}
-        >
-          {minutes.map((option) => {
-            const fits =
-              option === booking.durationMinutes || !!bookingFor(option, type);
-            return (
-              <option key={option} value={option} disabled={!fits}>
-                {option} min{fits ? "" : " (no cabe)"}
-              </option>
-            );
-          })}
-        </NativeSelect>
-      </div>
+      {type ? (
+        <div className="flex min-h-10 items-center">
+          <TypeDuration
+            key={type.id}
+            type={type}
+            minutes={booking.durationMinutes}
+            fits={!!ownDuration}
+            onReset={() => ownDuration && onChange(ownDuration)}
+          >
+            {durationSelect}
+          </TypeDuration>
+        </div>
+      ) : (
+        durationSelect
+      )}
     </div>
   );
 }

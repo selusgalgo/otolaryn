@@ -752,10 +752,7 @@ describe("tipo de cita", () => {
     fireEvent.change(screen.getByLabelText("Tipo de cita"), {
       target: { value: "rev" },
     });
-    expect(screen.getByRole("button", { name: "15 min" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(screen.getByText("Dura 15 min")).toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: /Ana Pérez/ }),
     ).not.toBeInTheDocument();
@@ -765,6 +762,34 @@ describe("tipo de cita", () => {
     expect(nueva).toHaveAttribute("data-type", "rev");
     expect(nueva).toHaveAttribute("data-duration", "15");
     expect(nueva).toHaveAttribute("data-options", "otro");
+  });
+
+  it("con un tipo elegido no se pregunta aparte la duración: cambiarla se pide", () => {
+    renderAgenda([], { appointmentTypes: types });
+    press(17);
+    const type = screen.getByLabelText("Tipo de cita");
+    expect(screen.getByLabelText("Duración en minutos")).toBeInTheDocument();
+    fireEvent.change(type, { target: { value: "rev" } });
+    expect(screen.queryByLabelText("Duración en minutos")).toBeNull();
+    expect(screen.queryByRole("button", { name: "30 min" })).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Cambiar la duración" }),
+    );
+    // El cursor sigue donde estaba el botón.
+    expect(screen.getByRole("button", { name: "15 min" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "30 min" }));
+    expect(slotTimes().slice(0, 2)).toEqual(["09:00", "09:30"]);
+    expect(screen.getByText("«Revisión» dura 15 min.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Volver a 15 min" }));
+    expect(slotTimes().slice(0, 2)).toEqual(["09:00", "09:15"]);
+    expect(screen.getByText("Dura 15 min")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Cambiar la duración" }),
+    ).toHaveFocus();
+    fireEvent.change(type, { target: { value: "" } });
+    expect(screen.getByLabelText("Duración en minutos")).toBeInTheDocument();
   });
 
   it("con un profesional que no lo atiende, lo dice en vez de dar horas", () => {

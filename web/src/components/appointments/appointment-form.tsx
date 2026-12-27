@@ -10,6 +10,7 @@ import {
 } from "react";
 import { ChooseSlotDialog } from "@/components/appointments/choose-slot-dialog";
 import { DurationPicker } from "@/components/appointments/duration-picker";
+import { TypeDuration } from "@/components/appointments/type-duration";
 import { CalendarDaysIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -191,6 +192,9 @@ export function AppointmentForm({
   }, [onSuccess]);
 
   const [duration, setDuration] = useState(initialValues?.durationMinutes ?? 0);
+  const [appointmentTypeId, setAppointmentTypeId] = useState(
+    initialValues?.appointmentTypeId ?? "",
+  );
   const [chosenPractitionerId, setPractitionerId] = useState(
     initialValues?.practitionerId ?? "",
   );
@@ -217,6 +221,7 @@ export function AppointmentForm({
     fill(dateInputRef.current, picked.dateKey);
     fill(timeInputRef.current, picked.time);
     fill(typeSelectRef.current, picked.appointmentTypeId ?? "");
+    setAppointmentTypeId(picked.appointmentTypeId ?? "");
     setDuration(picked.durationMinutes);
     setPickedUrgent(!!picked.outOfHoursUrgent);
     if (picked.practitioners) {
@@ -414,7 +419,7 @@ export function AppointmentForm({
             onClick={() =>
               setSlotSearch({
                 date: dateInputRef.current?.value ?? "",
-                appointmentTypeId: typeSelectRef.current?.value ?? "",
+                appointmentTypeId,
               })
             }
           >
@@ -434,7 +439,12 @@ export function AppointmentForm({
     </div>
   );
 
-  const durationField = (
+  // Con un tipo del catálogo, la duración es la suya. Uno que ya salió no
+  // dice cuánto dura: se elige como sin tipo.
+  const appointmentType = appointmentTypes.find(
+    (t) => t.id === appointmentTypeId,
+  );
+  const durationPicker = (
     <fieldset disabled={pending} className="min-w-0 space-y-2">
       <legend className="text-sm font-medium">Duración</legend>
       <DurationPicker
@@ -442,17 +452,33 @@ export function AppointmentForm({
         value={duration}
         onChange={setDuration}
       />
+    </fieldset>
+  );
+  const durationField = (
+    <div className="min-w-0 space-y-2">
+      {appointmentType ? (
+        <TypeDuration
+          key={appointmentType.id}
+          type={appointmentType}
+          minutes={duration}
+          onReset={() => setDuration(appointmentType.durationMinutes)}
+        >
+          {durationPicker}
+        </TypeDuration>
+      ) : (
+        durationPicker
+      )}
       <input type="hidden" name="durationMinutes" value={duration} />
       {fieldErrors.durationMinutes && (
         <p role="alert" className="text-xs text-destructive">
           {fieldErrors.durationMinutes}
         </p>
       )}
-    </fieldset>
+    </div>
   );
 
-  // El tipo de la cita. Elegir uno propone su duración, que se puede cambiar.
-  // Uno que ya salió del catálogo se conserva.
+  // El tipo de la cita. Elegir uno pone su duración. Uno que ya salió del
+  // catálogo se conserva.
   const currentTypeRetired =
     !!initialValues?.appointmentTypeId &&
     !appointmentTypes.some((t) => t.id === initialValues.appointmentTypeId);
@@ -464,8 +490,9 @@ export function AppointmentForm({
         ref={typeSelectRef}
         id="appointmentTypeId"
         name="appointmentTypeId"
-        defaultValue={initialValues?.appointmentTypeId ?? ""}
+        value={appointmentTypeId}
         onChange={(e) => {
+          setAppointmentTypeId(e.target.value);
           const chosen = appointmentTypes.find((t) => t.id === e.target.value);
           if (chosen) setDuration(chosen.durationMinutes);
         }}

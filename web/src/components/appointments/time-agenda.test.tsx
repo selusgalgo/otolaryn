@@ -388,6 +388,9 @@ describe("dar cita desde la Agenda por horas", () => {
     expect(screen.getByTestId("cita")).toHaveTextContent(
       "2030-01-15 10:00 15 ana corta",
     );
+    // La duración sale del tipo: no hay otro selector que diga otra cosa.
+    expect(screen.queryByLabelText("Duración")).toBeNull();
+    expect(screen.getByText("Dura 15 min")).toBeInTheDocument();
     // La suya no cabe: se queda la que había.
     fireEvent.change(screen.getByLabelText("Tipo de cita"), {
       target: { value: "larga" },
@@ -395,6 +398,14 @@ describe("dar cita desde la Agenda por horas", () => {
     expect(screen.getByTestId("cita")).toHaveTextContent(
       "2030-01-15 10:00 15 ana larga",
     );
+    expect(
+      screen.getByText("Dura 15 min, en vez de 45: no caben en este hueco"),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Cambiar la duración" }),
+    );
+    expect(screen.getByLabelText("Duración")).toHaveFocus();
+    expect(screen.queryByRole("button", { name: /Volver a/ })).toBeNull();
   });
 
   it("con el teclado se entra una vez por columna y se recorre con las flechas", () => {
