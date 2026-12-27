@@ -101,6 +101,31 @@ describe("horario por profesional", () => {
 
   // Antes le dejaba una copia fija y ya no ganaba las horas que la clínica
   // añadiera después.
+  it("copia el horario del primer día a los demás marcados, sin abrir los que no lo están", async () => {
+    renderList();
+    press("Cambiar el horario de Dra. Ana Pérez");
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Lunes, hasta"), {
+      target: { value: "12:00" },
+    });
+    // Uno solo, en el primer día marcado.
+    press("Copiar a los demás días marcados");
+    expect(within(dialog).getByLabelText("Martes, hasta")).toHaveValue("12:00");
+    expect(within(dialog).getByRole("status")).toHaveTextContent(
+      "Copiado a martes.",
+    );
+    press("Guardar horario");
+    await vi.waitFor(() => expect(actions.update).toHaveBeenCalled());
+    const data = actions.update.mock.calls[0][2] as FormData;
+    const copied = JSON.stringify([{ startTime: "09:00", endTime: "12:00" }]);
+    expect([0, 1, 2, 3].map((day) => data.get(`day${day}`))).toEqual([
+      copied,
+      copied,
+      "[]",
+      "[]",
+    ]);
+  });
+
   it("guardar sin cambiar nada no deja de seguir el horario de la clínica", async () => {
     renderList();
     press("Cambiar el horario de Dr. Luis Gómez");
