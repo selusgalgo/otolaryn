@@ -11,7 +11,8 @@ import type { SetupState } from "@/lib/types";
 export interface SummaryLine {
   step: SetupStepKey;
   label: string;
-  value: string;
+  // Varias líneas si cada una es de alguien distinto.
+  value: string | string[];
 }
 
 export function SummaryStep({
@@ -52,9 +53,11 @@ export function SummaryStep({
           >
             <div className="min-w-0">
               <dt className="font-medium">{line.label}</dt>
-              <dd className="break-words text-muted-foreground">
-                {line.value}
-              </dd>
+              {[line.value].flat().map((value) => (
+                <dd key={value} className="break-words text-muted-foreground">
+                  {value}
+                </dd>
+              ))}
             </div>
             <Link
               href={stepHref(line.step)}

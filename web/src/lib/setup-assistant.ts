@@ -1,4 +1,10 @@
-import type { SetupItem, SetupState } from "@/lib/types";
+import { weekSummary } from "@/lib/schedule-summary";
+import type {
+  ClinicProfile,
+  PractitionerSchedules,
+  SetupItem,
+  SetupState,
+} from "@/lib/types";
 
 // Los pasos del asistente de configuración, en orden. La API guarda cuáles se
 // han revisado (menos el resumen); la web decide cuáles se enseñan.
@@ -43,7 +49,7 @@ const STEPS: SetupStep[] = [
     key: "professionals",
     title: "Horario de cada profesional",
     description:
-      "Todos siguen el horario de la clínica. Cambia solo el de quien tenga otro.",
+      "Quien no tenga uno propio sigue el de la clínica. Cambia solo el de quien tenga otro.",
   },
   {
     key: "appointment-types",
@@ -119,6 +125,51 @@ const STEP_OF_ITEM: Record<string, ConfirmableStep> = {
 export function itemHref(item: SetupItem): string {
   const step = STEP_OF_ITEM[item.key];
   return step ? stepHref(step) : item.href;
+}
+
+// Lo obligatorio de un paso que aún no está, aunque ya se haya pasado por él:
+// guardar «Tu clínica» sin dirección no la deja lista.
+export function missingIn(step: SetupStepKey, setup: SetupState): SetupItem[] {
+  return setup.milestones
+    .flatMap((milestone) => milestone.items)
+    .filter(
+      (item) => item.required && !item.done && STEP_OF_ITEM[item.key] === step,
+    );
+}
+
+// «sin dirección ni teléfono»: salen en los informes y recetas, pero se puede
+// seguir sin ponerlos. null: están los dos.
+export function withoutContact({
+  address,
+  phone,
+}: Pick<ClinicProfile, "address" | "phone">): string | null {
+  const missing = [
+    !address?.trim() && "dirección",
+    !phone?.trim() && "teléfono",
+  ].filter(Boolean);
+  return missing.length > 0 ? `sin ${missing.join(" ni ")}` : null;
+}
+
+// El horario de cada uno para el resumen: quien tiene algo propio, en su línea.
+export function practitionerHours(
+  practitioners: { id: string; name: string }[],
+  schedules: Pick<PractitionerSchedules, "practitioners" | "periods">,
+): string[] {
+  const own = practitioners.flatMap(({ id, name }) => {
+    const days = schedules.practitioners.find(
+      (schedule) => schedule.practitionerId === id,
+    )?.days;
+    const hasPeriods = schedules.periods.some(
+      (period) => period.practitionerId === id,
+    );
+    if (!days && !hasPeriods) return [];
+    const base = days ? weekSummary(days) || "ningún día" : "el de la clínica";
+    return [`${name}: ${base}${hasPeriods ? ", con turnos por fechas" : ""}`];
+  });
+  if (own.length === 0) return ["Todos siguen el de la clínica"];
+  return own.length < practitioners.length
+    ? [...own, "Los demás siguen el de la clínica"]
+    : own;
 }
 
 // Si se dejó a medias, Inicio ofrece seguir. A una clínica anterior al

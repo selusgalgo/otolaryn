@@ -18,9 +18,12 @@ import { weekSummary } from "@/lib/schedule-summary";
 import { getSessionToken } from "@/lib/session";
 import {
   currentStep,
+  missingIn,
   neighbours,
+  practitionerHours,
   setupSteps,
   stepHref,
+  withoutContact,
   type SetupStepKey,
 } from "@/lib/setup-assistant";
 import type {
@@ -72,7 +75,19 @@ export default async function SetupPage({
 
   return (
     <div className="space-y-6">
-      <SetupProgress steps={steps} current={step} confirmed={confirmed} />
+      <SetupProgress
+        steps={steps}
+        current={step}
+        confirmed={confirmed}
+        missing={Object.fromEntries(
+          steps.map(({ key }) => [
+            key,
+            missingIn(key, setup).map(
+              (item) => item.hint ?? `Falta: ${item.label}.`,
+            ),
+          ]),
+        )}
+      />
       <Card className="overflow-visible">
         <CardContent>
           <StepContent
@@ -193,10 +208,11 @@ async function StepContent({
       );
     }
     case "summary": {
-      const [profile, schedule, types] = await Promise.all([
+      const [profile, schedule, types, schedules] = await Promise.all([
         apiFetch<ClinicProfile>("/settings/clinic-profile"),
         apiFetch<Schedule>("/settings/schedule"),
         apiFetch<AppointmentType[]>("/settings/appointment-types"),
+        apiFetch<PractitionerSchedules>("/settings/practitioner-schedules"),
       ]);
       return (
         <SummaryStep
@@ -206,7 +222,12 @@ async function StepContent({
             {
               step: "clinic",
               label: "Tu clínica",
-              value: [profile.name, profile.address, profile.phone]
+              value: [
+                profile.name,
+                profile.address,
+                profile.phone,
+                withoutContact(profile),
+              ]
                 .filter(Boolean)
                 .join(" · "),
             },
@@ -220,6 +241,16 @@ async function StepContent({
               label: "Horario de la clínica",
               value: weekSummary(schedule.days) || "Cerrada toda la semana",
             },
+            // Con uno solo no hay paso: el de la clínica es el suyo.
+            ...(names.length > 1
+              ? [
+                  {
+                    step: "professionals" as const,
+                    label: "Horario de cada profesional",
+                    value: practitionerHours(names, schedules),
+                  },
+                ]
+              : []),
             {
               step: "appointment-types",
               label: "Tipos de cita",

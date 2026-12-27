@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
+import type { DaySchedule, SetupItem, SetupState } from "./types";
 import {
   currentStep,
   initialTeamChoice,
   itemHref,
+  missingIn,
   neighbours,
+  practitionerHours,
   setupSteps,
   teamProblem,
 } from "./setup-assistant";
@@ -49,6 +52,84 @@ describe("pasos del asistente", () => {
         href: "/settings#whatsapp-booking",
       }),
     ).toBe("/settings#whatsapp-booking");
+  });
+});
+
+describe("lo que falta en cada paso", () => {
+  const item = (key: string, done: boolean, required = true): SetupItem => ({
+    key,
+    label: key,
+    done,
+    required,
+    href: "/settings",
+  });
+  const setup: SetupState = {
+    showOnDashboard: true,
+    assistant: { status: "pending", confirmedSteps: ["clinic"] },
+    milestones: [
+      {
+        key: "agenda",
+        title: "Lista para dar citas",
+        optional: false,
+        status: "in_progress",
+        items: [item("clinic-hours", true), item("holidays", false, false)],
+      },
+      {
+        key: "consultation",
+        title: "Lista para pasar consulta",
+        optional: false,
+        status: "in_progress",
+        items: [item("pdf", false), item("pdf-extra", false, false)],
+      },
+    ],
+  };
+
+  it("solo cuenta lo obligatorio, en el paso donde se resuelve", () => {
+    expect(missingIn("clinic", setup).map((i) => i.key)).toEqual(["pdf"]);
+    // Los festivos de la comunidad son una recomendación.
+    expect(missingIn("hours", setup)).toEqual([]);
+    expect(missingIn("summary", setup)).toEqual([]);
+  });
+});
+
+describe("horario de cada profesional", () => {
+  const days = (last: number): DaySchedule[] =>
+    [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+      weekday,
+      slots: weekday <= last ? [{ startTime: "09:00", endTime: "13:00" }] : [],
+    }));
+  const people = [
+    { id: "ana", name: "Dra. Ana" },
+    { id: "luis", name: "Dr. Luis" },
+    { id: "eva", name: "Dra. Eva" },
+  ];
+  const period = (practitionerId: string) => ({
+    id: practitionerId,
+    practitionerId,
+    startsOn: "2030-01-01",
+    endsOn: "2030-01-31",
+    days: days(0),
+  });
+
+  it("dice el de quien tiene uno propio y que los demás siguen el de la clínica", () => {
+    expect(
+      practitionerHours(people, { practitioners: [], periods: [] }),
+    ).toEqual(["Todos siguen el de la clínica"]);
+    expect(
+      practitionerHours(people, {
+        practitioners: [{ practitionerId: "luis", days: days(4) }],
+        periods: [period("ana"), period("luis")],
+      }),
+    ).toEqual([
+      "Dra. Ana: el de la clínica, con turnos por fechas",
+      "Dr. Luis: lunes a viernes, de 09:00 a 13:00, con turnos por fechas",
+      "Los demás siguen el de la clínica",
+    ]);
+  });
+
+  it("el paso no dice que todos sigan el de la clínica: puede no ser así", () => {
+    const step = setupSteps(2).find(({ key }) => key === "professionals")!;
+    expect(step.description).not.toMatch(/^Todos/);
   });
 });
 
