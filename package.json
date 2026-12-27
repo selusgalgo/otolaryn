@@ -48,7 +48,7 @@
     "class-validator": "^0.15.1",
     "domelementtype": "^2.3.0",
     "domhandler": "^5.0.3",
-    "dotenv": "^17.4.2",
+    "dotenv": "^18.0.10",
     "htmlparser2": "^10.1.0",
     "jimp": "^1.6.1",
     "node-forge": "^1.4.3",
