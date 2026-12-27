@@ -39,6 +39,8 @@ describe("Citas sin cerrar", () => {
     expect(
       screen.getByText(/Se muestran las 2 más recientes/),
     ).toBeInTheDocument();
+    // Las más antiguas no se cuentan: se dice de cuándo son.
+    expect(screen.getByText(/en los últimos 30 días/)).toBeInTheDocument();
   });
 
   it("cada cita lleva quién atiende, su estado y cómo cerrarla", () => {

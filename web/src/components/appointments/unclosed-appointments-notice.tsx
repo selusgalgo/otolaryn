@@ -46,7 +46,8 @@ export function UnclosedAppointmentsList({
   return (
     <>
       <p>
-        Ya pasaron y no se marcaron como completadas ni como no presentadas.
+        Pasaron en los últimos 30 días y no se marcaron como completadas ni como
+        no presentadas.
         {total > data.length &&
           ` Se muestran las ${data.length} más recientes.`}
       </p>
