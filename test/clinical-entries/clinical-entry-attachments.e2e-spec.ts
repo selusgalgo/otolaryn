@@ -469,6 +469,73 @@ describe('Clinical entry attachments — PDF e imágenes en las consultas', () =
     expect(filesIn(dir).length).toBe(before);
   });
 
+  // La base de datos rechazaba el borrado con un error 500, después de haber
+  // borrado ya del disco los adjuntos de sus borradores.
+  it('no elimina a quien solo tiene citas eliminadas, y no toca sus archivos', async () => {
+    const conCita = await insertUser('profesional', 'con-cita');
+    const tokenConCita = await login(conCita.email);
+    await ownerQuery(
+      `INSERT INTO public.appointments
+         (tenant_id, patient_id, practitioner_id, scheduled_at, deleted_at)
+       VALUES ($1, $2, $3, now(), now())`,
+      [tenant.id, tenant.patientId, conCita.id],
+    );
+    const draftId = await draftEntry(tokenConCita);
+    await upload(draftId, tokenConCita, PDF);
+    const before = filesIn(dir).length;
+
+    const res = await request(server)
+      .delete(`/users/${conCita.id}`)
+      .set(as(tokenAdmin));
+    expect(res.status).toBe(409);
+    expect((res.body as { message: string }).message).toMatch(/Desactiva/);
+    expect(filesIn(dir).length).toBe(before);
+    const rows = await ownerQuery(
+      `SELECT 1 FROM public.clinical_entries WHERE id = $1`,
+      [draftId],
+    );
+    expect(rows).toHaveLength(1);
+  });
+
+  it('no elimina a quien adjuntó un archivo a la consulta de otra persona', async () => {
+    const adjunta = await insertUser('profesional', 'adjunta');
+    const entryId = await signedEntry();
+    const att = (await upload(entryId, tokenDoctora, PDF))
+      .body as AttachmentResponse;
+    await ownerQuery(
+      `UPDATE public.clinical_entry_attachments SET uploaded_by_user_id = $1 WHERE id = $2`,
+      [adjunta.id, att.id],
+    );
+    await request(server)
+      .delete(`/users/${adjunta.id}`)
+      .set(as(tokenAdmin))
+      .expect(409);
+  });
+
+  it('antes de eliminar dice cuántos borradores se perderían, solo a administración', async () => {
+    const autor = await insertUser('profesional', 'autor');
+    const tokenAutor = await login(autor.email);
+    const impact = (token: string) =>
+      request(server).get(`/users/${autor.id}/deletion-impact`).set(as(token));
+    expect((await impact(tokenAdmin)).body).toEqual({
+      drafts: 0,
+      attachments: 0,
+    });
+    const draftId = await draftEntry(tokenAutor);
+    await upload(draftId, tokenAutor, PDF);
+    expect((await impact(tokenAdmin)).body).toEqual({
+      drafts: 1,
+      attachments: 1,
+    });
+    await impact(tokenRecepcion).expect(403);
+    await impact(tokenDoctora).expect(403);
+    const tokenOtherAdmin = await login(
+      otherTenant.userEmail,
+      otherTenant.userPassword,
+    );
+    await impact(tokenOtherAdmin).expect(404);
+  });
+
   it('no atraviesa clínicas', async () => {
     const entryId = await signedEntry();
     const att = (await upload(entryId, tokenDoctora, PDF))

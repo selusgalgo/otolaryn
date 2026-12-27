@@ -7,6 +7,7 @@ import {
 import * as argon2 from 'argon2';
 import { Not, QueryFailedError } from 'typeorm';
 import { Appointment } from '../appointments/entities/appointment.entity';
+import { ClinicalEntryAttachment } from '../clinical-entries/entities/clinical-entry-attachment.entity';
 import { ClinicalEntry } from '../clinical-entries/entities/clinical-entry.entity';
 import type { CurrentUserPayload } from '../iam/current-user.decorator';
 import { User, UserRole } from '../iam/entities/user.entity';
@@ -227,21 +228,38 @@ export class UsersService {
     }
 
     const manager = this.tenancyContext.manager;
-    const [hasAppointments, hasClinicalEntries] = await Promise.all([
-      manager.exists(Appointment, { where: { practitionerId: userId } }),
-      // Solo las cerradas (firmadas o anteriores a la firma) cuentan como
-      // historia clínica asociada (un borrador no lo es), tanto si las
-      // escribió como si es su profesional responsable.
-      manager.exists(ClinicalEntry, {
-        where: [
-          { authorUserId: userId, status: Not('borrador') },
-          { practitionerUserId: userId, status: Not('borrador') },
-        ],
-      }),
-    ]);
-    if (hasAppointments || hasClinicalEntries) {
+    // También las eliminadas (deleted_at): la fila sigue ahí, a su nombre, y
+    // la base de datos no deja borrar al usuario.
+    const [hasAppointments, hasClinicalEntries, hasUploads] = await Promise.all(
+      [
+        manager.exists(Appointment, {
+          where: { practitionerId: userId },
+          withDeleted: true,
+        }),
+        // Solo las cerradas (firmadas o anteriores a la firma) cuentan como
+        // historia clínica asociada (un borrador no lo es), tanto si las
+        // escribió como si es su profesional responsable.
+        manager.exists(ClinicalEntry, {
+          where: [
+            { authorUserId: userId, status: Not('borrador') },
+            { practitionerUserId: userId, status: Not('borrador') },
+          ],
+          withDeleted: true,
+        }),
+        // Archivos que adjuntó a consultas de otras personas. Los de sus propios
+        // borradores se van con ellos.
+        manager
+          .createQueryBuilder(ClinicalEntryAttachment, 'a')
+          .innerJoin(ClinicalEntry, 'e', 'e.id = a.clinicalEntryId')
+          .withDeleted()
+          .where('a.uploadedByUserId = :userId', { userId })
+          .andWhere("NOT (e.authorUserId = :userId AND e.status = 'borrador')")
+          .getExists(),
+      ],
+    );
+    if (hasAppointments || hasClinicalEntries || hasUploads) {
       throw new ConflictException(
-        'Este usuario tiene citas o consultas asociadas — no se puede eliminar.',
+        'Este usuario tiene citas, consultas o archivos a su nombre (cuentan también las citas eliminadas), así que no se puede eliminar. Desactiva su cuenta: perderá el acceso y todo se conserva.',
       );
     }
     // Sus borradores (author_user_id es NOT NULL) se van con él, y también los
@@ -265,11 +283,31 @@ export class UsersService {
       { practitionerUserId: userId, status: 'borrador' },
       { practitionerUserId: null },
     );
+
+    await this.repo.delete({ id: userId });
+    // Lo último: si la base de datos rechaza el borrado, la transacción se
+    // deshace, pero un archivo borrado del disco no vuelve.
     await this.attachmentStorage.deleteMany(
       draftFiles.map((f) => f.storage_key),
     );
+  }
 
-    await this.repo.delete({ id: userId });
+  // Lo que se perdería al eliminarlo, para avisar antes: los borradores que
+  // escribió y sus archivos.
+  async deletionImpact(
+    userId: string,
+  ): Promise<{ drafts: number; attachments: number }> {
+    await this.findInOwnTenant(userId);
+    const drafts = { authorUserId: userId, status: 'borrador' as const };
+    const manager = this.tenancyContext.manager;
+    return {
+      drafts: await manager.count(ClinicalEntry, { where: drafts }),
+      attachments: await manager
+        .createQueryBuilder(ClinicalEntryAttachment, 'a')
+        .innerJoin(ClinicalEntry, 'e', 'e.id = a.clinicalEntryId')
+        .where('e.authorUserId = :authorUserId AND e.status = :status', drafts)
+        .getCount(),
+    };
   }
 
   // The non-destructive alternative to remove() — a profesional who left

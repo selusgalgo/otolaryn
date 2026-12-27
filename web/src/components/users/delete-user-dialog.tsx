@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -10,8 +10,25 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { getUserDeletionImpactAction } from "@/lib/actions/users";
 import { userDisplayName } from "@/lib/doctor-name";
 import type { AppUser } from "@/lib/types";
+
+type Impact = { drafts: number; attachments: number };
+
+// «Se borrarán también 2 borradores de consulta que escribió, con 1 archivo
+// adjunto.»
+function impactText({ drafts, attachments }: Impact): string {
+  const files =
+    attachments === 0
+      ? ""
+      : attachments === 1
+        ? ", con 1 archivo adjunto"
+        : `, con ${attachments} archivos adjuntos`;
+  return drafts === 1
+    ? `Se borrará también 1 borrador de consulta que escribió${files}.`
+    : `Se borrarán también ${drafts} borradores de consulta que escribió${files}.`;
+}
 
 interface DeleteUserDialogProps {
   user: AppUser;
@@ -36,6 +53,20 @@ export function DeleteUserDialog({
 }: DeleteUserDialogProps) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  // undefined: comprobando; null: no se ha podido comprobar.
+  const [impact, setImpact] = useState<Impact | null>();
+  useEffect(() => {
+    if (!open) return;
+    let current = true;
+    setImpact(undefined);
+    getUserDeletionImpactAction(user.id).then(
+      (result) => current && setImpact(result),
+      () => current && setImpact(null),
+    );
+    return () => {
+      current = false;
+    };
+  }, [open, user.id]);
 
   function confirmDelete() {
     setError(null);
@@ -65,7 +96,27 @@ export function DeleteUserDialog({
             plataforma de inmediato.
           </DialogDescription>
         </DialogHeader>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {impact === undefined ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Comprobando si tiene borradores…
+          </p>
+        ) : impact === null ? (
+          <p role="alert" className="text-sm text-destructive">
+            No se ha podido comprobar si tiene borradores de consulta. Si los
+            tiene, se borrarán también.
+          </p>
+        ) : (
+          impact.drafts > 0 && (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {impactText(impact)}
+            </p>
+          )
+        )}
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
         <DialogFooter>
           <Button
             variant="outline"
@@ -76,7 +127,7 @@ export function DeleteUserDialog({
           </Button>
           <Button
             variant="destructive"
-            disabled={pending}
+            disabled={pending || impact === undefined}
             onClick={confirmDelete}
           >
             {pending ? "Eliminando..." : "Eliminar usuario"}
