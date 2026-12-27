@@ -177,7 +177,7 @@ describe("asistente de configuración", () => {
     fireEvent.click(next());
     await waitFor(() => expect(push).toHaveBeenCalledWith("/setup?step=team"));
     expect(warning).toHaveBeenCalledWith(
-      "Los informes y recetas saldrán sin teléfono. Cuando lo tengas, vuelve al paso «Tu clínica».",
+      "Los informes y recetas saldrán sin teléfono. Puedes completar el paso «Tu clínica» cuando quieras.",
     );
     unmount();
     warning.mockClear();

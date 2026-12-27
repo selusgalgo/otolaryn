@@ -145,7 +145,7 @@ export function ScheduleForm({
     setDays(next);
     setCopied({
       days: next,
-      message: `Copiado a ${weekdaysLabel(targets.map((day) => day.weekday))}.`,
+      message: `Copiado: ${weekdaysLabel(targets.map((day) => day.weekday))}.`,
     });
   }
 

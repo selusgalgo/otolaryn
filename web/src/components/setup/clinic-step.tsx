@@ -38,7 +38,7 @@ export function ClinicStep({
         // Se puede seguir sin ellos, pero que no pase inadvertido.
         if (lacking.current) {
           toast.warning(
-            `Los informes y recetas saldrán ${lacking.current}. Cuando lo tengas, vuelve al paso «Tu clínica».`,
+            `Los informes y recetas saldrán ${lacking.current}. Puedes completar el paso «Tu clínica» cuando quieras.`,
           );
         }
         router.push(stepHref(links.next));

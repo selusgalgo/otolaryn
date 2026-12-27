@@ -112,7 +112,7 @@ describe("horario por profesional", () => {
     press("Copiar a los demás días marcados");
     expect(within(dialog).getByLabelText("Martes, hasta")).toHaveValue("12:00");
     expect(within(dialog).getByRole("status")).toHaveTextContent(
-      "Copiado a martes.",
+      "Copiado: martes.",
     );
     press("Guardar horario");
     await vi.waitFor(() => expect(actions.update).toHaveBeenCalled());

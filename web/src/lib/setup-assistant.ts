@@ -155,21 +155,30 @@ export function practitionerHours(
   practitioners: { id: string; name: string }[],
   schedules: Pick<PractitionerSchedules, "practitioners" | "periods">,
 ): string[] {
-  const own = practitioners.flatMap(({ id, name }) => {
-    const days = schedules.practitioners.find(
-      (schedule) => schedule.practitionerId === id,
-    )?.days;
-    const hasPeriods = schedules.periods.some(
-      (period) => period.practitionerId === id,
-    );
-    if (!days && !hasPeriods) return [];
-    const base = days ? weekSummary(days) || "ningún día" : "el de la clínica";
-    return [`${name}: ${base}${hasPeriods ? ", con turnos por fechas" : ""}`];
-  });
+  const daysOf = (id: string) =>
+    schedules.practitioners.find((s) => s.practitionerId === id)?.days;
+  const hasPeriods = (id: string) =>
+    schedules.periods.some((period) => period.practitionerId === id);
+  const hasOwn = (id: string) => !!daysOf(id) || hasPeriods(id);
+
+  const own = practitioners
+    .filter(({ id }) => hasOwn(id))
+    .map(({ id, name }) => {
+      const days = daysOf(id);
+      const base = days
+        ? weekSummary(days) || "ningún día"
+        : "el de la clínica";
+      return `${name}: ${base}${hasPeriods(id) ? ", con turnos por fechas" : ""}`;
+    });
   if (own.length === 0) return ["Todos siguen el de la clínica"];
-  return own.length < practitioners.length
-    ? [...own, "Los demás siguen el de la clínica"]
-    : own;
+  const rest = practitioners.filter((p) => !hasOwn(p.id));
+  if (rest.length === 0) return own;
+  return [
+    ...own,
+    rest.length === 1
+      ? `${rest[0].name}: el de la clínica`
+      : "Los demás siguen el de la clínica",
+  ];
 }
 
 // Si se dejó a medias, Inicio ofrece seguir. A una clínica anterior al

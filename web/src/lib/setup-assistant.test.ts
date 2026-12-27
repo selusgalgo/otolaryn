@@ -123,7 +123,28 @@ describe("horario de cada profesional", () => {
     ).toEqual([
       "Dra. Ana: el de la clínica, con turnos por fechas",
       "Dr. Luis: lunes a viernes, de 09:00 a 13:00, con turnos por fechas",
+      "Dra. Eva: el de la clínica",
+    ]);
+    expect(
+      practitionerHours(people, {
+        practitioners: [{ practitionerId: "luis", days: days(4) }],
+        periods: [],
+      }),
+    ).toEqual([
+      "Dr. Luis: lunes a viernes, de 09:00 a 13:00",
       "Los demás siguen el de la clínica",
+    ]);
+  });
+
+  it("si solo queda uno sin horario propio, lo nombra", () => {
+    expect(
+      practitionerHours(people.slice(0, 2), {
+        practitioners: [{ practitionerId: "luis", days: days(4) }],
+        periods: [],
+      }),
+    ).toEqual([
+      "Dr. Luis: lunes a viernes, de 09:00 a 13:00",
+      "Dra. Ana: el de la clínica",
     ]);
   });
 
