@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   reassignClinicalEntryAction,
   type ReassignFormState,
@@ -72,13 +73,12 @@ export function ReassignDraftDialog({
           </DialogHeader>
           <div className="space-y-2">
             <Label htmlFor={`${ids}-practitioner`}>Nuevo responsable</Label>
-            <select
+            <NativeSelect
               id={`${ids}-practitioner`}
               name="practitionerId"
               required
               defaultValue=""
               disabled={pending}
-              className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
             >
               <option value="">Elige un profesional…</option>
               {choices.map((option) => (
@@ -86,7 +86,7 @@ export function ReassignDraftDialog({
                   {option.label}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           <div className="space-y-2">
             <Label htmlFor={`${ids}-reason`}>Motivo</Label>

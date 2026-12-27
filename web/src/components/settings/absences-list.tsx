@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   createAbsenceAction,
   deleteAbsenceAction,
@@ -173,12 +174,11 @@ function AbsenceForm({
       ) : (
         <div className="space-y-2">
           <Label htmlFor={`${id}-who`}>Quién</Label>
-          <select
+          <NativeSelect
             id={`${id}-who`}
             name="practitionerId"
             defaultValue=""
             disabled={pending}
-            className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
           >
             <option value="">Toda la clínica</option>
             {practitioners.map((p) => (
@@ -186,7 +186,7 @@ function AbsenceForm({
                 {p.name}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
       )}
       <div className="grid grid-cols-12 gap-4">

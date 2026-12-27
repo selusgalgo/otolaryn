@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { searchPatientsAction } from "@/lib/actions/patients";
 import {
   HOLDER_RELATIONSHIP_LABEL,
@@ -135,7 +136,7 @@ export function HolderPicker({
             >
               Parentesco
             </Label>
-            <select
+            <NativeSelect
               id="holder-relationship"
               value={relationship}
               onChange={(e) =>
@@ -143,7 +144,6 @@ export function HolderPicker({
               }
               disabled={disabled}
               required
-              className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
             >
               <option value="">Elige el parentesco…</option>
               {(
@@ -153,7 +153,7 @@ export function HolderPicker({
                   {HOLDER_RELATIONSHIP_LABEL[r]}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
         </div>
       ) : (

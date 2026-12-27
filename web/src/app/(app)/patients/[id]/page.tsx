@@ -66,6 +66,8 @@ import type {
   PatientAntecedente,
 } from "@/lib/types";
 import { cn, stripHtml, truncateText } from "@/lib/utils";
+import { Notice } from "@/components/ui/notice";
+import { EmptyState } from "@/components/ui/empty-state";
 
 // Topes de caracteres para que Fecha | Motivo | Doctor | Acciones quepan
 // las cuatro sin que la fila crezca de alto — Motivo es rich text ya
@@ -79,7 +81,7 @@ const CLINICAL_ENTRIES_PAGE_SIZE = 50;
 const UPCOMING_APPOINTMENTS = 20;
 const PAST_APPOINTMENTS = 10;
 const DATE_PILL_CLASS =
-  "inline-flex items-center rounded-full bg-sky-100 px-3 py-1 font-button text-button font-medium text-sky-700 hover:bg-sky-200";
+  "-m-1 inline-flex items-center rounded-md p-1 text-sm font-medium whitespace-nowrap text-primary underline-offset-4 hover:underline";
 
 // En la zona horaria de la clínica, no en la del proceso que pinta la
 // página (el servidor): con el servidor en UTC una consulta de las 18:30
@@ -299,19 +301,18 @@ export default async function PatientDetailPage({
           </p>
         )}
         {isBlankRecord(recordGaps) && (
-          <div className="flex flex-col gap-3 rounded-lg border border-sky-200 bg-sky-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-1">
-              <p className="font-medium text-sky-900">Ficha sin completar</p>
-              <p className="text-sm text-sky-800">
-                Faltan {missingFields}. Puedes rellenarlo todo de una vez.
-              </p>
-            </div>
-            <Button asChild variant="outline" className="shrink-0">
-              <Link href={`/patients/${id}/first-record`}>
-                Completar primera ficha
-              </Link>
-            </Button>
-          </div>
+          <Notice
+            title="Ficha sin completar"
+            action={
+              <Button asChild variant="outline">
+                <Link href={`/patients/${id}/first-record`}>
+                  Completar primera ficha
+                </Link>
+              </Button>
+            }
+          >
+            <p>Faltan {missingFields}. Puedes rellenarlo todo de una vez.</p>
+          </Notice>
         )}
 
         {/* Dos columnas (lg+): a la izquierda, estrecha, quién es y sus
@@ -358,9 +359,7 @@ export default async function PatientDetailPage({
               </CardHeader>
               <CardContent>
                 {entries.data.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    Sin consultas todavía.
-                  </p>
+                  <EmptyState title="Sin consultas todavía." />
                 ) : (
                   <Table>
                     <TableHeader>
@@ -399,7 +398,7 @@ export default async function PatientDetailPage({
                           // Resaltada mientras su consulta está abierta en el panel.
                           <TableRow
                             key={entry.id}
-                            className="has-[[aria-current=true]]:bg-sky-50"
+                            className="has-[[aria-current=true]]:bg-info-soft"
                           >
                             <TableCell className="align-top whitespace-nowrap">
                               {/* Firmadas: se abren en el panel flotante. Borradores:

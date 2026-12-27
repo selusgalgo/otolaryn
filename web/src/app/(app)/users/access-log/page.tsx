@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   Table,
   TableBody,
@@ -25,8 +26,6 @@ import type { AccessLogRow, AppUser, Paginated, Role } from "@/lib/types";
 
 const PAGE_SIZE = 50;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const SELECT_CLASS =
-  "h-9 w-full rounded-lg border border-input bg-background px-2 text-sm sm:w-64";
 
 // Registro de accesos: quién abrió fichas y consultas y quién descargó o
 // imprimió PDF. Solo administración (la API también lo exige). Por paciente
@@ -94,11 +93,10 @@ export default async function AccessLogPage({
         )}
         <div className="space-y-2">
           <Label htmlFor="access-log-user">Usuario</Label>
-          <select
+          <NativeSelect
             id="access-log-user"
             name="userId"
             defaultValue={userId ?? ""}
-            className={SELECT_CLASS}
           >
             <option value="">Todos</option>
             {users.map((u) => (
@@ -106,7 +104,7 @@ export default async function AccessLogPage({
                 {`${u.firstName} ${u.lastName}`.trim() || u.email}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         <Button type="submit" variant="outline" className="w-fit">
           Filtrar

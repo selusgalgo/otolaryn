@@ -9,6 +9,7 @@ import {
   MAINTENANCE_MODE_LABELS,
   type MaintenanceNotice,
 } from "@/lib/maintenance";
+import { Badge } from "@/components/ui/badge";
 
 const POLL_MS = 30_000;
 
@@ -69,15 +70,13 @@ export function MaintenanceBanner({
     <aside
       role={notice.mode === "notice" ? "status" : "alert"}
       aria-live="polite"
-      className="mb-4 flex gap-3 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+      className="mb-4 flex gap-3 rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-sm text-foreground"
     >
-      <ExclamationTriangleIcon className="h-lh w-5 shrink-0" />
+      <ExclamationTriangleIcon className="h-lh w-5 shrink-0 text-warning" />
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <strong>{notice.title}</strong>
-          <span className="rounded-full border border-amber-300 px-2 py-1 text-xs font-medium">
-            {MAINTENANCE_MODE_LABELS[notice.mode]}
-          </span>
+          <Badge tone="warning">{MAINTENANCE_MODE_LABELS[notice.mode]}</Badge>
         </div>
         <p className="whitespace-pre-wrap">{notice.message}</p>
         {notice.mode === "read_only" && (

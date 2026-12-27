@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   updatePatientAction,
   type PatientFormState,
@@ -49,9 +50,6 @@ const CREATION_SOURCE_LABEL = {
   whatsapp: "WhatsApp",
   unknown: "Desconocido",
 } as const;
-
-const SELECT_CLASS =
-  "h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50";
 
 // Una fila "Etiqueta   valor" del bloque de datos: etiqueta en negrita a
 // ancho fijo y valor en gris al lado, como una ficha en papel. El valor
@@ -272,17 +270,16 @@ export function PatientDataCard({
               id="gender"
               label="Género"
             >
-              <select
+              <NativeSelect
                 id="gender"
                 name="gender"
                 defaultValue={patient.gender ?? ""}
                 disabled={pending}
-                className={SELECT_CLASS}
               >
                 <option value="">Sin indicar</option>
                 <option value="hombre">{PATIENT_GENDER_LABEL.hombre}</option>
                 <option value="mujer">{PATIENT_GENDER_LABEL.mujer}</option>
-              </select>
+              </NativeSelect>
             </EditField>
             <EditField
               className="min-w-0 sm:col-span-6 lg:col-span-12"
@@ -395,12 +392,11 @@ export function PatientDataCard({
               id="insuranceEntityId"
               label="Aseguradora"
             >
-              <select
+              <NativeSelect
                 id="insuranceEntityId"
                 name="insuranceEntityId"
                 defaultValue={patient.insuranceEntityId ?? ""}
                 disabled={pending}
-                className={SELECT_CLASS}
               >
                 <option value="">Sin especificar</option>
                 {choosableInsuranceOptions(
@@ -411,7 +407,7 @@ export function PatientDataCard({
                     {o.label}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </EditField>
             <EditField
               className="min-w-0 sm:col-span-6 lg:col-span-12"

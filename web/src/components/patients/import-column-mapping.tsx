@@ -1,6 +1,7 @@
 "use client";
 
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import type { ColumnMapping, ImportPreview } from "@/lib/actions/patients";
 import type { AntecedenteType } from "@/lib/types";
 
@@ -136,12 +137,11 @@ export function ImportColumnMapping({
                   )}
                   {required && <span className="text-destructive"> *</span>}
                 </Label>
-                <select
+                <NativeSelect
                   id={`mapping-${field}`}
                   value={selected}
                   disabled={disabled}
                   onChange={(e) => setPlainField(field, e.target.value)}
-                  className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
                 >
                   <option value="">
                     {required ? "Selecciona una columna…" : "No importar"}
@@ -151,7 +151,7 @@ export function ImportColumnMapping({
                       {header}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
                 <p className="min-h-4 truncate text-xs text-muted-foreground">
                   {sampleFor(preview, field, selected)}
                 </p>
@@ -160,7 +160,7 @@ export function ImportColumnMapping({
           })}
           <div className="space-y-1">
             <Label htmlFor="mapping-insurance">Aseguradora</Label>
-            <select
+            <NativeSelect
               id="mapping-insurance"
               value={mapping.insuranceEntityName ?? ""}
               disabled={disabled}
@@ -170,7 +170,6 @@ export function ImportColumnMapping({
                   insuranceEntityName: e.target.value || undefined,
                 })
               }
-              className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
             >
               <option value="">No importar</option>
               {preview.headers.map((header) => (
@@ -178,7 +177,7 @@ export function ImportColumnMapping({
                   {header}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
             <p className="min-h-4 truncate text-xs text-muted-foreground">
               {sampleFor(
                 preview,
@@ -203,14 +202,13 @@ export function ImportColumnMapping({
                   <Label htmlFor={`mapping-antecedente-${type.id}`}>
                     {antecedenteLabel(type)}
                   </Label>
-                  <select
+                  <NativeSelect
                     id={`mapping-antecedente-${type.id}`}
                     value={selected}
                     disabled={disabled}
                     onChange={(e) =>
                       setAntecedenteColumn(type.id, e.target.value)
                     }
-                    className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
                   >
                     <option value="">No importar</option>
                     {preview.headers.map((header) => (
@@ -218,7 +216,7 @@ export function ImportColumnMapping({
                         {header}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                   <p className="min-h-4 truncate text-xs text-muted-foreground">
                     {sampleFor(preview, type.id, selected)}
                   </p>

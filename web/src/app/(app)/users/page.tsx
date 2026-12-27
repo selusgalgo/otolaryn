@@ -27,6 +27,7 @@ import { decodeJwtClaims } from "@/lib/jwt";
 import { practicesMedicine, STAFF_FUNCTION_LABELS } from "@/lib/roles";
 import type { AppUser } from "@/lib/types";
 import { PageHeader } from "@/components/layout/page-header";
+import { Badge } from "@/components/ui/badge";
 
 export default async function UsersPage() {
   const me = await getCurrentUser();
@@ -102,11 +103,7 @@ export default async function UsersPage() {
                         {user.email}
                       </span>
                     </span>
-                    {!user.active && (
-                      <span className="rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">
-                        Desactivado
-                      </span>
-                    )}
+                    {!user.active && <Badge>Desactivado</Badge>}
                   </div>
                 </TableCell>
                 <TableCell className="hidden md:table-cell">

@@ -10,8 +10,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { SigningLinkResult, SepaFormState } from "@/lib/actions/platform";
-import { cn } from "@/lib/utils";
 import type { SepaMandate, SepaMandateStatus } from "@/lib/types";
+import { Notice } from "@/components/ui/notice";
+import { Badge, type Tone } from "@/components/ui/badge";
 
 interface SepaSigningPanelProps {
   tenantId: string;
@@ -26,23 +27,14 @@ export const STATUS_LABEL: Record<SepaMandateStatus, string> = {
   cancelada: "Cancelada",
 };
 
-const STATUS_STYLE: Record<SepaMandateStatus, string> = {
-  pendiente: "bg-amber-100 text-amber-900",
-  firmada: "bg-emerald-100 text-emerald-900",
-  cancelada: "bg-muted text-muted-foreground",
+const STATUS_TONE: Record<SepaMandateStatus, Tone> = {
+  pendiente: "warning",
+  firmada: "success",
+  cancelada: "neutral",
 };
 
 export function SepaStatusBadge({ status }: { status: SepaMandateStatus }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex rounded-full px-3 py-1 text-xs font-medium",
-        STATUS_STYLE[status],
-      )}
-    >
-      {STATUS_LABEL[status]}
-    </span>
-  );
+  return <Badge tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge>;
 }
 
 function formatDateTime(iso: string): string {
@@ -88,11 +80,14 @@ function Evidence({ mandate }: { mandate: SepaMandate }) {
         ))}
       </dl>
       {e.method === "certificate" && e.extendsIssuedPdf === false && (
-        <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          El archivo subido no parte del PDF que se le envió: el firmante lo
-          volvió a guardar antes de firmar. Ábrelo en tu lector de PDF y
-          comprueba que los datos son los de la orden y que la firma es válida.
-        </p>
+        <Notice tone="warning">
+          <p>
+            El archivo subido no parte del PDF que se le envió: el firmante lo
+            volvió a guardar antes de firmar. Ábrelo en tu lector de PDF y
+            comprueba que los datos son los de la orden y que la firma es
+            válida.
+          </p>
+        </Notice>
       )}
       {e.method === "certificate" && (
         <p className="text-xs text-muted-foreground">

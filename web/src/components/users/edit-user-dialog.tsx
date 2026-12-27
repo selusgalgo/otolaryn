@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { PassesConsultationField } from "@/components/users/passes-consultation-field";
 import type { UserFormState } from "@/lib/actions/users";
 import {
@@ -108,20 +109,19 @@ export function EditUserDialog({
           {practicesMedicine(role, staffFunction) && (
             <div className="space-y-2">
               <Label htmlFor="editHonorific">Tratamiento</Label>
-              <select
+              <NativeSelect
                 id="editHonorific"
                 name="honorific"
                 value={honorific}
                 onChange={(e) => setHonorific(e.target.value)}
                 disabled={dataPending}
-                className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
               >
                 {HONORIFICS.map((value) => (
                   <option key={value} value={value}>
                     {HONORIFIC_LABELS[value]}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
           )}
           <div className="grid grid-cols-12 gap-4">
@@ -157,20 +157,19 @@ export function EditUserDialog({
           </div>
           <div className="space-y-2">
             <Label htmlFor="editRole">Rol</Label>
-            <select
+            <NativeSelect
               id="editRole"
               name="role"
               value={role}
               onChange={(e) => setRole(e.target.value)}
               disabled={dataPending || lockRole}
-              className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
             >
               {ASSIGNABLE_ROLES.map((value) => (
                 <option key={value} value={value}>
                   {ROLE_LABELS[value]}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
             {/* Un select deshabilitado no se envía: se manda el rol actual. */}
             {lockRole && <input type="hidden" name="role" value={role} />}
             {lockRole && (

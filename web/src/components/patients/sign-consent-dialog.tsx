@@ -14,6 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SignaturePad } from "@/components/ui/signature-pad";
+import { NativeSelect } from "@/components/ui/native-select";
 import { signConsentAction } from "@/lib/actions/consents";
 import {
   allowsRefusal,
@@ -30,8 +31,6 @@ type Template = PatientConsentsView["templates"][number];
 // firma el foco va ahí, donde aparece la firma nueva.
 export const CONSENTS_HEADING_ID = "consentimientos";
 
-const SELECT_CLASS =
-  "h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50 aria-invalid:border-destructive";
 const RADIO_LABEL = "flex min-h-10 cursor-pointer items-center gap-3 text-sm";
 
 type Field =
@@ -310,7 +309,7 @@ export function SignConsentForm({
       <div className="-mx-5 grid min-h-0 flex-1 gap-5 overflow-y-auto px-5 pt-1 pb-5">
         <div className="space-y-2">
           <Label htmlFor={fieldId.template}>Documento</Label>
-          <select
+          <NativeSelect
             id={fieldId.template}
             value={templateId}
             onChange={(e) => {
@@ -318,7 +317,6 @@ export function SignConsentForm({
               setAccepted(true);
             }}
             disabled={pending}
-            className={SELECT_CLASS}
             {...invalid("template")}
           >
             {groups.map((group) => (
@@ -338,10 +336,10 @@ export function SignConsentForm({
                 })}
               </optgroup>
             ))}
-          </select>
+          </NativeSelect>
           {fieldError("template")}
           {signedAt && (
-            <p className="text-sm text-amber-800">
+            <p className="text-sm text-warning">
               Ya lo firmó el {formatConsentDate(signedAt)}. Si firma de nuevo,
               esta firma sustituye a la anterior.
             </p>

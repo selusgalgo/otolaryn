@@ -32,6 +32,7 @@ import {
 import type { PractitionerOption } from "@/lib/practitioners";
 import type { AppointmentStatus, Schedule } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { EmptyState } from "@/components/ui/empty-state";
 
 function formatTime(iso: string): string {
   return formatInClinicTimeZone(iso, { hour: "2-digit", minute: "2-digit" });
@@ -304,9 +305,7 @@ export function AgendaCalendar({
         </CardHeader>
         <CardContent className="space-y-4">
           {dayAppointments.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Sin citas para este día.
-            </p>
+            <EmptyState title="Sin citas para este día." />
           ) : (
             <>
               {morningAppointments.length > 0 && (

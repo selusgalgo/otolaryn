@@ -100,7 +100,9 @@ export default async function AppointmentsPage({
     appointmentTypes,
   ] = await Promise.all([
     fetchAllAppointments(periodStartIso(from), periodEndIso(to)),
-    apiFetch<Schedule>("/settings/schedule"),
+    // Desde el primer día que se ve: así un festivo o una ausencia ya pasados
+    // también salen en su sitio.
+    apiFetch<Schedule>(`/settings/schedule?from=${from}`),
     getPractitionerOptions(),
     fetchAppointmentDefaults(),
     managesAgenda

@@ -1,6 +1,7 @@
 "use client";
 
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import type {
   UpdateColumnMapping,
   UpdateImportPreview,
@@ -90,14 +91,13 @@ export function UpdateColumnMappingForm({
             Nº de historia
             <span className="text-destructive"> *</span>
           </Label>
-          <select
+          <NativeSelect
             id="mapping-legacyId"
             value={mapping.legacyId ?? ""}
             disabled={disabled}
             onChange={(e) =>
               onChange({ ...mapping, legacyId: e.target.value || undefined })
             }
-            className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
           >
             <option value="">Selecciona una columna…</option>
             {preview.headers.map((header) => (
@@ -105,7 +105,7 @@ export function UpdateColumnMappingForm({
                 {header}
               </option>
             ))}
-          </select>
+          </NativeSelect>
           <p className="min-h-4 truncate text-xs text-muted-foreground">
             {sampleFor(preview, mapping.legacyId)}
           </p>
@@ -115,7 +115,7 @@ export function UpdateColumnMappingForm({
           <Label htmlFor="mapping-firstConsultationOverride">
             Primera consulta
           </Label>
-          <select
+          <NativeSelect
             id="mapping-firstConsultationOverride"
             value={mapping.firstConsultationOverride ?? ""}
             disabled={disabled}
@@ -125,7 +125,6 @@ export function UpdateColumnMappingForm({
                 firstConsultationOverride: e.target.value || undefined,
               })
             }
-            className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
           >
             <option value="">No importar</option>
             {preview.headers.map((header) => (
@@ -133,7 +132,7 @@ export function UpdateColumnMappingForm({
                 {header}
               </option>
             ))}
-          </select>
+          </NativeSelect>
           <p className="min-h-4 truncate text-xs text-muted-foreground">
             {sampleFor(preview, mapping.firstConsultationOverride)}
           </p>
@@ -141,14 +140,13 @@ export function UpdateColumnMappingForm({
 
         <div className="min-w-0 space-y-1 sm:col-span-6">
           <Label htmlFor="mapping-notes">Resumen clínico</Label>
-          <select
+          <NativeSelect
             id="mapping-notes"
             value={mapping.notes ?? ""}
             disabled={disabled}
             onChange={(e) =>
               onChange({ ...mapping, notes: e.target.value || undefined })
             }
-            className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
           >
             <option value="">No importar</option>
             {preview.headers.map((header) => (
@@ -156,7 +154,7 @@ export function UpdateColumnMappingForm({
                 {header}
               </option>
             ))}
-          </select>
+          </NativeSelect>
           <p className="min-h-4 truncate text-xs text-muted-foreground">
             {sampleFor(preview, mapping.notes)}
           </p>
@@ -171,14 +169,13 @@ export function UpdateColumnMappingForm({
           {PATIENT_FIELDS.map(({ field, label }) => (
             <div key={field} className="min-w-0 space-y-1 sm:col-span-6">
               <Label htmlFor={`mapping-${field}`}>{label}</Label>
-              <select
+              <NativeSelect
                 id={`mapping-${field}`}
                 value={mapping[field] ?? ""}
                 disabled={disabled}
                 onChange={(e) =>
                   onChange({ ...mapping, [field]: e.target.value || undefined })
                 }
-                className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
               >
                 <option value="">No importar</option>
                 {preview.headers.map((header) => (
@@ -186,7 +183,7 @@ export function UpdateColumnMappingForm({
                     {header}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
               <p className="min-h-4 truncate text-xs text-muted-foreground">
                 {sampleFor(preview, mapping[field])}
               </p>
@@ -208,14 +205,13 @@ export function UpdateColumnMappingForm({
                   <Label htmlFor={`mapping-antecedente-${type.id}`}>
                     {antecedenteLabel(type)}
                   </Label>
-                  <select
+                  <NativeSelect
                     id={`mapping-antecedente-${type.id}`}
                     value={selected}
                     disabled={disabled}
                     onChange={(e) =>
                       setAntecedenteColumn(type.id, e.target.value)
                     }
-                    className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
                   >
                     <option value="">No importar</option>
                     {preview.headers.map((header) => (
@@ -223,7 +219,7 @@ export function UpdateColumnMappingForm({
                         {header}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                   <p className="min-h-4 truncate text-xs text-muted-foreground">
                     {sampleFor(preview, selected)}
                   </p>

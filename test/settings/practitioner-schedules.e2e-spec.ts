@@ -514,6 +514,45 @@ describe('Horario por profesional y ausencias', () => {
     ]);
   });
 
+  // Una ausencia ya terminada no hace falta para dar cita, pero sin ella la
+  // semana pasada de la Agenda enseñaba un festivo como día abierto.
+  it('con «from», la Agenda recibe también lo que ya ha terminado', async () => {
+    const past = '2020-12-25';
+    await owner.query(
+      `INSERT INTO iam.schedule_absences
+         (tenant_id, user_id, starts_on, ends_on, reason, holiday_scope)
+       VALUES ($1, NULL, $2, $2, 'Navidad', 'national')`,
+      [tenantA.id, past],
+    );
+    const days = (res: { body: unknown }) =>
+      (res.body as Schedules).absences.map((a) => a.startsOn);
+    try {
+      expect(days(await call('get', '/settings/schedule'))).not.toContain(past);
+      for (const token of [admin, receptionToken, doctorToken]) {
+        const res = await call(
+          'get',
+          '/settings/schedule?from=2020-12-21',
+          token,
+        ).expect(200);
+        expect(days(res)).toContain(past);
+      }
+      expect(
+        days(await call('get', '/settings/schedule?from=2020-12-26')),
+      ).not.toContain(past);
+      await call('get', '/settings/schedule?from=2020-02-31').expect(400);
+      // La otra clínica no lo ve.
+      expect(
+        days(await call('get', '/settings/schedule?from=2020-12-21', adminB)),
+      ).not.toContain(past);
+    } finally {
+      await owner.query(
+        `DELETE FROM iam.schedule_absences
+          WHERE tenant_id = $1 AND starts_on = $2`,
+        [tenantA.id, past],
+      );
+    }
+  });
+
   it('si la clínica recorta su horario, recorta también el propio', async () => {
     const split: [string, string][] = [
       ['09:00', '13:00'],

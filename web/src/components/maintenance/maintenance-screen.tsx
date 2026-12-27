@@ -16,7 +16,7 @@ export function MaintenanceScreen({ notice }: { notice: MaintenanceNotice }) {
         className="w-full max-w-lg space-y-4 rounded-lg border bg-background p-6 shadow-sm"
       >
         <div className="flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-full bg-amber-100 text-amber-900">
+          <span className="grid size-10 place-items-center rounded-full bg-warning-soft text-warning">
             <WrenchScrewdriverIcon className="size-5" />
           </span>
           <div>

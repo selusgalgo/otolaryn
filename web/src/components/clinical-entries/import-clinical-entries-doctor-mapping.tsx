@@ -1,6 +1,7 @@
 "use client";
 
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import type { PractitionerOption } from "@/lib/practitioners";
 
 interface ImportClinicalEntriesDoctorMappingProps {
@@ -34,14 +35,13 @@ export function ImportClinicalEntriesDoctorMapping({
         {doctorNames.map((name) => (
           <div key={name} className="min-w-0 space-y-1 sm:col-span-6">
             <Label htmlFor={`ce-doctor-${name}`}>{name}</Label>
-            <select
+            <NativeSelect
               id={`ce-doctor-${name}`}
               value={mapping[name] ?? ""}
               disabled={disabled}
               onChange={(e) =>
                 onChange({ ...mapping, [name]: e.target.value || undefined })
               }
-              className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
             >
               <option value="">Sin asignar — sus consultas se omitirán</option>
               {practitioners.map((p) => (
@@ -49,7 +49,7 @@ export function ImportClinicalEntriesDoctorMapping({
                   {p.label}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
         ))}
       </div>

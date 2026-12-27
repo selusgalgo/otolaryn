@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { ConfirmActionButton } from "@/components/settings/confirm-action-button";
 import {
   useFormDirtyState,
@@ -407,12 +408,11 @@ function MergeDialog({
         </DialogHeader>
         <div className="space-y-2">
           <Label htmlFor={`${id}-target`}>Se queda</Label>
-          <select
+          <NativeSelect
             id={`${id}-target`}
             value={targetId}
             onChange={(event) => setTargetId(event.target.value)}
             disabled={pending}
-            className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
           >
             <option value="">Elige {texts.feminine ? "una" : "uno"}</option>
             {others.map((other) => (
@@ -420,7 +420,7 @@ function MergeDialog({
                 {other.name}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         {error && (
           <p role="alert" className="text-sm text-destructive">

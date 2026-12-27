@@ -14,6 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { NativeSelect } from "@/components/ui/native-select";
 import { updateMaintenanceAction } from "@/lib/actions/maintenance";
 import {
   MAINTENANCE_MODE_LABELS,
@@ -21,6 +22,7 @@ import {
   type MaintenanceMode,
   type MaintenanceState,
 } from "@/lib/maintenance";
+import { Notice } from "@/components/ui/notice";
 
 type Clinic = { id: string; name: string };
 
@@ -136,37 +138,31 @@ export function MaintenanceForm({
   return (
     <form onSubmit={review} className="grid gap-5">
       {error && (
-        <p
-          role="alert"
-          className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800"
-        >
-          {error}
-        </p>
+        <Notice tone="danger" role="alert">
+          <p>{error}</p>
+        </Notice>
       )}
       {result && (
-        <p
-          role="status"
-          className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"
-        >
-          {result}
-        </p>
+        <Notice tone="success" role="status">
+          <p>{result}</p>
+        </Notice>
       )}
 
       <fieldset disabled={pending} className="grid gap-5 disabled:opacity-60">
         <div className="space-y-2">
           <Label htmlFor="maintenance-mode">Modo de servicio</Label>
-          <select
+          <NativeSelect
             id="maintenance-mode"
             value={mode}
             onChange={(event) => setMode(event.target.value as MaintenanceMode)}
-            className="h-10 w-full max-w-sm rounded-md border border-input bg-background px-3 text-sm"
+            className="max-w-sm"
           >
             {MAINTENANCE_MODES.map((value) => (
               <option key={value} value={value}>
                 {MAINTENANCE_MODE_LABELS[value]}
               </option>
             ))}
-          </select>
+          </NativeSelect>
           <p className="text-xs text-muted-foreground">{MODE_HELP[mode]}</p>
         </div>
 
@@ -212,19 +208,18 @@ export function MaintenanceForm({
             </div>
             <div className="space-y-2 md:col-span-6">
               <Label htmlFor="maintenance-scope">Clínicas</Label>
-              <select
+              <NativeSelect
                 id="maintenance-scope"
                 value={scope}
                 onChange={(event) =>
                   setScope(event.target.value as "all" | "selected")
                 }
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
               >
                 <option value="all">Todas las clínicas</option>
                 <option value="selected" disabled={!clinics}>
                   Seleccionar clínicas
                 </option>
-              </select>
+              </NativeSelect>
               {!clinics && (
                 <p className="text-xs text-muted-foreground">
                   No se ha podido cargar la lista de clínicas (¿base de datos no
@@ -275,12 +270,14 @@ export function MaintenanceForm({
         </div>
 
         {restrictive && (
-          <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-            La superadministración, el inicio de sesión y las copias de
-            seguridad siguen disponibles. Los mensajes de WhatsApp que lleguen
-            mientras tanto los reintenta Meta más tarde. Las operaciones que ya
-            estén en curso pueden terminar.
-          </p>
+          <Notice tone="warning">
+            <p>
+              La superadministración, el inicio de sesión y las copias de
+              seguridad siguen disponibles. Los mensajes de WhatsApp que lleguen
+              mientras tanto los reintenta Meta más tarde. Las operaciones que
+              ya estén en curso pueden terminar.
+            </p>
+          </Notice>
         )}
 
         {!normal && (

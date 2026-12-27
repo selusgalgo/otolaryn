@@ -86,11 +86,11 @@ export function OccupancyDayButton({
       className={cn(
         "relative flex h-12 w-full items-center justify-center rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
         isBookable
-          ? "bg-gray-100 font-semibold text-gray-900 hover:bg-gray-200"
+          ? "bg-muted font-semibold text-foreground hover:bg-secondary"
           : "text-muted-foreground hover:bg-muted",
         disabled && "cursor-not-allowed opacity-50 hover:bg-transparent",
-        isToday && "font-bold ring-1 ring-inset ring-gray-500",
-        isActive && "bg-gray-800 text-white hover:bg-gray-800",
+        isToday && "font-bold ring-1 ring-inset ring-primary",
+        isActive && "bg-primary text-primary-foreground hover:bg-primary",
         className,
       )}
     >
@@ -101,7 +101,13 @@ export function OccupancyDayButton({
           data-dot={dot ? occupancy : "none"}
           className={cn(
             "absolute bottom-1.5 size-1.5 rounded-full",
-            dot ? (isActive ? dot.onActive : dot.dot) : "bg-gray-400",
+            dot
+              ? isActive
+                ? dot.onActive
+                : dot.dot
+              : isActive
+                ? "bg-white"
+                : "bg-muted-foreground/60",
           )}
         />
       )}

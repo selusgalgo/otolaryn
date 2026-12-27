@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { Textarea } from "@/components/ui/textarea";
+import { NativeSelect } from "@/components/ui/native-select";
 import { PossibleDuplicateWarning } from "@/components/patients/possible-duplicate-warning";
 import type { PatientFormState } from "@/lib/actions/patients";
 import {
@@ -255,17 +256,16 @@ export function PatientForm({
       </div>
       <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
         <Label htmlFor="gender">Género</Label>
-        <select
+        <NativeSelect
           id="gender"
           name="gender"
           defaultValue={initialValues?.gender ?? ""}
           disabled={pending}
-          className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
         >
           <option value="">Sin indicar</option>
           <option value="hombre">{PATIENT_GENDER_LABEL.hombre}</option>
           <option value="mujer">{PATIENT_GENDER_LABEL.mujer}</option>
-        </select>
+        </NativeSelect>
       </div>
       <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
         <Label htmlFor="profession">Profesión</Label>
@@ -278,12 +278,11 @@ export function PatientForm({
       </div>
       <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
         <Label htmlFor="insuranceEntityId">Aseguradora</Label>
-        <select
+        <NativeSelect
           id="insuranceEntityId"
           name="insuranceEntityId"
           defaultValue={initialValues?.insuranceEntityId ?? ""}
           disabled={pending}
-          className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
         >
           <option value="">Sin especificar</option>
           {choosableInsuranceOptions(
@@ -294,7 +293,7 @@ export function PatientForm({
               {o.label}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
       <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
         <Label htmlFor="insuranceNumber">Nº de seguro privado</Label>

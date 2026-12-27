@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import { formatMonthLabel, parseDateKey, WEEKDAYS } from "@/lib/calendar-grid";
+import { ScrollX } from "@/components/ui/scroll-x";
 import { withHonorific } from "@/lib/doctor-name";
 import {
   closuresOn,
@@ -12,6 +13,7 @@ import {
 } from "@/lib/roster";
 import type { Roster, RosterPractitionerDay } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { EmptyState } from "@/components/ui/empty-state";
 
 export function monthTitle(month: string): string {
   const [year, number] = month.split("-").map(Number);
@@ -84,7 +86,7 @@ export function RosterLegend() {
           aria-hidden="true"
           className="flex h-4 w-3 flex-col divide-y overflow-hidden rounded-sm border"
         >
-          <span className="flex-1 bg-sky-600" />
+          <span className="flex-1 bg-chart-3" />
           <span className="flex-1 bg-background" />
         </span>
         Arriba, la mañana; abajo, la tarde (desde las 15:00)
@@ -100,7 +102,7 @@ export function RosterLegend() {
       <span className="flex items-center gap-2">
         <span
           aria-hidden="true"
-          className="size-3 rounded-sm border border-sky-900 ring-1 ring-sky-900/40"
+          className="size-3 rounded-sm border border-foreground ring-1 ring-foreground/40"
         />
         Turno por fechas
       </span>
@@ -135,7 +137,7 @@ export function DayHalves({
       aria-hidden="true"
       className={cn(
         "flex flex-col divide-y overflow-hidden rounded-sm border",
-        day.period && "border-sky-900 ring-1 ring-sky-900/40",
+        day.period && "border-foreground ring-1 ring-foreground/40",
         className,
       )}
     >
@@ -156,13 +158,16 @@ export function RosterGrid({
 }) {
   if (roster.practitioners.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
-        Todavía no hay profesionales que pasen consulta.
-      </p>
+      <EmptyState title="Todavía no hay profesionales que pasen consulta.">
+        Quien administra la clínica lo indica en Usuarios, con «Pasa consulta».
+      </EmptyState>
     );
   }
   return (
-    <div className="relative overflow-x-auto rounded-lg border bg-background">
+    <ScrollX
+      label="Cuadrante del mes"
+      className="rounded-lg border bg-background"
+    >
       <table className="w-full border-collapse text-xs">
         <caption className="sr-only">
           Cuadrante de {monthTitle(roster.month)}: arriba la mañana y abajo la
@@ -242,6 +247,6 @@ export function RosterGrid({
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollX>
   );
 }

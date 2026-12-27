@@ -12,6 +12,7 @@ import {
 } from "@/lib/actions/settings";
 import type { DeviceLock } from "@/lib/types";
 import { useUnsavedChangesWarning } from "@/lib/unsaved-changes";
+import { Notice } from "@/components/ui/notice";
 
 interface DeviceLockFormProps {
   initialDeviceLock: DeviceLock;
@@ -140,10 +141,13 @@ export function DeviceLockForm({ initialDeviceLock }: DeviceLockFormProps) {
       )}
 
       {deviceLock.enabled && !deviceLock.hasCredential && (
-        <p className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400">
-          Activado pero sin credencial generada todavía — hasta que generes una,
-          ningún profesional podrá iniciar sesión. Genera una credencial abajo.
-        </p>
+        <Notice tone="warning">
+          <p>
+            Activado pero sin credencial generada todavía — hasta que generes
+            una, ningún profesional podrá iniciar sesión. Genera una credencial
+            abajo.
+          </p>
+        </Notice>
       )}
 
       <div className="space-y-2 border-t pt-4">

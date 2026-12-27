@@ -2,6 +2,7 @@
 
 import { useId, type ReactNode } from "react";
 import { InitialsAvatar } from "@/components/ui/initials-avatar";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   DayFreeSlots,
   type FreeSlot,
@@ -296,7 +297,7 @@ export function SlotPicker({
                       status === "closed"
                         ? {
                             label: "No pasa consulta este día",
-                            dot: "bg-gray-300",
+                            dot: "bg-border",
                           }
                         : OCCUPANCY_DOTS[status];
                     return (
@@ -338,7 +339,7 @@ export function SlotPicker({
             <h2 className="text-sm font-semibold">
               <label htmlFor={typeFieldId}>Tipo de cita</label>
             </h2>
-            <select
+            <NativeSelect
               id={typeFieldId}
               value={appointmentType?.id ?? ""}
               onChange={(e) => {
@@ -348,7 +349,6 @@ export function SlotPicker({
                 );
                 if (chosen) onDurationChange(chosen.durationMinutes);
               }}
-              className="h-10 w-full rounded-lg border border-input bg-background px-2 text-sm lg:h-9"
             >
               <option value="">Sin tipo</option>
               {appointmentTypes.map((t) => (
@@ -356,7 +356,7 @@ export function SlotPicker({
                   {t.name} · {t.durationMinutes} min
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </section>
         )}
         <section className="space-y-2">
