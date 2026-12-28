@@ -24,6 +24,8 @@ const patient = {
   creationSource: "manual",
 } as unknown as Patient;
 
+const EDIT = { name: "Editar los datos del paciente" };
+
 // Fase 3 · punto 5: «Editar» en la cabecera de «Datos del paciente»; al
 // editar, «Guardar cambios» y «Cancelar» van debajo de los campos, nunca
 // donde estaba «Editar». El nombre, que la cabecera de la ficha solo
@@ -32,9 +34,9 @@ describe("PatientDataCard", () => {
   it("Guardar y Cancelar van debajo de los campos, no en la cabecera", () => {
     render(<PatientDataCard patient={patient} />);
     const header = screen.getByText("Datos del paciente").parentElement!;
-    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    fireEvent.click(screen.getByRole("button", EDIT));
 
-    expect(screen.queryByRole("button", { name: "Editar" })).toBeNull();
+    expect(screen.queryByRole("button", EDIT)).toBeNull();
     const guardar = screen.getByRole("button", { name: "Guardar cambios" });
     const cancelar = screen.getByRole("button", { name: "Cancelar" });
     expect(header.contains(guardar)).toBe(false);
@@ -58,11 +60,33 @@ describe("PatientDataCard", () => {
 
   it("Cancelar sin cambios vuelve a la lectura", () => {
     render(<PatientDataCard patient={patient} />);
-    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    fireEvent.click(screen.getByRole("button", EDIT));
+    expect(screen.getByLabelText("Nombre*")).toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
-    expect(screen.getByRole("button", { name: "Editar" })).toBeTruthy();
+    expect(screen.getByRole("button", EDIT)).toHaveFocus();
     // Una ficha antigua se ve en el formato único de teléfono.
     expect(screen.getByText("+34 600 000 000")).toBeTruthy();
+  });
+
+  // Lo vacío salía campo a campo con una raya: diez líneas sin nada.
+  it("solo enseña lo relleno, y «Completar» lleva al primer campo vacío", () => {
+    render(<PatientDataCard patient={patient} />);
+    expect(screen.queryByText("Dirección")).toBeNull();
+    expect(screen.queryByText("—")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Completar 9 datos" }));
+    // El primero del formulario, no el primero de la lista de lectura.
+    expect(screen.getByLabelText("Documento (DNI/NIE)")).toHaveFocus();
+  });
+
+  it("si faltan el teléfono o el nacimiento, lo dice", () => {
+    render(
+      <PatientDataCard
+        patient={{ ...patient, phone: null, dateOfBirth: null } as Patient}
+      />,
+    );
+    expect(screen.getAllByText("Sin registrar")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Completar 11 datos" }));
+    expect(screen.getByLabelText("Documento (DNI/NIE)")).toHaveFocus();
   });
 
   // Fase 4 · punto 9: el error de un campo se va al corregirlo.
@@ -71,7 +95,7 @@ describe("PatientDataCard", () => {
       fieldErrors: { phone: "El teléfono no es válido." },
     });
     render(<PatientDataCard patient={patient} />);
-    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    fireEvent.click(screen.getByRole("button", EDIT));
     const phone = screen.getByLabelText("Teléfono*");
     fireEvent.change(phone, { target: { value: "12" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
