@@ -55,6 +55,9 @@ export interface Patient {
   currentMedications: string | null;
   legacyId: string | null;
   insuranceEntityId: string | null;
+  // Solo en los resultados de los buscadores (withInsuranceNames): null si no
+  // tiene aseguradora; sin definir si no se ha podido saber.
+  insuranceName?: string | null;
   // Nº de tarjeta/póliza en la aseguradora privada.
   insuranceNumber: string | null;
   // null = sin indicar.

@@ -13,6 +13,7 @@ import { fetchAllAppointments } from "@/lib/appointments-range";
 import { clinicLocalToUtcIso } from "@/lib/clinic-time";
 import type { OccupancyAppointment } from "@/lib/occupancy";
 import { mapFormError } from "@/lib/form-errors";
+import { withInsuranceNames } from "@/lib/insurance";
 import type {
   AgendaAppointment,
   AppointmentType,
@@ -38,7 +39,12 @@ export type CreatedPatient = Pick<
   Patient,
   "id" | "firstName" | "lastName" | "documentId" | "phone" | "phone2"
 > &
-  Partial<Pick<Patient, "legacyId" | "dateOfBirth">>;
+  Partial<
+    Pick<
+      Patient,
+      "legacyId" | "dateOfBirth" | "insuranceEntityId" | "insuranceName"
+    >
+  >;
 
 function appointmentFormError(
   message: string,
@@ -367,6 +373,7 @@ async function createPatientAndAppointment(
         phone2: patient.phone2,
         legacyId: patient.legacyId,
         dateOfBirth: patient.dateOfBirth,
+        insuranceEntityId: patient.insuranceEntityId,
       };
     } catch (err) {
       if (err instanceof ApiError) {
@@ -399,6 +406,15 @@ async function createPatientAndAppointment(
     });
     return { patientId };
   } catch (err) {
+    // Queda elegido en el buscador, que enseña también su aseguradora.
+    if (createdPatient) {
+      [createdPatient] = await withInsuranceNames([
+        {
+          ...createdPatient,
+          insuranceEntityId: createdPatient.insuranceEntityId ?? null,
+        },
+      ]);
+    }
     return {
       ...(err instanceof ApiError
         ? appointmentFormError(err.message)

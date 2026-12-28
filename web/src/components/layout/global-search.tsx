@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { MagnifyingGlassIcon } from "@heroicons/react/24/outline";
+import { PatientInsurance } from "@/components/patients/patient-insurance";
 import { usePatientSearch } from "@/components/patients/use-patient-search";
 import {
   Dialog,
@@ -151,6 +152,7 @@ function SearchBody({ onDone }: { onDone: () => void }) {
                 <span className="block text-xs text-muted-foreground">
                   {patientIdentityLine(patient)}
                 </span>
+                <PatientInsurance patient={patient} />
               </Link>
             </li>
           ))}

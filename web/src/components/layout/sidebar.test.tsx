@@ -102,11 +102,15 @@ describe("buscador general", () => {
     fireEvent.change(screen.getByRole("searchbox"), { target: { value } });
 
   it("se abre con el atajo y con las flechas se elige a quién abrir", async () => {
-    search.mockResolvedValue([patient("p1", "Uno"), patient("p2", "Dos")]);
+    search.mockResolvedValue([
+      { ...patient("p1", "Uno"), insuranceName: "Aseguradora Uno" },
+      patient("p2", "Dos"),
+    ]);
     render(<Sidebar me={me("recepcion")} />);
     shortcut();
     type("prueba");
     const first = await screen.findByRole("link", { name: /Prueba Uno/ });
+    expect(first).toHaveTextContent("Aseguradora: Aseguradora Uno");
     expect(first).toHaveAttribute("href", "/patients/p1");
     const input = screen.getByRole("searchbox");
     fireEvent.keyDown(input, { key: "ArrowDown" });
