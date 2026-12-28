@@ -32,6 +32,7 @@ interface ClinicalEntryResponse {
 interface TodayDashboardResponse {
   appointments: AppointmentResponse[];
   clinicalEntries: ClinicalEntryResponse[] | null;
+  lastVisits: Record<string, string | null> | null;
 }
 
 const SECOND_PROFESSIONAL_PASSWORD = 'DashboardTest-Passw0rd!';
@@ -267,6 +268,78 @@ describe('Dashboard (Escritorio) — Hoy', () => {
     // render a "no entries" clinical widget for a role that shouldn't see
     // one at all.
     expect(body.clinicalEntries).toBeNull();
+  });
+
+  it('says when each patient of the day was last seen, but never to recepcion', async () => {
+    const newPatient = async () =>
+      (
+        await request(server)
+          .post('/patients')
+          .set('Authorization', `Bearer ${tokenA}`)
+          .send({
+            firstName: 'Visita',
+            lastName: 'Anterior',
+            phone: '+34 611 000 002',
+          })
+          .expect(201)
+      ).body as { id: string };
+    const [seen, unseen] = [await newPatient(), await newPatient()];
+    for (const [patient, hour] of [
+      [seen, '13:00'],
+      [unseen, '14:00'],
+    ] as const) {
+      await request(server)
+        .post(`/patients/${patient.id}/appointments`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          scheduledAt: `${today}T${hour}:00.000Z`,
+          practitionerId: userIdA,
+        })
+        .expect(201);
+    }
+    // Una de hace tiempo, otra más reciente, y dos que no son una visita
+    // anterior: un borrador y la de hoy.
+    const client = await owner.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("SELECT set_config('app.tenant_id', $1, true)", [
+        tenantA.id,
+      ]);
+      for (const [visitDate, status] of [
+        ['2020-01-10T09:00:00Z', 'historica'],
+        ['2020-03-15T09:00:00Z', 'historica'],
+        ['2020-05-20T09:00:00Z', 'borrador'],
+        [`${today}T00:30:00Z`, 'historica'],
+      ]) {
+        await client.query(
+          `INSERT INTO public.clinical_entries
+             (tenant_id, patient_id, author_user_id, practitioner_user_id,
+              visit_date, chief_complaint, status, draft_updated_at)
+           VALUES ($1, $2, $3, $3, $4, 'Motivo', $5,
+                   CASE WHEN $5 = 'borrador' THEN now() END)`,
+          [tenantA.id, seen.id, userIdA, visitDate, status],
+        );
+      }
+      await client.query('COMMIT');
+    } finally {
+      client.release();
+    }
+
+    const visits = async (token: string) =>
+      (
+        (
+          await request(server)
+            .get(`/dashboard/today?date=${today}`)
+            .set('Authorization', `Bearer ${token}`)
+            .expect(200)
+        ).body as TodayDashboardResponse
+      ).lastVisits;
+    const asAdmin = await visits(tokenA);
+    expect(asAdmin?.[seen.id]).toBe('2020-03-15T09:00:00.000Z');
+    expect(asAdmin?.[unseen.id]).toBeNull();
+    // Otro profesional no tiene cita con ellos hoy: no los ve.
+    expect(await visits(secondProfessionalToken)).not.toHaveProperty(seen.id);
+    expect(await visits(recepcionToken)).toBeNull();
   });
 
   it("never leaks another tenant's appointments or clinical entries", async () => {

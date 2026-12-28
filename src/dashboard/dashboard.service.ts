@@ -19,6 +19,10 @@ export interface TodayDashboard {
   // profesional responsable (para agruparlos) y quién los escribe; null para
   // recepción, que no los ve nunca.
   drafts: PendingDraft[] | null;
+  // Cuándo se vio por última vez a cada paciente con cita ese día (null si no
+  // tiene consultas anteriores), por id de paciente. Null para recepción, que
+  // no ve nada clínico, y para quien no tiene Agenda.
+  lastVisits: Record<string, string | null> | null;
 }
 
 // Con el nombre del paciente, para que Inicio no tenga que pedir la ficha de
@@ -83,7 +87,12 @@ export class DashboardService {
     }
 
     if (user.role === 'recepcion') {
-      return { appointments, clinicalEntries: null, drafts: null };
+      return {
+        appointments,
+        clinicalEntries: null,
+        drafts: null,
+        lastVisits: null,
+      };
     }
 
     const clinicalEntriesQb = this.tenancyContext.manager
@@ -177,6 +186,40 @@ export class DashboardService {
       };
     });
 
-    return { appointments, clinicalEntries, drafts };
+    return {
+      appointments,
+      clinicalEntries,
+      drafts,
+      lastVisits: appointments && (await this.lastVisits(appointments, date)),
+    };
+  }
+
+  // La última consulta anterior a ese día, de cualquier profesional: es la
+  // misma que se ve en la ficha. Los borradores no cuentan como visita.
+  private async lastVisits(
+    appointments: Appointment[],
+    date: string,
+  ): Promise<Record<string, string | null>> {
+    const patientIds = [...new Set(appointments.map((a) => a.patientId))];
+    if (patientIds.length === 0) return {};
+    const rows = await this.tenancyContext.manager
+      .getRepository(ClinicalEntry)
+      .createQueryBuilder('c')
+      .select('c.patientId', 'patientId')
+      .addSelect('MAX(c.visitDate)', 'visitDate')
+      .where('c.patientId IN (:...patientIds)', { patientIds })
+      .andWhere("c.status <> 'borrador'")
+      .andWhere(
+        "c.visitDate < CAST(:date AS date)::timestamp AT TIME ZONE 'Europe/Madrid'",
+        { date },
+      )
+      .groupBy('c.patientId')
+      .getRawMany<{ patientId: string; visitDate: Date }>();
+    const byPatient = new Map(
+      rows.map((row) => [row.patientId, row.visitDate.toISOString()]),
+    );
+    return Object.fromEntries(
+      patientIds.map((id) => [id, byPatient.get(id) ?? null]),
+    );
   }
 }
