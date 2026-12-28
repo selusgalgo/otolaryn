@@ -27,7 +27,7 @@ const REVIEW = {
 
 // La revisión de antecedentes y aseguradoras es lo único que se marca a
 // mano; se puede desmarcar.
-function ReviewButton({ item }: { item: SetupItem }) {
+export function ReviewButton({ item }: { item: SetupItem }) {
   const [pending, startTransition] = useTransition();
   const kind = item.key === "insurers" ? "insurers" : "antecedentes";
   const texts = REVIEW[kind];
@@ -116,11 +116,9 @@ function Item({
 
 function Milestone({
   milestone,
-  compact,
   canStartPracticing,
 }: {
   milestone: SetupMilestone;
-  compact: boolean;
   canStartPracticing: boolean;
 }) {
   const headingId = `setup-${milestone.key}`;
@@ -141,20 +139,15 @@ function Milestone({
         </h3>
         <SetupStatusBadge status={milestone.status} />
       </div>
-      {/* En Inicio, lo completado no se detalla. */}
-      {compact && milestone.status === "done" ? (
-        <p className="text-sm text-muted-foreground">Todo listo.</p>
-      ) : (
-        <ul className="grid gap-3">
-          {milestone.items.map((item) => (
-            <Item
-              key={item.key}
-              item={item}
-              canStartPracticing={canStartPracticing}
-            />
-          ))}
-        </ul>
-      )}
+      <ul className="grid gap-3">
+        {milestone.items.map((item) => (
+          <Item
+            key={item.key}
+            item={item}
+            canStartPracticing={canStartPracticing}
+          />
+        ))}
+      </ul>
     </section>
   );
 }
@@ -163,18 +156,13 @@ function Milestone({
 // resuelve. Se hacen en cualquier orden y se pueden dejar a medias.
 export function SetupMilestones({
   state,
-  compact = false,
   canStartPracticing = false,
 }: {
   state: SetupState;
-  // En Inicio: sin el detalle de lo ya completado.
-  compact?: boolean;
   // Un administrador que aún no pasa consulta: puede empezar a hacerlo aquí.
   canStartPracticing?: boolean;
 }) {
   return (
-    // items-start: un hito completado en Inicio no se estira a la altura
-    // del de al lado.
     <div
       className={cn(
         "grid items-start gap-4 md:grid-cols-2",
@@ -186,7 +174,6 @@ export function SetupMilestones({
         <Milestone
           key={milestone.key}
           milestone={milestone}
-          compact={compact}
           canStartPracticing={canStartPracticing}
         />
       ))}

@@ -96,7 +96,6 @@ function AppointmentListItem({
           appointment={appointment}
           viewer={tools.viewer}
           todayKey={tools.todayKey}
-          onChanged={tools.onChanged}
           className="flex-1 sm:flex-none"
         />
         <AppointmentRowActions appointment={appointment} tools={tools} />

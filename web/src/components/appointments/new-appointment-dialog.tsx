@@ -27,13 +27,15 @@ interface NewAppointmentDialogProps {
   defaultDate?: string;
   // Desde su ficha: ya se sabe para quién es.
   patient?: { id: string; name: string };
-  // Para quien guarda las citas en su propio estado (el calendario de Inicio),
-  // al que revalidatePath no llega.
+  // Las citas en pantalla se refrescan solas (revalidatePath); esto es para lo
+  // demás, como vaciar el buscador desde el que se ha dado.
   onCreated?: () => void;
   // Texto del botón; por defecto «Nueva cita» (tras firmar una consulta:
   // «Dar la próxima cita»).
   triggerLabel?: string;
   triggerVariant?: "default" | "outline";
+  // Donde el botón se repite (los resultados de un buscador): para quién es.
+  triggerAriaLabel?: string;
   // Tras firmar: quién ha visto al paciente. Sale ya elegido, con el tipo
   // «Revisión» si la clínica tiene uno que atienda; todo se puede cambiar.
   suggestReviewWith?: string | null;
@@ -46,6 +48,7 @@ export function NewAppointmentDialog({
   onCreated,
   triggerLabel = "Nueva cita",
   triggerVariant,
+  triggerAriaLabel,
   ...props
 }: NewAppointmentDialogProps) {
   const [open, setOpen] = useState(false);
@@ -63,7 +66,7 @@ export function NewAppointmentDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button variant={triggerVariant}>
+        <Button variant={triggerVariant} aria-label={triggerAriaLabel}>
           <PlusIcon data-icon="inline-start" />
           {triggerLabel}
         </Button>
@@ -119,7 +122,7 @@ function Steps({
   onSuccess,
 }: Omit<
   NewAppointmentDialogProps,
-  "onCreated" | "triggerLabel" | "triggerVariant"
+  "onCreated" | "triggerLabel" | "triggerVariant" | "triggerAriaLabel"
 > & {
   step: "slot" | "patient";
   onStepChange: (step: "slot" | "patient") => void;

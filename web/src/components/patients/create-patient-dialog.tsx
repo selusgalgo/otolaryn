@@ -14,14 +14,25 @@ import {
 import { PatientForm } from "@/components/patients/patient-form";
 import { createPatientAction } from "@/lib/actions/patients";
 import type { InsuranceOption } from "@/lib/insurance";
+import {
+  firstMissingField,
+  type NewPatientPrefill,
+} from "@/lib/patient-identity";
 import { whenDiscardConfirmed } from "@/lib/unsaved-changes";
 
 interface CreatePatientDialogProps {
   insuranceOptions?: InsuranceOption[];
+  triggerLabel?: string;
+  triggerVariant?: "default" | "outline";
+  // Lo que ya se ha escrito en un buscador que no lo ha encontrado.
+  prefill?: NewPatientPrefill;
 }
 
 export function CreatePatientDialog({
   insuranceOptions,
+  triggerLabel = "Nuevo paciente",
+  triggerVariant,
+  prefill,
 }: CreatePatientDialogProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -41,12 +52,22 @@ export function CreatePatientDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button>
+        <Button variant={triggerVariant}>
           <PlusIcon data-icon="inline-start" />
-          Nuevo paciente
+          {triggerLabel}
         </Button>
       </DialogTrigger>
-      <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-3xl">
+      <DialogContent
+        className="flex max-h-[85vh] flex-col sm:max-w-3xl"
+        // Con el nombre ya puesto, al primer dato que falta.
+        onOpenAutoFocus={(event) => {
+          const field =
+            prefill && document.getElementById(firstMissingField(prefill));
+          if (!field) return;
+          event.preventDefault();
+          field.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Nuevo paciente</DialogTitle>
         </DialogHeader>
@@ -55,6 +76,7 @@ export function CreatePatientDialog({
         <div className="overflow-y-auto">
           <PatientForm
             action={createPatientAction}
+            prefill={prefill}
             submitLabel="Crear paciente"
             submitIcon={<PlusIcon data-icon="inline-start" />}
             onDirtyChange={(dirty) => {

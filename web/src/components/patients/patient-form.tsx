@@ -29,6 +29,7 @@ import {
   useFormDirtyState,
   useUnsavedChangesWarning,
 } from "@/lib/unsaved-changes";
+import type { NewPatientPrefill } from "@/lib/patient-identity";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -38,6 +39,9 @@ interface PatientFormProps {
     formData: FormData,
   ) => Promise<PatientFormState>;
   initialValues?: Partial<Patient>;
+  // En el alta, lo que ya se ha escrito en el buscador. No es initialValues:
+  // con él, el formulario se comporta como el de un paciente que ya existe.
+  prefill?: NewPatientPrefill;
   submitLabel: string;
   // Pre-rendered JSX, not a component reference — this form can be used
   // from a Server Component page (e.g. /appointments/new), and only plain
@@ -80,6 +84,7 @@ const initialState: PatientFormState = {};
 export function PatientForm({
   action,
   initialValues,
+  prefill,
   submitLabel,
   submitIcon,
   onSuccess,
@@ -98,11 +103,11 @@ export function PatientForm({
   );
   const [notes, setNotes] = useState(initialValues?.notes ?? "");
   const [identity, setIdentity] = useState({
-    firstName: initialValues?.firstName ?? "",
-    lastName: initialValues?.lastName ?? "",
+    firstName: initialValues?.firstName ?? prefill?.firstName ?? "",
+    lastName: initialValues?.lastName ?? prefill?.lastName ?? "",
     dateOfBirth: initialValues?.dateOfBirth?.slice(0, 10) ?? "",
-    documentId: initialValues?.documentId ?? "",
-    phone: initialValues?.phone ?? "",
+    documentId: initialValues?.documentId ?? prefill?.documentId ?? "",
+    phone: initialValues?.phone ?? prefill?.phone ?? "",
   });
   const onSuccessRef = useRef(onSuccess);
   useEffect(() => {
@@ -153,7 +158,7 @@ export function PatientForm({
         <Input
           id="firstName"
           name="firstName"
-          defaultValue={initialValues?.firstName}
+          defaultValue={initialValues?.firstName ?? prefill?.firstName}
           onChange={(event) =>
             setIdentity((current) => ({
               ...current,
@@ -180,7 +185,7 @@ export function PatientForm({
         <Input
           id="lastName"
           name="lastName"
-          defaultValue={initialValues?.lastName}
+          defaultValue={initialValues?.lastName ?? prefill?.lastName}
           onChange={(event) =>
             setIdentity((current) => ({
               ...current,
@@ -203,7 +208,7 @@ export function PatientForm({
         <Input
           id="documentId"
           name="documentId"
-          defaultValue={initialValues?.documentId ?? ""}
+          defaultValue={initialValues?.documentId ?? prefill?.documentId ?? ""}
           onChange={(event) =>
             setIdentity((current) => ({
               ...current,
@@ -374,7 +379,7 @@ export function PatientForm({
         <Input
           id="phone"
           name="phone"
-          defaultValue={initialValues?.phone ?? ""}
+          defaultValue={initialValues?.phone ?? prefill?.phone ?? ""}
           onChange={(event) =>
             setIdentity((current) => ({
               ...current,

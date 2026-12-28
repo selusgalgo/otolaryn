@@ -105,16 +105,6 @@ describe("puesta en marcha", () => {
     );
   });
 
-  it("en Inicio no detalla lo ya completado", () => {
-    render(<SetupMilestones state={state} compact />);
-    const agenda = screen.getByRole("region", {
-      name: "Lista para dar citas",
-    });
-    expect(agenda).toHaveTextContent("Completado");
-    expect(agenda).toHaveTextContent("Todo listo.");
-    expect(agenda).not.toHaveTextContent("Horario de la clínica");
-  });
-
   it("la revisión se marca y se desmarca a mano", async () => {
     render(<SetupMilestones state={state} />);
     fireEvent.click(
