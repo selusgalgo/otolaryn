@@ -205,3 +205,21 @@ export async function deleteUserAction(
   revalidatePath("/users");
   return {};
 }
+
+// Para quien ha perdido el móvil y los códigos de recuperación: vuelve a
+// entrar solo con la contraseña y puede activarla otra vez.
+export async function resetUserTwoFactorAction(
+  userId: string,
+): Promise<{ error?: string }> {
+  try {
+    await apiFetch(`/users/${userId}/two-factor`, { method: "DELETE" });
+  } catch (err) {
+    if (err instanceof ApiError) {
+      return { error: err.message };
+    }
+    return { error: "No se pudo restablecer la verificación en dos pasos." };
+  }
+
+  revalidatePath("/users");
+  return {};
+}

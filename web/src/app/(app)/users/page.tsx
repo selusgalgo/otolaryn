@@ -17,6 +17,7 @@ import { isDoctor, userDisplayName } from "@/lib/doctor-name";
 import { apiFetch } from "@/lib/api";
 import {
   deleteUserAction,
+  resetUserTwoFactorAction,
   setUserActiveAction,
   updateUserAction,
   resetUserPasswordAction,
@@ -118,6 +119,13 @@ export default async function UsersPage() {
                       {!user.active && (
                         <Badge className="ml-2">Desactivado</Badge>
                       )}
+                      {user.active && (
+                        <p className="text-xs text-muted-foreground">
+                          {user.twoFactorEnabled
+                            ? "Verificación en dos pasos activada"
+                            : "Sin verificación en dos pasos"}
+                        </p>
+                      )}
                       {/* En el móvil no caben las columnas: van debajo. */}
                       <div className="space-y-1 md:hidden">
                         <p className="text-xs break-all text-muted-foreground">
@@ -146,6 +154,10 @@ export default async function UsersPage() {
                     }
                     updateAction={updateUserAction.bind(null, user.id)}
                     resetPasswordAction={resetUserPasswordAction.bind(
+                      null,
+                      user.id,
+                    )}
+                    resetTwoFactorAction={resetUserTwoFactorAction.bind(
                       null,
                       user.id,
                     )}

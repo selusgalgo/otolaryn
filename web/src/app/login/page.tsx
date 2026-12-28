@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { EyeIcon, EyeSlashIcon } from "@heroicons/react/24/outline";
+import { LoginCodeForm } from "@/components/account/login-code-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -38,6 +39,10 @@ export default function LoginPage() {
     loginAction,
     initialState,
   );
+  // El paso del código se deja con «Volver»: hasta el siguiente intento se
+  // enseña otra vez el formulario de la contraseña.
+  const [leftCodeStep, setLeftCodeStep] = useState<LoginState | null>(null);
+  const twoFactorFor = leftCodeStep === state ? undefined : state.twoFactorFor;
   const [identifier, setIdentifier] = useState("");
   const [rememberIdentifier, setRememberIdentifier] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -89,9 +94,9 @@ export default function LoginPage() {
         <Card className="rounded-2xl shadow-lg">
           <CardContent className="px-6 py-2">
             <h1 className="text-center text-2xl font-semibold tracking-tight">
-              Iniciar sesión
+              {twoFactorFor ? "Verificación en dos pasos" : "Iniciar sesión"}
             </h1>
-            {reasonMessage && (
+            {!twoFactorFor && reasonMessage && (
               <p
                 role="status"
                 className="mt-2 text-center text-sm text-muted-foreground"
@@ -104,80 +109,90 @@ export default function LoginPage() {
                 Al entrar, volverás justo donde lo dejaste.
               </p>
             )}
-            <form
-              action={formAction}
-              onSubmit={handleSubmit}
-              className="mt-8 space-y-6"
-            >
-              <input type="hidden" name="redirect" value={redirectTarget} />
-              <div className="space-y-2">
-                <Label htmlFor="identifier">Email o nombre de usuario</Label>
-                <Input
-                  id="identifier"
-                  name="identifier"
-                  type="text"
-                  autoComplete="username"
-                  required
-                  disabled={pending}
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="password">Contraseña</Label>
-                <div className="relative">
-                  <Input
-                    id="password"
-                    name="password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="current-password"
-                    required
-                    minLength={8}
-                    disabled={pending}
-                    className="pr-8"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    disabled={pending}
-                    aria-label={
-                      showPassword ? "Ocultar contraseña" : "Mostrar contraseña"
-                    }
-                    className="absolute inset-y-0 right-0 flex items-center px-2 text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
-                  >
-                    {showPassword ? (
-                      <EyeSlashIcon className="size-4" />
-                    ) : (
-                      <EyeIcon className="size-4" />
-                    )}
-                  </button>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id="rememberIdentifier"
-                  checked={rememberIdentifier}
-                  onCheckedChange={(checked) =>
-                    setRememberIdentifier(checked === true)
-                  }
-                  disabled={pending}
-                />
-                <Label htmlFor="rememberIdentifier" className="font-normal">
-                  Recordar usuario
-                </Label>
-              </div>
-              {state.error && (
-                <p className="text-sm text-destructive">{state.error}</p>
-              )}
-              <Button
-                type="submit"
-                size="lg"
-                className="w-full"
-                disabled={pending}
+            {twoFactorFor ? (
+              <LoginCodeForm
+                identifier={twoFactorFor}
+                redirectTarget={redirectTarget}
+                onBack={() => setLeftCodeStep(state)}
+              />
+            ) : (
+              <form
+                action={formAction}
+                onSubmit={handleSubmit}
+                className="mt-8 space-y-6"
               >
-                {pending ? "Entrando..." : "Entrar"}
-              </Button>
-            </form>
+                <input type="hidden" name="redirect" value={redirectTarget} />
+                <div className="space-y-2">
+                  <Label htmlFor="identifier">Email o nombre de usuario</Label>
+                  <Input
+                    id="identifier"
+                    name="identifier"
+                    type="text"
+                    autoComplete="username"
+                    required
+                    disabled={pending}
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="password">Contraseña</Label>
+                  <div className="relative">
+                    <Input
+                      id="password"
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="current-password"
+                      required
+                      minLength={8}
+                      disabled={pending}
+                      className="pr-8"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      disabled={pending}
+                      aria-label={
+                        showPassword
+                          ? "Ocultar contraseña"
+                          : "Mostrar contraseña"
+                      }
+                      className="absolute inset-y-0 right-0 flex items-center px-2 text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+                    >
+                      {showPassword ? (
+                        <EyeSlashIcon className="size-4" />
+                      ) : (
+                        <EyeIcon className="size-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="rememberIdentifier"
+                    checked={rememberIdentifier}
+                    onCheckedChange={(checked) =>
+                      setRememberIdentifier(checked === true)
+                    }
+                    disabled={pending}
+                  />
+                  <Label htmlFor="rememberIdentifier" className="font-normal">
+                    Recordar usuario
+                  </Label>
+                </div>
+                {state.error && (
+                  <p className="text-sm text-destructive">{state.error}</p>
+                )}
+                <Button
+                  type="submit"
+                  size="lg"
+                  className="w-full"
+                  disabled={pending}
+                >
+                  {pending ? "Entrando..." : "Entrar"}
+                </Button>
+              </form>
+            )}
           </CardContent>
         </Card>
         {/* No hay flujo de recuperación propio (el reseteo de contraseña lo
@@ -185,7 +200,9 @@ export default function LoginPage() {
             aviso, alguien que la olvida no tiene ninguna pista de qué
             hacer. */}
         <p className="mt-4 text-center text-sm text-muted-foreground">
-          ¿Olvidaste tu contraseña? Contacta con el administrador de tu clínica.
+          {twoFactorFor
+            ? "¿Sin móvil ni códigos de recuperación? Contacta con el administrador de tu clínica."
+            : "¿Olvidaste tu contraseña? Contacta con el administrador de tu clínica."}
         </p>
       </div>
     </div>

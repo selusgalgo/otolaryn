@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
+import { TwoFactorEvents } from "@/components/users/two-factor-events";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -22,7 +23,13 @@ import {
   formatConsentDateTime,
 } from "@/lib/consents";
 import { ROLE_LABELS } from "@/lib/roles";
-import type { AccessLogRow, AppUser, Paginated, Role } from "@/lib/types";
+import type {
+  AccessLogRow,
+  AppUser,
+  Paginated,
+  Role,
+  TwoFactorEvent,
+} from "@/lib/types";
 
 const PAGE_SIZE = 50;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -56,9 +63,13 @@ export default async function AccessLogPage({
   if (patientId) params.set("patientId", patientId);
   if (userId) params.set("userId", userId);
 
-  const [log, users] = await Promise.all([
+  const [log, users, twoFactorEvents] = await Promise.all([
     apiFetch<Paginated<AccessLogRow>>(`/access-log?${params.toString()}`),
     apiFetch<AppUser[]>("/users"),
+    // Son de los usuarios, no de un paciente ni de una página del registro.
+    patientId || page > 1
+      ? []
+      : apiFetch<TwoFactorEvent[]>("/users/two-factor-events"),
   ]);
   const totalPages = Math.max(1, Math.ceil(log.total / log.pageSize));
   const patientName = patientId
@@ -197,6 +208,10 @@ export default async function AccessLogPage({
           )}
         </CardContent>
       </Card>
+
+      <TwoFactorEvents
+        events={twoFactorEvents.filter((e) => !userId || e.userId === userId)}
+      />
     </div>
   );
 }

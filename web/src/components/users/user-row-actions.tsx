@@ -5,12 +5,14 @@ import {
   CalendarDaysIcon,
   NoSymbolIcon,
   PencilIcon,
+  ShieldExclamationIcon,
   TrashIcon,
   CheckCircleIcon,
 } from "@heroicons/react/24/outline";
 import { DeactivateUserDialog } from "@/components/users/deactivate-user-dialog";
 import { DeleteUserDialog } from "@/components/users/delete-user-dialog";
 import { EditUserDialog } from "@/components/users/edit-user-dialog";
+import { ResetTwoFactorDialog } from "@/components/users/reset-two-factor-dialog";
 import type { UserFormState } from "@/lib/actions/users";
 import { userDisplayName } from "@/lib/doctor-name";
 import { RowActions } from "@/components/ui/row-actions";
@@ -36,6 +38,9 @@ interface UserRowActionsProps {
   // Same reasoning/omission as deleteAction — deactivating is that clinic's
   // own admin's call too.
   setActiveAction?: (active: boolean) => Promise<{ error?: string }>;
+  // Solo sale si el usuario la tiene activada, y nunca en la propia fila: la
+  // de uno se desactiva en «Mi cuenta», con un código.
+  resetTwoFactorAction?: () => Promise<{ error?: string }>;
   // La fila del propio administrador: sin Desactivar ni Eliminar y con el rol
   // bloqueado, porque la API rechaza siempre esas tres cosas sobre uno mismo.
   isSelf?: boolean;
@@ -53,11 +58,15 @@ export function UserRowActions({
   resetPasswordAction,
   deleteAction: deleteActionProp,
   setActiveAction: setActiveActionProp,
+  resetTwoFactorAction: resetTwoFactorActionProp,
   isSelf = false,
   scheduleHref,
 }: UserRowActionsProps) {
   const setActiveAction = isSelf ? undefined : setActiveActionProp;
   const deleteAction = isSelf ? undefined : deleteActionProp;
+  const resetTwoFactorAction =
+    !isSelf && user.twoFactorEnabled ? resetTwoFactorActionProp : undefined;
+  const [resetTwoFactorOpen, setResetTwoFactorOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deactivateOpen, setDeactivateOpen] = useState(false);
@@ -83,6 +92,17 @@ export function UserRowActions({
                   label: `Horario y ausencias de ${userDisplayName(user)}`,
                   icon: <CalendarDaysIcon />,
                   href: scheduleHref,
+                  overflowOnly: true,
+                },
+              ]
+            : []),
+          ...(resetTwoFactorAction
+            ? [
+                {
+                  id: "reset-two-factor",
+                  label: `Restablecer la verificación en dos pasos de ${userDisplayName(user)}`,
+                  icon: <ShieldExclamationIcon />,
+                  onSelect: () => setResetTwoFactorOpen(true),
                   overflowOnly: true,
                 },
               ]
@@ -133,6 +153,14 @@ export function UserRowActions({
         open={editOpen}
         onOpenChange={setEditOpen}
       />
+      {resetTwoFactorAction && (
+        <ResetTwoFactorDialog
+          user={user}
+          resetAction={resetTwoFactorAction}
+          open={resetTwoFactorOpen}
+          onOpenChange={setResetTwoFactorOpen}
+        />
+      )}
       {setActiveAction && (
         <DeactivateUserDialog
           user={user}

@@ -54,6 +54,30 @@ describe("acciones de un usuario", () => {
     ]);
   });
 
+  it("restablecer la verificación en dos pasos, solo a otro que la tenga activada", () => {
+    const label = "Restablecer la verificación en dos pasos de Dra. Ana Pérez";
+    const active = { ...user, twoFactorEnabled: true };
+    const props = { deleteAction: vi.fn(), resetTwoFactorAction: vi.fn() };
+    const { unmount } = renderActions(undefined, { ...props, user: active });
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: label }));
+    expect(screen.getByRole("dialog")).toHaveTextContent(/ha perdido el móvil/);
+    unmount();
+
+    const other = renderActions(undefined, props);
+    openMenu();
+    expect(screen.queryByRole("menuitem", { name: label })).toBeNull();
+    other.unmount();
+
+    renderActions("/users/u1/schedule", {
+      ...props,
+      user: active,
+      isSelf: true,
+    });
+    openMenu();
+    expect(screen.queryByRole("menuitem", { name: label })).toBeNull();
+  });
+
   it("enlaza a su horario y ausencias si pasa consulta", () => {
     renderActions("/users/u1/schedule");
     openMenu();

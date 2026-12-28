@@ -23,6 +23,7 @@ import { userDisplayName } from "@/lib/doctor-name";
 import {
   createTenantUserAction,
   resetTenantUserPasswordAction,
+  resetTenantUserTwoFactorAction,
   updateTenantUserAction,
 } from "@/lib/actions/platform";
 import { ROLE_LABELS, STAFF_FUNCTION_LABELS } from "@/lib/roles";
@@ -176,6 +177,11 @@ export default async function TenantOverviewPage({
                           <div className="text-xs text-muted-foreground">
                             {user.email}
                           </div>
+                          <div className="text-xs text-muted-foreground">
+                            {user.twoFactorEnabled
+                              ? "Verificación en dos pasos activada"
+                              : "Sin verificación en dos pasos"}
+                          </div>
                         </TableCell>
                         <TableCell>
                           {ROLE_LABELS[user.role] ?? user.role}
@@ -196,6 +202,11 @@ export default async function TenantOverviewPage({
                               user.id,
                             )}
                             resetPasswordAction={resetTenantUserPasswordAction.bind(
+                              null,
+                              id,
+                              user.id,
+                            )}
+                            resetTwoFactorAction={resetTenantUserTwoFactorAction.bind(
                               null,
                               id,
                               user.id,

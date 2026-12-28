@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import { decodeJwtClaims } from "./jwt";
 
@@ -68,4 +69,64 @@ export async function setDeviceToken(token: string): Promise<void> {
 export async function getDeviceToken(): Promise<string | undefined> {
   const store = await cookies();
   return store.get(DEVICE_COOKIE_NAME)?.value;
+}
+
+// Entre la contraseña y el código del doble factor: demuestra que la
+// contraseña era correcta. No es una sesión (la API no la acepta como tal).
+const CHALLENGE_COOKIE_NAME = "otolaryn_two_factor";
+const CHALLENGE_MAX_AGE_SECONDS = 10 * 60;
+
+export async function setTwoFactorChallenge(challenge: string): Promise<void> {
+  const store = await cookies();
+  store.set(CHALLENGE_COOKIE_NAME, challenge, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/login",
+    maxAge: CHALLENGE_MAX_AGE_SECONDS,
+  });
+}
+
+export async function getTwoFactorChallenge(): Promise<string | undefined> {
+  const store = await cookies();
+  return store.get(CHALLENGE_COOKIE_NAME)?.value;
+}
+
+export async function clearTwoFactorChallenge(): Promise<void> {
+  const store = await cookies();
+  store.set(CHALLENGE_COOKIE_NAME, "", { path: "/login", maxAge: 0 });
+}
+
+// «Recordar este equipo 30 días». Una cookie por usuario (por lo que escribe
+// para entrar): en el ordenador del mostrador entran varios, y con una sola
+// cada uno borraría la del anterior.
+const TRUSTED_DEVICE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
+
+function trustedDeviceCookieName(identifier: string): string {
+  const id = createHash("sha256")
+    .update(identifier.trim().toLowerCase())
+    .digest("hex")
+    .slice(0, 16);
+  return `otolaryn_trusted_${id}`;
+}
+
+export async function setTrustedDeviceToken(
+  identifier: string,
+  token: string,
+): Promise<void> {
+  const store = await cookies();
+  store.set(trustedDeviceCookieName(identifier), token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/login",
+    maxAge: TRUSTED_DEVICE_MAX_AGE_SECONDS,
+  });
+}
+
+export async function getTrustedDeviceToken(
+  identifier: string,
+): Promise<string | undefined> {
+  const store = await cookies();
+  return store.get(trustedDeviceCookieName(identifier))?.value;
 }
