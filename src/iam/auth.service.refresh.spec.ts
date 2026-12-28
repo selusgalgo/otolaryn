@@ -23,6 +23,7 @@ function build() {
     {} as never,
     jwt as unknown as JwtService,
     new ConfigService({}),
+    {} as never,
   );
   return { service, jwt };
 }

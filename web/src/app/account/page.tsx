@@ -6,13 +6,14 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProfileForm } from "@/components/account/profile-form";
 import { PasswordForm } from "@/components/account/password-form";
+import { TwoFactorCard } from "@/components/account/two-factor-card";
 import { MySchedule } from "@/components/account/my-schedule";
 import { logoutAction } from "@/lib/actions/auth";
 import { apiFetch } from "@/lib/api";
 import { getCurrentUser, homeForRole } from "@/lib/auth";
 import { clinicDateInputValue } from "@/lib/clinic-time";
 import { practicesMedicine } from "@/lib/roles";
-import type { AccountProfile, Roster } from "@/lib/types";
+import type { AccountProfile, Roster, TwoFactorStatus } from "@/lib/types";
 import { PageHeader } from "@/components/layout/page-header";
 import { Container } from "@/components/layout/container";
 
@@ -26,9 +27,10 @@ export default async function AccountPage({
 }: {
   searchParams: Promise<{ month?: string }>;
 }) {
-  const [me, profile, { month }] = await Promise.all([
+  const [me, profile, twoFactor, { month }] = await Promise.all([
     getCurrentUser(),
     apiFetch<AccountProfile>("/account"),
+    apiFetch<TwoFactorStatus>("/account/two-factor"),
     searchParams,
   ]);
   // Solo quien pasa consulta tiene horario propio (la API lo comprueba).
@@ -94,6 +96,8 @@ export default async function AccountPage({
               <PasswordForm />
             </CardContent>
           </Card>
+
+          <TwoFactorCard status={twoFactor} />
         </main>
       </Container>
     </div>

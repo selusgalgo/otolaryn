@@ -377,6 +377,30 @@ export interface AppUser {
   active: boolean;
   agendaAccess: boolean;
   createdAt: string;
+  // Solo para administración y plataforma.
+  twoFactorEnabled?: boolean;
+}
+
+export interface TwoFactorStatus {
+  enabled: boolean;
+  enabledAt: string | null;
+  recoveryCodesLeft: number;
+  trustedDevices: number;
+}
+
+export interface TwoFactorEvent {
+  id: string;
+  userId: string | null;
+  userName: string;
+  actorId: string | null;
+  actorName: string;
+  event:
+    | "enabled"
+    | "disabled"
+    | "reset"
+    | "recovery_code_used"
+    | "recovery_codes_renewed";
+  createdAt: string;
 }
 
 export interface Tenant {

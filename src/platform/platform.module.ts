@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ClinicHour } from '../iam/entities/clinic-hour.entity';
 import { Tenant } from '../iam/entities/tenant.entity';
 import { User } from '../iam/entities/user.entity';
+import { IamModule } from '../iam/iam.module';
 import { PatientsModule } from '../patients/patients.module';
 import { TenancyModule } from '../tenancy/tenancy.module';
 import { SettingsModule } from '../settings/settings.module';
@@ -18,6 +19,7 @@ import { PlatformService } from './platform.service';
     PatientsModule,
     TenancyModule,
     SettingsModule,
+    IamModule,
   ],
   controllers: [PlatformController],
   providers: [PlatformService],

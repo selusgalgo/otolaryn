@@ -31,4 +31,10 @@ export class LoginDto {
   @IsString()
   @MaxLength(512)
   deviceToken?: string;
+
+  // De «Recordar este equipo 30 días»: con él no se pide el código.
+  @IsOptional()
+  @IsString()
+  @MaxLength(512)
+  trustedDeviceToken?: string;
 }

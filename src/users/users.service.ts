@@ -12,6 +12,7 @@ import { ClinicalEntry } from '../clinical-entries/entities/clinical-entry.entit
 import type { CurrentUserPayload } from '../iam/current-user.decorator';
 import { User, UserRole } from '../iam/entities/user.entity';
 import { passesConsultationQb } from '../iam/practitioner.util';
+import { TwoFactorService } from '../iam/two-factor/two-factor.service';
 import { AttachmentStorage } from '../attachments/attachment-storage.service';
 import { TenancyContext } from '../tenancy/tenancy-context';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -35,6 +36,7 @@ export class UsersService {
   constructor(
     private readonly tenancyContext: TenancyContext,
     private readonly attachmentStorage: AttachmentStorage,
+    private readonly twoFactor: TwoFactorService,
   ) {}
 
   private get repo() {
@@ -189,6 +191,14 @@ export class UsersService {
     // Cierra las sesiones abiertas con la contraseña anterior.
     user.tokenVersion = (user.tokenVersion ?? 0) + 1;
     await this.repo.save(user);
+  }
+
+  async resetTwoFactor(
+    userId: string,
+    actor: CurrentUserPayload,
+  ): Promise<void> {
+    const user = await this.findInOwnTenant(userId);
+    await this.twoFactor.reset(this.tenancyContext.manager, user, actor);
   }
 
   // A hard delete — iam.users has no soft-delete concept (unlike patients),

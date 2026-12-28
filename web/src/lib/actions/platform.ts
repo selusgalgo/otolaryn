@@ -258,6 +258,25 @@ export async function resetTenantUserPasswordAction(
   return { success: true };
 }
 
+export async function resetTenantUserTwoFactorAction(
+  tenantId: string,
+  userId: string,
+): Promise<{ error?: string }> {
+  try {
+    await apiFetch(`/platform/tenants/${tenantId}/users/${userId}/two-factor`, {
+      method: "DELETE",
+    });
+  } catch (err) {
+    if (err instanceof ApiError) {
+      return { error: err.message };
+    }
+    return { error: "No se pudo restablecer la verificación en dos pasos." };
+  }
+
+  revalidatePath(`/platform/${tenantId}`);
+  return {};
+}
+
 // ---- Domiciliación SEPA (Panel Eiduo) ----
 
 export interface SepaFormState {
