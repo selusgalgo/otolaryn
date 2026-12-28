@@ -28,6 +28,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { InitialsAvatar } from "@/components/ui/initials-avatar";
+import { PatientInsurance } from "@/components/patients/patient-insurance";
 import { PatientRowActions } from "@/components/patients/patient-row-actions";
 import { formatInClinicTimeZone } from "@/lib/clinic-time";
 import { formatPhone } from "@/lib/phone";
@@ -145,6 +146,10 @@ export function PatientsTable({
     deleted: number;
     skipped: number;
   } | null>(null);
+
+  // También las desactivadas: el paciente la sigue teniendo.
+  const insuranceName = (patient: Patient) =>
+    insuranceOptions?.find((o) => o.id === patient.insuranceEntityId)?.label;
 
   const allSelected =
     patients.length > 0 && patients.every((p) => selected.has(p.id));
@@ -374,6 +379,14 @@ export function PatientsTable({
                         <p className="text-xs text-muted-foreground">
                           Nº de historia {formatLegacyId(patient.legacyId)}
                         </p>
+                      )}
+                      {/* Aquí y no en una columna: a 1280 px no cabe otra más. */}
+                      {insuranceName(patient) && (
+                        <div className="max-w-64 whitespace-normal">
+                          <PatientInsurance
+                            patient={{ insuranceName: insuranceName(patient) }}
+                          />
+                        </div>
                       )}
                       {/* En el móvil no caben las columnas: lo que se busca al
                           mirar la lista va debajo del nombre. */}

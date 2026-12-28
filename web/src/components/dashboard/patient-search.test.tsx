@@ -53,7 +53,7 @@ const ana = {
 
 describe("Buscar paciente en Inicio", () => {
   it("cada resultado lleva a su ficha o a darle cita", async () => {
-    search.mockResolvedValue([ana]);
+    search.mockResolvedValue([{ ...ana, insuranceName: "Aseguradora Uno" }]);
     render(<PatientSearchCard practitioners={[]} canBook />);
     await type("ana gar");
     expect(search).toHaveBeenCalledWith("ana gar");
@@ -63,6 +63,9 @@ describe("Buscar paciente en Inicio", () => {
     expect(
       screen.getByText("12345678Z · Tel. +34 600 111 222"),
     ).toBeInTheDocument();
+    expect(screen.getByRole("listitem")).toHaveTextContent(
+      "Aseguradora: Aseguradora Uno",
+    );
     expect(
       screen.getByRole("link", { name: "Ver la ficha de Ana García" }),
     ).toHaveAttribute("href", "/patients/1");

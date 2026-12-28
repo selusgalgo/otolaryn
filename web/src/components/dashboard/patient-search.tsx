@@ -5,6 +5,7 @@ import Link from "next/link";
 import { MagnifyingGlassIcon } from "@heroicons/react/24/outline";
 import { NewAppointmentDialog } from "@/components/appointments/new-appointment-dialog";
 import { CreatePatientDialog } from "@/components/patients/create-patient-dialog";
+import { PatientInsurance } from "@/components/patients/patient-insurance";
 import { usePatientSearch } from "@/components/patients/use-patient-search";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -96,6 +97,7 @@ function PatientSearch({
                   <p className="text-xs text-muted-foreground">
                     {patientIdentityLine(patient)}
                   </p>
+                  <PatientInsurance patient={patient} />
                 </div>
                 <div className="flex items-center gap-2">
                   <Button asChild variant="outline">

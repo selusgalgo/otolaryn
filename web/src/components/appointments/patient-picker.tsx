@@ -11,6 +11,7 @@ import {
   choosableInsuranceOptions,
   type InsuranceOption,
 } from "@/lib/insurance-options";
+import { PatientInsurance } from "@/components/patients/patient-insurance";
 import { PossibleDuplicateWarning } from "@/components/patients/possible-duplicate-warning";
 import { usePatientFields } from "@/components/appointments/appointment-form";
 import { usePatientSearch } from "@/components/patients/use-patient-search";
@@ -140,6 +141,7 @@ export function PatientPicker() {
                 <span className="block text-xs text-muted-foreground">
                   {patientIdentityLine(selected)}
                 </span>
+                <PatientInsurance patient={selected} />
               </span>
               <Button
                 type="button"
@@ -200,6 +202,7 @@ export function PatientPicker() {
                         <span className="block text-xs text-muted-foreground">
                           {patientIdentityLine(p)}
                         </span>
+                        <PatientInsurance patient={p} />
                       </button>
                     </li>
                   ))}

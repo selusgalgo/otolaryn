@@ -121,13 +121,18 @@ describe("createAppointmentFromAgendaAction con paciente nuevo", () => {
       documentId: null,
       phone: "600123123",
       phone2: null,
+      insuranceEntityId: "i1",
     };
     apiFetch
       .mockResolvedValueOnce({ ...patient, notes: "no sale" })
-      .mockRejectedValueOnce(new ApiError(409, "Esa hora ya está ocupada"));
+      .mockRejectedValueOnce(new ApiError(409, "Esa hora ya está ocupada"))
+      .mockResolvedValueOnce([{ id: "i1", name: "Aseguradora Uno" }]);
     const result = await createAppointmentFromAgendaAction({}, form());
     expect(result.success).toBeUndefined();
-    expect(result.createdPatient).toEqual(patient);
+    expect(result.createdPatient).toEqual({
+      ...patient,
+      insuranceName: "Aseguradora Uno",
+    });
   });
 
   it("pinta en la fecha de nacimiento, no en la de la cita, el rechazo de la API", async () => {
