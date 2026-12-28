@@ -1,11 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { PencilIcon } from "@heroicons/react/24/outline";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { ClinicalDataRow } from "@/components/patients/clinical-data-row";
 import { updatePatientAntecedentesAction } from "@/lib/actions/antecedentes";
 import type {
   AntecedenteCategory,
@@ -13,7 +13,7 @@ import type {
   PatientAntecedente,
 } from "@/lib/types";
 
-interface PatientAntecedentesCardProps {
+interface PatientAntecedentesRowProps {
   patientId: string;
   category: AntecedenteCategory;
   title: string;
@@ -42,7 +42,7 @@ export function buildRows(
 
 // La lista completa de un tipo de antecedentes: una casilla y un detalle
 // opcional por fila. Controlada: quien la usa guarda las filas y decide
-// cuándo se guardan (la tarjeta de la ficha, con su «Guardar»; «Completar
+// cuándo se guardan (la línea de la ficha, con su «Guardar»; «Completar
 // primera ficha», con el guardado único del formulario). Una sola columna:
 // en dos, la etiqueta se cortaba y el detalle se quedaba sin sitio.
 export function AntecedentesChecklist({
@@ -100,15 +100,15 @@ export function AntecedentesChecklist({
 // a clínico skimming the chart) — the full checklist (every active type,
 // to mark new ones or edit detalle) only appears once "Editar" is
 // pressed, and "Cancelar" discards any unsaved change and returns to the
-// read view. One "Guardar" for the whole card, same full-replace shape as
+// read view. One "Guardar" for the whole row, same full-replace shape as
 // ScheduleForm/AntecedenteTypesForm rather than a save per row.
-export function PatientAntecedentesCard({
+export function PatientAntecedentesRow({
   patientId,
   category,
   title,
   types,
   initialMarked,
-}: PatientAntecedentesCardProps) {
+}: PatientAntecedentesRowProps) {
   // Inactive types stay out of the checklist unless already marked on this
   // patient — a deprecated antecedente shouldn't be offered for new use,
   // but one already recorded here must stay visible, not vanish.
@@ -125,19 +125,16 @@ export function PatientAntecedentesCard({
   );
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
 
   const markedTypes = visibleTypes.filter((t) => rows.get(t.id)?.checked);
 
   function toggle(typeId: string, checked: boolean) {
-    setSaved(false);
     setRows((prev) =>
       new Map(prev).set(typeId, { ...prev.get(typeId)!, checked }),
     );
   }
 
   function setDetalle(typeId: string, detalle: string) {
-    setSaved(false);
     setRows((prev) =>
       new Map(prev).set(typeId, { ...prev.get(typeId)!, detalle }),
     );
@@ -167,31 +164,26 @@ export function PatientAntecedentesCard({
         setError(state.error);
         return;
       }
-      setSaved(true);
+      toast.success(`${title}: guardado.`);
       setEditing(false);
     });
   }
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle className="text-base">{title}</CardTitle>
-        {/* Como en las demás tarjetas de la ficha: «Editar» aquí; al
-          editar, «Guardar» y «Cancelar» van debajo de la lista. */}
-        {!editing && (
-          <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-            <PencilIcon data-icon="inline-start" />
-            Editar
-          </Button>
-        )}
-      </CardHeader>
-      <CardContent className="space-y-2">
-        {visibleTypes.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No hay antecedentes configurados — añádelos desde Configuración.
-          </p>
-        ) : editing ? (
-          <>
+    <ClinicalDataRow
+      title={title}
+      empty={markedTypes.length === 0}
+      editing={editing}
+      onEdit={() => {
+        setEditing(true);
+      }}
+      form={
+        <div className="space-y-3">
+          {visibleTypes.length === 0 ? (
+            <p className="text-muted-foreground">
+              No hay antecedentes configurados. Se añaden desde Configuración.
+            </p>
+          ) : (
             <AntecedentesChecklist
               types={visibleTypes}
               rows={rows}
@@ -199,49 +191,46 @@ export function PatientAntecedentesCard({
               onDetalleChange={setDetalle}
               disabled={pending}
             />
-            <div className="flex gap-2 pt-1">
+          )}
+          {error && (
+            <p role="alert" className="text-destructive">
+              {error}
+            </p>
+          )}
+          <div className="flex gap-2">
+            {visibleTypes.length > 0 && (
               <Button size="sm" onClick={save} disabled={pending}>
                 {pending ? "Guardando..." : "Guardar"}
               </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={cancelEdit}
-                disabled={pending}
-              >
-                Cancelar
-              </Button>
-            </div>
-          </>
-        ) : markedTypes.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Sin antecedentes marcados.
-          </p>
-        ) : (
-          // En línea y separados por comas: "Tabaco: 4-5 cigarrillos/día,
-          // Alcohol, HTA". El detalle va justo después del antecedente.
-          <p className="text-sm">
-            {markedTypes.map((type, i) => {
-              const row = rows.get(type.id)!;
-              return (
-                <span key={type.id}>
-                  <span className="font-medium">{type.name}</span>
-                  {row.detalle && (
-                    <span className="text-muted-foreground">
-                      : {row.detalle}
-                    </span>
-                  )}
-                  {i < markedTypes.length - 1 && ", "}
-                </span>
-              );
-            })}
-          </p>
-        )}
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        {saved && !error && (
-          <p className="text-sm text-success">Antecedentes guardados.</p>
-        )}
-      </CardContent>
-    </Card>
+            )}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={cancelEdit}
+              disabled={pending}
+            >
+              Cancelar
+            </Button>
+          </div>
+        </div>
+      }
+    >
+      {/* En línea y separados por comas: "Tabaco: 4-5 cigarrillos/día,
+          Alcohol, HTA". El detalle va justo después del antecedente. */}
+      <p>
+        {markedTypes.map((type, i) => {
+          const row = rows.get(type.id)!;
+          return (
+            <span key={type.id}>
+              <span className="font-medium">{type.name}</span>
+              {row.detalle && (
+                <span className="text-muted-foreground">: {row.detalle}</span>
+              )}
+              {i < markedTypes.length - 1 && ", "}
+            </span>
+          );
+        })}
+      </p>
+    </ClinicalDataRow>
   );
 }

@@ -7,7 +7,7 @@ import {
   AntecedentesChecklist,
   buildRows,
   type RowState,
-} from "@/components/patients/patient-antecedentes-card";
+} from "@/components/patients/patient-antecedentes-row";
 import { completeFirstRecordAction } from "@/lib/actions/patients";
 import type { InsuranceOption } from "@/lib/insurance";
 import type {
