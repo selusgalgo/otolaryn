@@ -1,14 +1,9 @@
 import Link from "next/link";
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  MagnifyingGlassIcon,
-} from "@heroicons/react/24/outline";
+import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { CreatePatientDialog } from "@/components/patients/create-patient-dialog";
 import { PatientsActionsMenu } from "@/components/patients/patients-actions-menu";
+import { PatientsSearch } from "@/components/patients/patients-search";
 import { PatientsTable } from "@/components/patients/patients-table";
 import { getActiveAntecedenteTypes } from "@/lib/antecedentes";
 import { apiFetch } from "@/lib/api";
@@ -45,6 +40,7 @@ export default async function PatientsPage({
   const query = new URLSearchParams();
   query.set("page", String(page));
   query.set("pageSize", String(PAGE_SIZE));
+  query.set("withNextAppointment", "true");
   if (search) query.set("search", search);
   if (sortBy) {
     query.set("sortBy", sortBy);
@@ -102,29 +98,12 @@ export default async function PatientsPage({
         }
       />
 
-      <form className="flex items-end gap-4" action="/patients">
-        <div className="flex-1 space-y-2">
-          <Label htmlFor="search">Buscar paciente</Label>
-          <div className="relative">
-            <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              id="search"
-              name="search"
-              defaultValue={search}
-              placeholder="Nombre, documento o teléfono..."
-              className="pl-8"
-            />
-          </div>
-        </div>
-        <Button type="submit" variant="outline">
-          Buscar
-        </Button>
-        {search && (
-          <Button asChild variant="ghost">
-            <Link href="/patients">Limpiar</Link>
-          </Button>
-        )}
-      </form>
+      <PatientsSearch
+        search={search}
+        sortBy={sortBy}
+        sortDir={sortBy && sortDir}
+        total={result.total}
+      />
 
       {/* Keyed by page+search so navigating (a new page, a new filter) mounts
           a fresh table instead of keeping a stale selection made against a
@@ -133,6 +112,15 @@ export default async function PatientsPage({
         key={`${page}-${search}-${sortBy ?? ""}-${sortDir}`}
         patients={result.data}
         showOrigin={whatsappStatus.enabled}
+        // Cada profesional ve solo sus citas, y ninguna sin acceso a la Agenda
+        // (la API ya no las manda).
+        nextAppointmentLabel={
+          me.role !== "profesional"
+            ? "Próxima cita"
+            : me.agendaAccess
+              ? "Próxima cita contigo"
+              : undefined
+        }
         emptyMessage={
           search
             ? "Sin resultados para esa búsqueda."
