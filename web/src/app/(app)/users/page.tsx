@@ -29,6 +29,22 @@ import type { AppUser } from "@/lib/types";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 
+function UserRole({ user }: { user: AppUser }) {
+  return (
+    <div className="flex items-center gap-2">
+      <RoleBadge role={user.role} />
+      {user.role === "admin" && user.staffFunction === "profesional" && (
+        <span className="text-xs text-muted-foreground">· Pasa consulta</span>
+      )}
+      {user.role === "admin" && user.staffFunction === "recepcion" && (
+        <span className="text-xs text-muted-foreground">
+          · también {STAFF_FUNCTION_LABELS.recepcion}
+        </span>
+      )}
+    </div>
+  );
+}
+
 export default async function UsersPage() {
   const me = await getCurrentUser();
   // Not in the sidebar for anyone else, but guard the route itself too —
@@ -64,7 +80,7 @@ export default async function UsersPage() {
             <TableRow>
               <TableHead>Nombre</TableHead>
               <TableHead className="hidden md:table-cell">Email</TableHead>
-              <TableHead>Rol</TableHead>
+              <TableHead className="hidden md:table-cell">Rol</TableHead>
               <TableHead className="text-right">Acciones</TableHead>
             </TableRow>
           </TableHeader>
@@ -81,7 +97,7 @@ export default async function UsersPage() {
             )}
             {users.map((user) => (
               <TableRow key={user.id}>
-                <TableCell>
+                <TableCell className="whitespace-normal">
                   <div className="flex items-center gap-3">
                     <InitialsAvatar
                       firstName={user.firstName}
@@ -89,42 +105,34 @@ export default async function UsersPage() {
                       size="sm"
                       variant={isDoctor(user) ? "doctor" : "patient"}
                     />
-                    <span
-                      className={
-                        !user.active
-                          ? "text-muted-foreground line-through"
-                          : undefined
-                      }
-                    >
-                      {userDisplayName(user)}
-                      {/* En móvil la columna Email se oculta para que Rol
-                          y Acciones quepan sin desplazar la tabla. */}
-                      <span className="block text-xs text-muted-foreground md:hidden">
-                        {user.email}
+                    <div className="min-w-0 space-y-1">
+                      <span
+                        className={
+                          !user.active
+                            ? "text-muted-foreground line-through"
+                            : undefined
+                        }
+                      >
+                        {userDisplayName(user)}
                       </span>
-                    </span>
-                    {!user.active && <Badge>Desactivado</Badge>}
+                      {!user.active && (
+                        <Badge className="ml-2">Desactivado</Badge>
+                      )}
+                      {/* En el móvil no caben las columnas: van debajo. */}
+                      <div className="space-y-1 md:hidden">
+                        <p className="text-xs break-all text-muted-foreground">
+                          {user.email}
+                        </p>
+                        <UserRole user={user} />
+                      </div>
+                    </div>
                   </div>
                 </TableCell>
                 <TableCell className="hidden md:table-cell">
                   {user.email}
                 </TableCell>
-                <TableCell>
-                  <div className="flex items-center gap-2">
-                    <RoleBadge role={user.role} />
-                    {user.role === "admin" &&
-                      user.staffFunction === "profesional" && (
-                        <span className="text-xs text-muted-foreground">
-                          · Pasa consulta
-                        </span>
-                      )}
-                    {user.role === "admin" &&
-                      user.staffFunction === "recepcion" && (
-                        <span className="text-xs text-muted-foreground">
-                          · también {STAFF_FUNCTION_LABELS.recepcion}
-                        </span>
-                      )}
-                  </div>
+                <TableCell className="hidden md:table-cell">
+                  <UserRole user={user} />
                 </TableCell>
                 <TableCell className="text-right">
                   <UserRowActions

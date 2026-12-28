@@ -67,10 +67,12 @@ export function UserRowActions({
     <>
       <RowActions
         overflowLabel={`Más acciones para ${userDisplayName(user)}`}
+        alignWithMenu
         actions={[
           {
             id: "edit",
             label: `Editar a ${userDisplayName(user)}`,
+            visibleLabel: "Editar",
             icon: <PencilIcon />,
             onSelect: () => setEditOpen(true),
           },
@@ -81,6 +83,7 @@ export function UserRowActions({
                   label: `Horario y ausencias de ${userDisplayName(user)}`,
                   icon: <CalendarDaysIcon />,
                   href: scheduleHref,
+                  overflowOnly: true,
                 },
               ]
             : []),
@@ -92,6 +95,7 @@ export function UserRowActions({
                       label: `Desactivar a ${userDisplayName(user)}`,
                       icon: <NoSymbolIcon />,
                       onSelect: () => setDeactivateOpen(true),
+                      overflowOnly: true,
                     }
                   : {
                       id: "reactivate",
@@ -102,6 +106,7 @@ export function UserRowActions({
                           await setActiveAction(true);
                         }),
                       disabled: reactivating,
+                      overflowOnly: true,
                     },
               ]
             : []),
@@ -113,6 +118,7 @@ export function UserRowActions({
                   icon: <TrashIcon />,
                   onSelect: () => setDeleteOpen(true),
                   destructive: true,
+                  overflowOnly: true,
                 },
               ]
             : []),
