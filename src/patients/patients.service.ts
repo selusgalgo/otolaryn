@@ -48,6 +48,15 @@ import type {
 import { compactDocumentId, documentIdLetterError } from './document-id.util';
 import { assertCompletePhone, formatPhone } from '../shared/phone.util';
 
+// Los nombres se buscan sin tildes: «gomez» encuentra a «Gómez», y al revés.
+// Con translate() y no con unaccent, que habría que instalar en la base.
+const ACCENTED = 'áàäâãéèëêíìïîóòöôõúùüûñç';
+const PLAIN = 'aaaaaeeeeiiiiooooouuuunc';
+const withoutAccents = (column: string) =>
+  `translate(${column}, '${ACCENTED}${ACCENTED.toUpperCase()}', '${PLAIN}${PLAIN.toUpperCase()}')`;
+const stripAccents = (text: string) =>
+  text.normalize('NFD').replace(/\p{M}/gu, '');
+
 const UNIQUE_VIOLATION = '23505';
 
 export interface PaginatedResult<T> {
@@ -96,8 +105,10 @@ export class PatientsService {
       qb.andWhere(
         new Brackets((sub) => {
           sub
-            .where(`p.firstName ILIKE :${param}`, { [param]: `%${term}%` })
-            .orWhere(`p.lastName ILIKE :${param}`, { [param]: `%${term}%` })
+            .where(`${withoutAccents('p.firstName')} ILIKE :${param}Name`, {
+              [`${param}Name`]: `%${stripAccents(term)}%`,
+            })
+            .orWhere(`${withoutAccents('p.lastName')} ILIKE :${param}Name`)
             .orWhere(`p.documentId ILIKE :${param}`, { [param]: `%${term}%` })
             .orWhere(`p.legacyId ILIKE :${param}`, { [param]: `%${term}%` })
             .orWhere(`p.phone ILIKE :${param}`, { [param]: `%${term}%` })

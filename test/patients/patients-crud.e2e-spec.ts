@@ -915,6 +915,33 @@ describe('Patients CRUD', () => {
     }
   });
 
+  it('encuentra a un paciente con o sin tildes, y por el principio de cada palabra', async () => {
+    const created = await request(server)
+      .post('/patients')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        ...samplePatient('accent-search-target'),
+        firstName: 'Ángel',
+        lastName: 'Muñoz Güell',
+      });
+    const id = (created.body as PatientResponse).id;
+
+    for (const search of [
+      'angel munoz',
+      'ÁNGEL MUÑOZ',
+      'guell ang',
+      'mun gue',
+      'Múñoz',
+    ]) {
+      const res = await request(server)
+        .get(`/patients?search=${encodeURIComponent(search)}`)
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(res.status).toBe(200);
+      const ids = (res.body as PaginatedPatients).data.map((p) => p.id);
+      expect(ids).toContain(id);
+    }
+  });
+
   it("never matches another tenant's patients when searching", async () => {
     const created = await request(server)
       .post('/patients')
