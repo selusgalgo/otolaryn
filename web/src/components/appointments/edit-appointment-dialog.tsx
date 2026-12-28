@@ -8,72 +8,86 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { AppointmentForm } from "@/components/appointments/appointment-form";
 import { updateAppointmentAction } from "@/lib/actions/appointments";
 import type { PractitionerOption } from "@/lib/practitioners";
-import type { Appointment, AppointmentType } from "@/lib/types";
+import type { AgendaAppointment, AppointmentType } from "@/lib/types";
 import { whenDiscardConfirmed } from "@/lib/unsaved-changes";
 
-export function EditAppointmentDialog({
-  appointment,
-  patientName,
-  practitioners,
-  durationOptions,
-  appointmentTypes,
-}: {
-  appointment: Appointment;
+interface EditAppointmentProps {
+  appointment: AgendaAppointment;
   patientName?: string;
   practitioners?: PractitionerOption[] | null;
   durationOptions: number[];
   appointmentTypes?: AppointmentType[];
-}) {
-  const [open, setOpen] = useState(false);
-  const dirtyRef = useRef(false);
-  const boundAction = updateAppointmentAction.bind(null, appointment.id);
+}
 
-  function handleOpenChange(next: boolean) {
-    if (next) {
-      setOpen(true);
-      return;
-    }
-    whenDiscardConfirmed(dirtyRef.current, () => {
-      dirtyRef.current = false;
-      setOpen(false);
-    });
+// El diálogo solo, para quien lo abre desde un menú o una lista. Con cambios
+// sin guardar pregunta antes de cerrarse.
+export function EditAppointmentModal({
+  open,
+  onOpenChange,
+  appointment,
+  patientName,
+  startWithSlots,
+  ...options
+}: EditAppointmentProps & {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  // Abre directamente los huecos libres.
+  startWithSlots?: boolean;
+}) {
+  const dirtyRef = useRef(false);
+
+  function close() {
+    dirtyRef.current = false;
+    onOpenChange(false);
   }
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
-        <Button variant="outline">
-          <PencilIcon data-icon="inline-start" />
-          Editar
-        </Button>
-      </DialogTrigger>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) onOpenChange(true);
+        else whenDiscardConfirmed(dirtyRef.current, close);
+      }}
+    >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Editar cita</DialogTitle>
         </DialogHeader>
         <AppointmentForm
-          action={boundAction}
+          action={updateAppointmentAction.bind(null, appointment.id)}
           initialValues={appointment}
           submitLabel="Guardar cambios"
           showStatus
-          practitioners={practitioners}
-          durationOptions={durationOptions}
-          appointmentTypes={appointmentTypes}
+          startWithSlots={startWithSlots}
           confirmationPatientName={patientName}
           onDirtyChange={(dirty) => {
             dirtyRef.current = dirty;
           }}
-          onSuccess={() => {
-            dirtyRef.current = false;
-            setOpen(false);
-          }}
+          onSuccess={close}
+          {...options}
         />
       </DialogContent>
     </Dialog>
+  );
+}
+
+export function EditAppointmentDialog(props: EditAppointmentProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        variant="outline"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <PencilIcon data-icon="inline-start" />
+        Editar
+      </Button>
+      <EditAppointmentModal {...props} open={open} onOpenChange={setOpen} />
+    </>
   );
 }

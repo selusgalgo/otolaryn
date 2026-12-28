@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition, type ReactNode } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import {
   ArrowPathIcon,
   PencilIcon,
@@ -17,7 +17,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { AppointmentForm } from "@/components/appointments/appointment-form";
+import { CancelAppointmentModal } from "@/components/appointments/cancel-appointment-button";
+import { EditAppointmentModal } from "@/components/appointments/edit-appointment-dialog";
 import {
   ConsultationActionIcon,
   useStartConsultation,
@@ -34,16 +35,10 @@ import {
   type AgendaViewer,
 } from "@/lib/appointment-next-step";
 import { APPOINTMENT_STATUS_LABELS } from "@/lib/appointment-status";
-import {
-  cancelAppointmentInPlaceAction,
-  deleteAppointmentInPlaceAction,
-  updateAppointmentAction,
-  type AppointmentFormState,
-} from "@/lib/actions/appointments";
+import { deleteAppointmentInPlaceAction } from "@/lib/actions/appointments";
 import { clinicDateInputValue } from "@/lib/clinic-time";
 import type { PractitionerOption } from "@/lib/practitioners";
 import type { AgendaAppointment, AppointmentType } from "@/lib/types";
-import { whenDiscardConfirmed } from "@/lib/unsaved-changes";
 
 // Lo que una lista de citas necesita para enseñarlas y cambiarlas.
 export interface AppointmentTools {
@@ -81,40 +76,16 @@ export function useAppointmentActions(
   const [editOpen, setEditOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const editDirtyRef = useRef(false);
   const [actionError, setActionError] = useState("");
   const [pending, startTransition] = useTransition();
-  const boundUpdate = updateAppointmentAction.bind(null, appointment.id);
 
-  function handleEditOpenChange(next: boolean) {
-    if (next) {
-      setEditOpen(true);
-      return;
-    }
-    whenDiscardConfirmed(editDirtyRef.current, () => {
-      editDirtyRef.current = false;
-      setEditOpen(false);
-    });
-  }
-
-  function runAction(
-    action: (id: string) => Promise<AppointmentFormState>,
-    close: () => void,
-  ) {
+  function deleteAppointment() {
     setActionError("");
     startTransition(async () => {
-      const result = await action(appointment.id);
-      if (result.error) {
-        setActionError(result.error);
-        return;
-      }
-      close();
+      const result = await deleteAppointmentInPlaceAction(appointment.id);
+      if (result.error) setActionError(result.error);
+      else setDeleteOpen(false);
     });
-  }
-
-  function handleCancelOpenChange(next: boolean) {
-    setActionError("");
-    setCancelOpen(next);
   }
 
   function handleDeleteOpenChange(next: boolean) {
@@ -193,67 +164,21 @@ export function useAppointmentActions(
 
   const dialogs = (
     <>
-      <Dialog open={editOpen} onOpenChange={handleEditOpenChange}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Editar cita</DialogTitle>
-          </DialogHeader>
-          <AppointmentForm
-            action={boundUpdate}
-            initialValues={appointment}
-            submitLabel="Guardar cambios"
-            showStatus
-            practitioners={practitioners}
-            durationOptions={durationOptions}
-            appointmentTypes={appointmentTypes}
-            confirmationPatientName={patientName}
-            onDirtyChange={(dirty) => {
-              editDirtyRef.current = dirty;
-            }}
-            onSuccess={() => {
-              editDirtyRef.current = false;
-              setEditOpen(false);
-            }}
-          />
-        </DialogContent>
-      </Dialog>
+      <EditAppointmentModal
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        appointment={appointment}
+        patientName={patientName}
+        practitioners={practitioners}
+        durationOptions={durationOptions}
+        appointmentTypes={appointmentTypes}
+      />
 
-      <Dialog open={cancelOpen} onOpenChange={handleCancelOpenChange}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>¿Cancelar esta cita?</DialogTitle>
-            <DialogDescription>
-              La cita pasa a estado &quot;Cancelada&quot; y libera el hueco en
-              la agenda, pero sigue apareciendo en el historial.
-            </DialogDescription>
-          </DialogHeader>
-          {actionError && (
-            <p role="alert" className="text-sm text-destructive">
-              {actionError}
-            </p>
-          )}
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => handleCancelOpenChange(false)}
-              disabled={pending}
-            >
-              Volver
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={pending}
-              onClick={() =>
-                runAction(cancelAppointmentInPlaceAction, () =>
-                  setCancelOpen(false),
-                )
-              }
-            >
-              {pending ? "Cancelando..." : "Confirmar cancelación"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <CancelAppointmentModal
+        id={appointment.id}
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+      />
 
       <Dialog open={deleteOpen} onOpenChange={handleDeleteOpenChange}>
         <DialogContent>
@@ -281,11 +206,7 @@ export function useAppointmentActions(
             <Button
               variant="destructive"
               disabled={pending}
-              onClick={() =>
-                runAction(deleteAppointmentInPlaceAction, () =>
-                  setDeleteOpen(false),
-                )
-              }
+              onClick={deleteAppointment}
             >
               {pending ? "Eliminando..." : "Confirmar eliminación"}
             </Button>

@@ -64,6 +64,8 @@ interface AppointmentFormProps {
   practitioners?: PractitionerOption[] | null;
   // Las duraciones de Configuración → Citas. Solo al editar, como el anterior.
   durationOptions?: number[];
+  // Al editar para cambiarla de hora: abre directamente los huecos libres.
+  startWithSlots?: boolean;
   // El catálogo de tipos de cita. Solo al editar: una cita nueva lo trae en
   // booking.
   appointmentTypes?: AppointmentType[];
@@ -131,6 +133,7 @@ export function AppointmentForm({
   practitioners: editPractitioners,
   durationOptions = [],
   appointmentTypes = [],
+  startWithSlots = false,
   booking,
   children,
   onSuccess,
@@ -167,7 +170,14 @@ export function AppointmentForm({
   const [slotSearch, setSlotSearch] = useState<{
     date: string;
     appointmentTypeId: string;
-  } | null>(null);
+  } | null>(() =>
+    startWithSlots && initialValues
+      ? {
+          date: toDateInputValue(initialValues.scheduledAt),
+          appointmentTypeId: initialValues.appointmentTypeId ?? "",
+        }
+      : null,
+  );
   // La hora elegida se da como urgencia fuera de horario.
   const [pickedUrgent, setPickedUrgent] = useState(false);
   // Se decide al enviar: al guardar, initialValues ya trae la cita cambiada.
