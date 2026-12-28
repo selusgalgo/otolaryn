@@ -199,7 +199,7 @@ function MobileBottomNav({ me }: { me: Me }) {
               </Link>
             </DropdownMenuItem>
           ))}
-          <AccountItems itemClassName="min-h-11" />
+          <AccountItems itemClassName="min-h-11 [&_svg]:size-5" />
         </DropdownMenuContent>
       </DropdownMenu>
     </nav>

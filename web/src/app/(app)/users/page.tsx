@@ -31,7 +31,7 @@ import { Badge } from "@/components/ui/badge";
 
 function UserRole({ user }: { user: AppUser }) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <RoleBadge role={user.role} />
       {user.role === "admin" && user.staffFunction === "profesional" && (
         <span className="text-xs text-muted-foreground">· Pasa consulta</span>
