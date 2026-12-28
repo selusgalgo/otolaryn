@@ -77,6 +77,30 @@ describe("PatientPicker", () => {
     ).toBeInTheDocument();
   });
 
+  it("enseña la aseguradora en los resultados y en el paciente elegido", async () => {
+    search.mockResolvedValue([
+      patient({ id: "1", insuranceName: "Aseguradora Uno" }),
+      patient({ id: "2", firstName: "Eva", insuranceName: null }),
+      patient({ id: "3", firstName: "Luz", insuranceName: undefined }),
+    ]);
+    render(<PatientPicker />);
+    await typeAndWait("garcia");
+
+    expect(screen.getByRole("button", { name: /Eva/ })).toHaveTextContent(
+      "Sin aseguradora",
+    );
+    // No se ha podido saber: no se dice que no tenga.
+    expect(screen.getByRole("button", { name: /Luz/ })).not.toHaveTextContent(
+      /aseguradora/i,
+    );
+    const ana = screen.getByRole("button", { name: /Ana/ });
+    expect(ana).toHaveTextContent("Aseguradora: Aseguradora Uno");
+    fireEvent.click(ana);
+    expect(document.getElementById("patientSelected")).toHaveTextContent(
+      "Aseguradora: Aseguradora Uno",
+    );
+  });
+
   it("al elegir un paciente, el resumen conserva documento y teléfono", async () => {
     search.mockResolvedValue([patient({ id: "1" })]);
     render(<PatientPicker />);

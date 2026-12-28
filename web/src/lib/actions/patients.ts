@@ -3,7 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { apiFetch, apiFetchMultipart, ApiError } from "@/lib/api";
 import { mapFormError } from "@/lib/form-errors";
-import { getInsuranceOptions, type InsuranceOption } from "@/lib/insurance";
+import {
+  getInsuranceOptions,
+  withInsuranceNames,
+  type InsuranceOption,
+} from "@/lib/insurance";
 import type { Patient } from "@/lib/types";
 
 export interface PatientFormState {
@@ -700,8 +704,9 @@ export async function searchPatientsAction(
 ): Promise<Patient[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
-  const result = await apiFetch<{ data: Patient[] }>(
-    `/patients?search=${encodeURIComponent(trimmed)}&pageSize=${Math.min(100, Math.max(1, Math.floor(pageSize)))}`,
+  return withInsuranceNames(
+    apiFetch<{ data: Patient[] }>(
+      `/patients?search=${encodeURIComponent(trimmed)}&pageSize=${Math.min(100, Math.max(1, Math.floor(pageSize)))}`,
+    ).then((result) => result.data),
   );
-  return result.data;
 }

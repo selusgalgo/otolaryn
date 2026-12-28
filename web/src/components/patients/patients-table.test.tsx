@@ -60,6 +60,18 @@ describe("lista de pacientes", () => {
     expect(router.push).toHaveBeenCalledExactlyOnceWith("/patients/dos");
   });
 
+  it("enseña la aseguradora de cada paciente, también si está desactivada", () => {
+    renderTable({
+      patients: [
+        patient("uno", { insuranceEntityId: "i1" }),
+        patient("dos", { insuranceEntityId: null }),
+      ],
+      insuranceOptions: [{ id: "i1", label: "Aseguradora Uno", active: false }],
+    });
+    expect(row("Prueba UNO")).toHaveTextContent("Aseguradora: Aseguradora Uno");
+    expect(row("Prueba DOS")).not.toHaveTextContent(/aseguradora/i);
+  });
+
   it("marcar la casilla o abrir las acciones no lleva a la ficha", () => {
     renderTable();
     const cells = within(row("Prueba UNO"));
