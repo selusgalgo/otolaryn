@@ -81,6 +81,7 @@ export interface AppointmentOutsideSchedule {
   id: string;
   scheduledAt: Date;
   durationMinutes: number;
+  status: AppointmentStatus;
   patientName: string | null;
   // Para enseñar en la página de cada profesional solo las suyas.
   practitionerId: string | null;
@@ -475,6 +476,7 @@ export class AppointmentsService {
           id: appointment.id,
           scheduledAt: appointment.scheduledAt,
           durationMinutes: appointment.durationMinutes,
+          status: appointment.status,
           patientName: raw[i].patientName,
           appointmentTypeName: raw[i].appointmentTypeName,
           practitionerId: appointment.practitionerId,
