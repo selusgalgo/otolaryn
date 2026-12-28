@@ -73,14 +73,14 @@ interface PatientFormProps {
 
 const initialState: PatientFormState = {};
 
-// Datos del paciente stays open and visible — it's the identity of the
-// record, and what someone creating a patient fills in first. Datos de
-// contacto lives inside a <details> (open by default: Teléfono is
-// required, and hiding a required field behind a closed disclosure on the
-// creation form would be a trap) so it reads as a secondary, collapsible
-// block instead of doubling the form's visible height. Resumen clínico stays
-// outside both, full width, since a multi-thousand-character legacy note
-// doesn't belong sharing a row.
+// Un campo obligatorio vacío o mal escrito no se vería plegado.
+function openOnInvalid(event: React.SyntheticEvent<HTMLDetailsElement>) {
+  event.currentTarget.open = true;
+}
+
+// En el alta, solo lo que hace falta para dar una cita (nombre, apellidos,
+// teléfono y nacimiento); el resto, en «Añadir más datos». Al editar, todo a
+// la vista: se viene a cambiar algo concreto.
 export function PatientForm({
   action,
   initialValues,
@@ -149,9 +149,11 @@ export function PatientForm({
     });
   }
 
-  const identityFields = (
+  // Lo que se pregunta siempre, al dar de alta y al editar: con esto ya se
+  // puede dar una cita.
+  const mainFields = (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
-      <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
+      <div className="min-w-0 space-y-2 sm:col-span-6">
         <Label htmlFor="firstName" required>
           Nombre
         </Label>
@@ -178,7 +180,7 @@ export function PatientForm({
           </p>
         )}
       </div>
-      <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
+      <div className="min-w-0 space-y-2 sm:col-span-6">
         <Label htmlFor="lastName" required>
           Apellidos
         </Label>
@@ -203,32 +205,35 @@ export function PatientForm({
           </p>
         )}
       </div>
-      <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
-        <Label htmlFor="documentId">Documento (DNI/NIE/pasaporte)</Label>
+      <div className="min-w-0 space-y-2 sm:col-span-6">
+        <Label
+          htmlFor="phone"
+          required={!initialValues || !!initialValues.phone}
+        >
+          Teléfono
+        </Label>
         <Input
-          id="documentId"
-          name="documentId"
-          defaultValue={initialValues?.documentId ?? prefill?.documentId ?? ""}
+          id="phone"
+          name="phone"
+          defaultValue={initialValues?.phone ?? prefill?.phone ?? ""}
           onChange={(event) =>
             setIdentity((current) => ({
               ...current,
-              documentId: event.target.value,
+              phone: event.target.value,
             }))
           }
-          maxLength={20}
+          required={!initialValues || !!initialValues.phone}
           disabled={pending}
-          aria-invalid={!!fieldErrors.documentId}
-          aria-describedby={
-            fieldErrors.documentId ? "documentId-error" : undefined
-          }
+          aria-invalid={!!fieldErrors.phone}
+          aria-describedby={fieldErrors.phone ? "phone-error" : undefined}
         />
-        {fieldErrors.documentId && (
-          <p id="documentId-error" className="text-xs text-destructive">
-            {fieldErrors.documentId}
+        {fieldErrors.phone && (
+          <p id="phone-error" className="text-xs text-destructive">
+            {fieldErrors.phone}
           </p>
         )}
       </div>
-      <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
+      <div className="min-w-0 space-y-2 sm:col-span-6">
         <Label htmlFor="dateOfBirth" required={!!initialValues?.dateOfBirth}>
           Fecha de nacimiento
         </Label>
@@ -256,6 +261,35 @@ export function PatientForm({
         {fieldErrors.dateOfBirth && (
           <p id="dateOfBirth-error" className="text-xs text-destructive">
             {fieldErrors.dateOfBirth}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+  const otherFields = (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+      <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
+        <Label htmlFor="documentId">Documento (DNI/NIE/pasaporte)</Label>
+        <Input
+          id="documentId"
+          name="documentId"
+          defaultValue={initialValues?.documentId ?? prefill?.documentId ?? ""}
+          onChange={(event) =>
+            setIdentity((current) => ({
+              ...current,
+              documentId: event.target.value,
+            }))
+          }
+          maxLength={20}
+          disabled={pending}
+          aria-invalid={!!fieldErrors.documentId}
+          aria-describedby={
+            fieldErrors.documentId ? "documentId-error" : undefined
+          }
+        />
+        {fieldErrors.documentId && (
+          <p id="documentId-error" className="text-xs text-destructive">
+            {fieldErrors.documentId}
           </p>
         )}
       </div>
@@ -351,7 +385,7 @@ export function PatientForm({
     </div>
   );
   const contactFields = (
-    <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-12">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
       <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
         <Label htmlFor="email">Email</Label>
         <Input
@@ -366,34 +400,6 @@ export function PatientForm({
         {fieldErrors.email && (
           <p id="email-error" className="text-xs text-destructive">
             {fieldErrors.email}
-          </p>
-        )}
-      </div>
-      <div className="min-w-0 space-y-2 sm:col-span-6 md:col-span-4">
-        <Label
-          htmlFor="phone"
-          required={!initialValues || !!initialValues.phone}
-        >
-          Teléfono
-        </Label>
-        <Input
-          id="phone"
-          name="phone"
-          defaultValue={initialValues?.phone ?? prefill?.phone ?? ""}
-          onChange={(event) =>
-            setIdentity((current) => ({
-              ...current,
-              phone: event.target.value,
-            }))
-          }
-          required={!initialValues || !!initialValues.phone}
-          disabled={pending}
-          aria-invalid={!!fieldErrors.phone}
-          aria-describedby={fieldErrors.phone ? "phone-error" : undefined}
-        />
-        {fieldErrors.phone && (
-          <p id="phone-error" className="text-xs text-destructive">
-            {fieldErrors.phone}
           </p>
         )}
       </div>
@@ -489,10 +495,7 @@ export function PatientForm({
           {clinicalSummary}
           <details
             className="group rounded-lg border p-4"
-            // Un campo obligatorio vacío o mal escrito no se vería plegado.
-            onInvalidCapture={(event) => {
-              event.currentTarget.open = true;
-            }}
+            onInvalidCapture={openOnInvalid}
           >
             <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium">
               <span>
@@ -505,30 +508,64 @@ export function PatientForm({
             </summary>
             <div className="mt-4 space-y-4">
               {requiredHint}
-              {identityFields}
+              {mainFields}
+              {otherFields}
               {contactFields}
             </div>
           </details>
         </>
-      ) : (
+      ) : initialValues ? (
         <>
           <div className="space-y-4">
             <h3 className="text-sm font-medium">Datos del paciente</h3>
             {requiredHint}
-            {identityFields}
+            {mainFields}
+            {otherFields}
             {allergyAndMedicationFields}
           </div>
-          <details open className="group rounded-lg border p-4">
+          <details
+            open
+            className="group rounded-lg border p-4"
+            onInvalidCapture={openOnInvalid}
+          >
             <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium">
               Datos de contacto
               <ChevronDownIcon className="size-4 transition-transform group-open:rotate-180" />
             </summary>
-            {contactFields}
+            <div className="mt-4">{contactFields}</div>
           </details>
-          {/* Tras el teléfono, que también puede delatar una ficha repetida. */}
-          {!initialValues && <PossibleDuplicateWarning values={identity} />}
           {beforeNotes}
           {clinicalSummary}
+        </>
+      ) : (
+        <>
+          {requiredHint}
+          {mainFields}
+          <PossibleDuplicateWarning values={identity} />
+          <details
+            className="group rounded-lg border p-4"
+            // Con el documento ya escrito en el buscador, que se vea.
+            open={!!prefill?.documentId}
+            onInvalidCapture={openOnInvalid}
+          >
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium">
+              <span>
+                Añadir más datos
+                <span className="block text-xs font-normal text-muted-foreground">
+                  Documento, aseguradora, alergias, medicación, dirección y
+                  resumen clínico
+                </span>
+              </span>
+              <ChevronDownIcon className="size-4 shrink-0 transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="mt-4 space-y-4">
+              {otherFields}
+              {allergyAndMedicationFields}
+              {contactFields}
+              {beforeNotes}
+              {clinicalSummary}
+            </div>
+          </details>
         </>
       )}
 

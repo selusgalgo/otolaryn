@@ -41,6 +41,39 @@ describe("Nuevo paciente", () => {
     fill("Teléfono*", "600000000");
   });
 
+  it("primero lo justo para darle cita; el resto, plegado", () => {
+    const more = screen.getByText("Añadir más datos").closest("details")!;
+    expect(more.open).toBe(false);
+    const order = [
+      ...screen.getByRole("dialog").querySelectorAll("input[id]"),
+    ].map((input) => input.id);
+    expect(order.slice(0, 4)).toEqual([
+      "firstName",
+      "lastName",
+      "phone",
+      "dateOfBirth",
+    ]);
+    for (const id of order.slice(0, 4))
+      expect(more).not.toContainElement(document.getElementById(id));
+    expect(more).toContainElement(
+      screen.getByLabelText("Documento (DNI/NIE/pasaporte)"),
+    );
+    expect(more).toContainElement(
+      screen.getByLabelText("Alergias medicamentosas"),
+    );
+  });
+
+  it("un error en lo plegado lo despliega y lleva hasta él", async () => {
+    create.mockResolvedValue({
+      error: "Revisa los datos.",
+      fieldErrors: { documentId: "La letra no corresponde." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Crear paciente" }));
+    const field = screen.getByLabelText("Documento (DNI/NIE/pasaporte)");
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(field.closest("details")!.open).toBe(true);
+  });
+
   it("deja marcar «Sin alergias conocidas» y al crearlo abre su ficha", async () => {
     create.mockResolvedValue({ success: true, patientId: "p9" });
     fireEvent.click(
@@ -83,5 +116,13 @@ describe("Nuevo paciente desde un buscador", () => {
     const phone = screen.getByLabelText("Teléfono*");
     expect(phone).toBeRequired();
     await waitFor(() => expect(phone).toHaveFocus());
+  });
+
+  it("con un documento, se ve dónde ha quedado escrito", () => {
+    render(<CreatePatientDialog prefill={{ documentId: "12345678Z" }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Nuevo paciente" }));
+    const field = screen.getByLabelText("Documento (DNI/NIE/pasaporte)");
+    expect(field).toHaveValue("12345678Z");
+    expect(field.closest("details")!.open).toBe(true);
   });
 });
