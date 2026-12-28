@@ -67,10 +67,8 @@ export default async function NewClinicalEntryPage({
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Nueva consulta"
-        description={`${patient.firstName} ${patient.lastName}`}
-      />
+      {/* El nombre, en la cabecera fija de debajo. */}
+      <PageHeader title="Nueva consulta" />
       {/* Fija arriba mientras se escribe: alergias, medicación y
           antecedentes siempre a la vista. */}
       <PatientClinicalHeader
