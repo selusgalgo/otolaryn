@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ClinicProfileForm } from "./clinic-profile-form";
 import type { ClinicProfile } from "@/lib/types";
@@ -70,6 +70,6 @@ describe("Perfil de la clínica en Configuración", () => {
     );
     const phone = screen.getByLabelText("Teléfono");
     expect(phone).toHaveAccessibleDescription(/incompleto/);
-    expect(phone).toHaveFocus();
+    await waitFor(() => expect(phone).toHaveFocus());
   });
 });
