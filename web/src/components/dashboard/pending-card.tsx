@@ -68,7 +68,7 @@ function ListDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85vh] flex-col overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="flex max-h-[85vh] flex-col overflow-y-auto sm:max-w-[min(64rem,calc(100%-2rem))]">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>

@@ -462,6 +462,7 @@ describe("aviso de citas por recolocar", () => {
             id: "c1",
             scheduledAt: "2030-08-05T08:00:00.000Z",
             durationMinutes: 30,
+            status: "confirmed",
             patientName: "Eva Ruiz",
             practitionerId: "ana",
             practitionerName: "Ana Pérez",
@@ -472,6 +473,7 @@ describe("aviso de citas por recolocar", () => {
             id: "c2",
             scheduledAt: "2030-08-06T08:00:00.000Z",
             durationMinutes: 30,
+            status: "confirmed",
             patientName: null,
             practitionerId: "ana",
             practitionerName: "Ana Pérez",
@@ -482,17 +484,31 @@ describe("aviso de citas por recolocar", () => {
       />,
     );
     expect(screen.getByText("Hay 2 citas por recolocar")).toBeInTheDocument();
-    const [item, withoutPatient] = screen.getAllByRole("listitem", {
+    const [, item, withoutPatient] = screen.getAllByRole("row", {
       hidden: true,
     });
-    expect(item).toHaveTextContent("10:00");
-    expect(item).toHaveTextContent("Eva Ruiz — Dra. Ana Pérez está ausente");
+    const cells = (row: HTMLElement) =>
+      within(row)
+        .getAllByRole("cell", { hidden: true })
+        .map((cell) => cell.textContent);
+    expect(cells(item)).toEqual([
+      "Eva Ruiz",
+      expect.stringContaining("10:00"),
+      "ConfirmadaProfesional ausente",
+      "Dra. Ana Pérez",
+      "Cambiar horaCancelar cita",
+    ]);
     expect(
-      screen.getByRole("link", { name: /Eva Ruiz/, hidden: true }),
+      screen.getByRole("link", { name: "Eva Ruiz", hidden: true }),
     ).toHaveAttribute("href", "/appointments/c1");
-    expect(withoutPatient).toHaveTextContent(
-      "Paciente dado de baja — la clínica está cerrada",
-    );
+    // De baja: la cita no se puede mover, solo cancelar.
+    expect(cells(withoutPatient)).toEqual([
+      "Paciente dado de baja",
+      expect.stringContaining("10:00"),
+      "ConfirmadaClínica cerrada",
+      "Dra. Ana Pérez",
+      "Cancelar cita",
+    ]);
     expect(
       screen.getByRole("link", { name: /dado de baja/, hidden: true }),
     ).toHaveAttribute("href", "/appointments?date=2030-08-06");
@@ -502,6 +518,7 @@ describe("aviso de citas por recolocar", () => {
     const appointment = {
       scheduledAt: "2030-08-05T08:00:00.000Z",
       durationMinutes: 30,
+      status: "scheduled" as const,
       patientName: "Eva Ruiz",
       practitionerName: "Ana Pérez",
       practitionerHonorific: "Dra." as const,

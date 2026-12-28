@@ -38,6 +38,7 @@ const outside = [
     practitionerId: "ana",
     practitionerName: "Ana Pérez",
     practitionerHonorific: "Dra.",
+    status: "scheduled",
     reason: "absence",
   },
 ] as unknown as AppointmentOutsideSchedule[];
@@ -82,7 +83,8 @@ describe("Lo pendiente en Inicio", () => {
       screen.getByRole("button", { name: /^1 cita por recolocar/ }),
     );
     const dialog = screen.getByRole("dialog", { name: "Citas por recolocar" });
-    expect(dialog).toHaveTextContent("Dra. Ana Pérez está ausente");
+    expect(within(dialog).getByText("Profesional ausente")).toBeInTheDocument();
+    expect(within(dialog).getByText("Dra. Ana Pérez")).toBeInTheDocument();
     expect(
       within(dialog).getByRole("link", { name: /Paciente 2/ }),
     ).toHaveAttribute("href", "/appointments/2");

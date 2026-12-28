@@ -1,17 +1,12 @@
-import Link from "next/link";
-import {
-  clinicDateInputValue,
-  formatInClinicTimeZone,
-} from "@/lib/clinic-time";
-import { withHonorific } from "@/lib/doctor-name";
+import { AttentionTable } from "@/components/appointments/attention-table";
+import { RelocateActions } from "@/components/appointments/relocate-actions";
 import type { AppointmentOutsideSchedule } from "@/lib/types";
 import { NoticeDetails } from "@/components/ui/notice";
-import { cn } from "@/lib/utils";
 
 const REASONS: Record<AppointmentOutsideSchedule["reason"], string> = {
-  "practitioner-hours": "no pasa consulta a esa hora",
-  absence: "está ausente",
-  closure: "la clínica está cerrada",
+  "practitioner-hours": "Fuera de su horario",
+  absence: "Profesional ausente",
+  closure: "Clínica cerrada",
 };
 
 // Cambiar un horario o apuntar unas vacaciones no mueve las citas que ya
@@ -39,7 +34,7 @@ export function OutsideScheduleNotice({
     >
       <OutsideScheduleList
         appointments={appointments}
-        listClassName="max-h-64 overflow-y-auto"
+        listClassName="max-h-96 overflow-y-auto"
       />
     </NoticeDetails>
   );
@@ -59,37 +54,18 @@ export function OutsideScheduleList({
         Se dieron antes de cambiar un horario o de apuntar una ausencia. Siguen
         en la Agenda hasta que las cambies de hora o las canceles.
       </p>
-      <ul className={cn("mt-2 space-y-2", listClassName)}>
-        {appointments.map((a) => (
-          <li key={a.id}>
-            <Link
-              // La página de la cita no abre si el paciente está de baja; desde
-              // su día en la Agenda sí se puede cancelar.
-              href={
-                a.patientName
-                  ? `/appointments/${a.id}`
-                  : `/appointments?date=${clinicDateInputValue(a.scheduledAt)}`
-              }
-              className="font-medium underline"
-            >
-              {formatInClinicTimeZone(a.scheduledAt, {
-                weekday: "short",
-                day: "numeric",
-                month: "short",
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-              {" · "}
-              {a.patientName ?? "Paciente dado de baja"}
-            </Link>
-            {" — "}
-            {a.practitionerName && a.reason !== "closure"
-              ? `${withHonorific(a.practitionerName, a.practitionerHonorific)} `
-              : ""}
-            {REASONS[a.reason]}
-          </li>
-        ))}
-      </ul>
+      <AttentionTable
+        label="Citas por recolocar"
+        appointments={appointments}
+        className={listClassName}
+        detail={(a) => REASONS[a.reason]}
+        actions={(a) => (
+          <RelocateActions
+            appointmentId={a.id}
+            patientName={a.patientName ?? undefined}
+          />
+        )}
+      />
     </>
   );
 }
