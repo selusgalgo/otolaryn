@@ -1,11 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import {
-  ArchiveBoxIcon,
-  EyeIcon,
-  PencilIcon,
-} from "@heroicons/react/24/outline";
+import { ArchiveBoxIcon, PencilIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -78,13 +74,6 @@ export function PatientRowActions({
       <RowActions
         overflowLabel={`Más acciones para ${fullName}`}
         actions={[
-          {
-            id: "view",
-            label: `Ver ficha de ${fullName}`,
-            visibleLabel: "Ver ficha",
-            icon: <EyeIcon />,
-            href: `/patients/${patient.id}`,
-          },
           {
             id: "edit",
             label: `Editar a ${fullName}`,

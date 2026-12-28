@@ -9,6 +9,7 @@ import {
   HALF_STYLES,
   halfState,
   type HalfState,
+  PERIOD_CLASS,
   shiftMonth,
 } from "@/lib/roster";
 import type { Roster, RosterPractitionerDay } from "@/lib/types";
@@ -86,7 +87,7 @@ export function RosterLegend() {
           aria-hidden="true"
           className="flex h-4 w-3 flex-col divide-y overflow-hidden rounded-sm border"
         >
-          <span className="flex-1 bg-chart-3" />
+          <span className={cn("flex-1", HALF_STYLES.work.className)} />
           <span className="flex-1 bg-background" />
         </span>
         Arriba, la mañana; abajo, la tarde (desde las 15:00)
@@ -102,7 +103,10 @@ export function RosterLegend() {
       <span className="flex items-center gap-2">
         <span
           aria-hidden="true"
-          className="size-3 rounded-sm border border-foreground ring-1 ring-foreground/40"
+          className={cn(
+            "size-3 rounded-sm border border-foreground ring-1 ring-foreground/40",
+            PERIOD_CLASS,
+          )}
         />
         Turno por fechas
       </span>
@@ -127,7 +131,11 @@ export function DayHalves({
       <span
         className={cn(
           "flex-1",
-          state === "off" ? "bg-background" : HALF_STYLES[state].className,
+          state === "off"
+            ? "bg-background"
+            : state === "work" && day.period
+              ? PERIOD_CLASS
+              : HALF_STYLES[state].className,
         )}
       />
     );
@@ -147,15 +155,74 @@ export function DayHalves({
   );
 }
 
-// Una fila por profesional y una columna por día del mes. La columna del
-// nombre se queda fija al desplazarse en horizontal (móvil, meses de 31 días).
+// Semana anterior y siguiente, también por enlaces. Pasada la última del mes,
+// sigue en la primera del siguiente.
+export function RosterWeekNav({
+  month,
+  weeks,
+  index,
+  basePath,
+}: {
+  month: string;
+  weeks: string[][];
+  index: number;
+  basePath: string;
+}) {
+  const href = (delta: -1 | 1) => {
+    const next = index + delta;
+    if (next < 0) return `${basePath}?month=${shiftMonth(month, -1)}&week=last`;
+    if (next >= weeks.length)
+      return `${basePath}?month=${shiftMonth(month, 1)}&week=1`;
+    return `${basePath}?month=${month}&week=${next + 1}`;
+  };
+  const week = weeks[index];
+  const [first, last] = [week[0], week[week.length - 1]].map((date) =>
+    Number(date.slice(8)),
+  );
+  const linkClass =
+    "flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+  return (
+    <nav
+      aria-label="Cambiar de semana"
+      className="flex items-center justify-between rounded-lg border bg-background"
+    >
+      <Link
+        href={href(-1)}
+        scroll={false}
+        aria-label="Semana anterior"
+        className={linkClass}
+      >
+        <ChevronLeftIcon className="size-5" />
+      </Link>
+      <span className="text-sm font-medium">
+        {first === last ? `Día ${first}` : `Del ${first} al ${last}`} de{" "}
+        {monthTitle(month).toLowerCase()}
+      </span>
+      <Link
+        href={href(1)}
+        scroll={false}
+        aria-label="Semana siguiente"
+        className={linkClass}
+      >
+        <ChevronRightIcon className="size-5" />
+      </Link>
+    </nav>
+  );
+}
+
+// Una fila por profesional y una columna por día: los del mes o, en el móvil,
+// los de una semana (`dates`). La columna del nombre se queda fija al
+// desplazarse en horizontal (meses de 31 días).
 export function RosterGrid({
   roster,
   todayKey,
+  dates,
 }: {
   roster: Roster;
   todayKey: string;
+  dates?: string[];
 }) {
+  const shown = (day: { date: string }) => !dates || dates.includes(day.date);
   if (roster.practitioners.length === 0) {
     return (
       <EmptyState title="Todavía no hay profesionales que pasen consulta.">
@@ -165,7 +232,7 @@ export function RosterGrid({
   }
   return (
     <ScrollX
-      label="Cuadrante del mes"
+      label={dates ? "Cuadrante de la semana" : "Cuadrante del mes"}
       className="rounded-lg border bg-background"
     >
       <table className="w-full border-collapse text-xs">
@@ -177,11 +244,11 @@ export function RosterGrid({
           <tr>
             <th
               scope="col"
-              className="sticky left-0 z-10 min-w-36 border-b bg-background px-3 py-2 text-left font-medium text-muted-foreground"
+              className="sticky left-0 z-10 min-w-24 border-b md:min-w-36 bg-background px-3 py-2 text-left font-medium text-muted-foreground"
             >
               Profesional
             </th>
-            {roster.days.map(({ date }) => {
+            {roster.days.filter(shown).map(({ date }) => {
               const weekday = weekdayOf(date);
               return (
                 <th
@@ -216,11 +283,11 @@ export function RosterGrid({
             <tr key={p.practitionerId} className="border-b last:border-b-0">
               <th
                 scope="row"
-                className="sticky left-0 z-10 max-w-44 truncate bg-background px-3 py-2 text-left text-sm font-medium"
+                className="sticky left-0 z-10 max-w-28 bg-background px-3 break-words md:max-w-44 md:truncate py-2 text-left text-sm font-medium"
               >
                 {withHonorific(`${p.firstName} ${p.lastName}`, p.honorific)}
               </th>
-              {p.days.map((day) => {
+              {p.days.filter(shown).map((day) => {
                 const closures = closuresOn(roster, day.date);
                 const description = describeDay(day, closures);
                 return (
@@ -235,7 +302,7 @@ export function RosterGrid({
                     <DayHalves
                       day={day}
                       closures={closures}
-                      className="mx-auto h-8 w-6"
+                      className={dates ? "mx-auto h-11 w-7" : "mx-auto h-8 w-6"}
                     />
                     <span className="sr-only">
                       {dayLabel(day.date)}: {description}

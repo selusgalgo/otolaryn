@@ -2,7 +2,8 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { MySchedule } from "@/components/account/my-schedule";
 import type { Roster, RosterPractitionerDay } from "@/lib/types";
-import { RosterGrid, RosterMonthNav } from "./roster-grid";
+import { weekIndex, weeksOf } from "@/lib/roster";
+import { RosterGrid, RosterMonthNav, RosterWeekNav } from "./roster-grid";
 
 // Enero de 2027 empieza en viernes. Ana trabaja de mañanas, salvo un turno de
 // tardes el día 5; Luis tiene vacaciones el 4. El 6 es festivo.
@@ -106,6 +107,54 @@ describe("cuadrante del mes", () => {
       "href",
       "/appointments/roster?month=2027-02",
     );
+  });
+});
+
+describe("cuadrante por semanas (móvil)", () => {
+  const weeks = weeksOf(dates);
+
+  it("parte el mes de lunes a domingo", () => {
+    // Enero de 2027: del 1 (viernes) al 3, tres semanas enteras y del 25 al 31.
+    expect(weeks.map((week) => [week[0].slice(8), week.length])).toEqual([
+      ["01", 3],
+      ["04", 7],
+      ["11", 7],
+      ["18", 7],
+      ["25", 7],
+    ]);
+  });
+
+  it("abre por la semana de hoy y, en otro mes, por la primera", () => {
+    expect(weekIndex(weeks, undefined, "2027-01-20")).toBe(3);
+    expect(weekIndex(weeks, undefined, "2026-12-28")).toBe(0);
+    expect(weekIndex(weeks, "2", "2027-01-20")).toBe(1);
+    expect(weekIndex(weeks, "last", "2027-01-20")).toBe(4);
+    expect(weekIndex(weeks, "99", "2027-01-20")).toBe(3);
+  });
+
+  it("enseña solo los días de esa semana", () => {
+    render(
+      <RosterGrid roster={roster} todayKey="2027-01-04" dates={weeks[1]} />,
+    );
+    const ana = screen.getByRole("row", { name: /Dra\. Ana Pérez/ });
+    expect(within(ana).getAllByRole("cell")).toHaveLength(7);
+    expect(ana).toHaveTextContent("lunes, 4 de enero");
+    expect(ana).not.toHaveTextContent("lunes, 11 de enero");
+  });
+
+  it.each([
+    [0, "?month=2026-12&week=last", "?month=2027-01&week=2"],
+    [4, "?month=2027-01&week=4", "?month=2027-02&week=1"],
+  ])("la semana %i enlaza con las de al lado", (index, before, after) => {
+    render(
+      <RosterWeekNav month="2027-01" weeks={weeks} index={index} basePath="" />,
+    );
+    expect(
+      screen.getByRole("link", { name: "Semana anterior" }),
+    ).toHaveAttribute("href", before);
+    expect(
+      screen.getByRole("link", { name: "Semana siguiente" }),
+    ).toHaveAttribute("href", after);
   });
 });
 

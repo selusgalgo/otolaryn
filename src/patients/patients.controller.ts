@@ -86,14 +86,22 @@ export class PatientsController {
   }
 
   @Get()
-  findAll(@Query() query: ListPatientsQueryDto) {
-    return this.patients.findAll(
+  async findAll(
+    @Query() query: ListPatientsQueryDto,
+    @CurrentUser() user: CurrentUserPayload,
+  ) {
+    const result = await this.patients.findAll(
       query.page,
       query.pageSize,
       query.search,
       query.sortBy,
       query.sortDir,
     );
+    if (!query.withNextAppointment) return result;
+    return {
+      ...result,
+      data: await this.patients.withNextAppointment(result.data, user),
+    };
   }
 
   // Must come before @Get(':id') — Express matches routes in registration

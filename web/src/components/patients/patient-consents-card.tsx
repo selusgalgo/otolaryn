@@ -241,7 +241,7 @@ export function PatientConsentsCard({
           <p className="text-sm text-muted-foreground">
             La clínica aún no tiene cláusula informativa.{" "}
             <Link
-              href="/settings#consents"
+              href="/settings/consents"
               className="text-foreground underline underline-offset-2"
             >
               Añadirla en Configuración

@@ -13,7 +13,7 @@ const item = (
 ): SetupItem => ({
   key,
   label: `Paso ${key}`,
-  href: `/settings#${key}`,
+  href: `/settings/${key}`,
   required: true,
   done,
   ...extra,
@@ -53,7 +53,7 @@ describe("La configuración en Inicio", () => {
     expect(screen.getByText("Falta: dirección.")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Completar los datos" }),
-    ).toHaveAttribute("href", "/settings#pdf");
+    ).toHaveAttribute("href", "/settings/pdf");
   });
 
   it("los pasos se despliegan, con lo que falta enlazado y sin lo recomendado", () => {

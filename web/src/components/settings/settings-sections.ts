@@ -11,10 +11,9 @@ import {
 } from "@heroicons/react/24/outline";
 
 // Single list behind both the Configuración side menu (SettingsNav) and
-// each block on the page (SettingsSection), so a title or description is
-// only ever spelled out once. `id` is the block's anchor on /settings —
-// every block is on one scrolling page, each with its own save, and the
-// menu jumps between them.
+// each section's heading (SettingsSection), so a title or description is
+// only ever spelled out once. `id` is the section's URL (/settings/<id>):
+// one section at a time, each block in it with its own save.
 export const SETTINGS_SECTIONS: {
   id: string;
   title: string;
@@ -45,7 +44,8 @@ export const SETTINGS_SECTIONS: {
   {
     id: "appointments",
     title: "Citas",
-    description: "Las duraciones que puedes elegir al dar una cita.",
+    description:
+      "Los tipos de cita y las duraciones que puedes elegir al dar una.",
     icon: CalendarDaysIcon,
   },
   {
@@ -82,3 +82,27 @@ export const SETTINGS_SECTIONS: {
     icon: LockClosedIcon,
   },
 ];
+
+// La primera sección es la portada de Configuración.
+export function settingsHref(id: string): string {
+  return id === "setup" ? "/settings" : `/settings/${id}`;
+}
+
+// Bloques con ancla dentro de una sección.
+const SECTION_OF_ANCHOR: Record<string, string> = {
+  "clinic-hours": "schedule",
+  "practitioner-schedules": "schedule",
+  holidays: "schedule",
+  "appointment-types": "appointments",
+};
+
+// Configuración fue una sola página con anclas (/settings#consents). A dónde
+// lleva hoy un enlace o marcador de entonces; null si no es de aquellos.
+export function legacySettingsHref(hash: string): string | null {
+  const anchor = hash.replace(/^#/, "");
+  const section = SECTION_OF_ANCHOR[anchor];
+  if (section) return `${settingsHref(section)}#${anchor}`;
+  return SETTINGS_SECTIONS.some(({ id }) => id === anchor)
+    ? settingsHref(anchor)
+    : null;
+}

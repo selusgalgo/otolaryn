@@ -25,6 +25,9 @@ export type DrugAllergiesStatus =
   "sin_preguntar" | "sin_alergias" | "registradas";
 
 export interface Patient {
+  // Solo en la lista (withNextAppointment): la próxima cita pendiente que
+  // puede ver quien la pide.
+  nextAppointment?: { id: string; scheduledAt: string } | null;
   creationSource?: "unknown" | "manual" | "import" | "whatsapp";
   id: string;
   tenantId: string;

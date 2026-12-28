@@ -10,6 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 
 export interface RowAction {
   id: string;
@@ -27,11 +28,15 @@ export function RowActions({
   actions,
   overflowLabel = "Más acciones",
   reserveSpaceWhenEmpty = false,
+  alignWithMenu = false,
   triggerClassName,
 }: {
   actions: RowAction[];
   overflowLabel?: string;
   reserveSpaceWhenEmpty?: boolean;
+  // En una fila sin menú, deja su hueco: los botones quedan en columna con los
+  // de las demás.
+  alignWithMenu?: boolean;
   triggerClassName?: string;
 }) {
   const eligibleActions = actions.filter((action) => !action.overflowOnly);
@@ -60,7 +65,7 @@ export function RowActions({
               size={action.visibleLabel ? "sm" : "icon"}
               aria-label={action.label}
               title={action.label}
-              className={`${destructiveClass ?? ""} ${action.visibleLabel ? "h-8 gap-1 px-2 text-xs" : ""}`}
+              className={`${destructiveClass ?? ""} ${action.visibleLabel ? "h-8 gap-1 px-2 text-xs max-md:h-11" : "max-md:h-11"}`}
             >
               <Link href={action.href}>
                 {action.icon}
@@ -79,7 +84,7 @@ export function RowActions({
             title={action.label}
             onClick={action.onSelect}
             disabled={action.disabled}
-            className={`${destructiveClass ?? ""} ${action.visibleLabel ? "h-8 gap-1 px-2 text-xs" : ""}`}
+            className={`${destructiveClass ?? ""} ${action.visibleLabel ? "h-8 gap-1 px-2 text-xs max-md:h-11" : "max-md:h-11"}`}
           >
             {action.icon}
             {action.visibleLabel && <span>{action.visibleLabel}</span>}
@@ -87,6 +92,9 @@ export function RowActions({
         );
       })}
 
+      {alignWithMenu && overflowActions.length === 0 && (
+        <span aria-hidden="true" className="w-9 max-md:w-11" />
+      )}
       {overflowActions.length > 0 && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -95,7 +103,7 @@ export function RowActions({
               size="icon"
               aria-label={overflowLabel}
               title={overflowLabel}
-              className={triggerClassName}
+              className={cn("max-md:size-11", triggerClassName)}
             >
               <EllipsisVerticalIcon />
             </Button>

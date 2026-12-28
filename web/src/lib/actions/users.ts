@@ -106,7 +106,7 @@ export async function startPracticingAction(
     };
   }
   revalidatePath("/users");
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   revalidatePath("/dashboard");
   return {};
 }

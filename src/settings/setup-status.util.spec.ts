@@ -100,7 +100,7 @@ describe('hitos de la clínica', () => {
     expect(pdf).toMatchObject({
       done: false,
       hint: 'Falta: dirección, teléfono.',
-      href: '/settings#clinic-profile',
+      href: '/settings/clinic-profile',
     });
     expect(consultation.items.find((i) => i.key === 'insurers')).toMatchObject({
       done: false,
@@ -112,7 +112,7 @@ describe('hitos de la clínica', () => {
     const [, pending] = buildSetupMilestones(facts({ privacyNotices: 0 }));
     expect(pending.status).toBe('in_progress');
     expect(pending.items.find((i) => i.key === 'privacy-notice')).toMatchObject(
-      { done: false, required: true, href: '/settings#consents' },
+      { done: false, required: true, href: '/settings/consents' },
     );
     // Si ya estuvo lista (una clínica que ya funcionaba), requiere atención.
     const [, wasReady] = buildSetupMilestones(

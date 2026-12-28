@@ -1,76 +1,54 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
-import { SETTINGS_SECTIONS } from "./settings-sections";
+import {
+  legacySettingsHref,
+  SETTINGS_SECTIONS,
+  settingsHref,
+} from "./settings-sections";
 
-const LAST_ID = SETTINGS_SECTIONS[SETTINGS_SECTIONS.length - 1].id;
-
-// Configuración is one scrolling page of blocks (each saves on its own);
-// this menu jumps to a block and highlights whichever one is being read —
-// a vertical list on desktop, a sticky row of pills on mobile.
+// El menú de Configuración: lista a la izquierda en el ordenador y fila de
+// botones arriba en el móvil. Cada sección es una página; al cambiar con algo
+// sin guardar, el aviso de la app pregunta como en cualquier otro enlace.
 export function SettingsNav({
   whatsappEnabled = true,
 }: {
   whatsappEnabled?: boolean;
 }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const pillsRef = useRef<HTMLUListElement>(null);
   const sections = SETTINGS_SECTIONS.filter(
     (section) => whatsappEnabled || section.id !== "whatsapp-booking",
   );
-  const [activeId, setActiveId] = useState(SETTINGS_SECTIONS[0].id);
-  const pillsRef = useRef<HTMLUListElement>(null);
+  const activeId =
+    sections.find(({ id }) => settingsHref(id) === pathname)?.id ?? "setup";
 
+  // Los enlaces de cuando todo era una página (/settings#consents). El
+  // servidor no ve el ancla, así que solo se puede llevar a su sección aquí.
   useEffect(() => {
-    // Scroll-spy: the active block is the last one whose top has crossed a
-    // line 30% down the viewport. At the very bottom the last block wins
-    // even when it's too short to ever reach that line.
-    function update() {
-      const line = window.innerHeight * 0.3;
-      let current = SETTINGS_SECTIONS[0].id;
-      for (const { id } of SETTINGS_SECTIONS) {
-        const el = document.getElementById(id);
-        if (el && el.getBoundingClientRect().top <= line) current = id;
-      }
-      const atBottom =
-        window.innerHeight + window.scrollY >=
-        document.documentElement.scrollHeight - 2;
-      setActiveId(atBottom ? LAST_ID : current);
+    if (pathname !== "/settings") return;
+    function follow() {
+      const target = legacySettingsHref(window.location.hash);
+      if (target && target !== pathname) router.replace(target);
     }
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
-    return () => {
-      window.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
-    };
-  }, []);
+    follow();
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, [pathname, router]);
 
-  // Keep the active pill visible in the mobile row — scrolls only that
-  // row horizontally, never the page.
+  // Que el botón de la sección abierta se vea en la fila del móvil: mueve solo
+  // la fila, nunca la página.
   useEffect(() => {
     const row = pillsRef.current;
     const pill = row?.querySelector<HTMLElement>(
       `[data-section="${activeId}"]`,
     );
-    if (row && pill) {
-      row.scrollTo({ left: pill.offsetLeft - 16, behavior: "smooth" });
-    }
+    if (row && pill) row.scrollLeft = pill.offsetLeft - 16;
   }, [activeId]);
-
-  function jumpTo(event: React.MouseEvent<HTMLAnchorElement>, id: string) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    event.preventDefault();
-    const reduceMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    el.scrollIntoView({
-      behavior: reduceMotion ? "auto" : "smooth",
-      block: "start",
-    });
-    history.replaceState(null, "", `#${id}`);
-    setActiveId(id);
-  }
 
   return (
     // Sticky on the <nav> itself (a grid item spanning the whole page), not
@@ -83,25 +61,24 @@ export function SettingsNav({
     >
       {/* Mobile / tablet: row of pills */}
       <div className="-mx-4 bg-surface/95 px-4 py-2 backdrop-blur lg:hidden">
-        <ul ref={pillsRef} className="flex gap-2 overflow-x-auto">
+        <ul ref={pillsRef} className="relative flex gap-2 overflow-x-auto">
           {sections.map(({ id, title, icon: Icon }) => {
             const active = id === activeId;
             return (
               <li key={id} data-section={id} className="shrink-0">
-                <a
-                  href={`#${id}`}
-                  onClick={(e) => jumpTo(e, id)}
-                  aria-current={active ? "location" : undefined}
+                <Link
+                  href={settingsHref(id)}
+                  aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors",
+                    "flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors",
                     active
-                      ? "border-primary bg-primary text-primary-foreground"
+                      ? "border-primary bg-primary-tint text-primary"
                       : "border-border bg-card text-muted-foreground hover:text-foreground",
                   )}
                 >
                   <Icon className="size-4" />
                   {title}
-                </a>
+                </Link>
               </li>
             );
           })}
@@ -115,10 +92,9 @@ export function SettingsNav({
           const active = id === activeId;
           return (
             <li key={id}>
-              <a
-                href={`#${id}`}
-                onClick={(e) => jumpTo(e, id)}
-                aria-current={active ? "location" : undefined}
+              <Link
+                href={settingsHref(id)}
+                aria-current={active ? "page" : undefined}
                 className={cn(
                   "relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
                   active
@@ -133,7 +109,7 @@ export function SettingsNav({
                   )}
                 />
                 {title}
-              </a>
+              </Link>
             </li>
           );
         })}

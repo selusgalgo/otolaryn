@@ -109,7 +109,7 @@ export function buildSetupMilestones(facts: SetupFacts): SetupMilestone[] {
       label: 'Horario de la clínica',
       done: open && facts.hoursReviewed,
       required: true,
-      href: '/settings#clinic-hours',
+      href: '/settings/schedule#clinic-hours',
       ...(open &&
         !facts.hoursReviewed && {
           hint: 'Trae uno de serie (de lunes a viernes, mañana y tarde): revísalo y guárdalo.',
@@ -124,7 +124,7 @@ export function buildSetupMilestones(facts: SetupFacts): SetupMilestone[] {
       href:
         facts.practitioners === 0
           ? '/users'
-          : '/settings#practitioner-schedules',
+          : '/settings/schedule#practitioner-schedules',
       ...(facts.practitioners === 0 && {
         hint: 'Da de alta en Usuarios a quien pasa consulta o, si eres tú, márcalo en tu propio usuario.',
       }),
@@ -134,14 +134,14 @@ export function buildSetupMilestones(facts: SetupFacts): SetupMilestone[] {
       label: 'Al menos un tipo de cita',
       done: facts.appointmentTypes > 0,
       required: true,
-      href: '/settings#appointment-types',
+      href: '/settings/appointments#appointment-types',
     },
     {
       key: 'holidays',
       label: 'Festivos de tu comunidad',
       done: !!facts.holidayRegion,
       required: false,
-      href: '/settings#holidays',
+      href: '/settings/schedule#holidays',
       hint: 'Recomendado. Los nacionales ya están cargados.',
     },
   ];
@@ -158,7 +158,7 @@ export function buildSetupMilestones(facts: SetupFacts): SetupMilestone[] {
       label: 'Nombre, dirección y teléfono para los PDF',
       done: missing.length === 0,
       required: true,
-      href: '/settings#clinic-profile',
+      href: '/settings/clinic-profile',
       ...(missing.length > 0 && { hint: `Falta: ${missing.join(', ')}.` }),
     },
     {
@@ -171,7 +171,7 @@ export function buildSetupMilestones(facts: SetupFacts): SetupMilestone[] {
         clinic.healthRegistryNumber,
       ].every(filled),
       required: false,
-      href: '/settings#clinic-profile',
+      href: '/settings/clinic-profile',
       hint: 'Recomendado. Salen en los PDF si están.',
     },
     {
@@ -179,7 +179,7 @@ export function buildSetupMilestones(facts: SetupFacts): SetupMilestone[] {
       label: 'Cláusula informativa de protección de datos',
       done: facts.privacyNotices > 0,
       required: true,
-      href: '/settings#consents',
+      href: '/settings/consents',
       ...(facts.privacyNotices === 0 && {
         hint: 'Escribe o pega el texto de tu clínica para que lo firmen los pacientes.',
       }),
@@ -187,13 +187,13 @@ export function buildSetupMilestones(facts: SetupFacts): SetupMilestone[] {
     review(
       'antecedentes',
       'Antecedentes revisados',
-      '/settings#antecedentes',
+      '/settings/antecedentes',
       facts.antecedentsReview,
     ),
     review(
       'insurers',
       'Aseguradoras revisadas',
-      '/settings#insurance',
+      '/settings/insurance',
       facts.insurersReview,
     ),
   ];
@@ -223,21 +223,21 @@ export function buildSetupMilestones(facts: SetupFacts): SetupMilestone[] {
         label: 'Cuenta de WhatsApp conectada y activa',
         done: whatsapp.connected,
         required: true,
-        href: '/settings#whatsapp-booking',
+        href: '/settings/whatsapp-booking',
       },
       {
         key: 'whatsapp-rules',
         label: 'Profesionales y tipos de cita para WhatsApp',
         done: whatsapp.practitioners > 0 && whatsapp.whatsappTypes > 0,
         required: true,
-        href: '/settings#whatsapp-booking',
+        href: '/settings/whatsapp-booking',
       },
       {
         key: 'whatsapp-open',
         label: 'Reservas abiertas',
         done: whatsapp.clinicEnabled,
         required: true,
-        href: '/settings#whatsapp-booking',
+        href: '/settings/whatsapp-booking',
       },
     ];
     milestones.push({

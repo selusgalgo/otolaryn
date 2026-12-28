@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ChevronDownIcon,
   ChevronUpDownIcon,
@@ -28,11 +29,17 @@ import {
 } from "@/components/ui/table";
 import { InitialsAvatar } from "@/components/ui/initials-avatar";
 import { PatientRowActions } from "@/components/patients/patient-row-actions";
+import { formatInClinicTimeZone } from "@/lib/clinic-time";
 import { formatPhone } from "@/lib/phone";
 import { bulkDeletePatientsAction } from "@/lib/actions/patients";
 import type { InsuranceOption } from "@/lib/insurance";
 import type { Patient } from "@/lib/types";
-import { formatDateShort, formatDocumentId } from "@/lib/utils";
+import {
+  cn,
+  formatDateShort,
+  formatDocumentId,
+  formatLegacyId,
+} from "@/lib/utils";
 
 type PatientSortBy = "name" | "dateOfBirth";
 type SortDirection = "asc" | "desc";
@@ -40,6 +47,10 @@ type SortDirection = "asc" | "desc";
 interface PatientsTableProps {
   patients: Patient[];
   showOrigin: boolean;
+  // El título de la columna de la próxima cita («Próxima cita contigo» para
+  // cada profesional, que solo ve las suyas). Sin él, no hay columna: quien no
+  // tiene acceso a la Agenda no la ve.
+  nextAppointmentLabel?: string;
   emptyMessage: string;
   // recepcion can't archive (see the comment where this table is called) —
   // hides both the bulk "Dar de baja" path and the row menu's "Archivar",
@@ -97,6 +108,18 @@ function SortableHeader({
   );
 }
 
+function nextAppointmentText(patient: Patient): string {
+  return patient.nextAppointment
+    ? formatInClinicTimeZone(patient.nextAppointment.scheduledAt, {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "Sin cita";
+}
+
 // Selection lives entirely in this Client Component's own state — the page
 // around it stays a Server Component. Give this a `key` tied to whatever
 // changes the visible rows (page number, search term) from the parent, so
@@ -105,6 +128,7 @@ function SortableHeader({
 export function PatientsTable({
   patients,
   showOrigin,
+  nextAppointmentLabel,
   emptyMessage,
   canArchive,
   insuranceOptions,
@@ -112,6 +136,7 @@ export function PatientsTable({
   sortBy,
   sortDir = "asc",
 }: PatientsTableProps) {
+  const router = useRouter();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -124,6 +149,25 @@ export function PatientsTable({
   const allSelected =
     patients.length > 0 && patients.every((p) => selected.has(p.id));
   const someSelected = selected.size > 0 && !allSelected;
+
+  // Toda la fila abre la ficha con el ratón; con el teclado, el nombre es un
+  // enlace. No cuenta un clic en lo que ya hace otra cosa, ni los de los
+  // diálogos de la fila (React los sube hasta aquí aunque se pinten fuera), ni
+  // soltar el ratón tras seleccionar un teléfono para copiarlo.
+  function openFromRow(
+    event: React.MouseEvent<HTMLTableRowElement>,
+    href: string,
+  ) {
+    const target = event.target as Element;
+    if (
+      !event.currentTarget.contains(target) ||
+      target.closest("a, button, input, label, [data-row-ignore]") ||
+      window.getSelection()?.toString()
+    )
+      return;
+    if (event.metaKey || event.ctrlKey) window.open(href, "_blank", "noopener");
+    else router.push(href);
+  }
 
   function toggleAll() {
     setSelected(allSelected ? new Set() : new Set(patients.map((p) => p.id)));
@@ -230,7 +274,7 @@ export function PatientsTable({
           <TableHeader>
             <TableRow>
               {canArchive && (
-                <TableHead className="w-10">
+                <TableHead className="hidden w-10 md:table-cell">
                   <Checkbox
                     checked={
                       allSelected
@@ -254,18 +298,27 @@ export function PatientsTable({
                   sortDir={sortDir}
                 />
               </TableHead>
-              <TableHead>Documento</TableHead>
-              <TableHead>Teléfono</TableHead>
-              {showOrigin && <TableHead>Origen del alta</TableHead>}
-              <TableHead>
+              {nextAppointmentLabel && (
+                <TableHead className="hidden md:table-cell">
+                  {nextAppointmentLabel}
+                </TableHead>
+              )}
+              <TableHead className="hidden md:table-cell">Teléfono</TableHead>
+              <TableHead className="hidden lg:table-cell">Documento</TableHead>
+              <TableHead className="hidden lg:table-cell">
                 <SortableHeader
-                  label="Fecha de nacimiento"
+                  label="Nacimiento"
                   column="dateOfBirth"
                   search={search}
                   sortBy={sortBy}
                   sortDir={sortDir}
                 />
               </TableHead>
+              {showOrigin && (
+                <TableHead className="hidden xl:table-cell">
+                  Origen del alta
+                </TableHead>
+              )}
               <TableHead className="text-right">Acciones</TableHead>
             </TableRow>
           </TableHeader>
@@ -273,8 +326,8 @@ export function PatientsTable({
             {patients.length === 0 && (
               <TableRow>
                 <TableCell
-                  colSpan={(canArchive ? 6 : 5) + (showOrigin ? 1 : 0)}
-                  className="text-center text-muted-foreground"
+                  colSpan={8}
+                  className="text-center whitespace-normal text-muted-foreground"
                 >
                   {emptyMessage}
                 </TableCell>
@@ -284,9 +337,16 @@ export function PatientsTable({
               <TableRow
                 key={patient.id}
                 data-state={selected.has(patient.id) ? "selected" : undefined}
+                onClick={(event) =>
+                  openFromRow(event, `/patients/${patient.id}`)
+                }
+                className="cursor-pointer"
               >
                 {canArchive && (
-                  <TableCell>
+                  <TableCell
+                    data-row-ignore
+                    className="hidden cursor-default md:table-cell"
+                  >
                     <Checkbox
                       checked={selected.has(patient.id)}
                       onCheckedChange={() => toggleOne(patient.id)}
@@ -294,43 +354,62 @@ export function PatientsTable({
                     />
                   </TableCell>
                 )}
-                <TableCell>
-                  <Link
-                    href={`/patients/${patient.id}`}
-                    className="group flex items-center gap-3"
-                  >
+                <TableCell className="whitespace-normal md:whitespace-nowrap">
+                  <div className="flex items-center gap-3">
                     <InitialsAvatar
                       firstName={patient.firstName}
                       lastName={patient.lastName}
                       size="sm"
                     />
-                    <div>
-                      <div className="font-semibold group-hover:underline">
+                    <div className="min-w-0 space-y-1">
+                      <Link
+                        href={`/patients/${patient.id}`}
+                        className="font-semibold hover:underline"
+                      >
                         {patient.firstName} {patient.lastName}
-                      </div>
-                      {/* Nº de historia (legacy_id) — relaciona este paciente
-                          con sus filas en pacientes.xls/consultas.xls; el id
-                          interno (uuid) no aparece en el legado y no sirve
-                          para contrastar nada. Bajo el nombre en vez de en su
-                          propia columna. Desde el 24/09/2026 todo paciente
-                          nuevo recibe uno asignado automáticamente (ver
-                          PatientsService.create en el backend) — el "—" solo
-                          debería verse ya en pacientes creados antes de esa
-                          fecha. */}
-                      <div className="font-mono text-xs text-muted-foreground">
-                        {patient.legacyId ?? "—"}
+                      </Link>
+                      {/* Relaciona al paciente con sus papeles y con el
+                          programa anterior. */}
+                      {patient.legacyId && (
+                        <p className="text-xs text-muted-foreground">
+                          Nº de historia {formatLegacyId(patient.legacyId)}
+                        </p>
+                      )}
+                      {/* En el móvil no caben las columnas: lo que se busca al
+                          mirar la lista va debajo del nombre. */}
+                      <div className="text-xs text-muted-foreground md:hidden">
+                        {patient.phone && <p>{formatPhone(patient.phone)}</p>}
+                        {nextAppointmentLabel && patient.nextAppointment && (
+                          <p className="font-medium text-foreground">
+                            {nextAppointmentLabel}:{" "}
+                            {nextAppointmentText(patient)}
+                          </p>
+                        )}
                       </div>
                     </div>
-                  </Link>
+                  </div>
                 </TableCell>
-                <TableCell className="text-muted-foreground">
-                  {formatDocumentId(patient.documentId)}
-                </TableCell>
-                <TableCell className="text-muted-foreground">
+                {nextAppointmentLabel && (
+                  <TableCell
+                    className={cn(
+                      "hidden md:table-cell",
+                      !patient.nextAppointment && "text-muted-foreground",
+                    )}
+                  >
+                    {nextAppointmentText(patient)}
+                  </TableCell>
+                )}
+                <TableCell className="hidden text-muted-foreground md:table-cell">
                   {patient.phone ? formatPhone(patient.phone) : "-"}
                 </TableCell>
+                <TableCell className="hidden text-muted-foreground lg:table-cell">
+                  {formatDocumentId(patient.documentId)}
+                </TableCell>
+                <TableCell className="hidden text-muted-foreground lg:table-cell">
+                  {formatDateShort(patient.dateOfBirth)}
+                </TableCell>
                 {showOrigin && (
-                  <TableCell className="text-muted-foreground">
+                  <TableCell className="hidden text-muted-foreground xl:table-cell">
                     {
                       {
                         manual: "Manual",
@@ -341,10 +420,7 @@ export function PatientsTable({
                     }
                   </TableCell>
                 )}
-                <TableCell className="text-muted-foreground">
-                  {formatDateShort(patient.dateOfBirth)}
-                </TableCell>
-                <TableCell>
+                <TableCell data-row-ignore className="cursor-default">
                   <PatientRowActions
                     patient={patient}
                     canArchive={canArchive}

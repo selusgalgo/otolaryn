@@ -9,7 +9,12 @@ import { validate } from 'class-validator';
 import { Brackets, QueryFailedError, SelectQueryBuilder } from 'typeorm';
 import { AntecedenteType } from '../antecedentes/entities/antecedente-type.entity';
 import { PatientAntecedente } from '../antecedentes/entities/patient-antecedente.entity';
+import {
+  Appointment,
+  PENDING_APPOINTMENT_STATUSES,
+} from '../appointments/entities/appointment.entity';
 import { ClinicalEntry } from '../clinical-entries/entities/clinical-entry.entity';
+import type { CurrentUserPayload } from '../iam/current-user.decorator';
 import type {
   ImportJobProgress,
   RowOutcome,
@@ -43,6 +48,15 @@ import type {
 import { compactDocumentId, documentIdLetterError } from './document-id.util';
 import { assertCompletePhone, formatPhone } from '../shared/phone.util';
 
+// Los nombres se buscan sin tildes: «gomez» encuentra a «Gómez», y al revés.
+// Con translate() y no con unaccent, que habría que instalar en la base.
+const ACCENTED = 'áàäâãéèëêíìïîóòöôõúùüûñç';
+const PLAIN = 'aaaaaeeeeiiiiooooouuuunc';
+const withoutAccents = (column: string) =>
+  `translate(${column}, '${ACCENTED}${ACCENTED.toUpperCase()}', '${PLAIN}${PLAIN.toUpperCase()}')`;
+const stripAccents = (text: string) =>
+  text.normalize('NFD').replace(/\p{M}/gu, '');
+
 const UNIQUE_VIOLATION = '23505';
 
 export interface PaginatedResult<T> {
@@ -50,6 +64,11 @@ export interface PaginatedResult<T> {
   total: number;
   page: number;
   pageSize: number;
+}
+
+export interface NextAppointment {
+  id: string;
+  scheduledAt: Date;
 }
 
 export interface BulkDeleteResult {
@@ -86,8 +105,10 @@ export class PatientsService {
       qb.andWhere(
         new Brackets((sub) => {
           sub
-            .where(`p.firstName ILIKE :${param}`, { [param]: `%${term}%` })
-            .orWhere(`p.lastName ILIKE :${param}`, { [param]: `%${term}%` })
+            .where(`${withoutAccents('p.firstName')} ILIKE :${param}Name`, {
+              [`${param}Name`]: `%${stripAccents(term)}%`,
+            })
+            .orWhere(`${withoutAccents('p.lastName')} ILIKE :${param}Name`)
             .orWhere(`p.documentId ILIKE :${param}`, { [param]: `%${term}%` })
             .orWhere(`p.legacyId ILIKE :${param}`, { [param]: `%${term}%` })
             .orWhere(`p.phone ILIKE :${param}`, { [param]: `%${term}%` })
@@ -151,6 +172,42 @@ export class PatientsService {
 
     const [data, total] = await qb.getManyAndCount();
     return { data, total, page, pageSize };
+  }
+
+  // La próxima cita pendiente de cada paciente, con las mismas reglas que la
+  // agenda: cada profesional ve solo las suyas, y ninguna si no tiene acceso a
+  // la Agenda.
+  async withNextAppointment(
+    patients: Patient[],
+    user: CurrentUserPayload,
+  ): Promise<(Patient & { nextAppointment: NextAppointment | null })[]> {
+    const canSee = user.role !== 'profesional' || user.agendaAccess;
+    const next = new Map<string, NextAppointment>();
+    if (canSee && patients.length > 0) {
+      const qb = this.tenancyContext.manager
+        .getRepository(Appointment)
+        .createQueryBuilder('a')
+        .select(['a.id', 'a.patientId', 'a.scheduledAt'])
+        .distinctOn(['a.patientId'])
+        .where('a.patientId IN (:...ids)', { ids: patients.map((p) => p.id) })
+        .andWhere('a.status IN (:...pending)', {
+          pending: PENDING_APPOINTMENT_STATUSES,
+        })
+        .andWhere('a.scheduledAt >= now()')
+        .orderBy('a.patientId')
+        .addOrderBy('a.scheduledAt', 'ASC')
+        .addOrderBy('a.id', 'ASC');
+      if (user.role === 'profesional') {
+        qb.andWhere('a.practitionerId = :userId', { userId: user.userId });
+      }
+      for (const { id, patientId, scheduledAt } of await qb.getMany()) {
+        next.set(patientId, { id, scheduledAt });
+      }
+    }
+    return patients.map((patient) => ({
+      ...patient,
+      nextAppointment: next.get(patient.id) ?? null,
+    }));
   }
 
   // Same visibility rule as findAll, unpaginated — exporting is "give me

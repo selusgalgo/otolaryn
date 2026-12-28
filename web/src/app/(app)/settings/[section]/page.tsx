@@ -1,15 +1,45 @@
 import { redirect } from "next/navigation";
-import { SETTINGS_SECTIONS } from "@/components/settings/settings-sections";
+import { getCurrentUser } from "@/lib/auth";
+import {
+  AntecedentesSection,
+  AppointmentsSection,
+  ClinicProfileSection,
+  ConsentsSection,
+  InsuranceSection,
+  ScheduleSection,
+  SecuritySection,
+  WhatsappSection,
+} from "./sections";
 
-// Configuración used to give each section its own URL
-// (/settings/schedule, …). They're all blocks of /settings now — keep any
-// old link or bookmark working by landing on the matching block.
-export default async function LegacySettingsSectionPage({
+// Una sección de Configuración cada vez, elegida en el menú de layout.tsx.
+export default async function SettingsSectionPage({
   params,
 }: {
   params: Promise<{ section: string }>;
 }) {
-  const { section } = await params;
-  const known = SETTINGS_SECTIONS.some((s) => s.id === section);
-  redirect(known ? `/settings#${section}` : "/settings");
+  // Checked here too, not only in layout.tsx: layout and page render in
+  // parallel, so the page must not start fetching for a non-admin.
+  const me = await getCurrentUser();
+  if (me.role !== "admin") redirect("/dashboard");
+
+  switch ((await params).section) {
+    case "clinic-profile":
+      return <ClinicProfileSection />;
+    case "schedule":
+      return <ScheduleSection me={me} />;
+    case "appointments":
+      return <AppointmentsSection />;
+    case "whatsapp-booking":
+      return <WhatsappSection />;
+    case "antecedentes":
+      return <AntecedentesSection />;
+    case "insurance":
+      return <InsuranceSection />;
+    case "consents":
+      return <ConsentsSection />;
+    case "security":
+      return <SecuritySection />;
+    default:
+      redirect("/settings");
+  }
 }

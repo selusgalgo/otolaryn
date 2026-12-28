@@ -94,7 +94,7 @@ const setup: SetupState = {
         {
           key: "pdf",
           label: "Datos para los PDF",
-          href: "/settings#clinic-profile",
+          href: "/settings/clinic-profile",
           required: true,
           done: false,
         },

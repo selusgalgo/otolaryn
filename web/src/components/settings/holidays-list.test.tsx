@@ -50,10 +50,26 @@ beforeEach(() => {
 });
 
 describe("festivos", () => {
+  const yearBlock = (year: string) =>
+    screen.getByText(`Festivos de ${year}`).closest("details")!;
+
+  it("cada año va plegado, con cuántos hay", () => {
+    renderList();
+    for (const [year, count] of [
+      ["2026", 1],
+      ["2027", 2],
+    ] as const) {
+      expect(yearBlock(year).open).toBe(false);
+      expect(yearBlock(year)).toHaveTextContent(
+        `Festivos de ${year} (${count})`,
+      );
+    }
+  });
+
   it("los agrupa por año y dice de qué tipo es cada uno", () => {
     renderList();
-    const year2026 = screen.getByRole("region", { name: "2026" });
-    const year2027 = screen.getByRole("region", { name: "2027" });
+    const year2026 = yearBlock("2026");
+    const year2027 = yearBlock("2027");
     expect(within(year2026).getAllByRole("listitem")).toHaveLength(1);
     expect(year2026).toHaveTextContent("Natividad del Señor");
     expect(year2026).toHaveTextContent("viernes, 25 de diciembre · Nacional");
