@@ -128,10 +128,8 @@ function missingNewPatientFieldErrors(
   );
 }
 
-// Backs the Escritorio's mini-calendar: one call per visible month, called
-// imperatively from a Client Component on navigation (same pattern as
-// searchPatientsAction for PatientPicker) rather than a page reload. Reuses
-// the existing GET /appointments date-range filter — already scoped
+// Las citas de un mes, para ofrecer sus horas libres (getBookingMonthAction).
+// Reuses the existing GET /appointments date-range filter — already scoped
 // correctly per role server-side (profesional forced to their own,
 // admin/recepcion see the whole clinic unless practitionerId narrows it).
 // practitionerId is what turns the calendar's occupancy colors from "is
@@ -305,6 +303,7 @@ export async function createAppointmentAction(
 
   revalidatePath(`/patients/${patientId}`);
   revalidatePath("/appointments");
+  revalidatePath("/dashboard");
   return { success: true };
 }
 
@@ -424,6 +423,7 @@ export async function createAppointmentFromAgendaAction(
 
   revalidatePath(`/patients/${result.patientId}`);
   revalidatePath("/appointments");
+  revalidatePath("/dashboard");
   return { success: true };
 }
 
@@ -483,6 +483,7 @@ export async function updateAppointmentAction(
   revalidatePath("/appointments");
   revalidatePath(`/appointments/${id}`);
   revalidatePath(`/patients/${appointment.patientId}`);
+  revalidatePath("/dashboard");
   return { success: true };
 }
 
@@ -509,6 +510,7 @@ export async function cancelAppointmentInPlaceAction(
   }
   revalidatePath("/appointments");
   revalidatePath(`/appointments/${id}`);
+  revalidatePath("/dashboard");
   return { success: true };
 }
 
@@ -581,6 +583,7 @@ export async function deleteAppointmentInPlaceAction(
     };
   }
   revalidatePath("/appointments");
+  revalidatePath("/dashboard");
   return { success: true };
 }
 

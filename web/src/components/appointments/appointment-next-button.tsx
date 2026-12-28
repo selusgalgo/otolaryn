@@ -19,14 +19,12 @@ export function AppointmentNextButton({
   appointment,
   viewer,
   todayKey,
-  onChanged,
   prominent = false,
   className,
 }: {
   appointment: AgendaAppointment;
   viewer: AgendaViewer;
   todayKey: string;
-  onChanged?: () => void;
   // En el panel de la cita es siempre el botón principal.
   prominent?: boolean;
   className?: string;
@@ -35,7 +33,6 @@ export function AppointmentNextButton({
     appointmentId: appointment.id,
     status: appointment.status,
     patientName: appointment.patientName ?? undefined,
-    onChanged,
   });
   const consultation = useStartConsultation(appointment.id);
   const next = appointmentNextStep(appointment, viewer, todayKey);

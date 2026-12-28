@@ -6,6 +6,7 @@ import {
 import { withHonorific } from "@/lib/doctor-name";
 import type { AppointmentOutsideSchedule } from "@/lib/types";
 import { NoticeDetails } from "@/components/ui/notice";
+import { cn } from "@/lib/utils";
 
 const REASONS: Record<AppointmentOutsideSchedule["reason"], string> = {
   "practitioner-hours": "no pasa consulta a esa hora",
@@ -36,11 +37,29 @@ export function OutsideScheduleNotice({
           : `Hay ${appointments.length} citas por recolocar`
       }
     >
+      <OutsideScheduleList
+        appointments={appointments}
+        listClassName="max-h-64 overflow-y-auto"
+      />
+    </NoticeDetails>
+  );
+}
+
+// La misma lista, también en lo pendiente de Inicio.
+export function OutsideScheduleList({
+  appointments,
+  listClassName,
+}: {
+  appointments: AppointmentOutsideSchedule[];
+  listClassName?: string;
+}) {
+  return (
+    <>
       <p>
         Se dieron antes de cambiar un horario o de apuntar una ausencia. Siguen
         en la Agenda hasta que las cambies de hora o las canceles.
       </p>
-      <ul className="mt-2 max-h-64 space-y-2 overflow-y-auto">
+      <ul className={cn("mt-2 space-y-2", listClassName)}>
         {appointments.map((a) => (
           <li key={a.id}>
             <Link
@@ -71,6 +90,6 @@ export function OutsideScheduleNotice({
           </li>
         ))}
       </ul>
-    </NoticeDetails>
+    </>
   );
 }

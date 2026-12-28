@@ -35,7 +35,7 @@ export function UnclosedAppointmentsNotice({
   );
 }
 
-// La misma lista, también en el contador de Inicio.
+// La misma lista, también en lo pendiente de Inicio.
 export function UnclosedAppointmentsList({
   unclosed: { total, data },
   listClassName,

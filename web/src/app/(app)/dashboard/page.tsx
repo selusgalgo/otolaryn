@@ -1,159 +1,413 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { DraftBadge } from "@/components/clinical-entries/draft-badge";
-import { decodeJwtClaims } from "@/lib/jwt";
-import { getSessionToken } from "@/lib/session";
-import { AttentionTiles } from "@/components/dashboard/attention-tiles";
-import { HomeAgenda } from "@/components/dashboard/home-agenda";
-import { getMonthAppointmentsAction } from "@/lib/actions/appointments";
+import type { AppointmentTools } from "@/components/appointments/appointment-row-actions";
+import { NewAppointmentDialog } from "@/components/appointments/new-appointment-dialog";
+import { DraftsCard } from "@/components/dashboard/drafts-card";
+import { EntriesCard } from "@/components/dashboard/entries-card";
+import { FirstStepsCard } from "@/components/dashboard/first-steps-card";
+import { FreeSlotsCard } from "@/components/dashboard/free-slots-card";
+import { HomeViewSwitch } from "@/components/dashboard/home-view-switch";
+import { MyPatients } from "@/components/dashboard/my-patients";
+import {
+  PatientSearchCard,
+  PatientSearchDialog,
+} from "@/components/dashboard/patient-search";
+import {
+  PendingCard,
+  type PendingLink,
+} from "@/components/dashboard/pending-card";
+import { PractitionersTodayCard } from "@/components/dashboard/practitioners-today-card";
+import { SetupCard, SetupMiniCard } from "@/components/dashboard/setup-card";
+import { WaitingRoom } from "@/components/dashboard/waiting-room";
+import { WeekAhead } from "@/components/dashboard/week-ahead";
+import { PageHeader } from "@/components/layout/page-header";
+import { CreatePatientDialog } from "@/components/patients/create-patient-dialog";
+import { Card, CardContent } from "@/components/ui/card";
+import { agendaHref, shiftDays } from "@/lib/agenda-period";
+import { getActiveAntecedenteTypes } from "@/lib/antecedentes";
 import { apiFetch } from "@/lib/api";
 import {
   fetchAppointmentDefaults,
   fetchAppointmentTypes,
 } from "@/lib/appointment-defaults";
-import { agendaViewer, daySummaryText } from "@/lib/appointment-next-step";
+import {
+  agendaViewer,
+  daySummary,
+  daySummaryText,
+} from "@/lib/appointment-next-step";
+import { fetchAllAppointments } from "@/lib/appointments-range";
 import { getCurrentUser } from "@/lib/auth";
-import { canStartPracticing } from "@/lib/roles";
-import { canResumeAssistant } from "@/lib/setup-assistant";
-import { pendingSetupSteps } from "@/lib/setup-status";
-import { Button } from "@/components/ui/button";
-import { isDoctor, withHonorific } from "@/lib/doctor-name";
+import { parseDateKey } from "@/lib/calendar-grid";
 import {
   clinicDateInputValue,
+  clinicLocalToUtcIso,
   formatInClinicTimeZone,
 } from "@/lib/clinic-time";
-import { getPractitionerOptions } from "@/lib/practitioners";
+import { canWriteDraft, responsibleLabel } from "@/lib/consultation-people";
+import { isDoctor, withHonorific } from "@/lib/doctor-name";
 import {
-  canWriteDraft,
-  responsibleLabel,
-  writtenByLabel,
-} from "@/lib/consultation-people";
+  appointmentsOn,
+  daysAhead,
+  draftsToSign,
+  groupDrafts,
+  nextFreeSlots,
+  practitionersToday,
+  unconfirmedNextDay,
+  upcomingDays,
+} from "@/lib/home-day";
+import { homeViews, resolveHomeView, type HomeView } from "@/lib/home-view";
+import { getInsuranceOptions } from "@/lib/insurance";
+import { decodeJwtClaims } from "@/lib/jwt";
+import { getPractitionerOptions } from "@/lib/practitioners";
+import { canStartPracticing } from "@/lib/roles";
+import { getSessionToken } from "@/lib/session";
+import { setupProgress } from "@/lib/setup-status";
 import type {
-  ClinicalEntry,
+  AppointmentOutsideSchedule,
+  Paginated,
+  Patient,
   Schedule,
   SetupState,
   TodayDashboard,
   UnclosedAppointments,
 } from "@/lib/types";
-import { stripHtml, truncateText } from "@/lib/utils";
-import { PageHeader } from "@/components/layout/page-header";
-import { SetupMilestones } from "@/components/settings/setup-milestones";
-import { Badge } from "@/components/ui/badge";
 
-// Mismo tope que la columna Motivo de la tabla de Consultas — esta tarjeta
-// es más estrecha que esa tabla, pero vive al lado del calendario, no sola
-// a ancho completo.
-const MOTIVO_MAX_CHARS = 50;
+// Cuántas horas libres se ofrecen; el resto, en la Agenda.
+const NEXT_SLOTS = 6;
 
-// The clinic's own calendar day, not the executing process's — this page
-// renders server-side on a server in UTC, where reading the date directly off
-// `new Date()` would show the wrong day/month right around midnight Madrid
-// time.
-function todayIso(): string {
-  return clinicDateInputValue(new Date().toISOString());
+const longDay = (iso: string) =>
+  formatInClinicTimeZone(iso, { day: "numeric", month: "long" });
+
+// Mensajes de WhatsApp sin leer. null: la clínica no lo usa, o no se ha podido
+// saber; en la Agenda sigue estando.
+async function whatsappUnread(): Promise<number | null> {
+  try {
+    const { enabled } = await apiFetch<{ enabled: boolean }>(
+      "/whatsapp-booking/feature-status",
+    );
+    if (!enabled) return null;
+    const { count } = await apiFetch<{ count: number }>(
+      "/whatsapp-booking/activity/unread",
+    );
+    return count;
+  } catch {
+    return null;
+  }
 }
 
-function formatDateTime(iso: string): string {
-  return formatInClinicTimeZone(iso, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+const isPatientless = () =>
+  apiFetch<Paginated<Patient>>("/patients?page=1&pageSize=1").then(
+    ({ total }) => total === 0,
+    () => false,
+  );
+
+type Drafts = NonNullable<TodayDashboard["drafts"]>;
+
+function draftLinks(
+  view: HomeView,
+  drafts: Drafts,
+  userId?: string,
+): PendingLink[] {
+  if (view === "clinic") {
+    if (drafts.length === 0) return [];
+    return [
+      {
+        key: "drafts",
+        count: drafts.length,
+        label:
+          drafts.length === 1 ? "borrador sin firmar" : "borradores sin firmar",
+        detail: groupDrafts(drafts)
+          .map(
+            (group) =>
+              `${responsibleLabel(group.drafts[0]) ?? "Sin responsable"}: ${group.drafts.length}`,
+          )
+          .join(" · "),
+        href: "#borradores",
+        action: "Ver",
+      },
+    ];
+  }
+  const mine = draftsToSign(drafts, userId);
+  if (mine.length === 0) return [];
+  const oldest = mine.reduce((a, b) => (a.visitDate <= b.visitDate ? a : b));
+  return [
+    {
+      key: "drafts",
+      count: mine.length,
+      label:
+        mine.length === 1 ? "borrador por firmar" : "borradores por firmar",
+      detail:
+        mine.length === 1
+          ? `${oldest.patientName ?? "Paciente dado de baja"}, del ${longDay(oldest.visitDate)}`
+          : `El más antiguo, del ${longDay(oldest.visitDate)}`,
+      ...(mine.length === 1
+        ? {
+            href: `/patients/${oldest.patientId}/clinical-entries/${oldest.id}`,
+            action: "Firmar",
+          }
+        : { href: "#borradores", action: "Ver" }),
+    },
+  ];
 }
 
-export default async function DashboardPage() {
-  const date = todayIso();
-  const [todayYear, todayMonth] = date.split("-").map(Number); // todayMonth is 1-12
-  const me = await getCurrentUser();
-  // A profesional an admin has turned Agenda access off for loses the
-  // whole module — GET /appointments 403s for them now (AgendaAccessGuard),
-  // so this skips ever calling it instead of letting Promise.all below
-  // reject and take the whole page down with it.
+function QuickLinks() {
+  const links = [
+    ["Apuntar una ausencia", "/settings#practitioner-schedules"],
+    ["Cambiar el horario de la clínica", "/settings#clinic-hours"],
+    ["Ver el cuadrante de profesionales", "/appointments/roster"],
+    ["Añadir un usuario", "/users"],
+  ];
+  return (
+    <Card>
+      <CardContent>
+        <h2 className="mb-1 text-base font-semibold">Accesos rápidos</h2>
+        <ul>
+          {links.map(([label, href]) => (
+            <li key={href}>
+              <Link
+                href={href}
+                className="flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline lg:min-h-9"
+              >
+                {label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
+// Lo de hoy a la izquierda; a la derecha (debajo, en el móvil), lo pendiente y
+// los próximos días.
+function Columns({ main, aside }: { main: ReactNode; aside: ReactNode }) {
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid gap-4">{main}</div>
+      <div className="grid gap-4">{aside}</div>
+    </div>
+  );
+}
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>;
+}) {
+  // The clinic's own calendar day, not the executing process's — this page
+  // renders server-side on a server in UTC, where reading the date directly
+  // off `new Date()` would show the wrong day right around midnight Madrid
+  // time.
+  const now = new Date().toISOString();
+  const todayKey = clinicDateInputValue(now);
+  const days = upcomingDays(todayKey);
+  const [me, { view: requestedView }] = await Promise.all([
+    getCurrentUser(),
+    searchParams,
+  ]);
+  const userId = decodeJwtClaims(await getSessionToken())?.sub;
+  const views = homeViews(me);
+  const view = resolveHomeView(views, requestedView);
+  const isAdmin = me.role === "admin";
+  // Un administrador que pasa consulta ve la agenda de todos: en «Mis
+  // pacientes» solo se piden las suyas.
+  const onlyMine = view === "doctor" && isAdmin ? userId : undefined;
+  // A profesional an admin has turned Agenda access off for loses the whole
+  // module — GET /appointments 403s for them now (AgendaAccessGuard), so this
+  // skips ever calling it instead of letting Promise.all below reject and
+  // take the whole page down with it.
   const canSeeAgenda = me.role !== "profesional" || me.agendaAccess;
+  const managesAgenda = me.role !== "profesional";
+
   const [
     dashboard,
-    monthAppointments,
+    appointments,
     practitioners,
     schedule,
     unclosed,
+    outside,
+    unread,
     setup,
     appointmentDefaults,
     appointmentTypes,
+    insuranceOptions,
   ] = await Promise.all([
-    apiFetch<TodayDashboard>(`/dashboard/today?date=${date}`),
-    // Feeds the calendar's initial month — see HomeAgenda, which takes
-    // over with its own fetches (getMonthAppointmentsAction) on navigation.
+    apiFetch<TodayDashboard>(`/dashboard/today?date=${todayKey}`),
     canSeeAgenda
-      ? getMonthAppointmentsAction(todayYear, todayMonth - 1)
-      : Promise.resolve([]),
+      ? fetchAllAppointments(
+          clinicLocalToUtcIso(todayKey, "00:00"),
+          // Hasta justo antes de que empiece el octavo día.
+          new Date(
+            Date.parse(
+              clinicLocalToUtcIso(shiftDays(todayKey, days.length), "00:00"),
+            ) - 1,
+          ).toISOString(),
+          onlyMine,
+        )
+      : [],
     getPractitionerOptions(),
-    // Read-only for every tenant role here too (see SettingsController) —
-    // needed to color each day by occupancy, same as Agenda's calendar.
+    // Read-only for every tenant role here too (see SettingsController).
     apiFetch<Schedule>("/settings/schedule"),
     canSeeAgenda
-      ? apiFetch<UnclosedAppointments>("/appointments/unclosed")
-      : Promise.resolve({ total: 0, data: [] }),
+      ? apiFetch<UnclosedAppointments>(
+          `/appointments/unclosed${onlyMine ? `?practitionerId=${onlyMine}` : ""}`,
+        )
+      : { total: 0, data: [] },
+    managesAgenda
+      ? apiFetch<AppointmentOutsideSchedule[]>("/appointments/outside-schedule")
+      : [],
+    managesAgenda && view !== "doctor" ? whatsappUnread() : null,
     // La puesta en marcha solo la ve el administrador. Si falla, Inicio
     // sigue sin ella.
-    me.role === "admin"
+    isAdmin
       ? apiFetch<SetupState>("/settings/setup-status").catch(() => null)
-      : Promise.resolve(null),
+      : null,
     fetchAppointmentDefaults(),
     fetchAppointmentTypes(),
+    getInsuranceOptions(),
   ]);
 
   // Una clínica recién creada empieza por el asistente de configuración, hasta
   // que se termina o se deja para más tarde.
   if (setup?.assistant.status === "pending") redirect("/setup");
 
-  // clinicalEntries is null (not just empty) for recepcion — that widget
-  // doesn't render for that role at all, see below. La API ya trae el nombre
-  // del paciente: pedir aquí la ficha de cada uno quedaría en el registro de
-  // accesos como si se hubiera abierto.
-  function patientName(entry: { patientName?: string | null }): string {
-    return entry.patientName ?? "—";
-  }
-
-  const currentUserId = decodeJwtClaims(await getSessionToken())?.sub;
-  // La API los manda ordenados por profesional responsable (los que aún no
-  // tienen, al final): se agrupan sin reordenar.
-  const draftGroups: {
-    key: string;
-    drafts: NonNullable<TodayDashboard["drafts"]>;
-  }[] = [];
-  for (const draft of dashboard.drafts ?? []) {
-    const key = draft.practitionerUserId ?? "sin-responsable";
-    const last = draftGroups.at(-1);
-    if (last && last.key === key) {
-      last.drafts.push(draft);
-    } else {
-      draftGroups.push({ key, drafts: [draft] });
-    }
-  }
-  function groupLabel(draft: ClinicalEntry): string {
-    if (!draft.practitionerUserId) return "Sin profesional responsable";
-    if (draft.practitionerUserId === currentUserId) return "Tus borradores";
-    return responsibleLabel(draft) ?? "Profesional sin nombre";
-  }
-  const draftCount = dashboard.drafts?.length ?? 0;
-
-  const todayAppointments = monthAppointments.filter(
-    (a) => clinicDateInputValue(a.scheduledAt) === date,
-  );
-  // Las consultas de una cita de hoy ya están en su cita («Ver consulta»):
-  // aquí solo quedan las demás, por ejemplo la de alguien que vino sin cita.
-  const todayIds = new Set(todayAppointments.map((a) => a.id));
-  const otherEntries = (dashboard.clinicalEntries ?? []).filter(
-    (entry) => !entry.appointmentId || !todayIds.has(entry.appointmentId),
-  );
-  // Con la agenda ya lista, lo que falta de la puesta en marcha es un número;
-  // hasta entonces es lo primero que hay que hacer y sale entero.
   const agendaReady =
-    setup?.milestones.find((m) => m.key === "agenda")?.status === "done";
-  const setupSteps =
-    setup?.showOnDashboard && agendaReady
-      ? pendingSetupSteps(setup.milestones)
-      : 0;
+    !setup ||
+    setup.milestones.find((m) => m.key === "agenda")?.status === "done";
+  const pendingSetup =
+    setup?.showOnDashboard && setupProgress(setup.milestones).next
+      ? setup
+      : null;
+  // Sin ningún paciente no hay nada que enseñar: la configuración y por dónde
+  // empezar. Solo se pregunta si tampoco hay citas.
+  const starting =
+    isAdmin && appointments.length === 0 && (await isPatientless());
+  const antecedenteTypes = starting ? await getActiveAntecedenteTypes() : null;
+
+  const today = appointmentsOn(appointments, todayKey);
+  const practitionerIds = onlyMine
+    ? [onlyMine]
+    : practitioners?.map((p) => p.id);
+  const tools: AppointmentTools = {
+    viewer: agendaViewer(me.role, userId),
+    todayKey,
+    practitioners,
+    durationOptions: appointmentDefaults.durationOptions,
+    appointmentTypes,
+  };
+
+  // clinicalEntries y drafts son null (no solo vacíos) para recepción. En «Mis
+  // pacientes», un administrador ve solo los suyos.
+  const ownOnly = <T extends Drafts[number]>(entries: T[] | null): T[] =>
+    (entries ?? []).filter(
+      (entry) => !onlyMine || canWriteDraft(entry, userId),
+    );
+  const drafts = view === "desk" ? [] : ownOnly(dashboard.drafts);
+  const todayIds = new Set(dashboard.appointments?.map((a) => a.id));
+  const otherEntries =
+    view === "desk"
+      ? []
+      : ownOnly(dashboard.clinicalEntries).filter(
+          (entry) => !entry.appointmentId || !todayIds.has(entry.appointmentId),
+        );
+
+  const unconfirmed =
+    view === "desk" ? unconfirmedNextDay(appointments, todayKey) : null;
+  const whatsappNeedsAttention =
+    view === "clinic" &&
+    setup?.milestones.some(
+      (m) => m.key === "whatsapp" && m.status === "attention",
+    );
+  const pendingLinks: PendingLink[] = [
+    ...(unconfirmed
+      ? [
+          {
+            key: "unconfirmed",
+            count: unconfirmed.count,
+            label: `${
+              unconfirmed.count === 1 ? "cita" : "citas"
+            } sin confirmar ${
+              unconfirmed.dateKey === days[1]
+                ? "para mañana"
+                : `para el ${parseDateKey(
+                    unconfirmed.dateKey,
+                  ).toLocaleDateString("es-ES", { weekday: "long" })}`
+            }`,
+            detail: "Llama o escribe a los pacientes",
+            href: agendaHref(unconfirmed.dateKey, undefined, "day"),
+            action: "Ver",
+          },
+        ]
+      : []),
+    ...(unread
+      ? [
+          {
+            key: "whatsapp",
+            count: unread,
+            label:
+              unread === 1
+                ? "novedad de WhatsApp sin leer"
+                : "novedades de WhatsApp sin leer",
+            href: "/appointments/whatsapp",
+            action: "Ver",
+          },
+        ]
+      : []),
+    ...(whatsappNeedsAttention
+      ? [
+          {
+            key: "whatsapp-connection",
+            label: "WhatsApp requiere atención",
+            detail: "Las reservas o los recordatorios pueden estar parados",
+            href: "/settings#whatsapp-booking",
+            action: "Revisar",
+          },
+        ]
+      : []),
+    ...draftLinks(view, drafts, userId),
+  ];
+
+  const slots =
+    view === "desk"
+      ? nextFreeSlots(
+          days,
+          { appointments, schedule, practitioners },
+          appointmentDefaults.defaultDurationMinutes,
+          NEXT_SLOTS,
+        )
+      : null;
+
+  const search = { practitioners, insuranceOptions, canBook: canSeeAgenda };
+  const { total } = daySummary(today);
+  const summary = starting
+    ? "Vamos a preparar tu clínica"
+    : canSeeAgenda
+      ? view === "clinic" && total > 0
+        ? `${total === 1 ? "1 cita" : `${total} citas`} en la clínica`
+        : daySummaryText(today)
+      : null;
+
+  const pendingCard = (
+    <PendingCard
+      title={
+        view === "clinic" ? "Pendiente en la clínica" : "Te queda por hacer"
+      }
+      links={pendingLinks}
+      unclosed={unclosed}
+      outside={
+        onlyMine
+          ? outside.filter((a) => a.practitionerId === onlyMine)
+          : outside
+      }
+    />
+  );
+  const week = canSeeAgenda && (
+    <WeekAhead
+      days={daysAhead(days, appointments, schedule, practitionerIds)}
+      practitionerId={onlyMine}
+    />
+  );
 
   return (
     <div className="space-y-4">
@@ -168,174 +422,152 @@ export default async function DashboardPage() {
         }
         description={
           <span className="inline-block first-letter:uppercase">
-            {formatInClinicTimeZone(new Date().toISOString(), {
+            {formatInClinicTimeZone(now, {
               weekday: "long",
               day: "numeric",
               month: "long",
             })}
-            {canSeeAgenda && ` · ${daySummaryText(todayAppointments)}`}
+            {summary && ` · ${summary}`}
           </span>
+        }
+        actions={
+          !starting && (
+            <>
+              {view === "doctor" ? (
+                <PatientSearchDialog {...search} />
+              ) : (
+                <CreatePatientDialog
+                  insuranceOptions={insuranceOptions}
+                  triggerVariant="outline"
+                />
+              )}
+              {canSeeAgenda && (
+                <NewAppointmentDialog
+                  practitioners={practitioners}
+                  triggerVariant={view === "doctor" ? "outline" : undefined}
+                />
+              )}
+            </>
+          )
         }
       />
 
-      <AttentionTiles
-        unclosed={unclosed}
-        drafts={draftCount}
-        setupSteps={setupSteps}
-      />
+      {!starting && <HomeViewSwitch views={views} current={view} />}
 
-      {setup?.showOnDashboard && !agendaReady && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              Puesta en marcha de la clínica
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Lo que falta para dar citas y pasar consulta. Puedes hacerlo en
-              cualquier orden y dejarlo a medias; también está en{" "}
-              <Link href="/settings#setup" className="text-primary underline">
-                Configuración
-              </Link>
-              .
-            </p>
-            {canResumeAssistant(setup) && (
-              <Button asChild>
-                <Link href="/setup">Continuar la configuración guiada</Link>
-              </Button>
-            )}
-            <SetupMilestones
-              state={setup}
-              compact
-              canStartPracticing={canStartPracticing(me.role, me.staffFunction)}
-            />
-          </CardContent>
-        </Card>
-      )}
-
-      {canSeeAgenda && (
-        <HomeAgenda
-          initialYear={todayYear}
-          initialMonth={todayMonth - 1}
-          initialAppointments={monthAppointments}
-          practitioners={practitioners}
-          schedule={schedule}
-          viewer={agendaViewer(me.role, currentUserId)}
-          defaultDurationMinutes={appointmentDefaults.defaultDurationMinutes}
-          durationOptions={appointmentDefaults.durationOptions}
-          appointmentTypes={appointmentTypes}
+      {/* Entera en «Toda la clínica» y siempre que falte algo para dar citas;
+          en «Mis pacientes», si no, una línea a un lado. */}
+      {pendingSetup && (view === "clinic" || starting || !agendaReady) && (
+        <SetupCard
+          setup={pendingSetup}
+          canStartPracticing={canStartPracticing(me.role, me.staffFunction)}
+          defaultOpen={starting || !agendaReady}
         />
       )}
 
-      {dashboard.clinicalEntries !== null &&
-        (otherEntries.length > 0 || !canSeeAgenda) && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">
-                {canSeeAgenda ? "Otras consultas de hoy" : "Consultas de hoy"}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {otherEntries.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  Sin consultas registradas hoy.
-                </p>
-              ) : (
-                <ul className="divide-y">
-                  {otherEntries.map((entry) => (
-                    <li key={entry.id} className="py-2">
-                      <Link
-                        href={`/patients/${entry.patientId}/clinical-entries/${entry.id}`}
-                        className="flex items-center justify-between gap-4 hover:underline"
-                      >
-                        <span className="text-sm">
-                          <span className="font-bold">
-                            {patientName(entry)}
-                          </span>
-                          {" · "}
-                          {truncateText(
-                            stripHtml(entry.chiefComplaint ?? ""),
-                            MOTIVO_MAX_CHARS,
-                          )}
-                        </span>
-                        <Badge>{formatDateTime(entry.visitDate)}</Badge>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
-        )}
+      {isAdmin && (
+        <FirstStepsCard
+          show={starting}
+          agendaReady={agendaReady}
+          practitioners={practitioners}
+          insuranceOptions={insuranceOptions}
+          antecedenteTypes={antecedenteTypes ?? undefined}
+        />
+      )}
 
-      {/* Borradores de consulta pendientes: con contenido no caducan nunca, así
-          que siguen aquí hasta que se firman o se descartan. El profesional ve
-          los que escribe o de los que es responsable; el administrador, los de
-          cada profesional de la clínica, agrupados por responsable. */}
-      {dashboard.drafts !== null && draftCount > 0 && (
-        <Card id="borradores" className="scroll-mt-4">
-          <CardHeader>
-            <CardTitle className="text-base">
-              Borradores pendientes ({draftCount})
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {draftGroups.map((group) => (
-              <section key={group.key} aria-labelledby={`drafts-${group.key}`}>
-                <h3
-                  id={`drafts-${group.key}`}
-                  className="text-sm font-semibold"
-                >
-                  {groupLabel(group.drafts[0])}{" "}
-                  <span className="font-normal text-muted-foreground">
-                    ({group.drafts.length})
-                  </span>
-                </h3>
-                <ul className="divide-y">
-                  {group.drafts.map((draft) => (
-                    <li key={draft.id} className="py-2">
-                      <Link
-                        href={`/patients/${draft.patientId}/clinical-entries/${draft.id}`}
-                        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 hover:underline"
-                      >
-                        <span className="text-sm">
-                          <span className="font-bold">
-                            {patientName(draft)}
-                          </span>
-                          {" · "}
-                          {draft.chiefComplaint ? (
-                            truncateText(
-                              stripHtml(draft.chiefComplaint),
-                              MOTIVO_MAX_CHARS,
-                            )
-                          ) : (
-                            <span className="text-muted-foreground">
-                              Sin motivo todavía
-                            </span>
-                          )}
-                          {writtenByLabel(draft) && (
-                            <span className="block text-xs text-muted-foreground">
-                              {writtenByLabel(draft)}
-                            </span>
-                          )}
-                        </span>
-                        <span className="flex flex-wrap items-center gap-3">
-                          <DraftBadge savedAt={draft.draftUpdatedAt} />
-                          <span className="text-sm font-medium">
-                            {canWriteDraft(draft, currentUserId)
-                              ? "Continuar borrador →"
-                              : "Ver borrador →"}
-                          </span>
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </CardContent>
-        </Card>
+      {!starting && view === "doctor" && (
+        <Columns
+          main={
+            <>
+              {canSeeAgenda && (
+                <MyPatients
+                  appointments={today}
+                  lastVisits={dashboard.lastVisits}
+                  tools={tools}
+                  now={now}
+                />
+              )}
+              {(otherEntries.length > 0 || !canSeeAgenda) && (
+                <EntriesCard
+                  title={
+                    canSeeAgenda ? "Otras consultas de hoy" : "Consultas de hoy"
+                  }
+                  entries={otherEntries}
+                />
+              )}
+              <DraftsCard groups={groupDrafts(drafts)} currentUserId={userId} />
+            </>
+          }
+          aside={
+            <>
+              {pendingCard}
+              {pendingSetup && agendaReady && (
+                <SetupMiniCard setup={pendingSetup} />
+              )}
+              {week}
+            </>
+          }
+        />
+      )}
+
+      {!starting && view === "desk" && (
+        <>
+          <PatientSearchCard {...search} />
+          <Columns
+            main={<WaitingRoom appointments={today} tools={tools} />}
+            aside={
+              <>
+                {pendingCard}
+                <FreeSlotsCard
+                  next={slots}
+                  todayKey={todayKey}
+                  appointments={
+                    slots ? appointmentsOn(appointments, slots.dateKey) : []
+                  }
+                  schedule={schedule}
+                  defaultDurationMinutes={
+                    appointmentDefaults.defaultDurationMinutes
+                  }
+                  durationOptions={appointmentDefaults.durationOptions}
+                  appointmentTypes={appointmentTypes}
+                />
+              </>
+            }
+          />
+        </>
+      )}
+
+      {!starting && view === "clinic" && (
+        <Columns
+          main={
+            <>
+              <PractitionersTodayCard
+                todayKey={todayKey}
+                days={practitionersToday(
+                  practitioners ?? [],
+                  todayKey,
+                  today,
+                  schedule,
+                  appointmentDefaults.defaultDurationMinutes,
+                )}
+              />
+              {pendingCard}
+              <WaitingRoom appointments={today} tools={tools} />
+              {otherEntries.length > 0 && (
+                <EntriesCard
+                  title="Otras consultas de hoy"
+                  entries={otherEntries}
+                />
+              )}
+              <DraftsCard groups={groupDrafts(drafts)} currentUserId={userId} />
+            </>
+          }
+          aside={
+            <>
+              {week}
+              <QuickLinks />
+            </>
+          }
+        />
       )}
     </div>
   );

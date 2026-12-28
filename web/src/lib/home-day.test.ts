@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  daysAhead,
   draftsToSign,
   nextFreeSlots,
   nextPatient,
+  practitionersToday,
   unconfirmedNextDay,
   upcomingDays,
   waitingGroup,
@@ -20,6 +22,20 @@ const cita = (
   status,
   durationMinutes: 30,
   practitionerId,
+});
+
+// De lunes a viernes, de 9 a 13. El 15 de enero de 2030 es martes.
+const schedule: Schedule = {
+  days: Array.from({ length: 7 }, (_, weekday): DaySchedule => ({
+    weekday,
+    slots: weekday < 5 ? [{ startTime: "09:00", endTime: "13:00" }] : [],
+  })),
+};
+const person = (id: string) => ({
+  id,
+  label: id,
+  firstName: "",
+  lastName: "",
 });
 
 describe("a quién le toca", () => {
@@ -103,19 +119,6 @@ describe("los próximos huecos", () => {
     vi.useRealTimers();
   });
 
-  const schedule: Schedule = {
-    days: Array.from({ length: 7 }, (_, weekday): DaySchedule => ({
-      weekday,
-      slots: weekday < 5 ? [{ startTime: "09:00", endTime: "13:00" }] : [],
-    })),
-  };
-  const person = (id: string) => ({
-    id,
-    label: id,
-    firstName: "",
-    lastName: "",
-  });
-
   it("cada uno dice de quién es, y la misma hora puede salir dos veces", () => {
     const next = nextFreeSlots(
       upcomingDays(TODAY),
@@ -128,9 +131,11 @@ describe("los próximos huecos", () => {
       6,
     );
     expect(next?.dateKey).toBe(TODAY);
-    expect(
-      next?.slots.map((s) => `${s.time} ${s.practitioner?.id}`),
-    ).toEqual(["12:00 luis", "12:30 ana", "12:30 luis"]);
+    expect(next?.slots.map((s) => `${s.time} ${s.practitioner?.id}`)).toEqual([
+      "12:00 luis",
+      "12:30 ana",
+      "12:30 luis",
+    ]);
   });
 
   it("sin huecos hoy, los del siguiente día que tenga, aunque cambie el mes", () => {
@@ -159,7 +164,8 @@ describe("los borradores que le toca firmar a cada uno", () => {
     { id: "se-lo-escriben", authorUserId: "laura", practitionerUserId: "ana" },
     { id: "sin-responsable", authorUserId: "ana", practitionerUserId: null },
   ];
-  const ids = (userId?: string) => draftsToSign(drafts, userId).map((d) => d.id);
+  const ids = (userId?: string) =>
+    draftsToSign(drafts, userId).map((d) => d.id);
 
   // Inicio decía «4 borradores por firmar» a un administrador contando los de
   // todos, aunque solo los firma su responsable.
@@ -168,5 +174,108 @@ describe("los borradores que le toca firmar a cada uno", () => {
     expect(ids("luis")).toEqual(["de-otro", "para-otro"]);
     expect(ids("laura")).toEqual([]);
     expect(ids(undefined)).toEqual([]);
+  });
+});
+
+describe("los próximos días", () => {
+  const absence = {
+    startTime: null,
+    endTime: null,
+    startsOn: "2030-01-17",
+    endsOn: "2030-01-17",
+  };
+
+  it("cuántas citas hay cada uno y por qué no hay consulta", () => {
+    const days = daysAhead(
+      upcomingDays(TODAY),
+      [
+        cita("09:00", "completed"),
+        cita("10:00", "cancelled"),
+        cita("09:00", "scheduled", "2030-01-19"),
+      ],
+      {
+        ...schedule,
+        absences: [
+          { ...absence, practitionerId: null, holiday: "San Antón" },
+          {
+            ...absence,
+            practitionerId: "ana",
+            startsOn: "2030-01-18",
+            endsOn: "2030-01-18",
+          },
+        ],
+      },
+      ["ana"],
+    );
+    expect(days.map((d) => d.closed ?? d.count)).toEqual([
+      1,
+      0,
+      "Festivo: San Antón",
+      "Sin consulta",
+      // Sábado, pero con una cita dada: se dice que está.
+      1,
+      "Cerrado",
+      0,
+    ]);
+  });
+});
+
+describe("los profesionales hoy", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${TODAY}T09:00:00+01:00`));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("su horario, su primer hueco y cuántos lleva; y quién falta, hasta cuándo", () => {
+    const [ana, luis, eva] = practitionersToday(
+      [person("ana"), person("luis"), person("eva")],
+      TODAY,
+      [
+        cita("09:00", "completed"),
+        cita("09:30", "scheduled"),
+        cita("10:00", "cancelled"),
+      ],
+      {
+        ...schedule,
+        absences: [
+          {
+            practitionerId: "luis",
+            startsOn: "2030-01-10",
+            endsOn: "2030-01-20",
+            startTime: null,
+            endTime: null,
+          },
+          {
+            practitionerId: "eva",
+            startsOn: TODAY,
+            endsOn: TODAY,
+            startTime: "09:00",
+            endTime: "11:00",
+          },
+        ],
+      },
+      30,
+    );
+    expect(ana).toMatchObject({
+      hours: "09:00 a 13:00",
+      partialAbsence: null,
+      firstSlot: "10:00",
+      total: 2,
+      done: 1,
+    });
+    expect(luis).toMatchObject({
+      hours: null,
+      absentUntil: "2030-01-20",
+      firstSlot: null,
+    });
+    expect(eva).toMatchObject({
+      hours: "09:00 a 13:00",
+      partialAbsence: "ausente de 09:00 a 11:00",
+      absentUntil: null,
+      firstSlot: "11:00",
+    });
   });
 });

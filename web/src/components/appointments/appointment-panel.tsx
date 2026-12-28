@@ -204,7 +204,6 @@ function PanelBody({
           appointment={appointment}
           viewer={tools.viewer}
           todayKey={tools.todayKey}
-          onChanged={tools.onChanged}
           prominent
         />
         {appointment.patientName && (

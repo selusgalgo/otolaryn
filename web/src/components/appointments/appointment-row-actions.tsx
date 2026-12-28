@@ -52,9 +52,6 @@ export interface AppointmentTools {
   practitioners?: PractitionerOption[] | null;
   durationOptions: number[];
   appointmentTypes?: AppointmentType[];
-  // Para quien guarda las citas en su propio estado (Inicio); la Agenda se
-  // refresca sola (revalidatePath).
-  onChanged?: () => void;
 }
 
 // Todo lo que se puede hacer con una cita además de su paso siguiente, con sus
@@ -72,7 +69,6 @@ export function useAppointmentActions(
     practitioners,
     durationOptions,
     appointmentTypes,
-    onChanged,
   }: AppointmentTools,
 ): { actions: RowAction[]; dialogs: ReactNode } {
   const patientName = appointment.patientName ?? undefined;
@@ -80,7 +76,6 @@ export function useAppointmentActions(
     appointmentId: appointment.id,
     status: appointment.status,
     patientName,
-    onChanged,
   });
   const consultation = useStartConsultation(appointment.id);
   const [editOpen, setEditOpen] = useState(false);
@@ -114,7 +109,6 @@ export function useAppointmentActions(
         return;
       }
       close();
-      onChanged?.();
     });
   }
 
@@ -219,7 +213,6 @@ export function useAppointmentActions(
             onSuccess={() => {
               editDirtyRef.current = false;
               setEditOpen(false);
-              onChanged?.();
             }}
           />
         </DialogContent>

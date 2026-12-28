@@ -264,6 +264,19 @@ export function computeDayOccupancy(
   return occupied >= PARTIAL_THRESHOLD ? "partial" : "free";
 }
 
+// El nombre del festivo de la clínica ese día, si lo es.
+export function holidayOn(dateKey: string, schedule: Schedule): string | null {
+  return (
+    schedule.absences?.find(
+      (a) =>
+        a.holiday &&
+        a.practitionerId === null &&
+        a.startsOn <= dateKey &&
+        dateKey <= a.endsOn,
+    )?.holiday ?? null
+  );
+}
+
 // Por qué un día no tiene consulta, para quien la clínica no cierra pero sí
 // libra o está ausente.
 export function closedDayMessage(
@@ -271,14 +284,7 @@ export function closedDayMessage(
   schedule: Schedule,
   practitionerIds?: string[],
 ): string {
-  const dateKey = toDateKey(date);
-  const holiday = schedule.absences?.find(
-    (a) =>
-      a.holiday &&
-      a.practitionerId === null &&
-      a.startsOn <= dateKey &&
-      dateKey <= a.endsOn,
-  )?.holiday;
+  const holiday = holidayOn(toDateKey(date), schedule);
   if (holiday) return `Festivo: ${holiday}`;
   if (!practitionerIds) return "No hay consulta este día";
   if (workingHours(date, schedule).open.length === 0) {
@@ -320,7 +326,7 @@ function nextFreeStart(
   return starts.find((start) => canStart(calendar, start, duration)) ?? null;
 }
 
-function minutesToTime(minutes: number): string {
+export function minutesToTime(minutes: number): string {
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
 

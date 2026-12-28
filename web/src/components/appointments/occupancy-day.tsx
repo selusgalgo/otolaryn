@@ -19,14 +19,11 @@ interface OccupancyDayButtonProps {
   isActive: boolean;
   isToday: boolean;
   isPast: boolean;
-  // Inicio no deja elegir un día pasado; la Agenda sí, para ver el historial.
-  disabled?: boolean;
   onClick: () => void;
   className?: string;
 }
 
-// Un día del mes con su ocupación, igual en la Agenda y en Inicio: fondo gris
-// si se puede dar cita y un punto de color si tiene citas.
+// Un día del mes con su ocupación: fondo gris si se puede dar cita y un punto de color si tiene citas.
 export function OccupancyDayButton({
   date,
   appointments,
@@ -35,7 +32,6 @@ export function OccupancyDayButton({
   isActive,
   isToday,
   isPast,
-  disabled = false,
   onClick,
   className,
 }: OccupancyDayButtonProps) {
@@ -81,14 +77,12 @@ export function OccupancyDayButton({
         .join(". ")}
       aria-pressed={isActive}
       aria-current={isToday ? "date" : undefined}
-      disabled={disabled}
       onClick={onClick}
       className={cn(
         "relative flex h-12 w-full items-center justify-center rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
         isBookable
           ? "bg-muted font-semibold text-foreground hover:bg-secondary"
           : "text-muted-foreground hover:bg-muted",
-        disabled && "cursor-not-allowed opacity-50 hover:bg-transparent",
         isToday && "font-bold ring-1 ring-inset ring-primary",
         isActive && "bg-primary text-primary-foreground hover:bg-primary",
         className,
@@ -115,7 +109,7 @@ export function OccupancyDayButton({
   );
 }
 
-// La leyenda de los puntos, la misma en la Agenda y en Inicio.
+// La leyenda de los puntos.
 export function OccupancyLegend() {
   return (
     <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">

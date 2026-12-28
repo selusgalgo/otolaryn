@@ -11,12 +11,6 @@ export const SETUP_STATUS_LABELS: Record<SetupStatus, string> = {
   attention: "Requiere atención",
 };
 
-// Lo que falta de la puesta en marcha, sin contar lo opcional: el número del
-// contador de Inicio.
-export function pendingSetupSteps(milestones: SetupMilestone[]): number {
-  return requiredSetupItems(milestones).filter((item) => !item.done).length;
-}
-
 export interface SetupProgress {
   done: number;
   total: number;

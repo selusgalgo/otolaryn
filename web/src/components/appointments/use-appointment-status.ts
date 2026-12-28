@@ -23,8 +23,8 @@ export function useAppointmentStatus({
   appointmentId: string;
   status: AppointmentStatus;
   patientName?: string;
-  // Inicio guarda las citas del mes en su propio estado: así se entera del
-  // cambio sin volver a pedirlas. La Agenda se refresca sola (revalidatePath).
+  // Inicio y la Agenda se refrescan solos (revalidatePath): esto es para quien
+  // guarde la cita en su propio estado.
   onChanged?: (status: AppointmentStatus) => void;
 }) {
   const [pending, startTransition] = useTransition();
