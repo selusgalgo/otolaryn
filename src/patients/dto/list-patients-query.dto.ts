@@ -38,4 +38,10 @@ export class ListPatientsQueryDto {
   @IsOptional()
   @IsIn(['asc', 'desc'])
   sortDir?: SortDirection;
+
+  // Añade a cada paciente su próxima cita. Solo la pide la lista: los
+  // buscadores no la enseñan.
+  @IsOptional()
+  @IsIn(['true'])
+  withNextAppointment?: 'true';
 }

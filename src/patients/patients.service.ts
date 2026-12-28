@@ -9,7 +9,12 @@ import { validate } from 'class-validator';
 import { Brackets, QueryFailedError, SelectQueryBuilder } from 'typeorm';
 import { AntecedenteType } from '../antecedentes/entities/antecedente-type.entity';
 import { PatientAntecedente } from '../antecedentes/entities/patient-antecedente.entity';
+import {
+  Appointment,
+  PENDING_APPOINTMENT_STATUSES,
+} from '../appointments/entities/appointment.entity';
 import { ClinicalEntry } from '../clinical-entries/entities/clinical-entry.entity';
+import type { CurrentUserPayload } from '../iam/current-user.decorator';
 import type {
   ImportJobProgress,
   RowOutcome,
@@ -50,6 +55,11 @@ export interface PaginatedResult<T> {
   total: number;
   page: number;
   pageSize: number;
+}
+
+export interface NextAppointment {
+  id: string;
+  scheduledAt: Date;
 }
 
 export interface BulkDeleteResult {
@@ -151,6 +161,42 @@ export class PatientsService {
 
     const [data, total] = await qb.getManyAndCount();
     return { data, total, page, pageSize };
+  }
+
+  // La próxima cita pendiente de cada paciente, con las mismas reglas que la
+  // agenda: cada profesional ve solo las suyas, y ninguna si no tiene acceso a
+  // la Agenda.
+  async withNextAppointment(
+    patients: Patient[],
+    user: CurrentUserPayload,
+  ): Promise<(Patient & { nextAppointment: NextAppointment | null })[]> {
+    const canSee = user.role !== 'profesional' || user.agendaAccess;
+    const next = new Map<string, NextAppointment>();
+    if (canSee && patients.length > 0) {
+      const qb = this.tenancyContext.manager
+        .getRepository(Appointment)
+        .createQueryBuilder('a')
+        .select(['a.id', 'a.patientId', 'a.scheduledAt'])
+        .distinctOn(['a.patientId'])
+        .where('a.patientId IN (:...ids)', { ids: patients.map((p) => p.id) })
+        .andWhere('a.status IN (:...pending)', {
+          pending: PENDING_APPOINTMENT_STATUSES,
+        })
+        .andWhere('a.scheduledAt >= now()')
+        .orderBy('a.patientId')
+        .addOrderBy('a.scheduledAt', 'ASC')
+        .addOrderBy('a.id', 'ASC');
+      if (user.role === 'profesional') {
+        qb.andWhere('a.practitionerId = :userId', { userId: user.userId });
+      }
+      for (const { id, patientId, scheduledAt } of await qb.getMany()) {
+        next.set(patientId, { id, scheduledAt });
+      }
+    }
+    return patients.map((patient) => ({
+      ...patient,
+      nextAppointment: next.get(patient.id) ?? null,
+    }));
   }
 
   // Same visibility rule as findAll, unpaginated — exporting is "give me
