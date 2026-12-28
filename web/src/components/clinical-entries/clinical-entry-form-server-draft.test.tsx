@@ -232,7 +232,9 @@ describe("ClinicalEntryForm — borrador en el servidor (solo altas)", () => {
       fireEvent.click(screen.getByRole("button", { name: "Guardar borrador" }));
     });
     expect(save).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(/Borrador guardado a las/)).toBeInTheDocument();
+    expect(screen.getByTestId("draft-status")).toHaveTextContent(
+      /Borrador guardado a las/,
+    );
   });
 
   // Fase 1 · borradores: la hora del guardado, junto a los botones.
@@ -253,7 +255,7 @@ describe("ClinicalEntryForm — borrador en el servidor (solo altas)", () => {
     renderForm({ save: vi.fn<Save>(), draftId: "d1", savedAt: null });
     expect(document.body.textContent).not.toMatch(/se borra|caduca|10 días/i);
     expect(screen.getByTestId("draft-status")).toHaveTextContent(
-      "Sin guardar todavía",
+      "Se guarda solo, como borrador, mientras escribes",
     );
   });
 });

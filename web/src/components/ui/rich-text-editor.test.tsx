@@ -45,6 +45,17 @@ describe("RichTextEditor — barra de herramientas", () => {
     }
   });
 
+  // El resumen clínico vacío preguntaba «¿Descartar los cambios?» al cancelar
+  // sin haber escrito nada.
+  it.each(["", "Texto antiguo sin formato"])(
+    "abrirlo con «%s» no cuenta como un cambio",
+    async (value) => {
+      const onChange = await renderEditor(value);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  );
+
   it("Título, Subtítulo y Apartado guardan h1, h2 y h3, y Texto normal vuelve a párrafo", async () => {
     const onChange = await renderEditor("<p>Hola</p>");
     const user = userEvent.setup();
@@ -108,6 +119,19 @@ describe("RichTextEditor — teclado y lectores de pantalla", () => {
     );
   });
 
+  // Cada campo enseñaba su barra: cinco iguales en la misma pantalla.
+  it("la barra solo se ve en el campo donde se escribe o con su menú abierto", async () => {
+    await renderEditor("<p>Hola</p>");
+    expect(screen.getByRole("toolbar").parentElement).toHaveClass(
+      "group/editor",
+    );
+    expect(screen.getByRole("toolbar")).toHaveClass(
+      "invisible",
+      "group-focus-within/editor:visible",
+      "has-[[aria-expanded=true]]:visible",
+    );
+  });
+
   it("la barra de formato es una sola parada del tabulador y se recorre con las flechas", async () => {
     await renderEditor("<p>Hola</p>");
     const user = userEvent.setup();
@@ -116,6 +140,9 @@ describe("RichTextEditor — teclado y lectores de pantalla", () => {
     expect(buttons).toHaveLength(6);
     expect(buttons.filter((b) => b.tabIndex === 0)).toHaveLength(1);
 
+    // Primero se escribe; un Tab más y se llega a la barra.
+    await user.tab();
+    expect(document.querySelector(".ProseMirror")).toHaveFocus();
     await user.tab();
     expect(screen.getByRole("button", { name: "Negrita" })).toHaveFocus();
     await user.keyboard("{ArrowRight}");
@@ -129,9 +156,5 @@ describe("RichTextEditor — teclado y lectores de pantalla", () => {
     expect(buttons.filter((b) => b.tabIndex === 0)).toEqual([
       screen.getByRole("button", { name: "Cita" }),
     ]);
-
-    // Un Tab más y ya se escribe.
-    await user.tab();
-    expect(document.querySelector(".ProseMirror")).toHaveFocus();
   });
 });

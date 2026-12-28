@@ -148,6 +148,14 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("ConsultaWorkspace", () => {
+  it("al cerrar con Escape, el foco vuelve a la fila de la consulta", () => {
+    renderWorkspace();
+    fireEvent.click(screen.getByRole("link", { name: "Abrir e2" }));
+    expect(panel()).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByRole("link", { name: "Abrir e2" })).toHaveFocus();
+  });
+
   it("un clic en la consulta abre el panel con fecha, doctor y campos, y lo refleja en la URL", () => {
     renderWorkspace();
     expect(screen.queryByRole("complementary")).not.toBeInTheDocument();

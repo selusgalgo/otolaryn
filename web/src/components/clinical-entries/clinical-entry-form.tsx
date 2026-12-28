@@ -716,19 +716,19 @@ export function ClinicalEntryForm({
 
   // Junto a los botones (también en el pie fijo del panel), para que se vea
   // sin subir: cuándo quedó guardado el borrador o por qué no se pudo guardar.
+  const draftText = serverSavedAt
+    ? `Borrador guardado a las ${formatInClinicTimeZone(serverSavedAt, {
+        hour: "2-digit",
+        minute: "2-digit",
+      })}`
+    : "Se guarda solo, como borrador, mientras escribes";
   const draftStatus = serverDraft && (
     <p
       aria-live="polite"
       data-testid="draft-status"
       className={`text-sm ${syncError ? "text-destructive" : "text-muted-foreground"}`}
     >
-      {syncError ??
-        (serverSavedAt
-          ? `Borrador guardado a las ${formatInClinicTimeZone(serverSavedAt, {
-              hour: "2-digit",
-              minute: "2-digit",
-            })}`
-          : "Sin guardar todavía")}
+      {syncError ?? draftText}
     </p>
   );
 
@@ -815,7 +815,12 @@ export function ClinicalEntryForm({
             >
               Descartar
             </Button>
-            <Button type="button" size="sm" onClick={acceptPendingDraft}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={acceptPendingDraft}
+            >
               Restaurar
             </Button>
           </div>
@@ -829,13 +834,6 @@ export function ClinicalEntryForm({
           No se puede guardar una copia automática en este dispositivo
           (almacenamiento lleno o bloqueado). Guarda la consulta cuanto antes o
           copia el texto antes de salir de esta página.
-        </p>
-      )}
-      {serverDraft && (
-        <p className="rounded-lg border border-input bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
-          Mientras escribes se guarda como borrador: aparece en la ficha del
-          paciente y en Inicio con la etiqueta «Borrador» hasta que lo firmes o
-          lo descartes, para que puedas seguir desde cualquier ordenador.
         </p>
       )}
       {!visitDetailsMissing && values.visitDate && (
@@ -856,6 +854,13 @@ export function ClinicalEntryForm({
           >
             Cambiar fecha o profesional
           </Button>
+          {/* También junto a los botones, que quedan al final: ahí es donde se
+              anuncia a los lectores de pantalla. */}
+          {serverDraft && !syncError && (
+            <span aria-hidden className="text-muted-foreground sm:ml-auto">
+              {draftText}
+            </span>
+          )}
         </div>
       )}
       {/* Plegados siguen en el formulario: se envían igual. */}

@@ -1,8 +1,13 @@
 "use client";
 
-import { useActionState, useEffect, useState, type ReactNode } from "react";
+import {
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
-import { PencilIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -51,30 +56,49 @@ const CREATION_SOURCE_LABEL = {
   unknown: "Desconocido",
 } as const;
 
-// Una fila "Etiqueta   valor" del bloque de datos: etiqueta en negrita a
-// ancho fijo y valor en gris al lado, como una ficha en papel. El valor
-// puede partir línea (direcciones, emails largos) sin empujar la etiqueta.
-function InfoRow({ label, children }: { label: string; children?: ReactNode }) {
-  const empty = children === undefined || children === null || children === "";
+// Una fila "Etiqueta   valor" del bloque de datos: etiqueta en gris a ancho
+// fijo y valor al lado, como una ficha en papel. El valor puede partir línea
+// (direcciones, emails largos) sin empujar la etiqueta.
+function InfoRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[7.25rem_minmax(0,1fr)] gap-x-3">
-      <dt className="font-medium text-foreground">{label}</dt>
-      <dd className="break-words text-muted-foreground">
-        {empty ? "—" : children}
-      </dd>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 break-words text-foreground">{children}</dd>
     </div>
   );
 }
 
-// Grupo de filas separado del anterior por una línea fina: datos
-// personales / contacto / administrativos, para que la lista no sea un
-// bloque continuo de quince filas iguales.
-function InfoGroup({ children }: { children: ReactNode }) {
-  return (
-    <dl className="space-y-3 border-t pt-4 first:border-t-0 first:pt-0">
-      {children}
-    </dl>
-  );
+// Un dato de la ficha: `field` es el campo donde se rellena si falta.
+interface Info {
+  label: string;
+  value: ReactNode;
+  field?: string;
+  // Se enseña aunque falte: sin él no se puede avisar al paciente ni saber su
+  // edad.
+  essential?: boolean;
+}
+
+// Solo lo que está relleno, en grupos separados por una línea fina (datos
+// personales, contacto, administrativos). Lo que falta se cuenta y se rellena
+// de una vez con «Completar».
+function InfoGroups({ groups }: { groups: Info[][] }) {
+  return groups
+    .map((group) => group.filter((info) => info.value || info.essential))
+    .filter((group) => group.length > 0)
+    .map((group) => (
+      <dl
+        key={group[0].label}
+        className="space-y-2 border-t pt-3 first:border-t-0 first:pt-0"
+      >
+        {group.map((info) => (
+          <InfoRow key={info.label} label={info.label}>
+            {info.value || (
+              <span className="text-muted-foreground">Sin registrar</span>
+            )}
+          </InfoRow>
+        ))}
+      </dl>
+    ));
 }
 
 // El error de campo (si lo hay) se pinta debajo con id `profile-<id>-error`,
@@ -134,6 +158,10 @@ export function PatientDataCard({
   whatsappEnabled = false,
 }: PatientDataCardProps) {
   const [editing, setEditing] = useState(false);
+  // Qué campos buscar para poner el foco al abrir el formulario.
+  const [focusFields, setFocusFields] = useState("input");
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
   // formatDocumentId returns "-" for a missing/placeholder document — blank
   // reads better than a lone dash for an empty field in this ficha.
   const documentDisplay = formatDocumentId(patient.documentId);
@@ -170,6 +198,135 @@ export function PatientDataCard({
     focusFirstFieldError(formRef.current, state.fieldErrors);
   }, [state, formRef]);
 
+  function startEditing(fields = "input") {
+    setFocusFields(fields);
+    setEditing(true);
+  }
+
+  // Al abrir, el foco va al primer campo (o al primero vacío, con «Completar»)
+  // y, al cerrar, vuelve a «Editar»: si no, se perdía.
+  useEffect(() => {
+    if (editing)
+      formRef.current?.querySelector<HTMLElement>(focusFields)?.focus();
+    else if (wasEditing.current) editButtonRef.current?.focus();
+    wasEditing.current = editing;
+  }, [editing, focusFields, formRef]);
+
+  const groups: Info[][] = [
+    [
+      {
+        label: "Teléfono",
+        value: patient.phone && formatPhone(patient.phone),
+        field: "phone",
+        essential: true,
+      },
+      {
+        label: "Teléfono 2",
+        value: patient.phone2 && formatPhone(patient.phone2),
+      },
+      {
+        label: "Email",
+        value: patient.email && (
+          <span className="break-all">{patient.email}</span>
+        ),
+        field: "email",
+      },
+      { label: "Dirección", value: patient.address, field: "address" },
+      { label: "C.P.", value: patient.postalCode, field: "postalCode" },
+      { label: "Ciudad", value: patient.city, field: "city" },
+      { label: "Provincia", value: patient.province, field: "province" },
+    ],
+    [
+      {
+        label: "Nacimiento",
+        value: patient.dateOfBirth && formatDateOnly(patient.dateOfBirth),
+        field: "dateOfBirth",
+        essential: true,
+      },
+      {
+        label: "Documento",
+        value:
+          documentDisplay !== "-"
+            ? documentDisplay
+            : patient.holder?.documentId &&
+              `${formatDocumentId(patient.holder.documentId)} (del titular)`,
+        field: "documentId",
+      },
+      {
+        label: "Género",
+        value: patient.gender && PATIENT_GENDER_LABEL[patient.gender],
+        field: "gender",
+      },
+      { label: "Profesión", value: patient.profession, field: "profession" },
+    ],
+    [
+      {
+        label: "Aseguradora",
+        value: insuranceName,
+        field: "insuranceEntityId",
+      },
+      // Sin aseguradora no hay número que pedir.
+      {
+        label: "Nº de seguro",
+        value: patient.insuranceNumber,
+        field: insuranceName ? "insuranceNumber" : undefined,
+      },
+      {
+        label: "Primera consulta",
+        value:
+          patient.firstConsultationDate &&
+          formatDateOnly(patient.firstConsultationDate),
+      },
+      {
+        label: "Origen del alta",
+        value:
+          (whatsappEnabled || patient.creationSource !== "whatsapp") &&
+          CREATION_SOURCE_LABEL[patient.creationSource ?? "unknown"],
+      },
+      {
+        label: "A cargo de",
+        value: patient.holder && (
+          <>
+            <Link
+              href={`/patients/${patient.holder.id}`}
+              className="underline underline-offset-2"
+            >
+              {patient.holder.firstName} {patient.holder.lastName}
+            </Link>
+            {patient.holderRelationship && (
+              <span className="block text-xs text-muted-foreground">
+                {HOLDER_RELATIONSHIP_LABEL[patient.holderRelationship]}
+              </span>
+            )}
+          </>
+        ),
+      },
+      {
+        label: "Familiares a cargo",
+        value: patient.dependents && patient.dependents.length > 0 && (
+          <ul className="space-y-1">
+            {patient.dependents.map((d) => (
+              <li key={d.id}>
+                <Link
+                  href={`/patients/${d.id}`}
+                  className="underline underline-offset-2"
+                >
+                  {d.firstName} {d.lastName}
+                </Link>
+                {d.holderRelationship && (
+                  <span className="block text-xs text-muted-foreground">
+                    {HOLDER_RELATIONSHIP_LABEL[d.holderRelationship]}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        ),
+      },
+    ],
+  ];
+  const missing = groups.flat().filter((info) => info.field && !info.value);
+
   function cancelEditing() {
     whenDiscardConfirmed(dirtyRef.current, () => {
       captureBaseline();
@@ -178,12 +335,18 @@ export function PatientDataCard({
   }
 
   return (
-    <Card id="datos">
+    <Card id="datos" className="scroll-mt-4">
       <CardHeader className="flex flex-row items-center justify-between gap-2">
         <CardTitle className="text-base">Datos del paciente</CardTitle>
         {!editing && (
-          <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-            <PencilIcon data-icon="inline-start" />
+          <Button
+            ref={editButtonRef}
+            size="sm"
+            variant="ghost"
+            className="-mr-3 text-primary"
+            aria-label="Editar los datos del paciente"
+            onClick={() => startEditing()}
+          >
             Editar
           </Button>
         )}
@@ -480,94 +643,22 @@ export function PatientDataCard({
           </CardContent>
         </form>
       ) : (
-        <CardContent className="space-y-4 text-sm">
-          <InfoGroup>
-            <InfoRow label="Documento">
-              {documentDisplay !== "-"
-                ? documentDisplay
-                : patient.holder?.documentId
-                  ? `${formatDocumentId(patient.holder.documentId)} (del titular)`
-                  : null}
-            </InfoRow>
-            <InfoRow label="Nacimiento">
-              {patient.dateOfBirth ? formatDateOnly(patient.dateOfBirth) : null}
-            </InfoRow>
-            <InfoRow label="Género">
-              {patient.gender ? PATIENT_GENDER_LABEL[patient.gender] : null}
-            </InfoRow>
-            <InfoRow label="Profesión">{patient.profession}</InfoRow>
-          </InfoGroup>
-
-          <InfoGroup>
-            <InfoRow label="Teléfono">
-              {patient.phone && formatPhone(patient.phone)}
-            </InfoRow>
-            {patient.phone2 && (
-              <InfoRow label="Teléfono 2">
-                {formatPhone(patient.phone2)}
-              </InfoRow>
-            )}
-            <InfoRow label="Email">
-              {patient.email && (
-                <span className="break-all">{patient.email}</span>
-              )}
-            </InfoRow>
-            <InfoRow label="Dirección">{patient.address}</InfoRow>
-            <InfoRow label="C.P.">{patient.postalCode}</InfoRow>
-            <InfoRow label="Ciudad">{patient.city}</InfoRow>
-            <InfoRow label="Provincia">{patient.province}</InfoRow>
-          </InfoGroup>
-
-          <InfoGroup>
-            <InfoRow label="Aseguradora">{insuranceName}</InfoRow>
-            <InfoRow label="Nº de seguro">{patient.insuranceNumber}</InfoRow>
-            <InfoRow label="Primera consulta">
-              {patient.firstConsultationDate
-                ? formatDateOnly(patient.firstConsultationDate)
-                : null}
-            </InfoRow>
-            {(whatsappEnabled || patient.creationSource !== "whatsapp") && (
-              <InfoRow label="Origen del alta">
-                {CREATION_SOURCE_LABEL[patient.creationSource ?? "unknown"]}
-              </InfoRow>
-            )}
-            {patient.holder && (
-              <InfoRow label="A cargo de">
-                <Link
-                  href={`/patients/${patient.holder.id}`}
-                  className="text-foreground hover:underline"
-                >
-                  {patient.holder.firstName} {patient.holder.lastName}
-                </Link>
-                {patient.holderRelationship && (
-                  <span className="block text-xs">
-                    {HOLDER_RELATIONSHIP_LABEL[patient.holderRelationship]}
-                  </span>
-                )}
-              </InfoRow>
-            )}
-            {patient.dependents && patient.dependents.length > 0 && (
-              <InfoRow label="Familiares a cargo">
-                <ul className="space-y-1">
-                  {patient.dependents.map((d) => (
-                    <li key={d.id}>
-                      <Link
-                        href={`/patients/${d.id}`}
-                        className="text-foreground hover:underline"
-                      >
-                        {d.firstName} {d.lastName}
-                      </Link>
-                      {d.holderRelationship && (
-                        <span className="block text-xs">
-                          {HOLDER_RELATIONSHIP_LABEL[d.holderRelationship]}
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </InfoRow>
-            )}
-          </InfoGroup>
+        <CardContent className="space-y-3 text-sm">
+          <InfoGroups groups={groups} />
+          {missing.length > 0 && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="-ml-3 text-primary"
+              onClick={() =>
+                startEditing(missing.map((info) => `#${info.field}`).join())
+              }
+            >
+              {missing.length === 1
+                ? "Completar 1 dato"
+                : `Completar ${missing.length} datos`}
+            </Button>
+          )}
         </CardContent>
       )}
     </Card>

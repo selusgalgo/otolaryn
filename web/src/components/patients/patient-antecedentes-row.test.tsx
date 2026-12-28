@@ -11,7 +11,7 @@ vi.mock("@/lib/actions/antecedentes", () => ({
   updatePatientAntecedentesAction: save,
 }));
 
-import { PatientAntecedentesCard } from "./patient-antecedentes-card";
+import { PatientAntecedentesRow } from "./patient-antecedentes-row";
 import type { AntecedenteType } from "@/lib/types";
 
 const types: AntecedenteType[] = [
@@ -33,9 +33,9 @@ const types: AntecedenteType[] = [
   },
 ];
 
-function renderCard() {
+function renderRow() {
   render(
-    <PatientAntecedentesCard
+    <PatientAntecedentesRow
       patientId="p1"
       category="personal"
       title="Antecedentes personales"
@@ -45,23 +45,20 @@ function renderCard() {
   );
 }
 
-// Fase 3 · punto 5: «Editar» en la cabecera de la tarjeta; al editar,
-// «Guardar» y «Cancelar» van debajo del formulario, como en las demás
-// tarjetas de la ficha, nunca donde estaba «Editar».
-describe("PatientAntecedentesCard · posición de los botones", () => {
+const ADD = { name: "Añadir: Antecedentes personales" };
+
+// Fase 3 · punto 5: al editar, «Guardar» y «Cancelar» van debajo de la lista,
+// nunca donde estaba «Editar».
+describe("PatientAntecedentesRow · posición de los botones", () => {
   beforeEach(() => save.mockClear());
 
-  it("Guardar y Cancelar quedan debajo de la lista, no en la cabecera", () => {
-    renderCard();
-    const header = screen.getByText("Antecedentes personales").parentElement!;
-    expect(header.textContent).toContain("Editar");
+  it("Guardar y Cancelar quedan debajo de la lista", () => {
+    renderRow();
+    fireEvent.click(screen.getByRole("button", ADD));
 
-    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
-
+    expect(screen.queryByRole("button", ADD)).toBeNull();
     const guardar = screen.getByRole("button", { name: "Guardar" });
     const cancelar = screen.getByRole("button", { name: "Cancelar" });
-    expect(header.contains(guardar)).toBe(false);
-    expect(header.contains(cancelar)).toBe(false);
     // Debajo de la última fila de la lista, Guardar primero.
     const lastRow = screen.getByLabelText("HTA");
     expect(
@@ -75,8 +72,10 @@ describe("PatientAntecedentesCard · posición de los botones", () => {
   });
 
   it("guarda lo marcado y vuelve a la lectura", async () => {
-    renderCard();
-    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    renderRow();
+    expect(screen.getByText("Sin registrar")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", ADD));
+    expect(screen.getByLabelText("Tabaco")).toHaveFocus();
     fireEvent.click(screen.getByLabelText("Tabaco"));
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(save).toHaveBeenCalled());
@@ -85,8 +84,10 @@ describe("PatientAntecedentesCard · posición de los botones", () => {
       "personal",
       [{ antecedenteTypeId: "t1" }],
     ]);
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Editar" })).toBeTruthy(),
-    );
+    expect(
+      await screen.findByRole("button", {
+        name: "Editar: Antecedentes personales",
+      }),
+    ).toHaveFocus();
   });
 });
