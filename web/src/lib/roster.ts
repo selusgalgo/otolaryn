@@ -1,3 +1,4 @@
+import { parseDateKey } from "@/lib/calendar-grid";
 import type { Roster, RosterBlock, RosterPractitionerDay } from "@/lib/types";
 
 // El cuadrante parte cada día en mañana y tarde. Un tramo es de mañana si
@@ -162,22 +163,51 @@ export function closuresOn(roster: Roster, date: string): ClosureBlock[] {
   return roster.days.find((day) => day.date === date)?.closures ?? [];
 }
 
-// Lo que se ve en la leyenda y en cada mitad. Las ausencias y los cierres van
-// rayados, para no depender solo del color.
+// Los días del mes por semanas, de lunes a domingo: la primera y la última
+// pueden ir incompletas.
+export function weeksOf(dates: string[]): string[][] {
+  const weeks: string[][] = [];
+  for (const date of dates) {
+    if (weeks.length === 0 || parseDateKey(date).getDay() === 1) weeks.push([]);
+    weeks[weeks.length - 1].push(date);
+  }
+  return weeks;
+}
+
+// La semana que se enseña: la pedida («last» es la última, al volver desde el
+// mes siguiente), la de hoy o, en otro mes, la primera.
+export function weekIndex(
+  weeks: string[][],
+  requested: string | undefined,
+  todayKey: string,
+): number {
+  if (requested === "last") return weeks.length - 1;
+  const number = Number(requested);
+  if (Number.isInteger(number) && number >= 1 && number <= weeks.length)
+    return number - 1;
+  return Math.max(
+    0,
+    weeks.findIndex((week) => week.includes(todayKey)),
+  );
+}
+
+// Lo que se ve en la leyenda y en cada mitad. Lo de siempre, en suave, para
+// que resalte lo que cambia: ausencias y turnos por fechas. Las ausencias y
+// los cierres van rayados, para no depender solo del color.
 export const HALF_STYLES: Record<
   Exclude<HalfState, "off">,
   { label: string; className: string }
 > = {
-  work: { label: "Pasa consulta", className: "bg-chart-3" },
+  work: { label: "Pasa consulta", className: "bg-primary/20" },
   partial: {
     label: "Ausente unas horas",
     className:
-      "bg-chart-3 bg-[image:repeating-linear-gradient(135deg,transparent_0_3px,rgb(251_191_36)_3px_6px)]",
+      "bg-primary/20 bg-[image:repeating-linear-gradient(135deg,transparent_0_3px,rgb(217_119_6)_3px_6px)]",
   },
   absent: {
     label: "Ausente",
     className:
-      "bg-warning-line bg-[image:repeating-linear-gradient(135deg,transparent_0_3px,rgb(217_119_6/0.5)_3px_6px)]",
+      "bg-warning-line bg-[image:repeating-linear-gradient(135deg,transparent_0_3px,rgb(217_119_6)_3px_6px)]",
   },
   closure: {
     label: "Festivo o cierre",
@@ -185,3 +215,6 @@ export const HALF_STYLES: Record<
       "bg-muted bg-[image:repeating-linear-gradient(135deg,transparent_0_3px,rgb(0_0_0/0.15)_3px_6px)]",
   },
 };
+
+// Un turno por fechas cambia lo de siempre: en azul fuerte.
+export const PERIOD_CLASS = "bg-primary";
