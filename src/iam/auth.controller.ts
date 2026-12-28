@@ -14,6 +14,7 @@ import { CurrentUser } from './current-user.decorator';
 import type { CurrentUserPayload } from './current-user.decorator';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
+import { VerifyTwoFactorDto } from './dto/verify-two-factor.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
 
 @Controller('auth')
@@ -28,6 +29,17 @@ export class AuthController {
       dto.password,
       dto.deviceToken,
       clientContext(req).ip,
+      dto.trustedDeviceToken,
+    );
+  }
+
+  @Post('two-factor')
+  @HttpCode(HttpStatus.OK)
+  verifyTwoFactor(@Body() dto: VerifyTwoFactorDto) {
+    return this.auth.verifyTwoFactor(
+      dto.challenge,
+      dto.code,
+      dto.rememberDevice,
     );
   }
 

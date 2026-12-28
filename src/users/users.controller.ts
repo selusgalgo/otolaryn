@@ -18,6 +18,7 @@ import type { CurrentUserPayload } from '../iam/current-user.decorator';
 import { JwtAuthGuard } from '../iam/jwt-auth.guard';
 import { Roles } from '../iam/roles.decorator';
 import { RolesGuard } from '../iam/roles.guard';
+import { TwoFactorService } from '../iam/two-factor/two-factor.service';
 import { TenantContextInterceptor } from '../tenancy/tenant-context.interceptor';
 import { CreateUserDto } from './dto/create-user.dto';
 import { ListUsersQueryDto } from './dto/list-users-query.dto';
@@ -37,12 +38,31 @@ import { UsersService } from './users.service';
 @UseInterceptors(TenantContextInterceptor)
 @Roles('admin')
 export class UsersController {
-  constructor(private readonly users: UsersService) {}
+  constructor(
+    private readonly users: UsersService,
+    private readonly twoFactor: TwoFactorService,
+  ) {}
 
   @Get()
   @Roles('admin', 'recepcion')
-  findAll(@Query() query: ListUsersQueryDto) {
-    return this.users.findAll(query.role, query.bookable === 'true');
+  async findAll(
+    @CurrentUser() user: CurrentUserPayload,
+    @Query() query: ListUsersQueryDto,
+  ) {
+    const users = await this.users.findAll(
+      query.role,
+      query.bookable === 'true',
+    );
+    // Quién no tiene el doble factor solo le hace falta a quien administra.
+    if (user.role !== 'admin') return users;
+    const enabled = await this.twoFactor.enabledAmong(users.map((u) => u.id));
+    return users.map((u) => ({ ...u, twoFactorEnabled: enabled.has(u.id) }));
+  }
+
+  // Quién ha activado, desactivado o restablecido el doble factor.
+  @Get('two-factor-events')
+  twoFactorEvents(@CurrentUser() user: CurrentUserPayload) {
+    return this.twoFactor.listEvents(user.tenantId!);
   }
 
   @Post()
@@ -65,6 +85,16 @@ export class UsersController {
     @Body() dto: ResetPasswordDto,
   ) {
     return this.users.resetPassword(id, dto);
+  }
+
+  // Para quien ha perdido el móvil y los códigos de recuperación.
+  @Delete(':id/two-factor')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async resetTwoFactor(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    await this.users.resetTwoFactor(id, user);
   }
 
   // Non-destructive alternative to DELETE below — see UsersService.setActive.

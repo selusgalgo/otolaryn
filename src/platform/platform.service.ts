@@ -17,7 +17,9 @@ import { ScheduleAbsence } from '../iam/entities/schedule-absence.entity';
 import { nationalHolidayRows } from '../settings/holidays/holidays.service';
 import { ClinicHour } from '../iam/entities/clinic-hour.entity';
 import { Tenant } from '../iam/entities/tenant.entity';
+import type { CurrentUserPayload } from '../iam/current-user.decorator';
 import { User } from '../iam/entities/user.entity';
+import { TwoFactorService } from '../iam/two-factor/two-factor.service';
 import {
   appointmentDefaultsOf,
   applyAppointmentDefaults,
@@ -96,6 +98,7 @@ export class PlatformService {
     @InjectRepository(ClinicHour)
     private readonly clinicHours: Repository<ClinicHour>,
     private readonly dataSource: DataSource,
+    private readonly twoFactor: TwoFactorService,
   ) {}
 
   async listTenants(): Promise<Tenant[]> {
@@ -295,13 +298,19 @@ export class PlatformService {
   // UsersService, just with the tenant coming from the route instead of
   // the caller's own JWT.
 
-  async listUsers(tenantId: string): Promise<SafeUser[]> {
+  async listUsers(
+    tenantId: string,
+  ): Promise<(SafeUser & { twoFactorEnabled: boolean })[]> {
     await this.findTenant(tenantId);
     const users = await this.users.find({
       where: { tenantId },
       order: { createdAt: 'DESC' },
     });
-    return users.map(stripPasswordHash);
+    const enabled = await this.twoFactor.enabledAmong(users.map((u) => u.id));
+    return users.map((user) => ({
+      ...stripPasswordHash(user),
+      twoFactorEnabled: enabled.has(user.id),
+    }));
   }
 
   async createUser(tenantId: string, dto: CreateUserDto): Promise<SafeUser> {
@@ -378,6 +387,18 @@ export class PlatformService {
         }
         throw err;
       }
+    });
+  }
+
+  // El único administrador de una clínica no tiene quién se lo restablezca.
+  async resetTwoFactor(
+    tenantId: string,
+    userId: string,
+    actor: CurrentUserPayload,
+  ): Promise<void> {
+    return withTenantSharedLock(this.dataSource, tenantId, async (manager) => {
+      const user = await this.findUserInTenant(tenantId, userId, manager);
+      await this.twoFactor.reset(manager, user, actor);
     });
   }
 

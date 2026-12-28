@@ -15,6 +15,9 @@ export const AuthErrorCode = {
   // administrador" sin más.
   DeviceCredentialInvalid: 'DEVICE_CREDENTIAL_INVALID',
   AccountDisabled: 'ACCOUNT_DISABLED',
+  // Ha pasado demasiado tiempo entre la contraseña y el código (o la cuenta ha
+  // cambiado entremedias): hay que volver a escribir la contraseña.
+  TwoFactorChallengeExpired: 'TWO_FACTOR_CHALLENGE_EXPIRED',
 } as const;
 
 export type AuthErrorCode = (typeof AuthErrorCode)[keyof typeof AuthErrorCode];

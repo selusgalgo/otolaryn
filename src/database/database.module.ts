@@ -9,6 +9,9 @@ import { AppointmentType } from '../iam/entities/appointment-type.entity';
 import { ClinicHour } from '../iam/entities/clinic-hour.entity';
 import { PractitionerHour } from '../iam/entities/practitioner-hour.entity';
 import { PractitionerSchedulePeriod } from '../iam/entities/practitioner-schedule-period.entity';
+import { TrustedDevice } from '../iam/entities/trusted-device.entity';
+import { TwoFactorEvent } from '../iam/entities/two-factor-event.entity';
+import { UserTwoFactor } from '../iam/entities/user-two-factor.entity';
 import { ScheduleAbsence } from '../iam/entities/schedule-absence.entity';
 import { Tenant } from '../iam/entities/tenant.entity';
 import { User } from '../iam/entities/user.entity';
@@ -63,6 +66,9 @@ import { SepaMandate } from '../sepa/entities/sepa-mandate.entity';
           SigningCertificate,
           ConsentTemplate,
           PatientConsent,
+          UserTwoFactor,
+          TrustedDevice,
+          TwoFactorEvent,
         ],
         synchronize: false,
         migrationsRun: false,

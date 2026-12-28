@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as argon2 from 'argon2';
+import { createHmac } from 'node:crypto';
 import { Repository } from 'typeorm';
 import { AuthErrorCode } from './auth-error-codes';
 import type { CurrentUserPayload } from './current-user.decorator';
@@ -15,6 +16,20 @@ import {
   isSessionOver,
   sessionEndFrom,
 } from './session-limits';
+import { TwoFactorService } from './two-factor/two-factor.service';
+
+// Entre la contraseña y el código.
+const CHALLENGE_MINUTES = 10;
+
+// La contraseña es correcta pero falta el código: `challenge` lo demuestra al
+// enviarlo, sin volver a pedir la contraseña.
+export type LoginResult =
+  { accessToken: string } | { twoFactorRequired: true; challenge: string };
+
+interface ChallengePayload {
+  sub: string;
+  tv: number;
+}
 
 // A precomputed, valid Argon2id hash with no corresponding real password.
 // Used to keep login's response time constant whether or not the
@@ -31,7 +46,16 @@ export class AuthService {
     @InjectRepository(Tenant) private readonly tenants: Repository<Tenant>,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
+    private readonly twoFactor: TwoFactorService,
   ) {}
+
+  // Otra clave, no JWT_SECRET: así el resguardo de la contraseña no sirve como
+  // token de sesión, que se saltaría el código (ver JwtStrategy).
+  private challengeSecret(): string {
+    return createHmac('sha256', this.config.getOrThrow<string>('JWT_SECRET'))
+      .update('two-factor-challenge-v1')
+      .digest('hex');
+  }
 
   private sessionMaxHours(): number {
     return Number(
@@ -44,7 +68,8 @@ export class AuthService {
     password: string,
     deviceToken?: string,
     clientIp: string | null = null,
-  ): Promise<{ accessToken: string }> {
+    trustedDeviceToken?: string,
+  ): Promise<LoginResult> {
     // iam.users carries no RLS (see entity comment), so this lookup runs on
     // the plain pooled connection — there is no tenant context yet.
     // Email first, username only as a fallback: each column is unique on its
@@ -107,6 +132,67 @@ export class AuthService {
       }
     }
 
+    if (
+      (await this.twoFactor.isEnabled(user.id)) &&
+      !(await this.twoFactor.isTrustedDevice(user, trustedDeviceToken))
+    ) {
+      const payload: ChallengePayload = {
+        sub: user.id,
+        tv: user.tokenVersion ?? 0,
+      };
+      return {
+        twoFactorRequired: true,
+        challenge: await this.jwt.signAsync(payload, {
+          secret: this.challengeSecret(),
+          expiresIn: `${CHALLENGE_MINUTES}m`,
+        }),
+      };
+    }
+
+    return this.openSession(user);
+  }
+
+  // Segundo paso: el código de la app o uno de recuperación.
+  async verifyTwoFactor(
+    challenge: string,
+    code: string,
+    rememberDevice = false,
+  ): Promise<{ accessToken: string; trustedDeviceToken?: string }> {
+    const payload = await this.jwt
+      .verifyAsync<ChallengePayload>(challenge, {
+        secret: this.challengeSecret(),
+        algorithms: ['HS256'],
+      })
+      .catch(() => null);
+    const user = payload
+      ? await this.users.findOne({ where: { id: payload.sub } })
+      : null;
+    // Desactivar la cuenta o cambiar la contraseña entremedias también anula
+    // el resguardo.
+    if (
+      !payload ||
+      !user?.active ||
+      (user.tokenVersion ?? 0) !== payload.tv ||
+      !(await this.twoFactor.isEnabled(user.id))
+    ) {
+      throw new UnauthorizedException({
+        statusCode: 401,
+        message: 'Ha pasado demasiado tiempo. Vuelve a escribir tu contraseña.',
+        error: 'Unauthorized',
+        code: AuthErrorCode.TwoFactorChallengeExpired,
+      });
+    }
+    await this.twoFactor.verify(user, code);
+    const session = await this.openSession(user);
+    return rememberDevice
+      ? {
+          ...session,
+          trustedDeviceToken: await this.twoFactor.trustDevice(user),
+        }
+      : session;
+  }
+
+  private async openSession(user: User): Promise<{ accessToken: string }> {
     const accessToken = await this.jwt.signAsync({
       sub: user.id,
       tenant_id: user.tenantId,
