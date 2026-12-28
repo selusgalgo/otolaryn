@@ -139,7 +139,16 @@ export function AppointmentForm({
   onCancel,
   cancelLabel = "Cancelar",
 }: AppointmentFormProps) {
-  const [state, formAction, pending] = useActionState(action, initialState);
+  const [state, formAction, pending] = useActionState(
+    async (prev: AppointmentFormState, formData: FormData) => {
+      const result = await action(prev, formData);
+      // Aquí y no al pintar el resultado: al cambiarla de día, la cita (y con
+      // ella este formulario) puede dejar de estar en pantalla.
+      if (result?.success) confirmSaved(formData);
+      return result;
+    },
+    initialState,
+  );
   const {
     formRef,
     isDirty,
@@ -163,6 +172,22 @@ export function AppointmentForm({
   const [pickedUrgent, setPickedUrgent] = useState(false);
   // Se decide al enviar: al guardar, initialValues ya trae la cita cambiada.
   const losesConfirmation = useRef(false);
+
+  function confirmSaved(formData: FormData) {
+    const field = (name: string) => String(formData.get(name) ?? "");
+    const patientName = confirmationPatientName || field("patientDisplayName");
+    const dateTime =
+      field("date") && field("time")
+        ? formatInClinicTimeZone(
+            clinicLocalToUtcIso(field("date"), field("time")),
+            { dateStyle: "medium", timeStyle: "short" },
+          )
+        : "";
+    toast.success(
+      `${initialValues ? "Cita actualizada" : "Cita creada"}${patientName ? ` para ${patientName}` : ""}${dateTime ? ` · ${dateTime}` : ""}.${losesConfirmation.current ? " Vuelve a estar Programada." : ""}`,
+    );
+  }
+
   // The browser's own "completa este campo" bubble (from the fields'
   // native `required`) is easy to miss — it's silent/invisible unless you
   // happen to be looking right at that field, doesn't match the app's own
@@ -298,27 +323,9 @@ export function AppointmentForm({
   useEffect(() => {
     if (state.success) {
       captureBaseline();
-      const date = dateInputRef.current?.value;
-      const time = timeInputRef.current?.value;
-      const nameInput =
-        formRef.current?.elements.namedItem("patientDisplayName");
-      const patientName =
-        confirmationPatientName ||
-        (nameInput instanceof HTMLInputElement ? nameInput.value : "");
-      const dateTime =
-        date && time
-          ? formatInClinicTimeZone(clinicLocalToUtcIso(date, time), {
-              dateStyle: "medium",
-              timeStyle: "short",
-            })
-          : "";
-      const confirmation = initialValues ? "Cita actualizada" : "Cita creada";
-      toast.success(
-        `${confirmation}${patientName ? ` para ${patientName}` : ""}${dateTime ? ` · ${dateTime}` : ""}.${losesConfirmation.current ? " Vuelve a estar Programada." : ""}`,
-      );
       onSuccessRef.current?.();
     }
-  }, [state, confirmationPatientName, initialValues, captureBaseline, formRef]);
+  }, [state, captureBaseline]);
 
   useEffect(() => {
     focusFirstFieldError(formRef.current, {

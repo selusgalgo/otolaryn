@@ -197,6 +197,29 @@ describe("AppointmentForm al editar una cita confirmada", () => {
     return message;
   }
 
+  it("confirma el cambio aunque la cita ya no esté en pantalla al guardar", async () => {
+    // Al pasarla a otro día desde Inicio, su fila y el formulario desaparecen
+    // en cuanto responde el servidor.
+    const success = vi.spyOn(toast, "success").mockReturnValue("");
+    let saved: (state: { success: true }) => void = () => {};
+    const action = vi.fn(
+      () => new Promise<{ success: true }>((resolve) => (saved = resolve)),
+    );
+    const { unmount } = render(
+      form({ action, booking, confirmationPatientName: "Ana Gil" }),
+    );
+    submit();
+    await waitFor(() => expect(action).toHaveBeenCalled());
+    unmount();
+    saved({ success: true });
+    await waitFor(() =>
+      expect(success).toHaveBeenCalledWith(
+        "Cita creada para Ana Gil · 7 ene 2030, 9:45.",
+      ),
+    );
+    success.mockRestore();
+  });
+
   it("avisa de que vuelve a estar Programada si cambia de hora", async () => {
     expect(await save({ Hora: "11:00" })).toMatch(/Vuelve a estar Programada/);
   });
