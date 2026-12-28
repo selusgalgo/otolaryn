@@ -44,7 +44,7 @@ function useRichTextEditor(
     onUpdate: ({ editor: e }) => onChange(e.getHTML()),
     editorProps: {
       attributes: {
-        class: "rich-text-content min-h-24 px-3 py-2 text-sm outline-none",
+        class: "rich-text-content min-h-16 px-3 pt-2 pb-1 text-sm outline-none",
         // Un campo de texto con el nombre de su etiqueta, para quien usa un
         // lector de pantalla (antes no tenía ninguno).
         role: "textbox",
@@ -57,15 +57,16 @@ function useRichTextEditor(
   // Keeps the editor in sync when `value` changes from outside (e.g. a
   // Cancelar that resets to the saved value) without fighting the
   // editor's own state on every keystroke — only resets when the two
-  // have actually diverged.
+  // have actually diverged. Sin avisar (emitUpdate: false): un campo vacío se
+  // convierte en "<p></p>" al montarse y parecía un cambio sin guardar.
   useEffect(() => {
     if (editor && value !== editor.getHTML()) {
-      editor.commands.setContent(value);
+      editor.commands.setContent(value, { emitUpdate: false });
     }
   }, [value, editor]);
 
   useEffect(() => {
-    editor?.setEditable(!disabled);
+    editor?.setEditable(!disabled, false);
   }, [disabled, editor]);
 
   return editor;
@@ -151,9 +152,9 @@ export function RichTextEditor({
     labelledBy,
     autoFocus,
   );
-  // La barra es una sola parada del tabulador (antes eran seis por campo
-  // antes de llegar al texto): solo el último botón usado está en el orden de
-  // tabulación y los demás se alcanzan con las flechas.
+  // La barra va detrás del texto y es una sola parada del tabulador: solo el
+  // último botón usado está en el orden de tabulación y los demás se alcanzan
+  // con las flechas.
   const [current, setCurrent] = useState(0);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const stop = (index: number) => ({
@@ -180,16 +181,26 @@ export function RichTextEditor({
       className={cn(
         // El mismo anillo que Input y Textarea mientras se escribe en el texto
         // (no al recorrer la barra, cuyos botones tienen el suyo).
-        "rounded-lg border border-input bg-background transition-colors has-[[role=textbox]:focus]:border-ring has-[[role=textbox]:focus]:ring-3 has-[[role=textbox]:focus]:ring-ring/50",
+        "group/editor cursor-text rounded-lg border border-input bg-background transition-colors has-[[role=textbox]:focus]:border-ring has-[[role=textbox]:focus]:ring-3 has-[[role=textbox]:focus]:ring-ring/50",
         disabled && "opacity-50",
       )}
+      // El hueco de la barra oculta también es parte del campo.
+      onMouseDown={(event) => {
+        if (event.target !== event.currentTarget || disabled) return;
+        event.preventDefault();
+        editor?.commands.focus("end");
+      }}
     >
+      <EditorContent editor={editor} />
       <div
         ref={toolbarRef}
         role="toolbar"
         aria-label="Formato del texto"
         onKeyDown={handleToolbarKeyDown}
-        className="flex items-center gap-1 border-b border-input p-1"
+        // Solo se ve en el campo donde se escribe (o con su menú abierto), pero
+        // su sitio está siempre reservado: si apareciera de golpe, el texto se
+        // movería bajo el ratón al pulsar. Oculta tampoco para el tabulador.
+        className="invisible flex items-center gap-1 p-1 group-focus-within/editor:visible has-[[aria-expanded=true]]:visible"
       >
         <ToolbarButton
           label="Negrita"
@@ -244,7 +255,6 @@ export function RichTextEditor({
           </span>
         </ToolbarButton>
       </div>
-      <EditorContent editor={editor} />
     </div>
   );
 }
