@@ -69,7 +69,11 @@ describe("recolocar una cita desde la lista", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "La cita ya no existe.",
     );
-    press("Confirmar cancelación");
+    // El error sale un instante antes de que el botón deje de decir
+    // «Cancelando...».
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Confirmar cancelación" }),
+    );
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
