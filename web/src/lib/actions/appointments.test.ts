@@ -18,6 +18,7 @@ import {
   createAppointmentFromAgendaAction,
   deleteAppointmentAction,
   deleteAppointmentInPlaceAction,
+  getAppointmentToEditAction,
   getBookingMonthAction,
   getMonthAppointmentsAction,
   setAppointmentStatusAction,
@@ -419,5 +420,34 @@ describe("updateAppointmentAction cuando no se puede dar a esa hora", () => {
     apiFetch.mockResolvedValueOnce({ id: "a1", patientId: "p1" });
     await updateAppointmentAction("a1", {}, form({ outOfHoursUrgent: "true" }));
     expect(apiFetch.mock.calls[0][1].body.outOfHoursUrgent).toBe(true);
+  });
+});
+
+describe("getAppointmentToEditAction", () => {
+  it("un profesional recibe la cita sin lista de profesionales", async () => {
+    const replies: Record<string, unknown> = {
+      "/appointments/a1": { id: "a1" },
+      "/auth/me": { role: "profesional" },
+    };
+    apiFetch.mockImplementation((path: string) =>
+      Promise.resolve(replies[path] ?? []),
+    );
+    const { data, error } = await getAppointmentToEditAction("a1");
+    expect(error).toBeUndefined();
+    expect(data).toMatchObject({
+      appointment: { id: "a1" },
+      practitioners: null,
+    });
+  });
+
+  it("no pide nada con un identificador raro, y si falla lo dice", async () => {
+    expect((await getAppointmentToEditAction("../users")).error).toBe(
+      "La cita no es válida.",
+    );
+    expect(apiFetch).not.toHaveBeenCalled();
+    apiFetch.mockRejectedValue(new ApiError(404, "Cita no encontrada"));
+    expect((await getAppointmentToEditAction("a1")).error).toMatch(
+      /No se ha podido abrir la cita/,
+    );
   });
 });

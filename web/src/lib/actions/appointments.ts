@@ -14,6 +14,10 @@ import { clinicLocalToUtcIso } from "@/lib/clinic-time";
 import type { OccupancyAppointment } from "@/lib/occupancy";
 import { mapFormError } from "@/lib/form-errors";
 import { withInsuranceNames } from "@/lib/insurance";
+import {
+  getPractitionerOptions,
+  type PractitionerOption,
+} from "@/lib/practitioners";
 import type {
   AgendaAppointment,
   AppointmentType,
@@ -209,6 +213,37 @@ export async function getAppointmentPatientAction(
     };
   } catch {
     return { error: "No se han podido cargar los datos del paciente." };
+  }
+}
+
+export interface AppointmentToEdit {
+  appointment: AgendaAppointment;
+  practitioners: PractitionerOption[] | null;
+  durationOptions: number[];
+  appointmentTypes: AppointmentType[];
+}
+
+// Lo que hace falta para cambiar una cita desde una lista que solo lleva lo
+// que enseña («Citas por recolocar»).
+export async function getAppointmentToEditAction(
+  id: string,
+): Promise<{ data?: AppointmentToEdit; error?: string }> {
+  if (typeof id !== "string" || !APPOINTMENT_ID.test(id)) {
+    return { error: "La cita no es válida." };
+  }
+  try {
+    const [appointment, practitioners, { durationOptions }, appointmentTypes] =
+      await Promise.all([
+        apiFetch<Appointment>(`/appointments/${id}`),
+        getPractitionerOptions(),
+        fetchAppointmentDefaults(),
+        fetchAppointmentTypes(),
+      ]);
+    return {
+      data: { appointment, practitioners, durationOptions, appointmentTypes },
+    };
+  } catch {
+    return { error: "No se ha podido abrir la cita. Inténtalo de nuevo." };
   }
 }
 

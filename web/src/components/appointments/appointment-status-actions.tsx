@@ -18,6 +18,8 @@ interface AppointmentStatusActionsProps {
   // Solo estos cambios, de los que admita su estado.
   only?: AppointmentStatus[];
   className?: string;
+  // Para esconder «Marcar como:» donde ya lo dice la columna.
+  labelClassName?: string;
 }
 
 // Los siguientes pasos de una cita que quedó sin cerrar, cada uno a un clic.
@@ -30,6 +32,7 @@ export function AppointmentStatusActions({
   onChanged,
   only,
   className,
+  labelClassName,
 }: AppointmentStatusActionsProps) {
   const { change, pending, saving } = useAppointmentStatus({
     appointmentId,
@@ -54,7 +57,9 @@ export function AppointmentStatusActions({
         }
         className="flex flex-wrap items-center gap-2"
       >
-        <span className="text-xs text-muted-foreground">Marcar como:</span>
+        <span className={cn("text-xs text-muted-foreground", labelClassName)}>
+          Marcar como:
+        </span>
         {next.map((to) => (
           <Button
             key={to}
@@ -62,6 +67,7 @@ export function AppointmentStatusActions({
             variant="outline"
             size="sm"
             disabled={pending}
+            className="h-11 sm:h-8"
             onClick={() => {
               setError(null);
               change(to, setError);

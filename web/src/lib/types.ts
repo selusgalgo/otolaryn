@@ -525,6 +525,7 @@ export interface AppointmentOutsideSchedule {
   id: string;
   scheduledAt: string;
   durationMinutes: number;
+  status: AppointmentStatus;
   patientName: string | null;
   practitionerId: string | null;
   practitionerName: string | null;

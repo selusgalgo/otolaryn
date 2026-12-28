@@ -50,9 +50,27 @@ describe("Citas sin cerrar", () => {
       />,
     );
     expect(screen.getByText("Hay 1 cita sin cerrar")).toBeInTheDocument();
-    const item = screen.getByRole("listitem");
-    expect(within(item).getByText("Dra. Ana Pérez")).toBeInTheDocument();
-    expect(within(item).getByText("Ha llegado")).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("columnheader").map((h) => h.textContent),
+    ).toEqual([
+      "Paciente",
+      "Fecha y hora",
+      "Estado",
+      "Profesional",
+      "Acciones recomendadas",
+    ]);
+    const item = screen.getAllByRole("row")[1];
+    expect(
+      within(item)
+        .getAllByRole("cell")
+        .slice(0, 4)
+        .map((cell) => cell.textContent),
+    ).toEqual([
+      "Paciente 1",
+      expect.stringContaining("09:00"),
+      "Ha llegado",
+      "Dra. Ana Pérez",
+    ]);
     expect(
       within(item)
         .getAllByRole("button")

@@ -613,6 +613,7 @@ describe('Horario por profesional y ausencias', () => {
       patientName: tenantA.patientName,
       practitionerId: doctor,
       practitionerName: 'doctora Horarios',
+      status: 'scheduled',
     });
     expect(
       (await call('get', '/appointments/outside-schedule', adminB)).body,
