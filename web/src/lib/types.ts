@@ -353,6 +353,9 @@ export interface TodayDashboard {
   // administrador, ordenados por profesional responsable). null para
   // recepción, que no los ve nunca.
   drafts: (ClinicalEntry & { patientName: string | null })[] | null;
+  // La última consulta anterior de cada paciente con cita hoy (null: ninguna),
+  // por id. null para recepción y para quien no tiene Agenda.
+  lastVisits: Record<string, string | null> | null;
 }
 
 export interface AppUser {
