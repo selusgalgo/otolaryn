@@ -490,10 +490,16 @@ export class AppointmentsService {
   // en la clínica, sin completar ni marcar como no presentadas. Solo las de
   // los últimos UNCLOSED_DAYS días, las más recientes primero; `total` cuenta
   // todas esas. Un profesional, solo las suyas.
-  async findUnclosed(user: CurrentUserPayload): Promise<{
+  async findUnclosed(
+    user: CurrentUserPayload,
+    onlyPractitionerId?: string,
+  ): Promise<{
     total: number;
     data: UnclosedAppointment[];
   }> {
+    // Un profesional solo ve las suyas, pida lo que pida.
+    const practitionerId =
+      user.role === 'profesional' ? user.userId : onlyPractitionerId;
     const qb = this.withNames(this.repo.createQueryBuilder('a'))
       .where(
         'a.scheduledAt + make_interval(mins => a.durationMinutes) <= now()',
@@ -504,10 +510,8 @@ export class AppointmentsService {
       .andWhere('a.status IN (:...statuses)', {
         statuses: OPEN_APPOINTMENT_STATUSES,
       });
-    if (user.role === 'profesional') {
-      qb.andWhere('a.practitionerId = :practitionerId', {
-        practitionerId: user.userId,
-      });
+    if (practitionerId) {
+      qb.andWhere('a.practitionerId = :practitionerId', { practitionerId });
     }
     const total = await qb.getCount();
     const { entities, raw } = await qb

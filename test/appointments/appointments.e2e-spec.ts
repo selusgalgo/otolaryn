@@ -517,10 +517,10 @@ describe('Agenda (appointments)', () => {
         .set('Authorization', `Bearer ${tokenA}`)
         .send({ status })
         .expect(200);
-    const unclosed = async (token: string) =>
+    const unclosed = async (token: string, query = '') =>
       (
         await request(server)
-          .get('/appointments/unclosed')
+          .get(`/appointments/unclosed${query}`)
           .set('Authorization', `Bearer ${token}`)
           .expect(200)
       ).body as UnclosedResponse;
@@ -584,6 +584,28 @@ describe('Agenda (appointments)', () => {
       const ids = (await unclosed(token)).data.map((a) => a.id);
       expect(ids).toContain(mine.id);
       expect(ids).not.toContain(theirs.id);
+
+      // Tampoco pidiendo las de otro.
+      const asked = await unclosed(token, `?practitionerId=${practitionerA}`);
+      const askedIds = asked.data.map((a) => a.id);
+      expect(askedIds).toContain(mine.id);
+      expect(askedIds).not.toContain(theirs.id);
+    });
+
+    it('narrows an admin to one practitioner, also in the total', async () => {
+      const mine = await book(past(12, '09:00'), practitionerA);
+      const theirs = await book(past(12, '09:00'), practitionerA2);
+      const all = await unclosed(tokenA);
+      const body = await unclosed(tokenA, `?practitionerId=${practitionerA}`);
+      const ids = body.data.map((a) => a.id);
+      expect(ids).toContain(mine.id);
+      expect(ids).not.toContain(theirs.id);
+      expect(body.total).toBeLessThan(all.total);
+
+      await request(server)
+        .get('/appointments/unclosed?practitionerId=nadie')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .expect(400);
     });
   });
 

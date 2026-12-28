@@ -65,10 +65,15 @@ export class AppointmentsController {
   }
 
   // Antes que appointments/:id, igual que outside-schedule. Todos los roles
-  // de la Agenda; a un profesional solo le salen las suyas.
+  // de la Agenda; a un profesional solo le salen las suyas. practitionerId:
+  // las de uno, para el administrador que mira solo su consulta en Inicio.
   @Get('appointments/unclosed')
-  findUnclosed(@CurrentUser() user: CurrentUserPayload) {
-    return this.appointments.findUnclosed(user);
+  findUnclosed(
+    @CurrentUser() user: CurrentUserPayload,
+    @Query('practitionerId', new ParseUUIDPipe({ optional: true }))
+    practitionerId?: string,
+  ) {
+    return this.appointments.findUnclosed(user, practitionerId);
   }
 
   @Get('appointments/:id')
