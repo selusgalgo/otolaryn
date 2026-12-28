@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
@@ -15,6 +16,14 @@ const nextConfig: NextConfig = {
     serverActions: {
       bodySizeLimit: "25mb",
     },
+  },
+  // Un fallo de React que dejaba los diálogos en «Guardando…»; ver el archivo.
+  webpack(config) {
+    config.module.rules.push({
+      test: /next[\\/]dist[\\/]compiled[\\/]react-dom[\\/]cjs[\\/]react-dom-client\.production\.js$/,
+      loader: path.resolve("src/webpack/react-ping-fix.mjs"),
+    });
+    return config;
   },
   // Baseline browser hardening for every route. frame-ancestors 'self'
   // (not 'none') so the app can still frame its own pages, and no
