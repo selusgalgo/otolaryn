@@ -106,8 +106,10 @@ export function SetupCard({
                 ) : (
                   <span
                     aria-hidden
-                    className="m-0.5 size-4 shrink-0 rounded-full border-2 border-muted-foreground/40"
-                  />
+                    className="grid size-5 shrink-0 place-items-center"
+                  >
+                    <span className="size-4 rounded-full border-2 border-muted-foreground/40" />
+                  </span>
                 )}
                 <span className="sr-only">
                   {item.done ? "Hecho: " : "Falta: "}
