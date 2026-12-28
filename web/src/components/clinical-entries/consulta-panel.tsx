@@ -132,6 +132,18 @@ export function ConsultaWorkspace({
     };
   }, [isOpen]);
 
+  // Al cerrar, el foco vuelve a la fila de la última consulta vista; si no, se
+  // perdía y con el teclado había que empezar desde arriba.
+  const lastOpenRef = useRef<string | null>(null);
+  useEffect(() => {
+    const last = lastOpenRef.current;
+    if (!openId && last)
+      [...document.querySelectorAll<HTMLElement>("[data-consulta-link]")]
+        .find((link) => link.dataset.consultaLink === last)
+        ?.focus();
+    lastOpenRef.current = openId;
+  }, [openId]);
+
   const signed = entries.filter((e) => e.status !== "borrador");
   const index = openId ? signed.findIndex((e) => e.id === openId) : -1;
   const entry = index >= 0 ? signed[index] : null;
