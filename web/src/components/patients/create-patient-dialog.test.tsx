@@ -63,3 +63,25 @@ describe("Nuevo paciente", () => {
     expect(push).not.toHaveBeenCalled();
   });
 });
+
+describe("Nuevo paciente desde un buscador", () => {
+  it("trae lo que se había escrito y lleva el cursor al dato que falta", async () => {
+    create.mockReset();
+    create.mockResolvedValue({ success: true, patientId: "p9" });
+    render(
+      <CreatePatientDialog
+        triggerLabel="Crear paciente nuevo"
+        prefill={{ firstName: "Elena", lastName: "Soto" }}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Crear paciente nuevo" }),
+    );
+    expect(screen.getByLabelText("Nombre*")).toHaveValue("Elena");
+    expect(screen.getByLabelText("Apellidos*")).toHaveValue("Soto");
+    // Sigue siendo un alta: el teléfono es obligatorio.
+    const phone = screen.getByLabelText("Teléfono*");
+    expect(phone).toBeRequired();
+    await waitFor(() => expect(phone).toHaveFocus());
+  });
+});

@@ -1,83 +1,39 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronLeftIcon, PlusIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import {
-  listInsuranceOptionsAction,
-  searchPatientsAction,
-} from "@/lib/actions/patients";
-import { formatPhone } from "@/lib/phone";
+import { listInsuranceOptionsAction } from "@/lib/actions/patients";
 import {
   choosableInsuranceOptions,
   type InsuranceOption,
 } from "@/lib/insurance-options";
 import { PossibleDuplicateWarning } from "@/components/patients/possible-duplicate-warning";
 import { usePatientFields } from "@/components/appointments/appointment-form";
+import { usePatientSearch } from "@/components/patients/use-patient-search";
 import {
-  calculateAge,
-  cn,
-  formatDocumentId,
-  formatLegacyId,
-} from "@/lib/utils";
+  firstMissingField,
+  newPatientFromQuery,
+  patientIdentityLine,
+} from "@/lib/patient-identity";
+import { cn } from "@/lib/utils";
 import type { CreatedPatient } from "@/lib/actions/appointments";
-import type { Patient } from "@/lib/types";
 import { latestBirthDate } from "@/lib/birth-date";
 
 type Mode = "existing" | "new";
-
-// Nº de historia, edad, documento y teléfono(s) en una línea bajo el nombre:
-// es lo que distingue a dos pacientes con el mismo nombre al elegir uno. Lo
-// que falta no sale (antes, un documento vacío dejaba un «-» suelto).
-function patientIdentityLine(
-  p: Pick<Patient, "documentId" | "phone" | "phone2"> &
-    Partial<Pick<Patient, "legacyId" | "dateOfBirth">>,
-): string {
-  const phones = [p.phone, p.phone2]
-    .filter((phone): phone is string => !!phone)
-    .map(formatPhone)
-    .join(" / ");
-  const age = p.dateOfBirth ? calculateAge(p.dateOfBirth) : NaN;
-  const document = formatDocumentId(p.documentId);
-  return [
-    p.legacyId && `Nº ${formatLegacyId(p.legacyId)}`,
-    Number.isFinite(age) && (age === 1 ? "1 año" : `${age} años`),
-    document !== "-" && document,
-    phones && `Tel. ${phones}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
 
 // Con resultados a la vista, lo que falta es pinchar uno.
 const PICK_FROM_LIST =
   "Pulsa sobre el nombre del paciente en la lista para elegirlo.";
 
-// El primer obligatorio sin rellenar de la ficha nueva, para llevar ahí el
-// cursor al abrirla (con el nombre ya puesto desde el buscador, el teléfono).
-function firstMissingField(identity: {
-  firstName: string;
-  lastName: string;
-  phone: string;
-}): string {
-  if (!identity.firstName.trim()) return "patientFirstName";
-  if (!identity.lastName.trim()) return "patientLastName";
-  if (!identity.phone.trim()) return "patientPhone";
-  return "patientFirstName";
-}
-
-// Lo escrito en el buscador, llevado al campo que le toca de la ficha nueva:
-// un teléfono, un documento o, si no, nombre y apellidos.
-function newPatientFromQuery(query: string) {
-  const text = query.trim();
-  if (/^\+?[\d\s().-]{6,}$/.test(text)) return { phone: text };
-  if (/\d/.test(text)) return { documentId: text.slice(0, 20) };
-  const [firstName, ...rest] = text.split(/\s+/);
-  return { firstName, lastName: rest.join(" ") };
-}
+const NEW_PATIENT_FIELD = {
+  firstName: "patientFirstName",
+  lastName: "patientLastName",
+  phone: "patientPhone",
+} as const;
 
 // Embedded inside the "Nueva cita" form: always starts by searching, so an
 // existing patient isn't registered twice; when the person isn't there (a
@@ -96,10 +52,12 @@ export function PatientPicker() {
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>("existing");
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<Patient[]>([]);
   const [selected, setSelected] = useState<CreatedPatient | null>(null);
-  const [searching, setSearching] = useState(false);
-  const [searchFailed, setSearchFailed] = useState(false);
+  const {
+    results,
+    searching,
+    failed: searchFailed,
+  } = usePatientSearch(selected ? "" : query);
   const [newIdentity, setNewIdentity] = useState({
     firstName: "",
     lastName: "",
@@ -112,7 +70,6 @@ export function PatientPicker() {
   const [insuranceOptions, setInsuranceOptions] = useState<
     InsuranceOption[] | null
   >(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const patientDisplayName =
     mode === "existing"
       ? selected
@@ -150,35 +107,6 @@ export function PatientPicker() {
       cancelled = true;
     };
   }, [mode, insuranceOptions]);
-
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (!query.trim() || selected) {
-      setResults([]);
-      return;
-    }
-    let cancelled = false;
-    setSearching(true);
-    setSearchFailed(false);
-    debounceRef.current = setTimeout(() => {
-      searchPatientsAction(query)
-        .then((found) => {
-          if (!cancelled) setResults(found);
-        })
-        .catch(() => {
-          if (cancelled) return;
-          setResults([]);
-          setSearchFailed(true);
-        })
-        .finally(() => {
-          if (!cancelled) setSearching(false);
-        });
-    }, 300);
-    return () => {
-      cancelled = true;
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-  }, [query, selected]);
 
   const searchError =
     fieldErrors.patientSearch && errorDismissedAt !== submitCount
@@ -262,7 +190,6 @@ export function PatientPicker() {
                         className="w-full px-3 py-2 text-left text-sm hover:bg-muted"
                         onClick={() => {
                           setSelected(p);
-                          setResults([]);
                           setErrorDismissedAt(submitCount);
                           setFocusTarget("patientSelected");
                         }}
@@ -307,7 +234,9 @@ export function PatientPicker() {
                     };
                     setNewIdentity(identity);
                     setMode("new");
-                    setFocusTarget(firstMissingField(identity));
+                    setFocusTarget(
+                      NEW_PATIENT_FIELD[firstMissingField(identity)],
+                    );
                   }}
                 >
                   <PlusIcon data-icon="inline-start" />
