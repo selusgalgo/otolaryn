@@ -55,8 +55,7 @@ export function ResetTwoFactorDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            ¿Restablecer la verificación en dos pasos de {userDisplayName(user)}
-            ?
+            ¿Restablecer la verificación de {userDisplayName(user)}?
           </DialogTitle>
           <DialogDescription>
             Hazlo solo si ha perdido el móvil y los códigos de recuperación, y
