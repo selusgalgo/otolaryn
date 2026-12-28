@@ -153,8 +153,8 @@ function draftLinks(
 
 function QuickLinks() {
   const links = [
-    ["Apuntar una ausencia", "/settings#practitioner-schedules"],
-    ["Cambiar el horario de la clínica", "/settings#clinic-hours"],
+    ["Apuntar una ausencia", "/settings/schedule#practitioner-schedules"],
+    ["Cambiar el horario de la clínica", "/settings/schedule#clinic-hours"],
     ["Ver el cuadrante de profesionales", "/appointments/roster"],
     ["Añadir un usuario", "/users"],
   ];
@@ -360,7 +360,7 @@ export default async function DashboardPage({
             key: "whatsapp-connection",
             label: "WhatsApp requiere atención",
             detail: "Las reservas o los recordatorios pueden estar parados",
-            href: "/settings#whatsapp-booking",
+            href: "/settings/whatsapp-booking",
             action: "Revisar",
           },
         ]

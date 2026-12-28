@@ -39,7 +39,7 @@ export async function saveConsentTemplateAction(
   } catch (err) {
     return failure(err, "No se pudo guardar el texto.");
   }
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   revalidatePath("/dashboard");
   return { success: true };
 }
@@ -54,7 +54,7 @@ export async function archiveConsentTemplateAction(
   } catch (err) {
     return failure(err, "No se pudo quitar el texto.");
   }
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   revalidatePath("/dashboard");
   return { success: true };
 }

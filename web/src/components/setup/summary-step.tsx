@@ -120,7 +120,7 @@ export function SummaryStep({
             type="button"
             variant="outline"
             disabled={pending}
-            onClick={() => leave("/settings#whatsapp-booking")}
+            onClick={() => leave("/settings/whatsapp-booking")}
           >
             Configurar WhatsApp
           </Button>

@@ -81,7 +81,7 @@ export async function setSetupReviewAction(
           : "No se ha podido guardar la revisión.",
     };
   }
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   revalidatePath("/dashboard");
   return {};
 }
@@ -96,7 +96,7 @@ export async function checkWhatsappConnection(): Promise<{
       "/settings/whatsapp-connection/check",
       { method: "POST" },
     );
-    revalidatePath("/settings");
+    revalidatePath("/settings", "layout");
     return { connection };
   } catch (err) {
     return {
@@ -127,7 +127,7 @@ export async function activateWhatsappConnection(): Promise<{
     };
   }
   const checked = await checkWhatsappConnection();
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   return checked.connection ? checked : { connection: { status: "ready" } };
 }
 
@@ -185,7 +185,7 @@ export async function updateWhatsappBookingAction(
           : "No se pudo guardar la configuración.",
     };
   }
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   return { success: true };
 }
 
@@ -206,7 +206,7 @@ export async function updateScheduleAction(
     return { error: "No se pudo guardar el horario." };
   }
 
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   return { success: true };
 }
 
@@ -222,7 +222,7 @@ async function saveSchedules(
   } catch (err) {
     return { error: err instanceof ApiError ? err.message : fallback };
   }
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   // El horario de cada uno también se edita desde su usuario.
   revalidatePath("/users", "layout");
   return { success: true };
@@ -346,7 +346,7 @@ async function saveHolidays(
   } catch (err) {
     return { error: err instanceof ApiError ? err.message : fallback };
   }
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   return { success: true };
 }
 
@@ -417,7 +417,7 @@ export async function updateAppointmentDefaultsAction(
     return { error: "No se pudieron guardar las duraciones." };
   }
 
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   return { success: true };
 }
 
@@ -447,7 +447,7 @@ export async function updateClinicProfileAction(
     return { error: "No se pudo guardar el perfil de la clínica." };
   }
 
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   return { success: true };
 }
 
@@ -466,7 +466,7 @@ export async function updateDeviceLockAction(
       method: "PATCH",
       body: { enabled },
     });
-    revalidatePath("/settings");
+    revalidatePath("/settings", "layout");
     return { deviceLock };
   } catch (err) {
     if (err instanceof ApiError) return { error: err.message };
@@ -488,7 +488,7 @@ export async function generateDeviceCredentialAction(): Promise<GenerateDeviceCr
     const { token, ...deviceLock } = await apiFetch<
       DeviceLock & { token: string }
     >("/settings/device-lock/credential", { method: "POST" });
-    revalidatePath("/settings");
+    revalidatePath("/settings", "layout");
     return { token, deviceLock };
   } catch (err) {
     if (err instanceof ApiError) return { error: err.message };
@@ -504,7 +504,7 @@ export async function revokeDeviceCredentialAction(): Promise<DeviceLockActionSt
         method: "DELETE",
       },
     );
-    revalidatePath("/settings");
+    revalidatePath("/settings", "layout");
     return { deviceLock };
   } catch (err) {
     if (err instanceof ApiError) return { error: err.message };
@@ -527,7 +527,7 @@ export async function createAntecedenteTypeAction(
       method: "POST",
       body: { name, category },
     });
-    revalidatePath("/settings");
+    revalidatePath("/settings", "layout");
     return { type };
   } catch (err) {
     if (err instanceof ApiError) return { error: err.message };
@@ -548,7 +548,7 @@ export async function updateAntecedenteTypeAction(
     if (err instanceof ApiError) return { error: err.message };
     return { error: "No se pudo actualizar el antecedente." };
   }
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   return {};
 }
 
@@ -564,7 +564,7 @@ export async function deleteAntecedenteTypeAction(
     if (err instanceof ApiError) return { error: err.message };
     return { error: "No se pudo eliminar el antecedente." };
   }
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   return {};
 }
 
@@ -576,7 +576,7 @@ export async function createInsuranceEntityAction(
       method: "POST",
       body: { name },
     });
-    revalidatePath("/settings");
+    revalidatePath("/settings", "layout");
     return { entity };
   } catch (err) {
     if (err instanceof ApiError) return { error: err.message };
@@ -597,7 +597,7 @@ export async function updateInsuranceEntityAction(
     if (err instanceof ApiError) return { error: err.message };
     return { error: "No se pudo guardar la aseguradora." };
   }
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   return {};
 }
 
@@ -612,7 +612,7 @@ export async function mergeInsuranceEntityAction(
       `/insurance-entities/${id}/merge`,
       { method: "POST", body: { targetId } },
     );
-    revalidatePath("/settings");
+    revalidatePath("/settings", "layout");
     return moved;
   } catch (err) {
     if (err instanceof ApiError) return { error: err.message };
@@ -629,7 +629,7 @@ export async function deleteInsuranceEntityAction(
     if (err instanceof ApiError) return { error: err.message };
     return { error: "No se pudo eliminar la aseguradora." };
   }
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   return {};
 }
 
@@ -666,7 +666,7 @@ export async function saveAppointmentTypeAction(
           : "No se pudo guardar el tipo de cita.",
     };
   }
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   revalidatePath("/appointments");
   return { success: true };
 }
@@ -686,7 +686,7 @@ export async function archiveAppointmentTypeAction(
           : "No se pudo quitar el tipo de cita.",
     };
   }
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   revalidatePath("/appointments");
   return { success: true };
 }

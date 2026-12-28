@@ -246,7 +246,7 @@ describe("consentimientos en la ficha", () => {
     renderCard({ consents: [], templates: [], privacyNotice: "none" }, true);
     expect(
       screen.getByRole("link", { name: "Añadirla en Configuración" }),
-    ).toHaveAttribute("href", "/settings#consents");
+    ).toHaveAttribute("href", "/settings/consents");
   });
 
   it("a los demás no", () => {

@@ -51,7 +51,7 @@ export async function confirmSetupStepAction(
   } catch (err) {
     return failure(err, "No se pudo guardar el paso.");
   }
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   revalidatePath("/dashboard");
   return { success: true };
 }
@@ -227,7 +227,7 @@ async function firstBookingHref(): Promise<string> {
 // apuntar, se dice: entrar en Inicio lo volvería a abrir.
 export async function leaveSetupAction(
   status: "later" | "done",
-  destination: "/dashboard" | "/appointments" | "/settings#whatsapp-booking",
+  destination: "/dashboard" | "/appointments" | "/settings/whatsapp-booking",
 ): Promise<SetupStepState> {
   try {
     await apiFetch("/settings/setup-status/assistant", {

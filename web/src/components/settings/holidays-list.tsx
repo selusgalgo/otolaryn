@@ -7,7 +7,11 @@ import {
   useState,
   useTransition,
 } from "react";
-import { PencilSquareIcon, TrashIcon } from "@heroicons/react/24/outline";
+import {
+  ChevronRightIcon,
+  PencilSquareIcon,
+  TrashIcon,
+} from "@heroicons/react/24/outline";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -76,38 +80,50 @@ export function HolidaysList({
           No hay festivos a partir de hoy.
         </p>
       ) : (
-        groups.map(([year, holidays]) => (
-          <section key={year} aria-labelledby={`festivos-${year}`}>
-            <h3 id={`festivos-${year}`} className="text-sm font-semibold">
-              {year}
-            </h3>
-            <ul className="mt-2 divide-y">
-              {holidays.map((holiday) => (
-                <li
-                  key={holiday.id}
-                  className="flex items-center justify-between gap-4 py-2"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium break-words">
-                      {holiday.name}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      <span className="first-letter:uppercase">
-                        {formatDay(holiday.date)}
-                      </span>
-                      {" · "}
-                      {SCOPE_LABEL[holiday.scope]}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 gap-1">
-                    <EditHolidayButton holiday={holiday} todayKey={todayKey} />
-                    <DeleteHolidayButton holiday={holiday} />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))
+        <div className="divide-y rounded-lg border">
+          {groups.map(([year, holidays]) => (
+            <details key={year} className="group px-4">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                <ChevronRightIcon
+                  aria-hidden
+                  className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
+                />
+                Festivos de {year}{" "}
+                <span className="font-normal text-muted-foreground">
+                  ({holidays.length})
+                </span>
+              </summary>
+              <ul className="divide-y pb-2">
+                {holidays.map((holiday) => (
+                  <li
+                    key={holiday.id}
+                    className="flex items-center justify-between gap-4 py-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium break-words">
+                        {holiday.name}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        <span className="first-letter:uppercase">
+                          {formatDay(holiday.date)}
+                        </span>
+                        {" · "}
+                        {SCOPE_LABEL[holiday.scope]}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                      <EditHolidayButton
+                        holiday={holiday}
+                        todayKey={todayKey}
+                      />
+                      <DeleteHolidayButton holiday={holiday} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))}
+        </div>
       )}
       <Dialog open={adding.open} onOpenChange={adding.onOpenChange}>
         <DialogTrigger asChild>
@@ -168,7 +184,12 @@ function RegionForm({ settings }: { settings: HolidaySettings }) {
             </option>
           ))}
         </NativeSelect>
-        <Button type="submit" disabled={pending} className="w-fit">
+        <Button
+          type="submit"
+          variant="outline"
+          disabled={pending}
+          className="w-fit"
+        >
           {pending ? "Cargando..." : "Cargar festivos oficiales"}
         </Button>
       </div>

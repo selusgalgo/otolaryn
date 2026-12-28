@@ -253,7 +253,7 @@ describe("asistente de configuración", () => {
               label: "Horario de la clínica",
               done: ready,
               required: true,
-              href: "/settings#clinic-hours",
+              href: "/settings/schedule#clinic-hours",
             },
           ],
         },

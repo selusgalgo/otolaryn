@@ -32,7 +32,7 @@ const state: SetupState = {
           label: "Horario de la clínica",
           done: true,
           required: true,
-          href: "/settings#clinic-hours",
+          href: "/settings/schedule#clinic-hours",
         },
       ],
     },
@@ -47,7 +47,7 @@ const state: SetupState = {
           label: "Nombre, dirección y teléfono para los PDF",
           done: false,
           required: true,
-          href: "/settings#clinic-profile",
+          href: "/settings/clinic-profile",
           hint: "Falta: dirección.",
         },
         {
@@ -55,7 +55,7 @@ const state: SetupState = {
           label: "Antecedentes revisados",
           done: false,
           required: true,
-          href: "/settings#antecedentes",
+          href: "/settings/antecedentes",
           manual: true,
         },
         {
@@ -63,7 +63,7 @@ const state: SetupState = {
           label: "Aseguradoras revisadas",
           done: true,
           required: true,
-          href: "/settings#insurance",
+          href: "/settings/insurance",
           manual: true,
           reviewedAt: "2026-12-01T10:00:00Z",
           reviewedBy: "Ana Gil",
@@ -99,7 +99,7 @@ describe("puesta en marcha", () => {
       within(consultation).getByRole("link", {
         name: "Ir a: Nombre, dirección y teléfono para los PDF",
       }),
-    ).toHaveAttribute("href", "/settings#clinic-profile");
+    ).toHaveAttribute("href", "/settings/clinic-profile");
     expect(consultation).toHaveTextContent(
       "Revisado el 1 dic 2026 por Ana Gil.",
     );

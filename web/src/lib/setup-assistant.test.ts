@@ -49,9 +49,9 @@ describe("pasos del asistente", () => {
       itemHref({
         ...item,
         key: "whatsapp-open",
-        href: "/settings#whatsapp-booking",
+        href: "/settings/whatsapp-booking",
       }),
-    ).toBe("/settings#whatsapp-booking");
+    ).toBe("/settings/whatsapp-booking");
   });
 });
 

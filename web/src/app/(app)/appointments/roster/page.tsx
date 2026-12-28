@@ -39,7 +39,7 @@ export default async function RosterPage({
         description={
           me.role === "admin" ? (
             <Link
-              href="/settings#schedule"
+              href="/settings/schedule"
               className="text-sm font-medium underline"
             >
               Cambiar horarios, turnos y ausencias
