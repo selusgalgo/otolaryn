@@ -31,8 +31,13 @@ export function SettingsNav({
   // servidor no ve el ancla, así que solo se puede llevar a su sección aquí.
   useEffect(() => {
     if (pathname !== "/settings") return;
-    const target = legacySettingsHref(window.location.hash);
-    if (target && target !== pathname) router.replace(target);
+    function follow() {
+      const target = legacySettingsHref(window.location.hash);
+      if (target && target !== pathname) router.replace(target);
+    }
+    follow();
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
   }, [pathname, router]);
 
   // Que el botón de la sección abierta se vea en la fila del móvil: mueve solo

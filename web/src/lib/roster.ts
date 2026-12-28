@@ -207,7 +207,7 @@ export const HALF_STYLES: Record<
   absent: {
     label: "Ausente",
     className:
-      "bg-warning-line bg-[image:repeating-linear-gradient(135deg,transparent_0_3px,rgb(217_119_6)_3px_6px)]",
+      "bg-[rgb(217_119_6)] bg-[image:repeating-linear-gradient(135deg,transparent_0_4px,rgb(255_255_255/0.35)_4px_6px)]",
   },
   closure: {
     label: "Festivo o cierre",

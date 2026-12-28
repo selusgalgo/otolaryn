@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SettingsNav } from "./settings-nav";
+import { SettingsSection } from "./settings-section";
 import { legacySettingsHref } from "./settings-sections";
 
 const nav = vi.hoisted(() => ({ pathname: "/settings", replace: vi.fn() }));
@@ -46,6 +47,28 @@ describe("menú de Configuración", () => {
   ])("un enlace antiguo %s lleva a su sección", (hash, target) => {
     open(`/settings${hash}`);
     expect(nav.replace).toHaveBeenCalledExactlyOnceWith(target);
+  });
+
+  it("también si se escribe estando ya en Configuración", () => {
+    open("/settings");
+    window.history.replaceState(null, "", "/settings#security");
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    expect(nav.replace).toHaveBeenCalledExactlyOnceWith("/settings/security");
+  });
+
+  it("baja al bloque del enlace al pintar la sección", () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = function () {
+      scrolled(this.id);
+    };
+    window.history.replaceState(null, "", "/settings/schedule#holidays");
+    render(
+      <SettingsSection id="schedule">
+        <div id="clinic-hours" />
+        <div id="holidays" />
+      </SettingsSection>,
+    );
+    expect(scrolled).toHaveBeenCalledExactlyOnceWith("holidays");
   });
 
   it("sin ancla, o con una que no conoce, no mueve de sitio", () => {

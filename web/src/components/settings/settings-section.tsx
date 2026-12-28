@@ -1,3 +1,4 @@
+import { ScrollToAnchor } from "./scroll-to-anchor";
 import { SETTINGS_SECTIONS } from "./settings-sections";
 
 // La sección abierta de Configuración, con el título y la descripción de la
@@ -21,6 +22,7 @@ export function SettingsSection({
         <p className="text-sm text-muted-foreground">{section.description}</p>
       </div>
       {children}
+      <ScrollToAnchor />
     </section>
   );
 }
