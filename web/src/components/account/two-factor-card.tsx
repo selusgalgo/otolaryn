@@ -37,7 +37,13 @@ const FEW_CODES = 3;
 
 // La verificación en dos pasos de uno mismo: activarla con la app del móvil,
 // guardar los códigos de recuperación y desactivarla.
-export function TwoFactorCard({ status }: { status: TwoFactorStatus }) {
+export function TwoFactorCard({
+  status,
+  title = "Verificación en dos pasos",
+}: {
+  status: TwoFactorStatus;
+  title?: string;
+}) {
   const [step, setStep] = useState<Step>({ name: "status" });
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -85,7 +91,7 @@ export function TwoFactorCard({ status }: { status: TwoFactorStatus }) {
   return (
     <Card id="dos-pasos" className="scroll-mt-4">
       <CardHeader>
-        <CardTitle className="text-base">Verificación en dos pasos</CardTitle>
+        <CardTitle className="text-base">{title}</CardTitle>
       </CardHeader>
       <CardContent>
         <div
