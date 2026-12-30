@@ -21,18 +21,45 @@ function open(url: string) {
   nav.pathname = window.location.pathname;
   render(<SettingsNav />);
 }
-// La lista del ordenador (la del móvil lleva los mismos enlaces).
-const list = () => screen.getAllByRole("list").at(-1)!;
+// Un grupo del menú del ordenador (la fila del móvil lleva los mismos
+// enlaces, sin agrupar).
+const group = (name: string) => screen.getByRole("list", { name });
+const linksOf = (name: string) =>
+  within(group(name))
+    .getAllByRole("link")
+    .map((link) => link.textContent);
 
 describe("menú de Configuración", () => {
   it("cada sección es un enlace a su página y se marca la abierta", () => {
     open("/settings/schedule");
-    const links = within(list()).getAllByRole("link");
-    expect(links[0]).toHaveAttribute("href", "/settings");
+    for (const link of screen.getAllByRole("link", {
+      name: "Puesta en marcha",
+    }))
+      expect(link).toHaveAttribute("href", "/settings");
+    const links = within(group("Clínica")).getAllByRole("link");
     const current = links.filter((l) => l.getAttribute("aria-current"));
     expect(current).toHaveLength(1);
     expect(current[0]).toHaveAttribute("href", "/settings/schedule");
     expect(current[0]).toHaveTextContent("Horarios y ausencias");
+  });
+
+  it("las secciones salen por grupos y la portada, fuera de ellos", () => {
+    open("/settings");
+    expect(linksOf("Clínica")).toEqual([
+      "Perfil de la clínica",
+      "Horarios y ausencias",
+      "Seguridad",
+    ]);
+    expect(linksOf("Agenda")).toEqual(["Citas", "WhatsApp"]);
+    expect(linksOf("Pacientes")).toEqual([
+      "Antecedentes",
+      "Compañías de seguros",
+      "Consentimientos",
+    ]);
+    // La fila del móvil y la portada del ordenador.
+    expect(
+      screen.getAllByRole("link", { name: "Puesta en marcha" }),
+    ).toHaveLength(2);
   });
 
   it("WhatsApp no sale si la plataforma no lo ha habilitado", () => {

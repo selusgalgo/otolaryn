@@ -10,6 +10,16 @@ import {
   ShieldCheckIcon,
 } from "@heroicons/react/24/outline";
 
+// Los grupos del menú de Configuración, en el orden en que salen. La portada
+// («Puesta en marcha») va arriba, fuera de los grupos.
+export const SETTINGS_GROUPS = [
+  { id: "clinic", title: "Clínica" },
+  { id: "agenda", title: "Agenda" },
+  { id: "patients", title: "Pacientes" },
+] as const;
+
+export type SettingsGroupId = (typeof SETTINGS_GROUPS)[number]["id"];
+
 // Single list behind both the Configuración side menu (SettingsNav) and
 // each section's heading (SettingsSection), so a title or description is
 // only ever spelled out once. `id` is the section's URL (/settings/<id>):
@@ -19,6 +29,7 @@ export const SETTINGS_SECTIONS: {
   title: string;
   description: string;
   icon: typeof ClockIcon;
+  group?: SettingsGroupId;
 }[] = [
   {
     id: "setup",
@@ -33,6 +44,7 @@ export const SETTINGS_SECTIONS: {
     description:
       "Nombre, dirección, contacto, CIF, registro sanitario y logotipo que aparecen en los PDF exportados.",
     icon: BuildingOffice2Icon,
+    group: "clinic",
   },
   {
     id: "schedule",
@@ -40,39 +52,7 @@ export const SETTINGS_SECTIONS: {
     description:
       "Cuándo atiende la clínica y cada profesional. La Agenda y WhatsApp solo ofrecen esas horas.",
     icon: ClockIcon,
-  },
-  {
-    id: "appointments",
-    title: "Citas",
-    description:
-      "Los tipos de cita y las duraciones que puedes elegir al dar una.",
-    icon: CalendarDaysIcon,
-  },
-  {
-    id: "whatsapp-booking",
-    title: "WhatsApp",
-    description: "Disponibilidad y opciones de reserva por WhatsApp.",
-    icon: ChatBubbleLeftRightIcon,
-  },
-  {
-    id: "antecedentes",
-    title: "Antecedentes",
-    description:
-      "Etiquetas que los profesionales pueden marcar en la ficha de cada paciente.",
-    icon: ClipboardDocumentListIcon,
-  },
-  {
-    id: "insurance",
-    title: "Compañías de seguros",
-    description: "Aseguradoras con las que trabaja la clínica.",
-    icon: ShieldCheckIcon,
-  },
-  {
-    id: "consents",
-    title: "Consentimientos",
-    description:
-      "Los textos que firman los pacientes en la clínica: cláusula informativa, comunicaciones, imagen y consentimientos informados.",
-    icon: DocumentCheckIcon,
+    group: "clinic",
   },
   {
     id: "security",
@@ -80,6 +60,45 @@ export const SETTINGS_SECTIONS: {
     description:
       "La verificación en dos pasos y los ordenadores desde los que pueden entrar los profesionales.",
     icon: LockClosedIcon,
+    group: "clinic",
+  },
+  {
+    id: "appointments",
+    title: "Citas",
+    description:
+      "Los tipos de cita y las duraciones que puedes elegir al dar una.",
+    icon: CalendarDaysIcon,
+    group: "agenda",
+  },
+  {
+    id: "whatsapp-booking",
+    title: "WhatsApp",
+    description: "Disponibilidad y opciones de reserva por WhatsApp.",
+    icon: ChatBubbleLeftRightIcon,
+    group: "agenda",
+  },
+  {
+    id: "antecedentes",
+    title: "Antecedentes",
+    description:
+      "Etiquetas que los profesionales pueden marcar en la ficha de cada paciente.",
+    icon: ClipboardDocumentListIcon,
+    group: "patients",
+  },
+  {
+    id: "insurance",
+    title: "Compañías de seguros",
+    description: "Aseguradoras con las que trabaja la clínica.",
+    icon: ShieldCheckIcon,
+    group: "patients",
+  },
+  {
+    id: "consents",
+    title: "Consentimientos",
+    description:
+      "Los textos que firman los pacientes en la clínica: cláusula informativa, comunicaciones, imagen y consentimientos informados.",
+    icon: DocumentCheckIcon,
+    group: "patients",
   },
 ];
 
