@@ -1,6 +1,10 @@
 import { formatInClinicTimeZone } from "@/lib/clinic-time";
 import { notFound } from "next/navigation";
-import { ArrowDownTrayIcon } from "@heroicons/react/24/outline";
+import {
+  ArrowDownTrayIcon,
+  ArrowsRightLeftIcon,
+  DocumentTextIcon,
+} from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RichTextContent } from "@/components/ui/rich-text-content";
@@ -83,7 +87,13 @@ function ReassignmentHistory({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Reasignaciones</CardTitle>
+        <CardTitle
+          icon={ArrowsRightLeftIcon}
+          accent="blue"
+          className="text-base"
+        >
+          Reasignaciones
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <ol className="space-y-2 text-sm">
@@ -385,7 +395,11 @@ export default async function ClinicalEntryDetailPage({
       {me.role === "recepcion" && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">
+            <CardTitle
+              icon={DocumentTextIcon}
+              accent="lilac"
+              className="text-base"
+            >
               Contenido de la consulta
             </CardTitle>
           </CardHeader>

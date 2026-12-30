@@ -1,5 +1,6 @@
 "use client";
 
+import { ShieldCheckIcon } from "@heroicons/react/24/outline";
 import {
   useEffect,
   useRef,
@@ -91,7 +92,9 @@ export function TwoFactorCard({
   return (
     <Card id="dos-pasos" className="scroll-mt-4">
       <CardHeader>
-        <CardTitle className="text-base">{title}</CardTitle>
+        <CardTitle icon={ShieldCheckIcon} accent="blue" className="text-base">
+          {title}
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <div

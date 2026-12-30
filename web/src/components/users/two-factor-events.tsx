@@ -1,3 +1,4 @@
+import { ShieldCheckIcon } from "@heroicons/react/24/outline";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatConsentDateTime } from "@/lib/consents";
 import type { TwoFactorEvent } from "@/lib/types";
@@ -17,7 +18,9 @@ export function TwoFactorEvents({ events }: { events: TwoFactorEvent[] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Verificación en dos pasos</CardTitle>
+        <CardTitle icon={ShieldCheckIcon} accent="blue" className="text-base">
+          Verificación en dos pasos
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <ul className="divide-y text-sm">

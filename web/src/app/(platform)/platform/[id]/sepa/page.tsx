@@ -1,5 +1,9 @@
 import Link from "next/link";
-import { ArrowDownTrayIcon } from "@heroicons/react/24/outline";
+import {
+  ArrowDownTrayIcon,
+  DocumentTextIcon,
+  PencilSquareIcon,
+} from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -82,7 +86,13 @@ export default async function TenantSepaPage({
       {data.mandate && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Firma</CardTitle>
+            <CardTitle
+              icon={PencilSquareIcon}
+              accent="lilac"
+              className="text-base"
+            >
+              Firma
+            </CardTitle>
             <CardDescription>
               La clínica rellena sus datos y firma desde un enlace, en la web o
               con certificado digital.
@@ -101,7 +111,13 @@ export default async function TenantSepaPage({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Condiciones de la orden</CardTitle>
+          <CardTitle
+            icon={DocumentTextIcon}
+            accent="lilac"
+            className="text-base"
+          >
+            Condiciones de la orden
+          </CardTitle>
           <CardDescription>
             Plan, cuota y fecha del primer cargo los fijas tú. Los datos del
             titular de la cuenta puedes dejarlos vacíos: los rellena la clínica

@@ -1,3 +1,15 @@
+import {
+  CalendarDaysIcon,
+  ChatBubbleLeftRightIcon,
+  ClockIcon,
+  ComputerDesktopIcon,
+  DocumentTextIcon,
+  ShieldCheckIcon,
+  SunIcon,
+  TagIcon,
+  UserGroupIcon,
+  UsersIcon,
+} from "@heroicons/react/24/outline";
 import { redirect } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TwoFactorCard } from "@/components/account/two-factor-card";
@@ -65,7 +77,11 @@ export async function ClinicProfileSection() {
     <SettingsSection id="clinic-profile">
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">
+          <CardTitle
+            icon={DocumentTextIcon}
+            accent="lilac"
+            className="text-base"
+          >
             Identidad en los PDF exportados
           </CardTitle>
         </CardHeader>
@@ -96,7 +112,9 @@ export async function ScheduleSection({ me }: { me: Me }) {
       <OutsideScheduleNotice appointments={outsideSchedule} />
       <Card id="clinic-hours" className="scroll-mt-20 lg:scroll-mt-6">
         <CardHeader>
-          <CardTitle className="text-base">Horario de la clínica</CardTitle>
+          <CardTitle icon={ClockIcon} accent="sky" className="text-base">
+            Horario de la clínica
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <ScheduleForm
@@ -113,7 +131,9 @@ export async function ScheduleSection({ me }: { me: Me }) {
       </Card>
       <Card id="practitioner-schedules" className="scroll-mt-20 lg:scroll-mt-6">
         <CardHeader>
-          <CardTitle className="text-base">Horario por profesional</CardTitle>
+          <CardTitle icon={UserGroupIcon} accent="sky" className="text-base">
+            Horario por profesional
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <PractitionerSchedulesList
@@ -128,7 +148,9 @@ export async function ScheduleSection({ me }: { me: Me }) {
       </Card>
       <Card id="holidays" className="scroll-mt-20 lg:scroll-mt-6">
         <CardHeader>
-          <CardTitle className="text-base">Festivos</CardTitle>
+          <CardTitle icon={SunIcon} accent="sky" className="text-base">
+            Festivos
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <HolidaysList settings={holidays} todayKey={todayKey} />
@@ -136,7 +158,9 @@ export async function ScheduleSection({ me }: { me: Me }) {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Vacaciones y ausencias</CardTitle>
+          <CardTitle icon={CalendarDaysIcon} accent="sky" className="text-base">
+            Vacaciones y ausencias
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <AbsencesList
@@ -160,7 +184,9 @@ export async function AppointmentsSection() {
     <SettingsSection id="appointments">
       <Card id="appointment-types" className="scroll-mt-20 lg:scroll-mt-6">
         <CardHeader>
-          <CardTitle className="text-base">Tipos de cita</CardTitle>
+          <CardTitle icon={TagIcon} accent="blue" className="text-base">
+            Tipos de cita
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <AppointmentTypesList
@@ -171,7 +197,9 @@ export async function AppointmentsSection() {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Duración de las citas</CardTitle>
+          <CardTitle icon={ClockIcon} accent="sky" className="text-base">
+            Duración de las citas
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <AppointmentDefaultsForm
@@ -203,7 +231,13 @@ export async function WhatsappSection() {
     <SettingsSection id="whatsapp-booking">
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Reservas por WhatsApp</CardTitle>
+          <CardTitle
+            icon={ChatBubbleLeftRightIcon}
+            accent="sand"
+            className="text-base"
+          >
+            Reservas por WhatsApp
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <WhatsappSetupWizard
@@ -251,7 +285,9 @@ export async function InsuranceSection() {
     <SettingsSection id="insurance">
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Aseguradoras</CardTitle>
+          <CardTitle icon={ShieldCheckIcon} accent="blue" className="text-base">
+            Aseguradoras
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <InsuranceEntitiesForm initialEntities={insuranceEntities} />
@@ -289,7 +325,9 @@ export async function SecuritySection() {
       {users.filter((user) => user.active).length > 1 && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Verificación del equipo</CardTitle>
+            <CardTitle icon={UsersIcon} accent="sand" className="text-base">
+              Verificación del equipo
+            </CardTitle>
           </CardHeader>
           <CardContent>
             <TeamTwoFactor users={users} meId={decodeJwtClaims(token)?.sub} />
@@ -298,7 +336,13 @@ export async function SecuritySection() {
       )}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Dispositivos autorizados</CardTitle>
+          <CardTitle
+            icon={ComputerDesktopIcon}
+            accent="blue"
+            className="text-base"
+          >
+            Dispositivos autorizados
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <DeviceLockForm initialDeviceLock={deviceLock} />

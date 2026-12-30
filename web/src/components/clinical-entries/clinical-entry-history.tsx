@@ -1,3 +1,4 @@
+import { ArrowPathIcon } from "@heroicons/react/24/outline";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RichTextContent } from "@/components/ui/rich-text-content";
 import { formatInClinicTimeZone } from "@/lib/clinic-time";
@@ -50,7 +51,9 @@ export function ClinicalEntryHistory({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Historial de cambios</CardTitle>
+        <CardTitle icon={ArrowPathIcon} accent="lilac" className="text-base">
+          Historial de cambios
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         {revisions.length === 0 ? (
