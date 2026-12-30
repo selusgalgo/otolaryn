@@ -44,6 +44,39 @@ describe("Perfil de la clínica en Configuración", () => {
     expect(sent.get("healthRegistryNumber")).toBe("NICA 12345");
   });
 
+  it("en Configuración el logotipo va en su columna: después de los datos y antes de Guardar", () => {
+    render(<ClinicProfileForm action={action} initialProfile={PROFILE} />);
+    const logo = screen.getByLabelText("Logotipo");
+    const registry = screen.getByLabelText("N.º de registro sanitario");
+    const column = logo.closest("[data-slot=logo-column]");
+    expect(column).not.toBeNull();
+    expect(column).not.toContainElement(registry);
+    // A la vista queda arriba a la derecha, pero se lee y se recorre con el
+    // teclado después de los datos (y va debajo de ellos en el móvil).
+    const follows = (first: Element, second: Element) =>
+      Boolean(
+        first.compareDocumentPosition(second) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    expect(follows(registry, logo)).toBe(true);
+    expect(follows(logo, screen.getByRole("button", { name: "Guardar" }))).toBe(
+      true,
+    );
+  });
+
+  it("en el asistente sigue en una columna, plegado con los demás datos opcionales", () => {
+    render(
+      <ClinicProfileForm
+        action={action}
+        initialProfile={PROFILE}
+        renderFooter={() => <button type="submit">Continuar</button>}
+      />,
+    );
+    const logo = screen.getByLabelText("Logotipo");
+    expect(logo.closest("[data-slot=logo-column]")).toBeNull();
+    expect(logo.closest("details")).not.toBeNull();
+  });
+
   it("anuncia al lector de pantalla el error del servidor", async () => {
     action.mockResolvedValue({
       error: "El CIF no es válido: revisa las letras y los números",

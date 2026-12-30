@@ -194,60 +194,62 @@ export function ClinicProfileForm({
           estos datos, solo sale en los PDF si lo rellenas.
         </p>
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="logo">Logotipo</Label>
-        {logoPreview && (
-          // A data: URI (the stored logo or a freshly-picked file) isn't
-          // something next/image's remote-loader pipeline applies to.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={logoPreview}
-            alt="Logo de la clínica"
-            className="h-16 w-auto rounded border bg-white object-contain p-1"
-          />
-        )}
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <FileDropzone
-              key={dropzoneKey}
-              id="logo"
-              name="logo"
-              accept="image/png,image/jpeg,image/webp"
-              required={false}
-              disabled={pending}
-              fileLabel="el logotipo"
-              compact
-              onFileSelected={handleFileSelected}
-            />
-          </div>
-          {logoPreview && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleRemoveLogo}
-              disabled={pending}
-            >
-              Quitar
-            </Button>
-          )}
-        </div>
-        <input
-          type="hidden"
-          name="removeLogo"
-          value={removeLogo ? "true" : "false"}
-        />
-        <p className="text-xs text-muted-foreground">
-          PNG, JPEG o WebP, máx. 1 MB.
-        </p>
-      </div>
     </>
+  );
+  const logoField = (
+    <div className="space-y-2">
+      <Label htmlFor="logo">Logotipo</Label>
+      {logoPreview && (
+        // A data: URI (the stored logo or a freshly-picked file) isn't
+        // something next/image's remote-loader pipeline applies to.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={logoPreview}
+          alt="Logo de la clínica"
+          className="h-20 w-auto max-w-full rounded border bg-white object-contain p-1"
+        />
+      )}
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <FileDropzone
+            key={dropzoneKey}
+            id="logo"
+            name="logo"
+            accept="image/png,image/jpeg,image/webp"
+            required={false}
+            disabled={pending}
+            fileLabel="el logotipo"
+            compact
+            onFileSelected={handleFileSelected}
+          />
+        </div>
+        {logoPreview && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleRemoveLogo}
+            disabled={pending}
+          >
+            Quitar
+          </Button>
+        )}
+      </div>
+      <input
+        type="hidden"
+        name="removeLogo"
+        value={removeLogo ? "true" : "false"}
+      />
+      <p className="text-xs text-muted-foreground">
+        PNG, JPEG o WebP, máx. 1 MB.
+      </p>
+    </div>
   );
 
   return (
     <form
       {...guard.formProps}
       onSubmit={keepValuesOnSubmit(formAction)}
-      className={cn("grid gap-4", !renderFooter && "max-w-md")}
+      className={cn("grid gap-4", !renderFooter && "@container")}
     >
       {renderFooter ? (
         <>
@@ -273,16 +275,26 @@ export function ClinicProfileForm({
             <div className="mt-4 grid gap-4">
               {taglineField}
               {otherFields}
+              {logoField}
             </div>
           </details>
         </>
       ) : (
-        <>
-          {nameField}
-          {taglineField}
-          {contactFields}
-          {otherFields}
-        </>
+        // En Configuración: los datos a la izquierda y el logotipo arriba a
+        // la derecha, si el contenedor es lo bastante ancho. El logotipo va
+        // después de los datos en el orden de lectura y del teclado, y debajo
+        // de ellos en el móvil.
+        <div className="grid gap-x-8 gap-y-4 @xl:grid-cols-3">
+          <div className="grid gap-4 @xl:col-span-2">
+            {nameField}
+            {taglineField}
+            {contactFields}
+            {otherFields}
+          </div>
+          <div data-slot="logo-column" className="@xl:col-span-1">
+            {logoField}
+          </div>
+        </div>
       )}
 
       {state.error && !phoneError && (
