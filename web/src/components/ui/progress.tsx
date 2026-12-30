@@ -4,8 +4,13 @@ interface ProgressProps {
   value: number;
   max: number;
   className?: string;
+  // "success": lo que mide es cuánto está hecho (la puesta en marcha), y lo
+  // hecho va en verde. Por defecto, el azul de la marca.
+  tone?: "primary" | "success";
   "aria-label"?: string;
 }
+
+const FILL = { primary: "bg-primary", success: "bg-success" };
 
 // Plain div-based bar, not Radix's Progress primitive — this app has no
 // other use for it yet, and a percentage fill doesn't need more than
@@ -14,12 +19,14 @@ export function Progress({
   value,
   max,
   className,
+  tone = "primary",
   "aria-label": ariaLabel,
 }: ProgressProps) {
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
   return (
     <div
       role="progressbar"
+      data-tone={tone}
       aria-label={ariaLabel}
       aria-valuenow={value}
       aria-valuemin={0}
@@ -30,7 +37,10 @@ export function Progress({
       )}
     >
       <div
-        className="h-full rounded-full bg-primary transition-[width] duration-150"
+        className={cn(
+          "h-full rounded-full transition-[width] duration-150",
+          FILL[tone],
+        )}
         style={{ width: `${pct}%` }}
       />
     </div>
