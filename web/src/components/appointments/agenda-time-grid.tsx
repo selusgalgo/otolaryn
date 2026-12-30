@@ -30,8 +30,8 @@ export interface GridColumn {
   label: string;
 }
 
-// Alto de una hora, en píxeles.
-const HOUR_HEIGHT = 64;
+// Alto de una hora, en píxeles: en media hora caben dos líneas de 13px.
+const HOUR_HEIGHT = 72;
 const OTHERS_ID = "__otros";
 
 function minutesOf(time: string): number {
@@ -363,7 +363,7 @@ export function AgendaTimeGrid({
                           aria-label={summary}
                           title={summary}
                           className={cn(
-                            "flex h-full flex-col overflow-hidden rounded-md px-2 text-xs leading-tight shadow-xs hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            "flex h-full flex-col overflow-hidden rounded-md px-2 text-detail leading-tight shadow-xs hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                             // En media hora caben justo dos líneas, sin margen.
                             blockHeight >= 40 ? "py-1" : "justify-center",
                             appointmentBlockClass(a.status),

@@ -62,7 +62,7 @@ function NextAppointmentLine({
     minute: "2-digit",
   });
   return (
-    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-detail">
       <p>
         <span className="text-muted-foreground">Próxima cita:</span>{" "}
         <span className="font-medium">{when}</span>
@@ -173,7 +173,7 @@ function PatientSearch({
               >
                 <div className="min-w-0 flex-1 basis-56">
                   <p className="font-medium">{name}</p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-detail text-muted-foreground">
                     {patientIdentityLine(patient)}
                   </p>
                   <PatientInsurance patient={patient} />

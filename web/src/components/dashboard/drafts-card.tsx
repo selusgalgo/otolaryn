@@ -80,7 +80,7 @@ export function DraftsCard({
                         )}
                       </span>{" "}
                       {writtenByLabel(draft) && (
-                        <span className="block text-xs text-muted-foreground">
+                        <span className="block text-detail text-muted-foreground">
                           {writtenByLabel(draft)}
                         </span>
                       )}{" "}

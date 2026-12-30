@@ -47,6 +47,15 @@ function DialogOverlay({
   );
 }
 
+// Lo que abrió el diálogo. Si fue una opción de un menú («⋯»), el botón del
+// menú: la opción desaparece al cerrarse este y el foco se perdía.
+function openerOf(active: Element | null): Element | null {
+  const triggerId = active
+    ?.closest("[role=menu]")
+    ?.getAttribute("aria-labelledby");
+  return (triggerId && document.getElementById(triggerId)) || active;
+}
+
 function DialogContent({
   className,
   children,
@@ -76,7 +85,7 @@ function DialogContent({
           className,
         )}
         onOpenAutoFocus={(event) => {
-          openerRef.current = document.activeElement;
+          openerRef.current = openerOf(document.activeElement);
           onOpenAutoFocus?.(event);
           if (initialFocus !== "title" || event.defaultPrevented) return;
           const content = event.currentTarget;

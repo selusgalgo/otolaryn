@@ -1,24 +1,18 @@
 "use client";
 
-import {
-  useActionState,
-  useEffect,
-  useId,
-  useState,
-  useTransition,
-} from "react";
+import { useActionState, useEffect, useId, useState } from "react";
 import {
   ChevronRightIcon,
-  PencilSquareIcon,
+  PencilIcon,
   TrashIcon,
 } from "@heroicons/react/24/outline";
 import { toast } from "sonner";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -26,6 +20,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { RowActions } from "@/components/ui/row-actions";
 import {
   deleteHolidayAction,
   saveHolidayAction,
@@ -35,6 +30,8 @@ import { parseDateKey } from "@/lib/calendar-grid";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
 import { useGuardedDialog, useSavedFormGuard } from "@/lib/unsaved-changes";
 import type { Holiday, HolidaySettings } from "@/lib/types";
+import { ConfirmActionButton } from "./confirm-action-button";
+import { SETTINGS_LIST, SettingsListRow } from "./settings-list";
 
 const SCOPE_LABEL: Record<Holiday["scope"], string> = {
   national: "Nacional",
@@ -80,10 +77,10 @@ export function HolidaysList({
           No hay festivos a partir de hoy.
         </p>
       ) : (
-        <div className="divide-y rounded-lg border">
+        <div className={SETTINGS_LIST}>
           {groups.map(([year, holidays]) => (
-            <details key={year} className="group px-4">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+            <details key={year} className="group">
+              <summary className="flex px-4 min-h-11 cursor-pointer list-none items-center gap-2 py-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
                 <ChevronRightIcon
                   aria-hidden
                   className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
@@ -93,32 +90,24 @@ export function HolidaysList({
                   ({holidays.length})
                 </span>
               </summary>
-              <ul className="divide-y pb-2">
+              <ul className="divide-y border-t">
                 {holidays.map((holiday) => (
-                  <li
+                  <SettingsListRow
                     key={holiday.id}
-                    className="flex items-center justify-between gap-4 py-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium break-words">
-                        {holiday.name}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        <span className="first-letter:uppercase">
+                    title={holiday.name}
+                    detail={
+                      <>
+                        <span className="inline-block first-letter:uppercase">
                           {formatDay(holiday.date)}
                         </span>
                         {" · "}
                         {SCOPE_LABEL[holiday.scope]}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 gap-1">
-                      <EditHolidayButton
-                        holiday={holiday}
-                        todayKey={todayKey}
-                      />
-                      <DeleteHolidayButton holiday={holiday} />
-                    </div>
-                  </li>
+                      </>
+                    }
+                    actions={
+                      <HolidayActions holiday={holiday} todayKey={todayKey} />
+                    }
+                  />
                 ))}
               </ul>
             </details>
@@ -127,7 +116,7 @@ export function HolidaysList({
       )}
       <Dialog open={adding.open} onOpenChange={adding.onOpenChange}>
         <DialogTrigger asChild>
-          <Button variant="outline">Añadir festivo local</Button>
+          <AddButton>Añadir festivo local</AddButton>
         </DialogTrigger>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -275,109 +264,69 @@ function HolidayForm({
   );
 }
 
-function EditHolidayButton({
+function HolidayActions({
   holiday,
   todayKey,
 }: {
   holiday: Holiday;
   todayKey: string;
 }) {
-  const dialog = useGuardedDialog();
+  const editing = useGuardedDialog();
+  const [deleting, setDeleting] = useState(false);
   return (
-    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
-      <DialogTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={`Cambiar: ${holiday.name}`}
-        >
-          <PencilSquareIcon />
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Cambiar festivo</DialogTitle>
-          <DialogDescription>
-            {holiday.scope === "local"
-              ? "Festivo local."
-              : "Si vuelves a cargar los festivos oficiales, este volverá a ser como dice el BOE."}
-          </DialogDescription>
-        </DialogHeader>
-        <HolidayForm
-          holiday={holiday}
-          todayKey={todayKey}
-          onDirtyChange={dialog.setDirty}
-          onSuccess={() => {
-            dialog.close();
-            toast.success("Festivo guardado.");
-          }}
-        />
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function DeleteHolidayButton({ holiday }: { holiday: Holiday }) {
-  const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string>();
-  const [pending, startTransition] = useTransition();
-
-  function remove() {
-    startTransition(async () => {
-      const result = await deleteHolidayAction(holiday.id);
-      if (result.error) {
-        setError(result.error);
-        return;
-      }
-      setOpen(false);
-      toast.success("Festivo eliminado.");
-    });
-  }
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        setError(undefined);
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={`Eliminar: ${holiday.name}`}
-          className="text-destructive hover:text-destructive"
-        >
-          <TrashIcon />
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>¿Eliminar este festivo?</DialogTitle>
-          <DialogDescription>
-            {holiday.name}, {formatDay(holiday.date)}. Ese día se podrán volver
-            a dar citas.
-          </DialogDescription>
-        </DialogHeader>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={() => setOpen(false)}
-            disabled={pending}
-          >
-            Volver
-          </Button>
-          <Button variant="destructive" disabled={pending} onClick={remove}>
-            {pending ? "Eliminando..." : "Eliminar"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <>
+      <RowActions
+        overflowLabel={`Más acciones: ${holiday.name}`}
+        actions={[
+          {
+            id: "edit",
+            label: `Editar: ${holiday.name}`,
+            visibleLabel: "Editar",
+            icon: <PencilIcon />,
+            onSelect: () => editing.onOpenChange(true),
+          },
+          {
+            id: "delete",
+            label: `Eliminar: ${holiday.name}`,
+            menuLabel: "Eliminar",
+            icon: <TrashIcon />,
+            onSelect: () => setDeleting(true),
+            destructive: true,
+            overflowOnly: true,
+          },
+        ]}
+      />
+      <Dialog open={editing.open} onOpenChange={editing.onOpenChange}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Editar festivo</DialogTitle>
+            <DialogDescription>
+              {holiday.scope === "local"
+                ? "Festivo local."
+                : "Si vuelves a cargar los festivos oficiales, este volverá a ser como dice el BOE."}
+            </DialogDescription>
+          </DialogHeader>
+          <HolidayForm
+            holiday={holiday}
+            todayKey={todayKey}
+            onDirtyChange={editing.setDirty}
+            onSuccess={() => {
+              editing.close();
+              toast.success("Festivo guardado.");
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+      <ConfirmActionButton
+        open={deleting}
+        onOpenChange={setDeleting}
+        title="¿Eliminar este festivo?"
+        description={`${holiday.name}, ${formatDay(holiday.date)}. Ese día se podrán volver a dar citas.`}
+        confirm="Eliminar"
+        done="Festivo eliminado."
+        destructive
+        onConfirm={() => deleteHolidayAction(holiday.id)}
+      />
+    </>
   );
 }

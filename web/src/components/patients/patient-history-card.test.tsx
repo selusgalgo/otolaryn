@@ -154,14 +154,19 @@ describe("PatientHistoryCard", () => {
     expect(
       within(mine).getByRole("link", { name: /^Continuar el borrador/ }),
     ).toBeTruthy();
+    // Descartar va en el menú de la fila, no como una papelera a la vista.
     expect(
-      within(mine).getByRole("button", { name: "Descartar borrador" }),
+      within(mine).getByRole("button", {
+        name: "Más acciones para este borrador",
+      }),
     ).toBeTruthy();
     expect(
       within(other).getByRole("link", { name: /^Ver el borrador/ }),
     ).toBeTruthy();
     expect(
-      within(other).queryByRole("button", { name: "Descartar borrador" }),
+      within(other).queryByRole("button", {
+        name: "Más acciones para este borrador",
+      }),
     ).toBeNull();
   });
 

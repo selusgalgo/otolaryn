@@ -48,7 +48,9 @@ export function RowText({
     <span className="min-w-0 flex-1">
       <span className="block font-medium">{title}</span>{" "}
       {detail && (
-        <span className="block text-xs text-muted-foreground">{detail}</span>
+        <span className="block text-detail text-muted-foreground">
+          {detail}
+        </span>
       )}
     </span>
   );

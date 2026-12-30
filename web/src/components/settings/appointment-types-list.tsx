@@ -1,26 +1,21 @@
 "use client";
 
-import {
-  useActionState,
-  useEffect,
-  useId,
-  useState,
-  useTransition,
-} from "react";
-import { PencilSquareIcon, TrashIcon } from "@heroicons/react/24/outline";
+import { useActionState, useEffect, useId, useState } from "react";
+import { PencilIcon, TrashIcon } from "@heroicons/react/24/outline";
 import { toast } from "sonner";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RowActions } from "@/components/ui/row-actions";
 import {
   archiveAppointmentTypeAction,
   saveAppointmentTypeAction,
@@ -28,6 +23,8 @@ import {
 import { keepValuesOnSubmit } from "@/lib/form-submit";
 import { useGuardedDialog, useSavedFormGuard } from "@/lib/unsaved-changes";
 import type { AppointmentType } from "@/lib/types";
+import { ConfirmActionButton } from "./confirm-action-button";
+import { SettingsList, SettingsListRow } from "./settings-list";
 import type { PractitionerName } from "./practitioner-schedules-list";
 
 // El catálogo de tipos de cita de la clínica: lo ofrece la Agenda al dar una
@@ -59,30 +56,27 @@ export function AppointmentTypesList({
           él su duración y quién la atiende.
         </p>
       ) : (
-        <ul className="divide-y">
+        <SettingsList>
           {types.map((type) => (
-            <li
+            <SettingsListRow
               key={type.id}
-              className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
-            >
-              <div className="min-w-0">
-                <p className="text-sm font-medium break-words">{type.name}</p>
-                <p className="text-sm break-words text-muted-foreground">
+              title={type.name}
+              detail={
+                <>
                   {type.durationMinutes} min · {who(type)}
                   {type.whatsapp && " · Se reserva por WhatsApp"}
-                </p>
-              </div>
-              <div className="flex shrink-0 gap-1">
-                <EditTypeButton type={type} practitioners={practitioners} />
-                <ArchiveTypeButton type={type} />
-              </div>
-            </li>
+                </>
+              }
+              actions={
+                <TypeActions type={type} practitioners={practitioners} />
+              }
+            />
           ))}
-        </ul>
+        </SettingsList>
       )}
       <Dialog open={adding.open} onOpenChange={adding.onOpenChange}>
         <DialogTrigger asChild>
-          <Button variant="outline">Añadir tipo de cita</Button>
+          <AddButton>Añadir tipo de cita</AddButton>
         </DialogTrigger>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
@@ -202,108 +196,67 @@ function TypeForm({
   );
 }
 
-function EditTypeButton({
+function TypeActions({
   type,
   practitioners,
 }: {
   type: AppointmentType;
   practitioners: PractitionerName[];
 }) {
-  const dialog = useGuardedDialog();
+  const editing = useGuardedDialog();
+  const [archiving, setArchiving] = useState(false);
   return (
-    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
-      <DialogTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={`Cambiar: ${type.name}`}
-        >
-          <PencilSquareIcon />
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Cambiar tipo de cita</DialogTitle>
-          <DialogDescription>
-            Las citas ya dadas conservan su duración.
-          </DialogDescription>
-        </DialogHeader>
-        <TypeForm
-          type={type}
-          practitioners={practitioners}
-          onDirtyChange={dialog.setDirty}
-          onSuccess={() => {
-            dialog.close();
-            toast.success("Tipo de cita guardado.");
-          }}
-        />
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function ArchiveTypeButton({ type }: { type: AppointmentType }) {
-  const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string>();
-  const [pending, startTransition] = useTransition();
-
-  function archive() {
-    startTransition(async () => {
-      const result = await archiveAppointmentTypeAction(type.id);
-      if (result.error) {
-        setError(result.error);
-        return;
-      }
-      setOpen(false);
-      toast.success("Tipo de cita quitado.");
-    });
-  }
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        setError(undefined);
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={`Quitar: ${type.name}`}
-          className="text-destructive hover:text-destructive"
-        >
-          <TrashIcon />
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>¿Quitar «{type.name}»?</DialogTitle>
-          <DialogDescription>
-            Ya no se podrá elegir al dar una cita
-            {type.whatsapp && " ni por WhatsApp"}. Las citas que ya lo tienen lo
-            conservan.
-          </DialogDescription>
-        </DialogHeader>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={() => setOpen(false)}
-            disabled={pending}
-          >
-            Volver
-          </Button>
-          <Button variant="destructive" disabled={pending} onClick={archive}>
-            {pending ? "Quitando..." : "Quitar"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <>
+      <RowActions
+        overflowLabel={`Más acciones: ${type.name}`}
+        actions={[
+          {
+            id: "edit",
+            label: `Editar: ${type.name}`,
+            visibleLabel: "Editar",
+            icon: <PencilIcon />,
+            onSelect: () => editing.onOpenChange(true),
+          },
+          {
+            id: "archive",
+            label: `Quitar: ${type.name}`,
+            menuLabel: "Quitar",
+            icon: <TrashIcon />,
+            onSelect: () => setArchiving(true),
+            destructive: true,
+            overflowOnly: true,
+          },
+        ]}
+      />
+      <Dialog open={editing.open} onOpenChange={editing.onOpenChange}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Editar tipo de cita</DialogTitle>
+            <DialogDescription>
+              Las citas ya dadas conservan su duración.
+            </DialogDescription>
+          </DialogHeader>
+          <TypeForm
+            type={type}
+            practitioners={practitioners}
+            onDirtyChange={editing.setDirty}
+            onSuccess={() => {
+              editing.close();
+              toast.success("Tipo de cita guardado.");
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+      <ConfirmActionButton
+        open={archiving}
+        onOpenChange={setArchiving}
+        title={`¿Quitar «${type.name}»?`}
+        description={`Ya no se podrá elegir al dar una cita${type.whatsapp ? " ni por WhatsApp" : ""}. Las citas que ya lo tienen lo conservan.`}
+        confirm="Quitar"
+        done="Tipo de cita quitado."
+        destructive
+        onConfirm={() => archiveAppointmentTypeAction(type.id)}
+      />
+    </>
   );
 }

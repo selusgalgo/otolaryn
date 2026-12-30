@@ -62,7 +62,7 @@ function Row({
 // Debajo de lo principal, en pequeño: quién, su cita y en qué estado está.
 function Meta({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-detail text-muted-foreground">
       {children}
     </div>
   );

@@ -1,8 +1,15 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AntecedenteTypesForm } from "./antecedente-types-form";
 import { InsuranceEntitiesForm } from "./insurance-entities-form";
 import type { AntecedenteType, InsuranceEntity } from "@/lib/types";
+import { chooseInRowMenu, openRowMenu } from "@/test/row-menu";
 
 const actions = vi.hoisted(() => ({
   createInsuranceEntityAction: vi.fn(),
@@ -52,11 +59,13 @@ describe("Aseguradoras en Configuración", () => {
 
   it("una en uso no se elimina, se desactiva tras confirmarlo", async () => {
     render(<InsuranceEntitiesForm initialEntities={entities} />);
+    openRowMenu("SANYTAS");
     expect(
-      screen.queryByRole("button", { name: "Eliminar: SANYTAS" }),
+      screen.queryByRole("menuitem", { name: "Eliminar: SANYTAS" }),
     ).toBeNull();
-
-    press("Desactivar: SANYTAS");
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: "Desactivar: SANYTAS" }),
+    );
     expect(actions.updateInsuranceEntityAction).not.toHaveBeenCalled();
     expect(
       screen.getByText(/Las fichas que ya la tienen la conservan/),
@@ -73,7 +82,7 @@ describe("Aseguradoras en Configuración", () => {
 
   it("una sin usar se elimina solo tras confirmarlo", async () => {
     render(<InsuranceEntitiesForm initialEntities={entities} />);
-    press("Eliminar: Sanitas");
+    chooseInRowMenu("Sanitas", "Eliminar: Sanitas");
     expect(actions.deleteInsuranceEntityAction).not.toHaveBeenCalled();
     press("Eliminar");
     await waitFor(() =>
@@ -112,7 +121,7 @@ describe("Aseguradoras en Configuración", () => {
       error: "Ya existe una aseguradora con ese nombre",
     });
     render(<InsuranceEntitiesForm initialEntities={entities} />);
-    press("Cambiar: SANYTAS");
+    press("Editar: SANYTAS");
     fireEvent.change(screen.getByLabelText("Nombre"), {
       target: { value: "Sanitas" },
     });
@@ -125,7 +134,7 @@ describe("Aseguradoras en Configuración", () => {
 
   it("unifica una duplicada en la que se queda", async () => {
     render(<InsuranceEntitiesForm initialEntities={entities} />);
-    press("Unificar: SANYTAS");
+    chooseInRowMenu("SANYTAS", "Unificar: SANYTAS");
     expect(screen.getByText(/En 3 fichas o consultas: pasarán/)).toBeVisible();
 
     press("Unificar");
@@ -153,7 +162,7 @@ describe("Aseguradoras en Configuración", () => {
       />,
     );
     expect(screen.getByText("Desactivada · En 2 fichas o consultas"));
-    press("Activar: Caser");
+    chooseInRowMenu("Caser", "Activar: Caser");
     await waitFor(() =>
       expect(actions.updateInsuranceEntityAction).toHaveBeenCalledWith(
         "caser",
@@ -188,12 +197,42 @@ describe("Antecedentes en Configuración", () => {
   it("un antecedente marcado en pacientes se desactiva, no se elimina", () => {
     render(<AntecedenteTypesForm category="personal" initialTypes={types} />);
     expect(screen.getByText("En 4 pacientes")).toBeInTheDocument();
+    openRowMenu("Hipertensión");
     expect(
-      screen.queryByRole("button", { name: "Eliminar: Hipertensión" }),
+      screen.queryByRole("menuitem", { name: "Eliminar: Hipertensión" }),
     ).toBeNull();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    openRowMenu("Diabetes");
     expect(
-      screen.getByRole("button", { name: "Eliminar: Diabetes" }),
+      screen.getByRole("menuitem", { name: "Eliminar: Diabetes" }),
     ).toBeInTheDocument();
+  });
+
+  // Revisión de UI (bloque D1): una papelera roja por fila, 18 a la vista.
+  it("a la vista solo «Editar»; lo que borra, en rojo y dentro del menú", () => {
+    render(<AntecedenteTypesForm category="personal" initialTypes={types} />);
+    const row = within(screen.getAllByRole("listitem")[1]);
+    expect(
+      row.getByRole("button", { name: "Editar: Diabetes" }),
+    ).toHaveTextContent("Editar");
+    expect(
+      row.queryByRole("button", { name: /Eliminar|Desactivar/ }),
+    ).toBeNull();
+    openRowMenu("Diabetes");
+    const remove = screen.getByRole("menuitem", { name: "Eliminar: Diabetes" });
+    expect(remove).toHaveTextContent(/^Eliminar$/);
+    expect(remove).toHaveClass("text-destructive");
+  });
+
+  it("al cerrar un diálogo abierto desde el menú, el foco vuelve al menú", async () => {
+    render(<AntecedenteTypesForm category="personal" initialTypes={types} />);
+    const trigger = screen.getByRole("button", {
+      name: "Más acciones: Diabetes",
+    });
+    trigger.focus();
+    chooseInRowMenu("Diabetes", "Eliminar: Diabetes");
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 
   it("al bajar uno intercambia el orden de los dos", async () => {

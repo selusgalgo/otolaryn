@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { HolidaySettings } from "@/lib/types";
 import { HolidaysList } from "./holidays-list";
+import { chooseInRowMenu } from "@/test/row-menu";
 
 const actions = vi.hoisted(() => ({
   region: vi.fn(),
@@ -115,7 +116,7 @@ describe("festivos", () => {
 
   it("cambia uno ya cargado desde su propio diálogo", async () => {
     renderList();
-    press("Cambiar: Natividad del Señor");
+    press("Editar: Natividad del Señor");
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent("volverá a ser como dice el BOE");
     expect(within(dialog).getByLabelText("Día")).toHaveValue("2026-12-25");
@@ -134,7 +135,7 @@ describe("festivos", () => {
 
   it("pide confirmación antes de eliminar", async () => {
     renderList();
-    press("Eliminar: San Isidro");
+    chooseInRowMenu("San Isidro", "Eliminar: San Isidro");
     expect(actions.remove).not.toHaveBeenCalled();
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", {

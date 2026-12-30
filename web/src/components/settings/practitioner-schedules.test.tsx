@@ -5,6 +5,7 @@ import type { AbsenceDetail, DaySchedule } from "@/lib/types";
 import { AbsencesList } from "./absences-list";
 import { OutsideClinicHoursNotice } from "./outside-clinic-hours-notice";
 import { PractitionerSchedulesList } from "./practitioner-schedules-list";
+import { chooseInRowMenu } from "@/test/row-menu";
 
 const actions = vi.hoisted(() => ({
   update: vi.fn(),
@@ -82,7 +83,7 @@ describe("horario por profesional", () => {
 
   it("propone las horas de la clínica, no deja marcar un día en que no abre y guarda el del elegido", async () => {
     renderList();
-    press("Cambiar el horario de Dra. Ana Pérez");
+    press("Editar el horario de Dra. Ana Pérez");
     expect(screen.getByRole("checkbox", { name: "Jueves" })).toBeDisabled();
     fireEvent.click(screen.getByRole("checkbox", { name: "Miércoles" }));
     expect(screen.getByLabelText("Miércoles, desde")).toHaveValue("10:00");
@@ -103,7 +104,7 @@ describe("horario por profesional", () => {
   // añadiera después.
   it("copia el horario del primer día a los demás marcados, sin abrir los que no lo están", async () => {
     renderList();
-    press("Cambiar el horario de Dra. Ana Pérez");
+    press("Editar el horario de Dra. Ana Pérez");
     const dialog = screen.getByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("Lunes, hasta"), {
       target: { value: "12:00" },
@@ -128,7 +129,7 @@ describe("horario por profesional", () => {
 
   it("guardar sin cambiar nada no deja de seguir el horario de la clínica", async () => {
     renderList();
-    press("Cambiar el horario de Dr. Luis Gómez");
+    press("Editar el horario de Dr. Luis Gómez");
     expect(screen.getByRole("dialog")).toHaveTextContent(
       "Ahora sigue el horario de la clínica. Si cambias algo, tendrá el suyo propio",
     );
@@ -139,7 +140,7 @@ describe("horario por profesional", () => {
     expect(actions.update).not.toHaveBeenCalled();
 
     // Con un cambio sí se guarda, y quien ya tenía el suyo lo guarda siempre.
-    press("Cambiar el horario de Dr. Luis Gómez");
+    press("Editar el horario de Dr. Luis Gómez");
     fireEvent.click(screen.getByRole("checkbox", { name: "Martes" }));
     press("Guardar horario");
     await vi.waitFor(() =>
@@ -148,7 +149,7 @@ describe("horario por profesional", () => {
     await vi.waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
-    press("Cambiar el horario de Dra. Ana Pérez");
+    press("Editar el horario de Dra. Ana Pérez");
     press("Guardar horario");
     await vi.waitFor(() =>
       expect(actions.update.mock.lastCall?.[0]).toBe("ana"),
@@ -192,14 +193,14 @@ describe("horario por profesional", () => {
 
   it("solo quien tiene horario propio puede volver al de la clínica, y un error se queda a la vista", async () => {
     renderList();
-    press("Cambiar el horario de Dr. Luis Gómez");
+    press("Editar el horario de Dr. Luis Gómez");
     expect(
       screen.queryByRole("button", { name: "Volver al horario de la clínica" }),
     ).not.toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
 
     actions.reset.mockResolvedValueOnce({ error: "No se pudo." });
-    press("Cambiar el horario de Dra. Ana Pérez");
+    press("Editar el horario de Dra. Ana Pérez");
     press("Volver al horario de la clínica: Dra. Ana Pérez");
     // Antes de borrar su horario propio, lo pregunta.
     expect(actions.reset).not.toHaveBeenCalled();
@@ -252,7 +253,7 @@ describe("turnos por fechas", () => {
 
   it("añade un turno nuevo a quien se elige, con sus fechas y su semana", async () => {
     renderList();
-    press("Añadir un turno por fechas a Dr. Luis Gómez");
+    press("Añadir turno por fechas a Dr. Luis Gómez");
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent("Nuevo turno de Dr. Luis Gómez");
     fireEvent.change(within(dialog).getByLabelText("Primer día*"), {
@@ -282,7 +283,7 @@ describe("turnos por fechas", () => {
       error: "Ya tiene otro turno por fechas que coincide con esos días",
     });
     renderList();
-    press("Añadir un turno por fechas a Dr. Luis Gómez");
+    press("Añadir turno por fechas a Dr. Luis Gómez");
     const dialog = screen.getByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("Primer día*"), {
       target: { value: "2030-03-01" },
@@ -300,7 +301,7 @@ describe("turnos por fechas", () => {
   it("con cambios sin guardar, cerrar el turno pregunta antes de perderlos", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     renderList();
-    press("Añadir un turno por fechas a Dr. Luis Gómez");
+    press("Añadir turno por fechas a Dr. Luis Gómez");
     fireEvent.click(screen.getByRole("checkbox", { name: "Martes" }));
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(confirm).toHaveBeenCalled();
@@ -318,7 +319,7 @@ describe("turnos por fechas", () => {
 
   it("cambia y quita un turno que ya existe", async () => {
     renderList();
-    press(/Cambiar el turno de Dra. Ana Pérez/);
+    press(/Editar el turno de Dra. Ana Pérez/);
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByLabelText("Primer día*")).toHaveValue(
       "2030-02-01",
@@ -331,7 +332,7 @@ describe("turnos por fechas", () => {
     expect(actions.updatePeriod.mock.lastCall![0]).toBe("p1");
 
     actions.deletePeriod.mockResolvedValueOnce({ error: "No se pudo." });
-    press(/Cambiar el turno de Dra. Ana Pérez/);
+    press(/Editar el turno de Dra. Ana Pérez/);
     press("Quitar este turno de Dra. Ana Pérez");
     // Quitarlo pide confirmación; hasta entonces no se toca.
     expect(screen.getByText("¿Quitar este turno por fechas?")).toBeVisible();
@@ -374,7 +375,7 @@ describe("vacaciones, ausencias y festivos", () => {
         fixedPractitioner={practitioners[0]}
       />,
     );
-    press("Añadir");
+    press("Añadir ausencia");
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent("Vacaciones o ausencia de Dra. Ana Pérez");
     expect(within(dialog).queryByLabelText("Quién")).not.toBeInTheDocument();
@@ -409,7 +410,7 @@ describe("vacaciones, ausencias y festivos", () => {
 
   it("al elegir el primer día pone el mismo como último, y las horas solo se piden si hacen falta", async () => {
     renderList([]);
-    press("Añadir");
+    press("Añadir ausencia");
     fireEvent.change(screen.getByLabelText("Primer día"), {
       target: { value: "2030-12-24" },
     });
@@ -438,7 +439,10 @@ describe("vacaciones, ausencias y festivos", () => {
 
   it("pide confirmación antes de eliminar", async () => {
     renderList([absence]);
-    press(/^Eliminar: Dra\. Ana Pérez/);
+    chooseInRowMenu(
+      /^Más acciones: Dra\. Ana Pérez/,
+      /^Eliminar: Dra\. Ana Pérez/,
+    );
     expect(actions.remove).not.toHaveBeenCalled();
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", {

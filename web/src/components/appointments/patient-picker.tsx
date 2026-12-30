@@ -199,7 +199,7 @@ export function PatientPicker() {
                         <span className="block font-medium">
                           {p.firstName} {p.lastName}
                         </span>
-                        <span className="block text-xs text-muted-foreground">
+                        <span className="block text-detail text-muted-foreground">
                           {patientIdentityLine(p)}
                         </span>
                         <PatientInsurance patient={p} />

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppointmentType } from "@/lib/types";
 import { AppointmentTypesList } from "./appointment-types-list";
+import { chooseInRowMenu } from "@/test/row-menu";
 
 const actions = vi.hoisted(() => ({
   save: vi.fn(),
@@ -86,7 +87,7 @@ describe("tipos de cita", () => {
 
   it("cambia uno con sus valores ya puestos", async () => {
     renderList();
-    press("Cambiar: Revisión");
+    press("Editar: Revisión");
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByLabelText("Nombre")).toHaveValue("Revisión");
     expect(within(dialog).getByLabelText("Dra. Ana Pérez")).toBeChecked();
@@ -100,7 +101,7 @@ describe("tipos de cita", () => {
 
   it("pide confirmación antes de quitarlo", async () => {
     renderList();
-    press("Quitar: Primera visita");
+    chooseInRowMenu("Primera visita", "Quitar: Primera visita");
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent("ni por WhatsApp");
     expect(actions.archive).not.toHaveBeenCalled();

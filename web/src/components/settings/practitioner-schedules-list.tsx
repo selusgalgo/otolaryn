@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
+import { PencilIcon } from "@heroicons/react/24/outline";
 import { toast } from "sonner";
 import { StartPracticingButton } from "@/components/users/start-practicing-button";
-import { Button } from "@/components/ui/button";
+import { AddButton } from "@/components/ui/add-button";
 import {
   Dialog,
   DialogContent,
@@ -14,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RowActions } from "@/components/ui/row-actions";
 import {
   createSchedulePeriodAction,
   deleteSchedulePeriodAction,
@@ -37,6 +39,7 @@ import type {
 import { whenDiscardConfirmed } from "@/lib/unsaved-changes";
 import { ConfirmActionButton } from "./confirm-action-button";
 import { ScheduleForm } from "./schedule-form";
+import { SettingsList, SettingsListRow } from "./settings-list";
 
 export interface PractitionerName {
   id: string;
@@ -158,32 +161,30 @@ export function PractitionerSchedulesList({
 
   return (
     <>
-      <ul className="max-w-2xl divide-y">
+      <SettingsList className="max-w-2xl">
         {practitioners.map((p) => {
           const own = periods.filter(
             (period) => period.practitionerId === p.id,
           );
           return (
-            <li key={p.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
-              <div className="flex items-center justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">{p.name}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {summary(daysOf(p.id))}
-                  </p>
+            <SettingsListRow
+              key={p.id}
+              title={p.name}
+              detail={
+                <>
+                  <p>{summary(daysOf(p.id))}</p>
                   <OutsideHours days={daysOf(p.id)} clinicDays={clinicDays} />
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  aria-label={`Cambiar el horario de ${p.name}`}
-                  onClick={() =>
+                </>
+              }
+              actions={
+                <EditAction
+                  label={`Editar el horario de ${p.name}`}
+                  onSelect={() =>
                     setEditing({ kind: "base", practitionerId: p.id })
                   }
-                >
-                  Cambiar
-                </Button>
-              </div>
+                />
+              }
+            >
               {own.length > 0 && (
                 <ul
                   aria-label={`Turnos por fechas de ${p.name}`}
@@ -209,38 +210,32 @@ export function PractitionerSchedulesList({
                           clinicDays={clinicDays}
                         />
                       </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`Cambiar el turno de ${p.name}: ${formatPeriodDates(period)}`}
-                        onClick={() =>
+                      <EditAction
+                        label={`Editar el turno de ${p.name}: ${formatPeriodDates(period)}`}
+                        onSelect={() =>
                           setEditing({
                             kind: "period",
                             practitionerId: p.id,
                             period,
                           })
                         }
-                      >
-                        Cambiar
-                      </Button>
+                      />
                     </li>
                   ))}
                 </ul>
               )}
-              <button
-                type="button"
-                className="text-sm text-primary hover:underline"
-                aria-label={`Añadir un turno por fechas a ${p.name}`}
+              <AddButton
+                aria-label={`Añadir turno por fechas a ${p.name}`}
                 onClick={() =>
                   setEditing({ kind: "period", practitionerId: p.id })
                 }
               >
-                + Añadir turno por fechas
-              </button>
-            </li>
+                Añadir turno por fechas
+              </AddButton>
+            </SettingsListRow>
           );
         })}
-      </ul>
+      </SettingsList>
 
       <Dialog
         open={!!editing}
@@ -341,6 +336,28 @@ export function PractitionerSchedulesList({
         )}
       </Dialog>
     </>
+  );
+}
+
+function EditAction({
+  label,
+  onSelect,
+}: {
+  label: string;
+  onSelect: () => void;
+}) {
+  return (
+    <RowActions
+      actions={[
+        {
+          id: "edit",
+          label,
+          visibleLabel: "Editar",
+          icon: <PencilIcon />,
+          onSelect,
+        },
+      ]}
+    />
   );
 }
 

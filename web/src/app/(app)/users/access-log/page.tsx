@@ -159,7 +159,7 @@ export default async function AccessLogPage({
                     </TableCell>
                     <TableCell>
                       <span className="font-medium">{row.userName}</span>
-                      <span className="block text-xs text-muted-foreground">
+                      <span className="block text-detail text-muted-foreground">
                         {ROLE_LABELS[row.userRole as Role] ?? row.userRole}
                       </span>
                     </TableCell>

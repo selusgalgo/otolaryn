@@ -79,7 +79,7 @@ function PdfLink({
       asChild
       variant="ghost"
       size="sm"
-      className="h-8 gap-1 px-2 text-xs"
+      className="h-8 gap-1 px-2 text-detail"
     >
       <a
         href={`/patients/${patientId}/consents/${consent.id}/pdf`}
@@ -233,7 +233,7 @@ export function PatientConsentsCard({
                     >
                       {current.title}
                     </p>
-                    <p className="text-xs break-words text-muted-foreground">
+                    <p className="text-detail break-words text-muted-foreground">
                       {CONSENT_KIND_LABELS[current.kind]} ·{" "}
                       <SignatureDetails consent={current} />
                     </p>
@@ -250,7 +250,7 @@ export function PatientConsentsCard({
                   </div>
                 </div>
                 {history.length > 0 && (
-                  <details className="group text-xs">
+                  <details className="group text-detail">
                     <summary className="w-fit cursor-pointer rounded text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
                       Firmas anteriores ({history.length})
                     </summary>

@@ -8,7 +8,8 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { PlusIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import { XMarkIcon } from "@heroicons/react/24/outline";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -177,15 +178,9 @@ export function AppointmentDefaultsForm({
               addDraft();
             }}
           />
-          <Button
-            type="button"
-            variant="outline"
-            disabled={pending}
-            onClick={addDraft}
-          >
-            <PlusIcon data-icon="inline-start" />
+          <AddButton size="default" disabled={pending} onClick={addDraft}>
             Añadir
-          </Button>
+          </AddButton>
         </div>
         {draftError && (
           <p

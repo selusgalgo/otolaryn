@@ -32,6 +32,10 @@
      heavier, which is what a clean modern SaaS (Brevo, Linear, Notion)
      actually uses for its controls. */
   --font-button: var(--font-inter);
+  /* El detalle que se lee (segunda línea de una fila, bloques de la Agenda):
+     13px, entre el texto normal y los 12px de lo accesorio. */
+  --text-detail: 0.8125rem;
+  --text-detail--line-height: 1.4;
   --text-button: 0.8125rem;
   --text-button--line-height: 1.4;
   --color-sidebar-ring: var(--sidebar-ring);
