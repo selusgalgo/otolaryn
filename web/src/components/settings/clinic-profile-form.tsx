@@ -68,6 +68,20 @@ export function ClinicProfileForm({
   // Bumped by "Quitar" to remount the dropzone empty — its <input> is what
   // the form submits as `logo`, and a file input can't be cleared from here.
   const [dropzoneKey, setDropzoneKey] = useState(0);
+  // Con un logotipo, la zona de arrastre se pliega y otro se elige con
+  // «Cambiar», que abre el mismo campo de archivo.
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const changeLogoRef = useRef<HTMLButtonElement>(null);
+  const hasLogo = logoPreview !== null;
+  const hadLogo = useRef(hasLogo);
+  // Al aparecer o desaparecer la zona de arrastre, el foco sigue a lo que la
+  // sustituye: si no, quien usa el teclado se queda sin sitio.
+  useEffect(() => {
+    if (hadLogo.current === hasLogo) return;
+    hadLogo.current = hasLogo;
+    if (hasLogo) changeLogoRef.current?.focus();
+    else logoInputRef.current?.closest<HTMLElement>("[role=button]")?.focus();
+  }, [hasLogo, dropzoneKey]);
 
   function handleFileSelected(file: File) {
     setRemoveLogo(false);
@@ -209,31 +223,42 @@ export function ClinicProfileForm({
           className="h-20 w-auto max-w-full rounded border bg-white object-contain p-1"
         />
       )}
-      <div className="flex flex-wrap items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <FileDropzone
-            key={dropzoneKey}
-            id="logo"
-            name="logo"
-            accept="image/png,image/jpeg,image/webp"
-            required={false}
+      {logoPreview && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            ref={changeLogoRef}
+            type="button"
+            variant="outline"
+            aria-label="Cambiar el logotipo"
+            onClick={() => logoInputRef.current?.click()}
             disabled={pending}
-            fileLabel="el logotipo"
-            compact
-            onFileSelected={handleFileSelected}
-          />
-        </div>
-        {logoPreview && (
+          >
+            Cambiar
+          </Button>
           <Button
             type="button"
             variant="outline"
+            aria-label="Quitar el logotipo"
             onClick={handleRemoveLogo}
             disabled={pending}
           >
             Quitar
           </Button>
-        )}
-      </div>
+        </div>
+      )}
+      <FileDropzone
+        key={dropzoneKey}
+        id="logo"
+        name="logo"
+        accept="image/png,image/jpeg,image/webp"
+        required={false}
+        disabled={pending}
+        fileLabel="el logotipo"
+        compact
+        collapsed={hasLogo}
+        inputRef={logoInputRef}
+        onFileSelected={handleFileSelected}
+      />
       <input
         type="hidden"
         name="removeLogo"

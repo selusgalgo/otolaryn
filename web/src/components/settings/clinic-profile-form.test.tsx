@@ -77,6 +77,77 @@ describe("Perfil de la clínica en Configuración", () => {
     expect(logo.closest("details")).not.toBeNull();
   });
 
+  describe("el logotipo", () => {
+    // Un PNG de 1 × 1, como el que guarda la clínica.
+    const STORED =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+    const withLogo = { ...PROFILE, logo: STORED };
+    // La zona de arrastre, por su campo: su texto cambia al elegir un archivo.
+    const dropArea = () =>
+      screen.getByLabelText("Logotipo").closest<HTMLElement>("[role=button]")!;
+    const change = () =>
+      screen.queryByRole("button", { name: "Cambiar el logotipo" });
+
+    it("sin imagen, se ofrece la zona de arrastre y no hay nada que cambiar", () => {
+      render(<ClinicProfileForm action={action} initialProfile={PROFILE} />);
+      expect(dropArea()).toBeVisible();
+      expect(change()).toBeNull();
+      expect(screen.queryByRole("img")).toBeNull();
+    });
+
+    it("con una imagen ya subida, se ve con «Cambiar» y «Quitar», y sin zona de arrastre", () => {
+      render(<ClinicProfileForm action={action} initialProfile={withLogo} />);
+      expect(
+        screen.getByRole("img", { name: "Logo de la clínica" }),
+      ).toHaveAttribute("src", STORED);
+      expect(change()).toBeVisible();
+      expect(
+        screen.getByRole("button", { name: "Quitar el logotipo" }),
+      ).toBeVisible();
+      expect(dropArea()).not.toBeVisible();
+    });
+
+    it("«Cambiar» abre el mismo campo de archivo, y la imagen nueva sustituye a la anterior", async () => {
+      render(<ClinicProfileForm action={action} initialProfile={withLogo} />);
+      const input = screen.getByLabelText("Logotipo") as HTMLInputElement;
+      const open = vi.spyOn(input, "click").mockImplementation(() => {});
+      fireEvent.click(change()!);
+      expect(open).toHaveBeenCalledOnce();
+
+      const file = new File(["nuevo"], "nuevo.png", { type: "image/png" });
+      fireEvent.change(input, { target: { files: [file] } });
+      await waitFor(() =>
+        expect(screen.getByRole("img")).not.toHaveAttribute("src", STORED),
+      );
+      // Sigue sin zona de arrastre y el archivo viaja con el formulario.
+      expect(dropArea()).not.toBeVisible();
+      expect(input.files?.[0].name).toBe("nuevo.png");
+      expect(input.form).not.toBeNull();
+    });
+
+    it("al quitarla vuelve la zona de arrastre, con el foco en ella", async () => {
+      render(<ClinicProfileForm action={action} initialProfile={withLogo} />);
+      fireEvent.click(
+        screen.getByRole("button", { name: "Quitar el logotipo" }),
+      );
+      expect(screen.queryByRole("img")).toBeNull();
+      expect(change()).toBeNull();
+      expect(dropArea()).toBeVisible();
+      await waitFor(() => expect(dropArea()).toHaveFocus());
+    });
+
+    it("al subir la primera, el foco pasa a «Cambiar»", async () => {
+      render(<ClinicProfileForm action={action} initialProfile={PROFILE} />);
+      fireEvent.change(screen.getByLabelText("Logotipo"), {
+        target: {
+          files: [new File(["logo"], "logo.png", { type: "image/png" })],
+        },
+      });
+      await waitFor(() => expect(change()).toHaveFocus());
+      expect(dropArea()).not.toBeVisible();
+    });
+  });
+
   it("anuncia al lector de pantalla el error del servidor", async () => {
     action.mockResolvedValue({
       error: "El CIF no es válido: revisa las letras y los números",
