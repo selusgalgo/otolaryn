@@ -24,7 +24,6 @@ import { cn } from "@/lib/utils";
 import type { PatientConsentSummary, PatientConsentsView } from "@/lib/types";
 import { CONSENTS_HEADING_ID, SignConsentDialog } from "./sign-consent-dialog";
 import { Badge, type Tone } from "@/components/ui/badge";
-import { Notice } from "@/components/ui/notice";
 
 function status(consent: PatientConsentSummary): {
   label: string;
@@ -93,44 +92,6 @@ function PdfLink({
         <span>PDF</span>
       </a>
     </Button>
-  );
-}
-
-// Falta la cláusula informativa: el aviso va arriba de la ficha, donde se ve
-// al entrar (en la tarjeta quedaba al final de la columna en tableta y
-// móvil), con el botón para recogerla ahí mismo.
-export function PrivacyNoticeBanner({
-  patientId,
-  patientName,
-  view,
-}: {
-  patientId: string;
-  patientName: string;
-  view: PatientConsentsView;
-}) {
-  if (view.privacyNotice !== "pending") return null;
-  const notice = view.templates.find((t) => t.kind === "informativa");
-  return (
-    <Notice
-      tone="warning"
-      title="Falta la cláusula de protección de datos"
-      action={
-        notice && (
-          <SignConsentDialog
-            patientId={patientId}
-            patientName={patientName}
-            templates={view.templates}
-            signed={signedTemplates(view.consents)}
-            initialTemplateId={notice.id}
-            trigger={<Button variant="outline">Recogerla ahora</Button>}
-          />
-        )
-      }
-    >
-      <p>
-        {patientName} aún no ha firmado la cláusula informativa de la clínica.
-      </p>
-    </Notice>
   );
 }
 
