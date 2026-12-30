@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowRightIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import { useTransition } from "react";
 import { toast } from "sonner";
@@ -96,13 +97,12 @@ function Item({
         )}
         {(!item.done || item.manual) && (
           <div className="flex flex-wrap items-center gap-3">
-            <Link
-              href={item.href}
-              className="text-primary underline"
-              aria-label={`Ir a: ${item.label}`}
-            >
-              {item.manual ? "Revisar" : "Ir"}
-            </Link>
+            <Button asChild variant="outline" size="sm">
+              <Link href={item.href} aria-label={`Ir a: ${item.label}`}>
+                {item.manual ? "Revisar" : "Ir"}
+                <ArrowRightIcon data-icon="inline-end" />
+              </Link>
+            </Button>
             {item.manual && <ReviewButton item={item} />}
             {item.key === "practitioner" && canStartPracticing && (
               <StartPracticingButton />
