@@ -117,7 +117,9 @@ export function AttentionTable<T extends AttentionAppointment>({
               <div role="cell" className="min-w-0">
                 <AppointmentStatusBadge status={a.status} />
                 {detail && (
-                  <p className="text-xs text-muted-foreground">{detail(a)}</p>
+                  <p className="text-detail text-muted-foreground">
+                    {detail(a)}
+                  </p>
                 )}
               </div>
               <div

@@ -13,10 +13,8 @@ import { PatientAntecedentesRow } from "@/components/patients/patient-antecedent
 import { PatientHistoryCard } from "@/components/patients/patient-history-card";
 import { PatientMedicationRow } from "@/components/patients/patient-medication-row";
 import { PatientNotesRow } from "@/components/patients/patient-notes-row";
-import {
-  PatientConsentsCard,
-  PrivacyNoticeBanner,
-} from "@/components/patients/patient-consents-card";
+import { PatientConsentsCard } from "@/components/patients/patient-consents-card";
+import { PatientPendingCard } from "@/components/patients/patient-pending-card";
 import { PatientDataCard } from "@/components/patients/patient-data-card";
 import { PatientIdentityCard } from "@/components/patients/patient-identity-card";
 import { PrintPatientRecordDialog } from "@/components/patients/print-patient-record-dialog";
@@ -33,7 +31,7 @@ import { getClinicConsultationConfig } from "@/lib/clinic-consultation-template"
 import { getInsuranceOptions } from "@/lib/insurance";
 import { buildPatientClinicalSummary } from "@/lib/patient-clinical-summary";
 import { firstRecordGaps, isBlankRecord } from "@/lib/patient-first-record";
-import { buildPatientHistory } from "@/lib/patient-history";
+import { buildPatientHistory, parseHistoryFilter } from "@/lib/patient-history";
 import { decodeJwtClaims } from "@/lib/jwt";
 import { getPractitionerOptions } from "@/lib/practitioners";
 import { getSessionToken } from "@/lib/session";
@@ -46,7 +44,6 @@ import type {
   Patient,
   PatientAntecedente,
 } from "@/lib/types";
-import { Notice } from "@/components/ui/notice";
 
 const CLINICAL_ENTRIES_PAGE_SIZE = 50;
 // Hasta 20 citas por llegar (rara vez hay más) y las 100 pasadas más recientes,
@@ -59,7 +56,7 @@ export default async function PatientDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ entriesPage?: string }>;
+  searchParams: Promise<{ entriesPage?: string; historia?: string }>;
 }) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const requestedPage = Number.parseInt(query.entriesPage ?? "1", 10);
@@ -223,7 +220,9 @@ export default async function PatientDetailPage({
       }
     >
       {/* Izquierda: quién es, qué se hace con él y sus datos. Derecha:
-        alergias (fijas arriba), Historia y Datos clínicos. */}
+        alergias (fijas arriba), Datos clínicos y, debajo, Historia: lo que
+        hay que saber antes de atender no puede quedar bajo una lista de
+        citas. */}
       <div className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <nav
@@ -256,35 +255,21 @@ export default async function PatientDetailPage({
           </div>
         </div>
 
-        <PrivacyNoticeBanner
-          patientId={id}
-          patientName={fullName}
-          view={consents}
-        />
-
-        {isBlankRecord(recordGaps) && (
-          <Notice
-            title="Ficha sin completar"
-            action={
-              <Button asChild variant="outline">
-                <Link href={`/patients/${id}/first-record`}>
-                  Completar primera ficha
-                </Link>
-              </Button>
-            }
-          >
-            <p>Faltan {missingFields}. Puedes rellenarlo todo de una vez.</p>
-          </Notice>
-        )}
-
         {/* Dos columnas (lg+): a la izquierda, estrecha, quién es y sus
           datos; a la derecha, ancha, lo clínico y las citas. En móvil se
-          apila identidad → lo clínico → datos, para que lo administrativo
-          quede al final. La fila 1fr evita un hueco entre identidad y datos
+          apila identidad → lo pendiente → lo clínico → datos, para que lo
+          administrativo quede al final. La fila 1fr evita un hueco entre identidad y datos
           cuando la columna derecha es más alta. */}
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:grid-rows-[auto_1fr]">
-          <div className="min-w-0 lg:col-span-5 lg:col-start-1 lg:row-start-1 xl:col-span-4 2xl:col-span-3">
+          <div className="min-w-0 space-y-4 lg:col-span-5 lg:col-start-1 lg:row-start-1 xl:col-span-4 2xl:col-span-3">
             <PatientIdentityCard patient={patient} actions={actions} />
+            {/* Lo que le falta a la ficha, bajo el nombre y no encima. */}
+            <PatientPendingCard
+              patientId={id}
+              patientName={fullName}
+              consents={consents}
+              missing={isBlankRecord(recordGaps) ? missingFields : null}
+            />
           </div>
 
           <div className="min-w-0 space-y-4 lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:row-start-1 xl:col-span-8 xl:col-start-5 2xl:col-span-9 2xl:col-start-4">
@@ -293,19 +278,6 @@ export default async function PatientDetailPage({
               value={patient.drugAllergies}
               status={patient.drugAllergiesStatus}
               reviewedAt={patient.drugAllergiesReviewedAt}
-            />
-
-            <PatientHistoryCard
-              patientId={id}
-              history={history}
-              entries={entries}
-              appointments={citas}
-              viewer={{
-                id: meId,
-                canViewContent: canViewClinicalContent,
-                canDiscardOthersDrafts: me.role === "admin",
-                onlyOwnAppointments: me.role === "profesional",
-              }}
             />
 
             <Card className="gap-0 pb-0">
@@ -348,6 +320,20 @@ export default async function PatientDetailPage({
                   ))}
               </CardContent>
             </Card>
+
+            <PatientHistoryCard
+              patientId={id}
+              history={history}
+              filter={parseHistoryFilter(query.historia)}
+              entries={entries}
+              appointments={citas}
+              viewer={{
+                id: meId,
+                canViewContent: canViewClinicalContent,
+                canDiscardOthersDrafts: me.role === "admin",
+                onlyOwnAppointments: me.role === "profesional",
+              }}
+            />
           </div>
 
           <div className="min-w-0 lg:col-span-5 lg:col-start-1 lg:row-start-2 xl:col-span-4 2xl:col-span-3">

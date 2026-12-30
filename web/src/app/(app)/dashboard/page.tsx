@@ -68,8 +68,11 @@ import {
   nextFreeSlots,
   oldestVisit,
   practitionersToday,
+  showsFigures,
   unconfirmedNextDay,
   upcomingDays,
+  TODAY_PATIENTS_ID,
+  type DayFigureKey,
 } from "@/lib/home-day";
 import { homeViews, resolveHomeView, type HomeView } from "@/lib/home-view";
 import { getInsuranceOptions } from "@/lib/insurance";
@@ -295,6 +298,29 @@ export default async function DashboardPage({
     setup?.milestones.some(
       (m) => m.key === "whatsapp" && m.status === "attention",
     );
+  // Las cifras de arriba: qué ve cada perfil se decide aquí y se cuenta en
+  // lib/home-day.
+  const toSign = view === "clinic" ? drafts : draftsToSign(drafts, userId);
+  const oldestToSign = oldestVisit(toSign);
+  const figures = dayFigures({
+    today,
+    toSign,
+    unread,
+    showAgenda: canSeeAgenda,
+    showDrafts: view !== "desk",
+    clinicWide: view === "clinic",
+  });
+  // Cada dato, una vez: los borradores y WhatsApp están en las cifras, así que
+  // no se repiten en «pendiente» ni en el saludo.
+  const withFigures = !starting && showsFigures(figures);
+  const draftsPending = draftLinks(view, drafts, userId);
+  const figureLinks: Partial<Record<DayFigureKey, string>> = {
+    today: agendaHref(todayKey, onlyMine, "day"),
+    waiting: today.length > 0 ? `#${TODAY_PATIENTS_ID}` : undefined,
+    drafts: draftsPending[0]?.href,
+    whatsapp: "/appointments/whatsapp",
+  };
+
   const pendingLinks: PendingLink[] = [
     ...(unconfirmed
       ? [
@@ -316,7 +342,7 @@ export default async function DashboardPage({
           },
         ]
       : []),
-    ...(unread
+    ...(unread && !withFigures
       ? [
           {
             key: "whatsapp",
@@ -341,7 +367,7 @@ export default async function DashboardPage({
           },
         ]
       : []),
-    ...draftLinks(view, drafts, userId),
+    ...(withFigures ? [] : draftsPending),
   ];
 
   const slots =
@@ -357,48 +383,30 @@ export default async function DashboardPage({
   const search = { practitioners, insuranceOptions, canBook: canSeeAgenda };
   const { total } = daySummary(today);
 
-  // Las cifras de arriba: qué ve cada perfil se decide aquí y se cuenta en
-  // lib/home-day.
-  const toSign = view === "clinic" ? drafts : draftsToSign(drafts, userId);
-  const oldestToSign = oldestVisit(toSign);
-  const figures = dayFigures({
-    today,
-    toSign,
-    unread,
-    showAgenda: canSeeAgenda,
-    showDrafts: view !== "desk",
-    clinicWide: view === "clinic",
-  });
-
   // Lo más importante del día, en la tarjeta azul marino. En «Mis pacientes»
-  // es el paciente siguiente y lo pinta MyPatients. Sin nada que destacar, no
-  // sale.
+  // es el paciente siguiente y lo pinta MyPatients. Dice qué hacer primero, no
+  // cuántos hay: la cuenta está justo encima. Sin nada que destacar, no sale.
   const spotlight =
     view === "desk" && unread ? (
       <SpotlightCard
         id="destacado"
         icon={ChatBubbleLeftRightIcon}
-        title={`${unread} ${
-          unread === 1 ? "novedad" : "novedades"
-        } de WhatsApp sin revisar`}
+        title="Hay novedades de WhatsApp sin revisar"
         detail="Reservas, cambios y cancelaciones de los pacientes"
         href="/appointments/whatsapp"
         action="Ver novedades"
       />
-    ) : view === "clinic" && drafts.length > 0 ? (
+    ) : view === "clinic" && oldestToSign ? (
       <SpotlightCard
         id="destacado"
         icon={PencilSquareIcon}
-        title={`${drafts.length} ${
-          drafts.length === 1 ? "borrador sin firmar" : "borradores sin firmar"
-        }`}
-        detail={
-          oldestToSign
-            ? `El más antiguo, del ${longDay(oldestToSign.visitDate)}`
-            : null
-        }
-        href="#borradores"
-        action="Ver los borradores"
+        title={`Hay una consulta sin firmar desde el ${longDay(oldestToSign.visitDate)}`}
+        detail={[
+          oldestToSign.patientName ?? "Paciente dado de baja",
+          responsibleLabel(oldestToSign) ?? "Sin responsable",
+        ].join(" · ")}
+        href={`/patients/${oldestToSign.patientId}/clinical-entries/${oldestToSign.id}`}
+        action="Ver el borrador"
       />
     ) : null;
 
@@ -417,7 +425,7 @@ export default async function DashboardPage({
   );
   const summary = starting
     ? "Vamos a preparar tu clínica"
-    : canSeeAgenda
+    : canSeeAgenda && !withFigures
       ? view === "clinic" && total > 0
         ? `${total === 1 ? "1 cita" : `${total} citas`} en la clínica`
         : daySummaryText(today)
@@ -435,6 +443,7 @@ export default async function DashboardPage({
           ? outside.filter((a) => a.practitionerId === onlyMine)
           : outside
       }
+      moreAbove={withFigures && (toSign.length > 0 || !!unread)}
     />
   );
   const week = canSeeAgenda && (
@@ -509,7 +518,7 @@ export default async function DashboardPage({
         />
       )}
 
-      {!starting && <HomeFigures figures={figures} />}
+      {!starting && <HomeFigures figures={figures} links={figureLinks} />}
 
       {/* Lo destacado primero (arriba en el móvil, arriba a la derecha en el
           ordenador), después lo de hoy y, al final, lo pendiente y lo demás. */}

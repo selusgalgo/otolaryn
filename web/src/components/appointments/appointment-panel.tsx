@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 import { AppointmentNextButton } from "@/components/appointments/appointment-next-button";
@@ -130,13 +130,15 @@ function PatientFacts({ patientId }: { patientId: string }) {
 function PanelBody({
   appointment,
   tools,
-  titleRef,
+  onCancelled,
 }: {
   appointment: AgendaAppointment;
   tools: AppointmentTools;
-  titleRef: React.RefObject<HTMLHeadingElement | null>;
+  onCancelled: () => void;
 }) {
-  const { actions, dialogs } = useAppointmentActions(appointment, tools);
+  const { actions, dialogs } = useAppointmentActions(appointment, tools, {
+    onCancelled,
+  });
   const start = clinicTimeInputValue(appointment.scheduledAt);
   const end = clinicTimeInputValue(
     new Date(
@@ -157,11 +159,7 @@ function PanelBody({
           <AppointmentStatusBadge status={appointment.status} />
           {appointment.outOfHoursUrgent && <UrgentTag />}
         </div>
-        <DialogTitle
-          ref={titleRef}
-          tabIndex={-1}
-          className="text-xl font-semibold outline-none"
-        >
+        <DialogTitle className="text-xl font-semibold">
           {appointment.patientName ?? "Paciente dado de baja"}
         </DialogTitle>
         <DialogDescription asChild>
@@ -217,7 +215,10 @@ function PanelBody({
         {actions
           .filter((action) => action.id !== "patient")
           .map((action) => (
-            <li key={action.id}>
+            <li
+              key={action.id}
+              className={cn(action.separated && "mt-1 border-t pt-1")}
+            >
               <Button
                 type="button"
                 variant="ghost"
@@ -249,7 +250,6 @@ export function useAppointmentPanel(
   tools: AppointmentTools,
 ) {
   const [openId, setOpenId] = useState<string | null>(null);
-  const titleRef = useRef<HTMLHeadingElement>(null);
   const appointment = openId
     ? appointments.find((a) => a.id === openId)
     : undefined;
@@ -258,17 +258,16 @@ export function useAppointmentPanel(
     <Dialog open onOpenChange={(next) => !next && setOpenId(null)}>
       <DialogContent
         // Al título, no al primer botón: un Intro de más no debe cambiar nada.
-        onOpenAutoFocus={(event) => {
-          event.preventDefault();
-          titleRef.current?.focus();
-        }}
+        initialFocus="title"
         className="top-0 right-0 left-auto flex h-dvh w-full max-w-full translate-x-0 translate-y-0 flex-col gap-0 rounded-none p-0 sm:max-w-md sm:rounded-l-2xl data-open:slide-in-from-right data-open:zoom-in-100"
       >
         <PanelBody
           key={appointment.id}
           appointment={appointment}
           tools={tools}
-          titleRef={titleRef}
+          // Cancelada: ya no hay nada que hacer aquí, y el aviso con
+          // «Deshacer» se ve mejor sin el panel encima.
+          onCancelled={() => setOpenId(null)}
         />
       </DialogContent>
     </Dialog>

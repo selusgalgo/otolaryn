@@ -9,7 +9,7 @@ export function PatientInsurance({
 }) {
   if (patient.insuranceName === undefined) return null;
   return (
-    <span className="block text-xs text-muted-foreground">
+    <span className="block text-detail text-muted-foreground">
       {patient.insuranceName ? (
         <>
           Aseguradora:{" "}

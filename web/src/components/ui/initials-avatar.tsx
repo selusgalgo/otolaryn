@@ -8,7 +8,7 @@ const SIZE_CLASSES = {
 };
 
 // Pacientes (y cualquier persona que no sea médico) en azul de marca; los
-// profesionales médicos en turquesa (los colores de la etiqueta del rol
+// profesionales médicos en el tinte cielo (los colores de la etiqueta del rol
 // Profesional, ver DOCTOR_COLOR_CLASSES), para distinguirlos de un vistazo en listas
 // donde salen juntos. El color no es lo único que los separa: sus nombres
 // llevan además "Dr."/"Dra." delante.

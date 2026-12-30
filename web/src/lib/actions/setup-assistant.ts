@@ -100,8 +100,8 @@ export async function saveTeamStepAction(
   const practices = practicesMedicine(me.role, me.staffFunction);
   const willPractice = choice !== "others";
   if (willPractice && !practices) {
-    if (!honorific || !HONORIFICS.includes(honorific)) {
-      return { error: "Elige tu tratamiento: Dr. o Dra." };
+    if (honorific === null || !HONORIFICS.includes(honorific)) {
+      return { error: "Elige tu tratamiento." };
     }
   }
   if (willPractice !== practices) {

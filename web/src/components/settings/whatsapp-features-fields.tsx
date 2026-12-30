@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import Link from "next/link";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -98,9 +99,7 @@ export function WhatsappHoursFields({ features }: { features: Features }) {
             </Button>
           </div>
         ))}
-        <Button
-          type="button"
-          variant="outline"
+        <AddButton
           className="w-fit"
           disabled={hours.length >= 28}
           onClick={() =>
@@ -116,7 +115,7 @@ export function WhatsappHoursFields({ features }: { features: Features }) {
           }
         >
           Añadir franja
-        </Button>
+        </AddButton>
       </div>
     </SettingRow>
   );

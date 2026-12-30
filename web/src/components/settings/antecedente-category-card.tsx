@@ -28,7 +28,7 @@ export function AntecedenteCategoryCard({
 }) {
   return (
     <Card className={className}>
-      <Collapsible defaultOpen>
+      <Collapsible defaultOpen className="flex flex-col gap-(--card-spacing)">
         <CardHeader>
           <CollapsibleTrigger className="group flex w-full items-center justify-between text-left">
             <CardTitle

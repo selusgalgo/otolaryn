@@ -8,6 +8,7 @@ import {
   InsuranceSection,
   ScheduleSection,
   SecuritySection,
+  SetupSection,
   WhatsappSection,
 } from "./sections";
 
@@ -23,6 +24,8 @@ export default async function SettingsSectionPage({
   if (me.role !== "admin") redirect("/dashboard");
 
   switch ((await params).section) {
+    case "setup":
+      return <SetupSection me={me} />;
     case "clinic-profile":
       return <ClinicProfileSection />;
     case "schedule":

@@ -8,11 +8,8 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  DocumentDuplicateIcon,
-  PlusIcon,
-  XMarkIcon,
-} from "@heroicons/react/24/outline";
+import { DocumentDuplicateIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -232,26 +229,24 @@ export function ScheduleForm({
                     </div>
                   ))}
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                    <button
-                      type="button"
+                    <AddButton
                       onClick={() => addSlot(dayIndex)}
                       disabled={pending}
-                      className="flex items-center gap-1 text-sm text-primary hover:underline disabled:opacity-50"
                     >
-                      <PlusIcon className="size-4" />
                       Añadir tramo
-                    </button>
+                    </AddButton>
                     {day.weekday === copyFrom && (
                       <>
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="sm"
                           onClick={copyToOpenDays}
                           disabled={pending}
-                          className="flex items-center gap-1 text-sm text-primary hover:underline disabled:opacity-50"
                         >
-                          <DocumentDuplicateIcon className="size-4" />
+                          <DocumentDuplicateIcon data-icon="inline-start" />
                           Copiar a los demás días marcados
-                        </button>
+                        </Button>
                         <span
                           role="status"
                           className="text-sm text-muted-foreground"

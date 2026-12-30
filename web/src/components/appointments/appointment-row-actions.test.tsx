@@ -6,8 +6,10 @@ import type { AgendaAppointment } from "@/lib/types";
 
 const cancel = vi.fn();
 const remove = vi.fn();
+const undoCancel = vi.fn();
 vi.mock("@/lib/actions/appointments", () => ({
   cancelAppointmentInPlaceAction: (...args: unknown[]) => cancel(...args),
+  undoCancelAppointmentAction: (...args: unknown[]) => undoCancel(...args),
   deleteAppointmentInPlaceAction: (...args: unknown[]) => remove(...args),
   updateAppointmentAction: vi.fn(),
 }));
@@ -20,8 +22,12 @@ vi.mock("@/lib/actions/clinical-entries", () => ({
     startConsultation(...args),
 }));
 const toastError = vi.fn();
+const toastSuccess = vi.fn();
 vi.mock("sonner", () => ({
-  toast: { error: (...args: unknown[]) => toastError(...args) },
+  toast: {
+    error: (...args: unknown[]) => toastError(...args),
+    success: (...args: unknown[]) => toastSuccess(...args),
+  },
 }));
 
 const TODAY = "2030-01-15";
@@ -59,6 +65,8 @@ beforeEach(() => {
   remove.mockReset();
   startConsultation.mockReset();
   toastError.mockReset();
+  toastSuccess.mockReset();
+  undoCancel.mockReset();
 });
 
 describe("el menú de cada cita", () => {
@@ -138,6 +146,61 @@ describe("cancelar y eliminar desde la lista del día", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
     expect(cancel).toHaveBeenCalledWith("abc-1");
+  });
+
+  // Revisión de UX (bloque A4): cancelar no ofrecía «Deshacer».
+  it("tras cancelar avisa con «Deshacer», que la devuelve al estado que tenía", async () => {
+    cancel.mockResolvedValue({ success: true });
+    undoCancel.mockResolvedValue({ success: true });
+    renderActions(undefined, { status: "confirmed" });
+    choose("Cancelar cita");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Confirmar cancelación" }),
+    );
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledTimes(1));
+    const [message, options] = toastSuccess.mock.calls[0] as [
+      string,
+      { action: { label: string; onClick: () => void } },
+    ];
+    expect(message).toBe("Cita de Paciente 1: Cancelada.");
+    expect(options.action.label).toBe("Deshacer");
+
+    options.action.onClick();
+    await waitFor(() =>
+      expect(undoCancel).toHaveBeenCalledWith("abc-1", "confirmed"),
+    );
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenLastCalledWith(
+        "Deshecho: la cita vuelve a estar «Confirmada».",
+      ),
+    );
+  });
+
+  it("si deshacer no se puede (el hueco ya es de otra cita), lo dice", async () => {
+    cancel.mockResolvedValue({ success: true });
+    undoCancel.mockResolvedValue({ error: "Ese hueco ya está ocupado." });
+    renderActions();
+    choose("Cancelar cita");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Confirmar cancelación" }),
+    );
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledTimes(1));
+    (
+      toastSuccess.mock.calls[0][1] as { action: { onClick: () => void } }
+    ).action.onClick();
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith("Ese hueco ya está ocupado."),
+    );
+  });
+
+  it("«Eliminar cita» va aparte de «Cancelar cita», tras una línea", () => {
+    renderActions();
+    const remove = screen.getByRole("menuitem", { name: "Eliminar cita" });
+    expect(remove.previousElementSibling).toHaveAttribute("role", "separator");
+    expect(
+      screen.getByRole("menuitem", { name: "Cancelar cita" })
+        .previousElementSibling,
+    ).not.toHaveAttribute("role", "separator");
   });
 
   it("muestra el error en el diálogo y lo deja abierto si falla", async () => {

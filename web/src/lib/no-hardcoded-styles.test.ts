@@ -26,6 +26,13 @@ const RULES: { what: string; pattern: RegExp }[] = [
     pattern: /["'`[]#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})["'`\]]/,
   },
   { what: "color rgb() o hsl()", pattern: /\b(?:rgba?|hsla?|oklch)\(/ },
+  // «bg-teal-50», «text-red-600»… Los colores de la casa tienen nombre
+  // (primary, success, tint-sky…).
+  {
+    what: "color de la paleta de Tailwind",
+    pattern:
+      /\b(?:bg|text|border|ring|fill|stroke|from|via|to|divide|outline|decoration|accent|caret|shadow)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b/,
+  },
   { what: "sombra a medida", pattern: /\bshadow-\[/ },
   { what: "degradado a medida", pattern: /-gradient\(/ },
 ];

@@ -29,12 +29,13 @@ export function formatPhone(value: string): string {
 export const toPhoneFormat = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? formatPhone(value) : value;
 
-// Un teléfono a medias: solo cifras y menos de las que tiene cualquiera (9 en
-// España; con «+» y otro prefijo, 8 contándolo). Lo que no parece un teléfono
-// (dos números en una celda, una extensión) no se juzga aquí.
+// Un teléfono a medias: menos cifras de las que tiene cualquiera (9 en España;
+// con «+» y otro prefijo, 8 contándolo). Se cuentan las cifras, lleve lo que
+// lleve alrededor: «600111222/910000000» o «954 123 456 ext. 4» siguen
+// valiendo, pero «abc» o «6OO111222» (con letras O por ceros) no, porque no
+// se podría llamar ni escribir a ese número.
 export function isIncompletePhone(value: string): boolean {
   const trimmed = value.trim();
-  if (!/^\+?[\d\s().-]+$/.test(trimmed)) return false;
   const digits = trimmed.replace(/\D/g, '');
   const international = trimmed.startsWith('+') || digits.startsWith('00');
   if (!international) return digits.length < 9;

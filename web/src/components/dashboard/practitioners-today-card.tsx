@@ -72,12 +72,12 @@ export function PractitionersTodayCard({
                     >
                       {day.practitioner.label}
                     </Link>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-detail text-muted-foreground">
                       {hoursLine(day, todayKey)}
                     </p>
                   </div>
                   {(day.hours || day.total > 0) && (
-                    <div className="w-32 space-y-1 text-xs text-muted-foreground">
+                    <div className="w-32 space-y-1 text-detail text-muted-foreground">
                       <Progress
                         value={day.done}
                         max={day.total}

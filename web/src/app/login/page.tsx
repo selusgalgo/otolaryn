@@ -1,13 +1,13 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { EyeIcon, EyeSlashIcon } from "@heroicons/react/24/outline";
 import { LoginCodeForm } from "@/components/account/login-code-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
 import { loginAction, type LoginState } from "@/lib/actions/auth";
 import { clearAllDrafts } from "@/lib/drafts";
 
@@ -45,7 +45,6 @@ export default function LoginPage() {
   const twoFactorFor = leftCodeStep === state ? undefined : state.twoFactorFor;
   const [identifier, setIdentifier] = useState("");
   const [rememberIdentifier, setRememberIdentifier] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   // A dónde volver tras entrar — lo trae un ?redirect= cuando se llega
   // aquí desde un aviso de "tu sesión ha caducado" a media tarea (ver
   // ClinicalEntryForm), para no aterrizar en /dashboard sino justo donde
@@ -137,35 +136,12 @@ export default function LoginPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="password">Contraseña</Label>
-                  <div className="relative">
-                    <Input
-                      id="password"
-                      name="password"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="current-password"
-                      required
-                      minLength={8}
-                      disabled={pending}
-                      className="pr-8"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((v) => !v)}
-                      disabled={pending}
-                      aria-label={
-                        showPassword
-                          ? "Ocultar contraseña"
-                          : "Mostrar contraseña"
-                      }
-                      className="absolute inset-y-0 right-0 flex items-center px-2 text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
-                    >
-                      {showPassword ? (
-                        <EyeSlashIcon className="size-4" />
-                      ) : (
-                        <EyeIcon className="size-4" />
-                      )}
-                    </button>
-                  </div>
+                  <PasswordInput
+                    id="password"
+                    name="password"
+                    required
+                    disabled={pending}
+                  />
                 </div>
                 <div className="flex items-center gap-2">
                   <Checkbox

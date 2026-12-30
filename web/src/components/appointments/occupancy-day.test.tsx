@@ -63,8 +63,17 @@ describe("Un día en el calendario", () => {
 
   it("hoy, pasado el cierre, no ofrece hueco", () => {
     expect(renderDay(15)).toHaveAccessibleName(
-      /No quedan huecos libres este día/,
+      /Sin citas\. Jornada terminada$/,
     );
+  });
+
+  // Revisión de UX (bloque A5): con citas, hoy salía «Completo» en rojo cada
+  // tarde al cerrar aunque el día hubiera estado medio vacío.
+  it("hoy, pasado el cierre y con citas: «Jornada terminada» en gris, no «Completo» en rojo", () => {
+    const button = renderDay(15, 30);
+    expect(button).toHaveAccessibleName(/1 cita\. Jornada terminada$/);
+    expect(button).not.toHaveAccessibleName(/Completo/);
+    expect(dot(button)).toBe("none");
   });
 
   it("la leyenda dice qué es cada color", () => {

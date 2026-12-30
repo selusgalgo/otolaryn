@@ -1,21 +1,15 @@
 "use client";
 
-import {
-  useActionState,
-  useEffect,
-  useId,
-  useState,
-  useTransition,
-} from "react";
+import { useActionState, useEffect, useId, useState } from "react";
 import { TrashIcon } from "@heroicons/react/24/outline";
 import { toast } from "sonner";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -23,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { RowActions } from "@/components/ui/row-actions";
 import {
   createAbsenceAction,
   deleteAbsenceAction,
@@ -31,6 +26,8 @@ import { parseDateKey } from "@/lib/calendar-grid";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
 import { useGuardedDialog, useSavedFormGuard } from "@/lib/unsaved-changes";
 import type { AbsenceDetail } from "@/lib/types";
+import { ConfirmActionButton } from "./confirm-action-button";
+import { SettingsList, SettingsListRow } from "./settings-list";
 import type { PractitionerName } from "./practitioner-schedules-list";
 
 function formatDay(dateKey: string): string {
@@ -78,32 +75,30 @@ export function AbsencesList({
           citas.
         </p>
       ) : (
-        <ul className="divide-y">
+        <SettingsList>
           {absences.map((absence) => (
-            <li
+            <SettingsListRow
               key={absence.id}
-              className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
-            >
-              <div className="min-w-0">
-                <p className="text-sm font-medium">
-                  {who(absence.practitionerId)}
-                </p>
-                <p className="text-sm break-words text-muted-foreground">
+              title={who(absence.practitionerId)}
+              detail={
+                <>
                   {formatPeriod(absence)}
                   {absence.reason && ` · ${absence.reason}`}
-                </p>
-              </div>
-              <DeleteAbsenceButton
-                id={absence.id}
-                label={`${who(absence.practitionerId)}, ${formatPeriod(absence)}`}
-              />
-            </li>
+                </>
+              }
+              actions={
+                <AbsenceActions
+                  id={absence.id}
+                  label={`${who(absence.practitionerId)}, ${formatPeriod(absence)}`}
+                />
+              }
+            />
           ))}
-        </ul>
+        </SettingsList>
       )}
       <Dialog open={adding.open} onOpenChange={adding.onOpenChange}>
         <DialogTrigger asChild>
-          <Button variant="outline">Añadir</Button>
+          <AddButton>Añadir ausencia</AddButton>
         </DialogTrigger>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
@@ -286,66 +281,35 @@ function AbsenceForm({
   );
 }
 
-function DeleteAbsenceButton({ id, label }: { id: string; label: string }) {
-  const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string>();
-  const [pending, startTransition] = useTransition();
-
-  function remove() {
-    startTransition(async () => {
-      const result = await deleteAbsenceAction(id);
-      if (result.error) {
-        setError(result.error);
-        return;
-      }
-      setOpen(false);
-      toast.success("Ausencia eliminada.");
-    });
-  }
-
+// Una ausencia no se edita (se elimina y se añade otra): solo tiene menú.
+function AbsenceActions({ id, label }: { id: string; label: string }) {
+  const [deleting, setDeleting] = useState(false);
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        setError(undefined);
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={`Eliminar: ${label}`}
-          className="text-destructive hover:text-destructive"
-        >
-          <TrashIcon />
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>¿Eliminar esta ausencia?</DialogTitle>
-          <DialogDescription>
-            {label}. Se podrán volver a dar citas en esas fechas.
-          </DialogDescription>
-        </DialogHeader>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={() => setOpen(false)}
-            disabled={pending}
-          >
-            Volver
-          </Button>
-          <Button variant="destructive" disabled={pending} onClick={remove}>
-            {pending ? "Eliminando..." : "Eliminar"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <>
+      <RowActions
+        overflowLabel={`Más acciones: ${label}`}
+        actions={[
+          {
+            id: "delete",
+            label: `Eliminar: ${label}`,
+            menuLabel: "Eliminar",
+            icon: <TrashIcon />,
+            onSelect: () => setDeleting(true),
+            destructive: true,
+            overflowOnly: true,
+          },
+        ]}
+      />
+      <ConfirmActionButton
+        open={deleting}
+        onOpenChange={setDeleting}
+        title="¿Eliminar esta ausencia?"
+        description={`${label}. Se podrán volver a dar citas en esas fechas.`}
+        confirm="Eliminar"
+        done="Ausencia eliminada."
+        destructive
+        onConfirm={() => deleteAbsenceAction(id)}
+      />
+    </>
   );
 }

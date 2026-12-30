@@ -25,17 +25,21 @@ export const STAFF_FUNCTION_LABELS: Record<StaffFunction, string> = {
 
 export const STAFF_FUNCTIONS: StaffFunction[] = ["profesional", "recepcion"];
 
-// Color de "médico": texto 700 sobre fondo 50, el mismo par que la etiqueta del
-// rol Profesional (RoleBadge) y que las burbujas de iniciales de los doctores,
-// para que guarden la misma relación cromática. Un solo sitio, así no se
-// desincronizan.
-export const DOCTOR_COLOR_CLASSES = "bg-teal-50 text-teal-700";
+// Color de quien pasa consulta: el tinte cielo de la marca, el mismo en la
+// etiqueta del rol Profesional (RoleBadge) y en sus iniciales. Antes era un
+// verde azulado de fuera de la paleta, que se leía como «correcto»: el verde
+// queda solo para los estados. Un solo sitio, así no se desincronizan.
+export const DOCTOR_COLOR_CLASSES = "bg-tint-sky text-tint-sky-ink";
 
-export const HONORIFICS: Honorific[] = ["Dr.", "Dra."];
+export const HONORIFICS: Honorific[] = ["Dr.", "Dra.", ""];
+
+// «Sin tratamiento» en un formulario: el valor vacío ya significa «sin elegir».
+export const NO_HONORIFIC_FIELD = "none";
 
 export const HONORIFIC_LABELS: Record<Honorific, string> = {
   "Dr.": "Dr. (doctor)",
   "Dra.": "Dra. (doctora)",
+  "": "Sin tratamiento",
 };
 
 // Quien ejerce como médico: rol "profesional", o administrador con la función

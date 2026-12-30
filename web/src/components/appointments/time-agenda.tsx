@@ -10,9 +10,9 @@ import {
 } from "@/components/appointments/agenda-time-grid";
 import { AgendaWeekList } from "@/components/appointments/agenda-week-list";
 import { useAppointmentPanel } from "@/components/appointments/appointment-panel";
+import { AppointmentStatusLegend } from "@/components/appointments/appointment-status-badge";
 import type { AppointmentTools } from "@/components/appointments/appointment-row-actions";
 import { BookSlotDialog } from "@/components/appointments/book-slot-dialog";
-import { NewAppointmentDialog } from "@/components/appointments/new-appointment-dialog";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { agendaHref, shiftDays, weekDays } from "@/lib/agenda-period";
@@ -232,11 +232,6 @@ export function TimeAgenda({
               </NativeSelect>
             </div>
           )}
-        <NewAppointmentDialog
-          practitioners={practitioners}
-          defaultDate={activeKey < todayKey ? todayKey : activeKey}
-          onCreated={() => router.refresh()}
-        />
       </div>
 
       {practitioners?.length === 0 ? (
@@ -278,6 +273,7 @@ export function TimeAgenda({
             onPickSlot={pickSlot}
             onOpen={open}
           />
+          <AppointmentStatusLegend />
         </>
       )}
       {panel}

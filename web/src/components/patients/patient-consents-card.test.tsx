@@ -2,10 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { PatientConsentSummary, PatientConsentsView } from "@/lib/types";
-import {
-  PatientConsentsCard,
-  PrivacyNoticeBanner,
-} from "./patient-consents-card";
+import { PatientConsentsCard } from "./patient-consents-card";
 
 const revoke = vi.hoisted(() => vi.fn(() => Promise.resolve({})));
 vi.mock("@/lib/actions/consents", () => ({
@@ -54,47 +51,11 @@ const renderCard = (view: PatientConsentsView, isAdmin = false) =>
   );
 
 describe("consentimientos en la ficha", () => {
-  it("el aviso de la cláusula pendiente va arriba de la ficha, con el botón para recogerla", async () => {
-    const view: PatientConsentsView = {
-      consents: [],
-      templates: [notice],
-      privacyNotice: "pending",
-    };
-    render(
-      <PrivacyNoticeBanner
-        patientId="p1"
-        patientName="Lucía Martín"
-        view={view}
-      />,
-    );
+  it("la cláusula pendiente no se repite en la tarjeta: va en «Pendiente en esta ficha»", () => {
+    renderCard({ consents: [], templates: [notice], privacyNotice: "pending" });
     expect(
-      screen.getByText("Falta la cláusula de protección de datos"),
-    ).toBeInTheDocument();
-    await userEvent
-      .setup()
-      .click(screen.getByRole("button", { name: "Recogerla ahora" }));
-    expect(screen.getByLabelText("Documento")).toHaveValue("n1");
-
-    // En la tarjeta ya no se repite.
-    renderCard(view);
-    expect(
-      screen.getAllByText("Falta la cláusula de protección de datos"),
-    ).toHaveLength(1);
-  });
-
-  it("sin cláusula pendiente no hay aviso", () => {
-    const { container } = render(
-      <PrivacyNoticeBanner
-        patientId="p1"
-        patientName="Lucía Martín"
-        view={{
-          consents: [consent()],
-          templates: [notice],
-          privacyNotice: "signed",
-        }}
-      />,
-    );
-    expect(container).toBeEmptyDOMElement();
+      screen.queryByText("Falta la cláusula de protección de datos"),
+    ).not.toBeInTheDocument();
   });
 
   it("solo ofrece el PDF y revocar a quien puede; revocar va en «Más acciones» y pide confirmación", async () => {

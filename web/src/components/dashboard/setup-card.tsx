@@ -54,7 +54,7 @@ export function SetupCard({
                 : `Faltan ${missing} pasos de ${total}`}
             </p>
           </div>
-          <p className="text-2xl font-semibold text-primary tabular-nums">
+          <p className="text-2xl font-semibold text-foreground tabular-nums">
             {percent} %
           </p>
         </div>
@@ -63,6 +63,7 @@ export function SetupCard({
         <Progress
           value={percent}
           max={100}
+          tone="success"
           aria-label="Configuración completada"
         />
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -151,6 +152,7 @@ export function SetupMiniCard({ setup }: { setup: SetupState }) {
         <Progress
           value={percent}
           max={100}
+          tone="success"
           aria-label="Configuración completada"
         />
         <ArrowLink href="/dashboard?view=clinic" className="row-bleed">

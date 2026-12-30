@@ -5,16 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { PasswordInput } from "@/components/ui/password-input";
 import type { UserFormState } from "@/lib/actions/users";
-import {
-  ASSIGNABLE_ROLES,
-  HONORIFIC_LABELS,
-  HONORIFICS,
-  practicesMedicine,
-  ROLE_LABELS,
-} from "@/lib/roles";
-import type { Role } from "@/lib/types";
+import { ASSIGNABLE_ROLES, practicesMedicine, ROLE_LABELS } from "@/lib/roles";
+import type { Honorific, Role } from "@/lib/types";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
+import { HonorificSelect } from "@/components/users/honorific-select";
 import { PassesConsultationField } from "@/components/users/passes-consultation-field";
 
 interface UserFormProps {
@@ -42,6 +38,7 @@ export function UserForm({
   // Controlado (no solo defaultValue) porque el desplegable de tratamiento de
   // más abajo depende de si el administrador ejerce además como médico.
   const [staffFunction, setStaffFunction] = useState<string>("");
+  const [honorific, setHonorific] = useState<Honorific | null>(null);
 
   useEffect(() => {
     if (state.success) onSuccess?.();
@@ -55,22 +52,12 @@ export function UserForm({
       {/* Encima del nombre, que es donde luego se antepone ("Dra. Ana Ruiz"); solo
           para quien ejerce como médico, según el rol y la función de más abajo. */}
       {practicesMedicine(role, staffFunction) && (
-        <div className="space-y-2">
-          <Label htmlFor="honorific">Tratamiento</Label>
-          <NativeSelect
-            id="honorific"
-            name="honorific"
-            defaultValue="Dr."
-            disabled={pending}
-            className="w-auto"
-          >
-            {HONORIFICS.map((value) => (
-              <option key={value} value={value}>
-                {HONORIFIC_LABELS[value]}
-              </option>
-            ))}
-          </NativeSelect>
-        </div>
+        <HonorificSelect
+          id="honorific"
+          value={honorific}
+          onChange={setHonorific}
+          disabled={pending}
+        />
       )}
       <div className="grid grid-cols-12 gap-4">
         <div className="col-span-6 space-y-2">
@@ -94,11 +81,10 @@ export function UserForm({
       </div>
       <div className="space-y-2">
         <Label htmlFor="password">Contraseña</Label>
-        <Input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
-          minLength={8}
+          isNew
           required
           disabled={pending}
         />

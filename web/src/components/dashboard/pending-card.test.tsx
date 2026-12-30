@@ -108,6 +108,22 @@ describe("Lo pendiente en Inicio", () => {
     await waitFor(() => expect(row).toHaveFocus());
   });
 
+  // Revisión de UX (bloque A3): abría con el foco en «Completada», que cierra
+  // la cita de la primera fila con un Intro de más.
+  it("el diálogo de citas sin cerrar abre con el foco en el título, no en «Completada»", async () => {
+    render(<PendingCard title="x" links={[]} unclosed={one} />);
+    fireEvent.click(screen.getByRole("button", { name: /^1 cita sin cerrar/ }));
+    const dialog = screen.getByRole("dialog", { name: "Citas sin cerrar" });
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole("heading", { name: "Citas sin cerrar" }),
+      ).toHaveFocus(),
+    );
+    expect(
+      within(dialog).getByRole("button", { name: "Completada" }),
+    ).not.toHaveFocus();
+  });
+
   it("las citas sin cerrar se cierran en un diálogo, que avisa al acabar", () => {
     const { rerender } = render(
       <PendingCard title="x" links={[]} unclosed={one} />,

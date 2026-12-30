@@ -42,6 +42,7 @@ export function ChooseSlotDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        initialFocus="title"
         className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-[min(64rem,calc(100%-2rem))]"
         onCloseAutoFocus={(event) => {
           event.preventDefault();

@@ -103,6 +103,7 @@ export function MonthAgenda({
           }}
           navigate={(dateKey, id) => ({ href: agendaHref(dateKey, id) })}
           onPick={setBooking}
+          foldOnMobile
         />
       </Card>
 

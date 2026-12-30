@@ -24,7 +24,6 @@ import { cn } from "@/lib/utils";
 import type { PatientConsentSummary, PatientConsentsView } from "@/lib/types";
 import { CONSENTS_HEADING_ID, SignConsentDialog } from "./sign-consent-dialog";
 import { Badge, type Tone } from "@/components/ui/badge";
-import { Notice } from "@/components/ui/notice";
 
 function status(consent: PatientConsentSummary): {
   label: string;
@@ -80,7 +79,7 @@ function PdfLink({
       asChild
       variant="ghost"
       size="sm"
-      className="h-8 gap-1 px-2 text-xs"
+      className="h-8 gap-1 px-2 text-detail"
     >
       <a
         href={`/patients/${patientId}/consents/${consent.id}/pdf`}
@@ -93,44 +92,6 @@ function PdfLink({
         <span>PDF</span>
       </a>
     </Button>
-  );
-}
-
-// Falta la cláusula informativa: el aviso va arriba de la ficha, donde se ve
-// al entrar (en la tarjeta quedaba al final de la columna en tableta y
-// móvil), con el botón para recogerla ahí mismo.
-export function PrivacyNoticeBanner({
-  patientId,
-  patientName,
-  view,
-}: {
-  patientId: string;
-  patientName: string;
-  view: PatientConsentsView;
-}) {
-  if (view.privacyNotice !== "pending") return null;
-  const notice = view.templates.find((t) => t.kind === "informativa");
-  return (
-    <Notice
-      tone="warning"
-      title="Falta la cláusula de protección de datos"
-      action={
-        notice && (
-          <SignConsentDialog
-            patientId={patientId}
-            patientName={patientName}
-            templates={view.templates}
-            signed={signedTemplates(view.consents)}
-            initialTemplateId={notice.id}
-            trigger={<Button variant="outline">Recogerla ahora</Button>}
-          />
-        )
-      }
-    >
-      <p>
-        {patientName} aún no ha firmado la cláusula informativa de la clínica.
-      </p>
-    </Notice>
   );
 }
 
@@ -272,7 +233,7 @@ export function PatientConsentsCard({
                     >
                       {current.title}
                     </p>
-                    <p className="text-xs break-words text-muted-foreground">
+                    <p className="text-detail break-words text-muted-foreground">
                       {CONSENT_KIND_LABELS[current.kind]} ·{" "}
                       <SignatureDetails consent={current} />
                     </p>
@@ -289,7 +250,7 @@ export function PatientConsentsCard({
                   </div>
                 </div>
                 {history.length > 0 && (
-                  <details className="group text-xs">
+                  <details className="group text-detail">
                     <summary className="w-fit cursor-pointer rounded text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
                       Firmas anteriores ({history.length})
                     </summary>

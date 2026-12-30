@@ -107,6 +107,14 @@ export function settingsHref(id: string): string {
   return id === "setup" ? "/settings" : `/settings/${id}`;
 }
 
+// «Puesta en marcha» en su propia página, para el móvil: allí la portada es la
+// lista de secciones.
+export const SETUP_SECTION_HREF = "/settings/setup";
+
+export function isSettingsCover(pathname: string): boolean {
+  return pathname === "/settings";
+}
+
 // Bloques con ancla dentro de una sección.
 const SECTION_OF_ANCHOR: Record<string, string> = {
   "clinic-hours": "schedule",

@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-// Confirmación de «Cancelar» en el alta de una consulta: descartar borra el
+// Confirmación de «Descartar consulta» en el alta de una consulta: descartar borra el
 // borrador del servidor y sus adjuntos, sin vuelta atrás. Mientras descarta no
 // se puede cerrar (ni Escape, ni clic fuera, ni la X): salir a medias dejaría
 // el borrador a medio borrar.
@@ -36,11 +36,11 @@ export function CancelConsultaDialog({
     >
       <DialogContent showCloseButton={!discarding}>
         <DialogHeader>
-          <DialogTitle>¿Cancelar esta consulta?</DialogTitle>
+          <DialogTitle>¿Descartar esta consulta?</DialogTitle>
           <DialogDescription>
             Se borrará lo que has escrito y los archivos adjuntos, y no se puede
-            recuperar. Si quieres seguir más tarde, vuelve y pulsa «Guardar
-            borrador».
+            recuperar. Si quieres seguir más tarde, vuelve y pulsa «Guardar y
+            salir».
           </DialogDescription>
         </DialogHeader>
         {error && (

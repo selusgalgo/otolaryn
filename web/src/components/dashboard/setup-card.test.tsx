@@ -56,6 +56,24 @@ describe("La configuración en Inicio", () => {
     ).toHaveAttribute("href", "/settings/pdf");
   });
 
+  // Pedido el 30/12/2026: lo que ya está hecho se lee en verde, no en el azul
+  // de la marca.
+  it("la barra de lo completado es verde, en la tarjeta y en la pequeña", () => {
+    const { unmount } = render(
+      <SetupCard setup={state(partial)} canStartPracticing={false} />,
+    );
+    const bar = () =>
+      screen.getByRole("progressbar", { name: "Configuración completada" });
+    expect(bar()).toHaveAttribute("data-tone", "success");
+    expect(bar().firstElementChild).toHaveClass("bg-success");
+    // El porcentaje, en el color de texto de la web, no en azul.
+    expect(screen.getByText("33 %")).toHaveClass("text-foreground");
+    expect(screen.getByText("33 %")).not.toHaveClass("text-primary");
+    unmount();
+    render(<SetupMiniCard setup={state(partial)} />);
+    expect(bar()).toHaveAttribute("data-tone", "success");
+  });
+
   it("los pasos se despliegan, con lo que falta enlazado y sin lo recomendado", () => {
     render(<SetupCard setup={state(partial)} canStartPracticing={false} />);
     expect(screen.queryByRole("list")).not.toBeInTheDocument();

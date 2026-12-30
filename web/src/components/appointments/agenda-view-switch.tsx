@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useAgendaAnchor } from "@/components/appointments/use-agenda-anchor";
 import { saveAgendaViewAction } from "@/lib/actions/account";
 import { agendaHref, type AgendaView } from "@/lib/agenda-period";
-import { cn } from "@/lib/utils";
+import { SEGMENTED, segmentClass } from "@/components/ui/segmented";
 
 const VIEWS: { view: AgendaView; label: string }[] = [
   { view: "day", label: "Día" },
@@ -27,7 +27,7 @@ export function AgendaViewSwitch({
   const practitionerId = useSearchParams().get("practitionerId") || undefined;
   return (
     <nav aria-label="Vista de la agenda">
-      <ul className="inline-flex rounded-lg border bg-background p-1">
+      <ul className={SEGMENTED}>
         {VIEWS.map(({ view, label }) => (
           <li key={view}>
             <Link
@@ -36,12 +36,7 @@ export function AgendaViewSwitch({
               onClick={() => {
                 void saveAgendaViewAction(view);
               }}
-              className={cn(
-                "inline-flex min-h-9 items-center rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                view === current
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
-              )}
+              className={segmentClass(view === current)}
             >
               {label}
             </Link>

@@ -61,7 +61,7 @@ function AppointmentListItem({
         ) : (
           <span className="font-medium">{patientName}</span>
         )}
-        <p className="text-xs text-muted-foreground">
+        <p className="text-detail text-muted-foreground">
           <span>
             {appointment.appointmentTypeName
               ? `${appointment.appointmentTypeName}, ${appointment.durationMinutes} min`
@@ -82,7 +82,7 @@ function AppointmentListItem({
           )}
         </p>
         {reason && (
-          <p className="line-clamp-1 text-xs text-muted-foreground">
+          <p className="line-clamp-1 text-detail text-muted-foreground">
             <span title={reason}>Motivo: {reason}</span>
           </p>
         )}

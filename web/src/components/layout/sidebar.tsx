@@ -206,7 +206,7 @@ function MobileBottomNav({ me }: { me: Me }) {
   );
 }
 
-// Perfil y Cerrar sesión: en el menú de la cuenta (ordenador) y en «Más»
+// Mi cuenta y Cerrar sesión: en el menú de la cuenta (ordenador) y en «Más»
 // (móvil).
 function AccountItems({ itemClassName }: { itemClassName?: string }) {
   return (
@@ -214,7 +214,7 @@ function AccountItems({ itemClassName }: { itemClassName?: string }) {
       <DropdownMenuItem asChild className={itemClassName}>
         <Link href="/account">
           <UserIcon className="size-4" />
-          Perfil
+          Mi cuenta
         </Link>
       </DropdownMenuItem>
       <DropdownMenuSeparator />
@@ -229,7 +229,7 @@ function AccountItems({ itemClassName }: { itemClassName?: string }) {
   );
 }
 
-// Desktop sidebar footer: avatar + name + role, with a ⋮ menu (Perfil,
+// Desktop sidebar footer: avatar + name + role, with a ⋮ menu (Mi cuenta,
 // Cerrar sesión) instead of the previous two
 // separately-spelled-out links. logoutAction takes no form to submit here —
 // it's called directly (Server Actions are plain async functions, callable

@@ -47,6 +47,7 @@ export function ClinicalEntryRowActions({
                   icon: <TrashIcon />,
                   onSelect: () => setOpen(true),
                   destructive: true,
+                  overflowOnly: true,
                 },
               ]
             : []

@@ -156,6 +156,46 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// Revisión de UX (bloque C2): en el móvil, las citas del día quedaban a
+// pantalla y media, tras elegir profesional, tipo, duración y las horas libres.
+describe("en el móvil, lo de dar cita va plegado", () => {
+  const fold = (name: RegExp) => screen.getByRole("button", { name });
+  const content = (button: HTMLElement) =>
+    document.getElementById(button.getAttribute("aria-controls") ?? "");
+
+  it("con quién y cuánto dura, en una línea con «Cambiar»", () => {
+    renderAgenda([], { practitioners });
+    const params = fold(/^Todos los profesionales · 30 min\s*Cambiar$/);
+    expect(params).toHaveAttribute("aria-expanded", "false");
+    expect(params).toHaveClass("lg:hidden");
+    expect(content(params)).toHaveClass("max-lg:hidden");
+
+    fireEvent.click(params);
+    expect(params).toHaveAttribute("aria-expanded", "true");
+    expect(params).toHaveTextContent("Ocultar");
+    expect(content(params)).not.toHaveClass("max-lg:hidden");
+  });
+
+  it("las horas libres, en una línea que dice cuántas hay, con «Ver»", () => {
+    renderAgenda();
+    const hours = fold(/^\d+ horas libres este día\s*Ver$/);
+    expect(hours).toHaveAttribute("aria-expanded", "false");
+    expect(content(hours)).toHaveClass("max-lg:hidden");
+    // Las citas del día no se pliegan.
+    expect(
+      screen.getByRole("heading", { name: /^Citas del martes, 15 de enero/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("el resumen sigue al profesional y a la duración elegidos", () => {
+    renderAgenda([], { practitioners, practitionerId: practitioners[0].id });
+    fireEvent.click(screen.getByRole("button", { name: "45 min" }));
+    expect(
+      fold(new RegExp(`^${practitioners[0].label} · 45 min\\s*Cambiar$`)),
+    ).toBeInTheDocument();
+  });
+});
+
 describe("día activo", () => {
   it("es hoy al entrar, o el de ?date=", () => {
     const { unmount } = renderAgenda();

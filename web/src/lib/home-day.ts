@@ -276,6 +276,10 @@ export function practitionersToday(
   });
 }
 
+// Dónde están los pacientes de hoy en Inicio: a donde lleva la cifra «En sala
+// de espera».
+export const TODAY_PATIENTS_ID = "pacientes-de-hoy";
+
 // Las cifras de arriba de Inicio. Solo datos que ya se tienen de hoy, y nada
 // comparativo. La página decide qué ve cada perfil y aquí se cuenta.
 export type DayFigureKey = "today" | "waiting" | "drafts" | "whatsapp";
@@ -347,12 +351,14 @@ export function dayFigures({
       key: "drafts",
       label: clinicWide ? "Borradores sin firmar" : "Borradores por firmar",
       value: toSign.length,
-      hint: oldest
-        ? `El más antiguo, del ${formatInClinicTimeZone(oldest.visitDate, {
-            day: "numeric",
-            month: "long",
-          })}`
-        : undefined,
+      // En «Toda la clínica» el más antiguo es lo destacado de al lado.
+      hint:
+        oldest && !clinicWide
+          ? `El más antiguo, del ${formatInClinicTimeZone(oldest.visitDate, {
+              day: "numeric",
+              month: "long",
+            })}`
+          : undefined,
     });
   }
   if (unread !== null) {
@@ -364,6 +370,12 @@ export function dayFigures({
     });
   }
   return figures;
+}
+
+// Con una sola cifra no hay resumen que hacer: ese dato va en «pendiente». Con
+// el resumen a la vista, lo que ya cuenta no se repite más abajo.
+export function showsFigures(figures: DayFigure[]): boolean {
+  return figures.length >= 2;
 }
 
 // La consulta más antigua de una lista, por su fecha de visita.

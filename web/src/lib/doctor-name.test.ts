@@ -12,6 +12,10 @@ describe("withHonorific", () => {
     expect(withHonorific("Luis Gil", null)).toBe("Dr. Luis Gil");
   });
 
+  it("si se ha elegido que no lleve ninguno, el nombre tal cual", () => {
+    expect(withHonorific("Luis Gil", "")).toBe("Luis Gil");
+  });
+
   it("no duplica un título que ya viene en el nombre", () => {
     expect(withHonorific("Dr. Luis Gil", "Dr.")).toBe("Dr. Luis Gil");
     expect(withHonorific("dra ana ruiz", "Dra.")).toBe("dra ana ruiz");

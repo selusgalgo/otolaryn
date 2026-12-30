@@ -250,23 +250,34 @@ export default async function ClinicalEntryDetailPage({
             <LastVisitSummary entry={lastVisit} template={template} />
           )}
           {history}
-          <ClinicalEntryForm
-            template={template}
-            enabledFields={enabledFields}
-            referringDoctorSuggestions={suggestions}
-            action={finalizeClinicalEntryDraftAction.bind(null, id, entry.id)}
-            initialValues={entry}
-            draftKey={`clinical-entry-draft:draft:${entry.id}`}
-            attachmentsPatientId={id}
-            responsible={{ ...responsible, lockedHint: locked }}
-            signing={{ currentUserId: meId }}
-            patientAllergies={clinicalSummary}
-            serverDraft={{
-              draftId: entry.id,
-              savedAt: entry.draftUpdatedAt,
-              save: saveClinicalEntryDraftAction.bind(null, id),
-            }}
-          />
+          {/* overflow-visible: con el recorte de Card, los menús del editor
+              se cortarían. */}
+          <Card className="overflow-visible">
+            <CardContent>
+              <ClinicalEntryForm
+                template={template}
+                enabledFields={enabledFields}
+                referringDoctorSuggestions={suggestions}
+                action={finalizeClinicalEntryDraftAction.bind(
+                  null,
+                  id,
+                  entry.id,
+                )}
+                initialValues={entry}
+                draftKey={`clinical-entry-draft:draft:${entry.id}`}
+                attachmentsPatientId={id}
+                exitHref={`/patients/${id}`}
+                responsible={{ ...responsible, lockedHint: locked }}
+                signing={{ currentUserId: meId }}
+                patientAllergies={clinicalSummary}
+                serverDraft={{
+                  draftId: entry.id,
+                  savedAt: entry.draftUpdatedAt,
+                  save: saveClinicalEntryDraftAction.bind(null, id),
+                }}
+              />
+            </CardContent>
+          </Card>
         </div>
       );
     }

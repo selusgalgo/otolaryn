@@ -35,10 +35,12 @@ function UserRole({ user }: { user: AppUser }) {
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <RoleBadge role={user.role} />
       {user.role === "admin" && user.staffFunction === "profesional" && (
-        <span className="text-xs text-muted-foreground">· Pasa consulta</span>
+        <span className="text-detail text-muted-foreground">
+          · Pasa consulta
+        </span>
       )}
       {user.role === "admin" && user.staffFunction === "recepcion" && (
-        <span className="text-xs text-muted-foreground">
+        <span className="text-detail text-muted-foreground">
           · también {STAFF_FUNCTION_LABELS.recepcion}
         </span>
       )}
@@ -120,7 +122,7 @@ export default async function UsersPage() {
                         <Badge className="ml-2">Desactivado</Badge>
                       )}
                       {user.active && (
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-detail text-muted-foreground">
                           {user.twoFactorEnabled
                             ? "Verificación en dos pasos activada"
                             : "Sin verificación en dos pasos"}
@@ -128,7 +130,7 @@ export default async function UsersPage() {
                       )}
                       {/* En el móvil no caben las columnas: van debajo. */}
                       <div className="space-y-1 md:hidden">
-                        <p className="text-xs break-all text-muted-foreground">
+                        <p className="text-detail break-all text-muted-foreground">
                           {user.email}
                         </p>
                         <UserRole user={user} />

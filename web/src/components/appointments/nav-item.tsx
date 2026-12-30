@@ -14,6 +14,7 @@ export function NavItem({
   children: ReactNode;
   "aria-label"?: string;
   "aria-current"?: "true";
+  tabIndex?: number;
 }) {
   return "href" in to ? (
     <Link href={to.href} {...props} />

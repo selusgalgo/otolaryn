@@ -1,8 +1,9 @@
 "use client";
 
 import { useActionState, useEffect, useId, useState } from "react";
-import { ArchiveBoxIcon, PencilSquareIcon } from "@heroicons/react/24/outline";
+import { ArchiveBoxIcon, PencilIcon } from "@heroicons/react/24/outline";
 import { toast } from "sonner";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
+import { RowActions } from "@/components/ui/row-actions";
 import {
   archiveConsentTemplateAction,
   saveConsentTemplateAction,
@@ -30,6 +32,7 @@ import { keepValuesOnSubmit } from "@/lib/form-submit";
 import { useGuardedDialog, useSavedFormGuard } from "@/lib/unsaved-changes";
 import type { ConsentKind, ConsentTemplate } from "@/lib/types";
 import { ConfirmActionButton } from "./confirm-action-button";
+import { SettingsList, SettingsListRow } from "./settings-list";
 import { Notice } from "@/components/ui/notice";
 
 // Los textos que firman los pacientes. Los escribe o pega la clínica: Mederi
@@ -60,41 +63,25 @@ export function ConsentTemplatesList({
           se podrán firmar desde la ficha de cada paciente.
         </p>
       ) : (
-        <ul className="divide-y">
+        <SettingsList>
           {templates.map((template) => (
-            <li
+            <SettingsListRow
               key={template.id}
-              className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
-            >
-              <div className="min-w-0">
-                <p className="text-sm font-medium break-words hyphens-auto">
-                  {template.title}
-                </p>
-                <p className="text-sm break-words text-muted-foreground">
+              title={template.title}
+              detail={
+                <>
                   {CONSENT_KIND_LABELS[template.kind]} · Versión{" "}
                   {template.version} · {formatConsentDate(template.updatedAt)}
-                </p>
-              </div>
-              <div className="flex shrink-0 gap-1">
-                <EditTemplateButton template={template} />
-                <ConfirmActionButton
-                  icon={<ArchiveBoxIcon />}
-                  accessibleLabel={`Quitar: ${template.title}`}
-                  title={`¿Quitar «${template.title}»?`}
-                  description="Ya no se podrá firmar. Las firmas que ya tiene se conservan, con su texto y su PDF."
-                  confirm="Quitar"
-                  done="Texto quitado."
-                  destructive
-                  onConfirm={() => archiveConsentTemplateAction(template.id)}
-                />
-              </div>
-            </li>
+                </>
+              }
+              actions={<TemplateActions template={template} />}
+            />
           ))}
-        </ul>
+        </SettingsList>
       )}
       <Dialog open={adding.open} onOpenChange={adding.onOpenChange}>
         <DialogTrigger asChild>
-          <Button variant="outline">Añadir texto</Button>
+          <AddButton>Añadir texto</AddButton>
         </DialogTrigger>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
@@ -238,33 +225,58 @@ function TemplateForm({
   );
 }
 
-function EditTemplateButton({ template }: { template: ConsentTemplate }) {
-  const dialog = useGuardedDialog();
+function TemplateActions({ template }: { template: ConsentTemplate }) {
+  const editing = useGuardedDialog();
+  const [archiving, setArchiving] = useState(false);
   return (
-    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
-      <DialogTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={`Cambiar: ${template.title}`}
-        >
-          <PencilSquareIcon />
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Cambiar texto</DialogTitle>
-          <DialogDescription>Versión {template.version}.</DialogDescription>
-        </DialogHeader>
-        <TemplateForm
-          template={template}
-          onDirtyChange={dialog.setDirty}
-          onSuccess={() => {
-            dialog.close();
-            toast.success("Texto guardado.");
-          }}
-        />
-      </DialogContent>
-    </Dialog>
+    <>
+      <RowActions
+        overflowLabel={`Más acciones: ${template.title}`}
+        actions={[
+          {
+            id: "edit",
+            label: `Editar: ${template.title}`,
+            visibleLabel: "Editar",
+            icon: <PencilIcon />,
+            onSelect: () => editing.onOpenChange(true),
+          },
+          {
+            id: "archive",
+            label: `Quitar: ${template.title}`,
+            menuLabel: "Quitar",
+            icon: <ArchiveBoxIcon />,
+            onSelect: () => setArchiving(true),
+            destructive: true,
+            overflowOnly: true,
+          },
+        ]}
+      />
+      <Dialog open={editing.open} onOpenChange={editing.onOpenChange}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Editar texto</DialogTitle>
+            <DialogDescription>Versión {template.version}.</DialogDescription>
+          </DialogHeader>
+          <TemplateForm
+            template={template}
+            onDirtyChange={editing.setDirty}
+            onSuccess={() => {
+              editing.close();
+              toast.success("Texto guardado.");
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+      <ConfirmActionButton
+        open={archiving}
+        onOpenChange={setArchiving}
+        title={`¿Quitar «${template.title}»?`}
+        description="Ya no se podrá firmar. Las firmas que ya tiene se conservan, con su texto y su PDF."
+        confirm="Quitar"
+        done="Texto quitado."
+        destructive
+        onConfirm={() => archiveConsentTemplateAction(template.id)}
+      />
+    </>
   );
 }

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { apiFetch, ApiError } from "@/lib/api";
 import { decodeJwtClaims } from "@/lib/jwt";
-import { HONORIFICS } from "@/lib/roles";
+import { HONORIFICS, NO_HONORIFIC_FIELD } from "@/lib/roles";
 import { getSessionToken } from "@/lib/session";
 import type { AppUser, Honorific } from "@/lib/types";
 
@@ -17,13 +17,20 @@ export interface UserFormState {
 // la API conserva el valor que ya tenía (o "Dr." por defecto al crear).
 function honorificField(formData: FormData): { honorific?: string } {
   const honorific = String(formData.get("honorific") ?? "");
-  return honorific ? { honorific } : {};
+  if (!honorific) return {};
+  return { honorific: honorific === NO_HONORIFIC_FIELD ? "" : honorific };
 }
+
+// El campo está en el formulario, pero sin elegir. Sin esto se guardaría «Dr.».
+const honorificMissing = (formData: FormData) =>
+  formData.has("honorific") && !formData.get("honorific");
+const CHOOSE_HONORIFIC = { error: "Elige el tratamiento." };
 
 export async function createUserAction(
   _prevState: UserFormState,
   formData: FormData,
 ): Promise<UserFormState> {
+  if (honorificMissing(formData)) return CHOOSE_HONORIFIC;
   try {
     await apiFetch<AppUser>("/users", {
       method: "POST",
@@ -55,6 +62,7 @@ export async function updateUserAction(
   _prevState: UserFormState,
   formData: FormData,
 ): Promise<UserFormState> {
+  if (honorificMissing(formData)) return CHOOSE_HONORIFIC;
   try {
     await apiFetch<AppUser>(`/users/${userId}`, {
       method: "PATCH",

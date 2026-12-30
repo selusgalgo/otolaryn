@@ -32,7 +32,7 @@ export function StartPracticingButton() {
   }
 
   function confirm() {
-    if (!honorific) {
+    if (honorific === null) {
       setError("Elige tu tratamiento.");
       return;
     }

@@ -4,6 +4,7 @@ import { useActionState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
 import type { TenantFormState } from "@/lib/actions/platform";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
 
@@ -75,11 +76,10 @@ export function TenantForm({
       </div>
       <div className="space-y-2">
         <Label htmlFor="adminPassword">Contraseña inicial del admin</Label>
-        <Input
+        <PasswordInput
           id="adminPassword"
           name="adminPassword"
-          type="password"
-          minLength={8}
+          isNew
           required
           disabled={pending}
         />

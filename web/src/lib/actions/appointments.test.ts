@@ -13,7 +13,6 @@ import { ApiError } from "@/lib/api";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
-  cancelAppointmentAction,
   cancelAppointmentInPlaceAction,
   createAppointmentFromAgendaAction,
   deleteAppointmentAction,
@@ -21,8 +20,10 @@ import {
   getAppointmentToEditAction,
   getBookingMonthAction,
   getMonthAppointmentsAction,
+  getNextAppointmentsAction,
   setAppointmentStatusAction,
   undoAppointmentStatusAction,
+  undoCancelAppointmentAction,
   updateAppointmentAction,
 } from "./appointments";
 
@@ -302,10 +303,8 @@ describe("cancelar y eliminar sin redirigir", () => {
     expect(apiFetch).not.toHaveBeenCalled();
   });
 
-  it("las acciones de siempre siguen redirigiendo", async () => {
+  it("eliminar desde la ficha de la cita sigue redirigiendo a la Agenda", async () => {
     apiFetch.mockResolvedValue({});
-    await cancelAppointmentAction("abc-123");
-    expect(redirect).toHaveBeenCalledWith("/appointments/abc-123");
     await deleteAppointmentAction("abc-123");
     expect(redirect).toHaveBeenCalledWith("/appointments");
   });
@@ -391,6 +390,102 @@ describe("deshacer un cambio de un clic", () => {
     }
     expect(
       await undoAppointmentStatusAction("a/b", "scheduled"),
+    ).toHaveProperty("error");
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+});
+
+// Revisión de UX (bloque C4): en el buscador no se veía la próxima cita del
+// paciente; cambiarla eran siete pasos.
+describe("la próxima cita de los pacientes encontrados", () => {
+  const cita = (id: string, status: string) => ({
+    id,
+    status,
+    scheduledAt: "2030-01-20T09:00:00.000Z",
+    practitionerName: "Ana Pérez",
+    practitionerHonorific: "Dra.",
+  });
+
+  it("pide las de cada uno y se queda con la primera que sigue pendiente", async () => {
+    apiFetch.mockImplementation(async (path: string) =>
+      path.includes("patientId=p1")
+        ? { data: [cita("a0", "cancelled"), cita("a1", "confirmed")] }
+        : { data: [] },
+    );
+    expect(await getNextAppointmentsAction(["p1", "p2"])).toEqual({
+      p1: {
+        id: "a1",
+        scheduledAt: "2030-01-20T09:00:00.000Z",
+        practitionerName: "Ana Pérez",
+        practitionerHonorific: "Dra.",
+      },
+    });
+    expect(apiFetch).toHaveBeenCalledTimes(2);
+    expect(apiFetch.mock.calls[0][0]).toMatch(
+      /^\/appointments\?patientId=p1&from=[^&]+&pageSize=5$/,
+    );
+  });
+
+  it("si la de uno falla (sin acceso a la Agenda), ese se queda sin ella y los demás no", async () => {
+    apiFetch.mockImplementation(async (path: string) => {
+      if (path.includes("patientId=p1")) throw new ApiError(403, "No");
+      return { data: [cita("a2", "scheduled")] };
+    });
+    expect(Object.keys(await getNextAppointmentsAction(["p1", "p2"]))).toEqual([
+      "p2",
+    ]);
+  });
+
+  it("no pide ids que no lo sean, ni repetidos, ni más de diez", async () => {
+    apiFetch.mockResolvedValue({ data: [] });
+    await getNextAppointmentsAction(["../x", "a?b", "p1", "p1"]);
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+    apiFetch.mockClear();
+    await getNextAppointmentsAction(
+      Array.from({ length: 25 }, (_, i) => `p${i}`),
+    );
+    expect(apiFetch).toHaveBeenCalledTimes(10);
+    expect(await getNextAppointmentsAction("p1" as never)).toEqual({});
+  });
+});
+
+// Revisión de UX (bloque A4): cancelar no ofrecía «Deshacer».
+describe("deshacer una cancelación", () => {
+  it("vuelve al estado que tenía, sea cual sea, y refresca lo mismo", async () => {
+    apiFetch.mockResolvedValue({});
+    for (const status of ["scheduled", "confirmed", "completed"] as const) {
+      expect(await undoCancelAppointmentAction("abc-123", status)).toEqual({
+        success: true,
+      });
+      expect(apiFetch).toHaveBeenLastCalledWith("/appointments/abc-123", {
+        method: "PATCH",
+        body: { status },
+      });
+    }
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("si el hueco ya se dio a otra cita, devuelve lo que dice el servidor", async () => {
+    apiFetch.mockRejectedValueOnce(
+      new ApiError(
+        409,
+        "Ese profesional ya tiene una cita que se solapa con ese horario",
+      ),
+    );
+    expect(await undoCancelAppointmentAction("abc-123", "scheduled")).toEqual({
+      error: "Ese profesional ya tiene una cita que se solapa con ese horario",
+    });
+  });
+
+  it("no acepta «cancelada», un estado inventado ni un id que no lo sea", async () => {
+    expect(
+      await undoCancelAppointmentAction("abc-123", "cancelled"),
+    ).toHaveProperty("error");
+    expect(
+      await undoCancelAppointmentAction("abc-123", "otro" as never),
+    ).toHaveProperty("error");
+    expect(
+      await undoCancelAppointmentAction("a/b", "scheduled"),
     ).toHaveProperty("error");
     expect(apiFetch).not.toHaveBeenCalled();
   });

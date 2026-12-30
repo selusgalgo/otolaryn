@@ -278,7 +278,9 @@ export function PatientsTable({
       )}
 
       <div className="rounded-md border bg-background">
-        <Table>
+        {/* De 1280 a 1536 px, con todas las columnas, las celdas van algo más
+            juntas: si no, «Acciones» quedaba fuera de la vista. */}
+        <Table className="xl:max-2xl:[&_td]:px-2 xl:max-2xl:[&_th]:px-2">
           <TableHeader>
             <TableRow>
               {canArchive && (
@@ -384,7 +386,7 @@ export function PatientsTable({
                       {/* Relaciona al paciente con sus papeles y con el
                           programa anterior. */}
                       {patient.legacyId && (
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-detail text-muted-foreground">
                           Nº de historia {formatLegacyId(patient.legacyId)}
                         </p>
                       )}
@@ -398,7 +400,7 @@ export function PatientsTable({
                       )}
                       {/* En el móvil no caben las columnas: lo que se busca al
                           mirar la lista va debajo del nombre. */}
-                      <div className="text-xs text-muted-foreground md:hidden">
+                      <div className="text-detail text-muted-foreground md:hidden">
                         {patient.phone && <p>{formatPhone(patient.phone)}</p>}
                         {nextAppointmentLabel && patient.nextAppointment && (
                           <p className="font-medium text-foreground">
@@ -412,9 +414,17 @@ export function PatientsTable({
                 </TableCell>
                 {showInsurance && (
                   // Los nombres largos parten en dos líneas en vez de ensanchar
-                  // la tabla.
-                  <TableCell className="hidden max-w-56 whitespace-normal xl:table-cell">
-                    {insuranceName(patient) ?? (
+                  // la tabla o de bajar palabra a palabra; entero, al pasar el
+                  // ratón y en la ficha.
+                  <TableCell className="hidden whitespace-normal xl:table-cell">
+                    {insuranceName(patient) ? (
+                      <span
+                        title={insuranceName(patient)}
+                        className="line-clamp-2 max-w-56 min-w-32"
+                      >
+                        {insuranceName(patient)}
+                      </span>
+                    ) : (
                       <span className="text-muted-foreground">-</span>
                     )}
                   </TableCell>

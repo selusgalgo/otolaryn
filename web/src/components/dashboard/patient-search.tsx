@@ -1,9 +1,10 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { MagnifyingGlassIcon } from "@heroicons/react/24/outline";
 import { NewAppointmentDialog } from "@/components/appointments/new-appointment-dialog";
+import { useChangeTime } from "@/components/appointments/use-change-time";
 import { CreatePatientDialog } from "@/components/patients/create-patient-dialog";
 import { PatientInsurance } from "@/components/patients/patient-insurance";
 import { usePatientSearch } from "@/components/patients/use-patient-search";
@@ -17,6 +18,12 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+  getNextAppointmentsAction,
+  type NextAppointment,
+} from "@/lib/actions/appointments";
+import { formatInClinicTimeZone } from "@/lib/clinic-time";
+import { withHonorific } from "@/lib/doctor-name";
 import type { InsuranceOption } from "@/lib/insurance-options";
 import {
   newPatientFromQuery,
@@ -31,6 +38,55 @@ interface PatientSearchProps {
   canBook: boolean;
 }
 
+// La próxima cita de un paciente encontrado y, al lado, «Cambiar hora»: quien
+// llama para moverla ya no obliga a abrir la ficha, buscar la cita y editarla.
+function NextAppointmentLine({
+  next,
+  patientName,
+  onChanged,
+}: {
+  next: NextAppointment;
+  patientName: string;
+  onChanged: () => void;
+}) {
+  const change = useChangeTime({
+    appointmentId: next.id,
+    patientName,
+    onClosed: onChanged,
+  });
+  const when = formatInClinicTimeZone(next.scheduledAt, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-detail">
+      <p>
+        <span className="text-muted-foreground">Próxima cita:</span>{" "}
+        <span className="font-medium">{when}</span>
+        {next.practitionerName &&
+          ` · ${withHonorific(next.practitionerName, next.practitionerHonorific)}`}
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        // Sin «disabled»: perdería el foco y no volvería aquí al cerrar.
+        aria-disabled={change.loading}
+        aria-haspopup="dialog"
+        aria-label={`Cambiar hora de la cita de ${patientName}`}
+        onClick={change.open}
+        className="h-11 sm:h-8"
+      >
+        {change.loading ? "Abriendo..." : "Cambiar hora"}
+      </Button>
+      {change.feedback}
+    </div>
+  );
+}
+
 function PatientSearch({
   practitioners,
   insuranceOptions,
@@ -41,6 +97,29 @@ function PatientSearch({
   const [query, setQuery] = useState("");
   const { results, searching, failed } = usePatientSearch(query);
   const text = query.trim();
+  // La próxima cita de cada resultado, solo para quien lleva la Agenda. Llega
+  // después que los nombres y, si no llega, no se enseña: no frena la búsqueda.
+  const [next, setNext] = useState<Record<string, NextAppointment>>({});
+  const [changes, setChanges] = useState(0);
+  const ids = canBook && text ? results.map((p) => p.id).join(",") : "";
+  useEffect(() => {
+    if (!ids) {
+      setNext({});
+      return;
+    }
+    let cancelled = false;
+    getNextAppointmentsAction(ids.split(",")).then(
+      (found) => {
+        if (!cancelled) setNext(found);
+      },
+      () => {
+        if (!cancelled) setNext({});
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [ids, changes]);
   const status = !text
     ? ""
     : searching
@@ -94,10 +173,17 @@ function PatientSearch({
               >
                 <div className="min-w-0 flex-1 basis-56">
                   <p className="font-medium">{name}</p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-detail text-muted-foreground">
                     {patientIdentityLine(patient)}
                   </p>
                   <PatientInsurance patient={patient} />
+                  {next[patient.id] && (
+                    <NextAppointmentLine
+                      next={next[patient.id]}
+                      patientName={name}
+                      onChanged={() => setChanges((n) => n + 1)}
+                    />
+                  )}
                 </div>
                 <div className="flex items-center gap-2">
                   <Button asChild variant="outline">

@@ -1,4 +1,5 @@
 import {
+  ENDED_DAY_LABEL,
   OCCUPANCY_DOTS,
   closedDayMessage,
   computeDayOccupancy,
@@ -21,6 +22,8 @@ interface OccupancyDayButtonProps {
   isPast: boolean;
   onClick: () => void;
   className?: string;
+  // En el calendario solo un día recibe el tabulador (ver OccupancyCalendar).
+  tabIndex?: number;
 }
 
 // Un día del mes con su ocupación: fondo gris si se puede dar cita y un punto de color si tiene citas.
@@ -34,6 +37,7 @@ export function OccupancyDayButton({
   isPast,
   onClick,
   className,
+  tabIndex,
 }: OccupancyDayButtonProps) {
   const count = appointments.filter((a) => a.status !== "cancelled").length;
   const occupancy = computeDayOccupancy(
@@ -43,18 +47,21 @@ export function OccupancyDayButton({
     practitionerIds,
   );
   const isClosed = occupancy === "closed";
-  // Hoy, pasada la última hora de consulta: completo sin ninguna cita.
-  const noTimeLeft = !isPast && count === 0 && occupancy === "full";
-  // Un día pasado, cerrado o sin hora que dar no tiene hueco que ofrecer: sin
+  // Hoy, pasada la última hora de consulta.
+  const hasEnded = occupancy === "ended";
+  // Un día pasado, cerrado o ya terminado no tiene hueco que ofrecer: sin
   // fondo y, si tuvo citas, con un punto gris que solo dice que las hay.
-  const isBookable = !isPast && !isClosed && !noTimeLeft;
-  const dot = isBookable ? OCCUPANCY_DOTS[occupancy] : null;
+  const dot =
+    isPast || occupancy === "closed" || occupancy === "ended"
+      ? null
+      : OCCUPANCY_DOTS[occupancy];
+  const isBookable = dot !== null;
   const countLabel =
     count === 0 ? "Sin citas" : `${count} ${count === 1 ? "cita" : "citas"}`;
   const stateLabel = isClosed
     ? closedDayMessage(date, schedule, practitionerIds)
-    : noTimeLeft
-      ? "No quedan huecos libres este día"
+    : hasEnded && !isPast
+      ? ENDED_DAY_LABEL
       : dot && count > 0
         ? dot.label
         : undefined;
@@ -77,6 +84,7 @@ export function OccupancyDayButton({
         .join(". ")}
       aria-pressed={isActive}
       aria-current={isToday ? "date" : undefined}
+      tabIndex={tabIndex}
       onClick={onClick}
       className={cn(
         "relative flex h-12 w-full items-center justify-center rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",

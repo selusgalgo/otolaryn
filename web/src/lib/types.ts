@@ -334,7 +334,8 @@ export type StaffFunction = "profesional" | "recepcion";
 
 // Cómo se antepone el nombre de un médico en pantalla. Solo se usa con quien
 // ejerce como médico; "Dr." por defecto.
-export type Honorific = "Dr." | "Dra.";
+// Vacío: se ha elegido que no lleve ninguno.
+export type Honorific = "Dr." | "Dra." | "";
 
 export interface Me {
   firstName: string;

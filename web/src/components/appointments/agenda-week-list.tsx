@@ -119,7 +119,7 @@ export function AgendaWeekList({
                           .filter(Boolean)
                           .join(", ")}
                         className={cn(
-                          "flex min-h-11 flex-col justify-center rounded-md px-2 py-1 text-xs shadow-xs hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                          "flex min-h-11 flex-col justify-center rounded-md px-2 py-1 text-detail shadow-xs hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                           appointmentBlockClass(a.status),
                           a.outOfHoursUrgent && "ring-2 ring-warning-strong",
                         )}

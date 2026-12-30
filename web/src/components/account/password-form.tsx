@@ -2,8 +2,8 @@
 
 import { useActionState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
 import {
   updatePasswordAction,
   type PasswordFormState,
@@ -31,35 +31,30 @@ export function PasswordForm() {
     >
       <div className="space-y-2">
         <Label htmlFor="currentPassword">Contraseña actual</Label>
-        <Input
+        <PasswordInput
           id="currentPassword"
           name="currentPassword"
-          type="password"
-          autoComplete="current-password"
           required
           disabled={pending}
         />
       </div>
       <div className="space-y-2">
         <Label htmlFor="newPassword">Contraseña nueva</Label>
-        <Input
+        <PasswordInput
           id="newPassword"
           name="newPassword"
-          type="password"
-          autoComplete="new-password"
-          minLength={8}
+          isNew
           required
           disabled={pending}
         />
       </div>
       <div className="space-y-2">
         <Label htmlFor="confirmPassword">Confirmar contraseña nueva</Label>
-        <Input
+        <PasswordInput
           id="confirmPassword"
           name="confirmPassword"
-          type="password"
-          autoComplete="new-password"
-          minLength={8}
+          isNew
+          hint={false}
           required
           disabled={pending}
         />

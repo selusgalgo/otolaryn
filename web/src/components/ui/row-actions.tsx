@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
 import { EllipsisVerticalIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,12 @@ export interface RowAction {
   destructive?: boolean;
   overflowOnly?: boolean;
   visibleLabel?: string;
+  // En el menú, lo que se lee si `label` nombra también la fila («Eliminar:
+  // Sanitas»): el nombre completo queda para el lector de pantalla.
+  menuLabel?: string;
+  // Con una línea por encima en el menú: lo que no debe pulsarse por
+  // cercanía con la acción de al lado.
+  separated?: boolean;
 }
 
 export function RowActions({
@@ -65,7 +72,7 @@ export function RowActions({
               size={action.visibleLabel ? "sm" : "icon"}
               aria-label={action.label}
               title={action.label}
-              className={`${destructiveClass ?? ""} ${action.visibleLabel ? "h-8 gap-1 px-2 text-xs max-md:h-11" : "max-md:h-11"}`}
+              className={`${destructiveClass ?? ""} ${action.visibleLabel ? "h-8 gap-1 px-2 text-detail max-md:h-11" : "max-md:h-11"}`}
             >
               <Link href={action.href}>
                 {action.icon}
@@ -84,7 +91,7 @@ export function RowActions({
             title={action.label}
             onClick={action.onSelect}
             disabled={action.disabled}
-            className={`${destructiveClass ?? ""} ${action.visibleLabel ? "h-8 gap-1 px-2 text-xs max-md:h-11" : "max-md:h-11"}`}
+            className={`${destructiveClass ?? ""} ${action.visibleLabel ? "h-8 gap-1 px-2 text-detail max-md:h-11" : "max-md:h-11"}`}
           >
             {action.icon}
             {action.visibleLabel && <span>{action.visibleLabel}</span>}
@@ -121,24 +128,30 @@ export function RowActions({
                     asChild
                     className={className}
                   >
-                    <Link href={action.href}>
+                    <Link
+                      href={action.href}
+                      aria-label={action.menuLabel && action.label}
+                    >
                       {action.icon}
-                      {action.label}
+                      {action.menuLabel ?? action.label}
                     </Link>
                   </DropdownMenuItem>
                 );
               }
 
               return (
-                <DropdownMenuItem
-                  key={action.id}
-                  onSelect={action.onSelect}
-                  disabled={action.disabled}
-                  className={className}
-                >
-                  {action.icon}
-                  {action.label}
-                </DropdownMenuItem>
+                <Fragment key={action.id}>
+                  {action.separated && <DropdownMenuSeparator />}
+                  <DropdownMenuItem
+                    aria-label={action.menuLabel && action.label}
+                    onSelect={action.onSelect}
+                    disabled={action.disabled}
+                    className={className}
+                  >
+                    {action.icon}
+                    {action.menuLabel ?? action.label}
+                  </DropdownMenuItem>
+                </Fragment>
               );
             })}
           </DropdownMenuContent>

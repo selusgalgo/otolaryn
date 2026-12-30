@@ -255,7 +255,9 @@ export function RosterGrid({
                   key={date}
                   scope="col"
                   className={cn(
-                    "min-w-7 border-b py-1 text-center font-medium",
+                    // En un portátil de 1280 px caben los 31 días sin desplazarse.
+                    dates ? "min-w-7" : "min-w-6",
+                    "border-b py-1 text-center font-medium",
                     weekday >= 5 && "bg-muted/50 text-muted-foreground",
                   )}
                 >
@@ -302,7 +304,9 @@ export function RosterGrid({
                     <DayHalves
                       day={day}
                       closures={closures}
-                      className={dates ? "mx-auto h-11 w-7" : "mx-auto h-8 w-6"}
+                      className={
+                        dates ? "mx-auto h-11 w-7" : "mx-auto h-8 w-4/5 max-w-6"
+                      }
                     />
                     <span className="sr-only">
                       {dayLabel(day.date)}: {description}

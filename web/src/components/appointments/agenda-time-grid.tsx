@@ -30,8 +30,8 @@ export interface GridColumn {
   label: string;
 }
 
-// Alto de una hora, en píxeles.
-const HOUR_HEIGHT = 64;
+// Alto de una hora, en píxeles: en media hora caben dos líneas de 13px.
+const HOUR_HEIGHT = 72;
 const OTHERS_ID = "__otros";
 
 function minutesOf(time: string): number {
@@ -99,6 +99,10 @@ export function AgendaTimeGrid({
   onOpen?: (id: string) => void;
 }) {
   const now = useNowMinutes();
+  // En la semana las columnas son estrechas: en el bloque va solo el nombre
+  // (la hora ya la da la altura a la que está, y sigue en el título y en lo
+  // que lee el lector de pantalla). Con «10:00 Ca…» no se sabía de quién era.
+  const nameOnly = days.length > 1;
   const appointments = allAppointments.filter((a) => a.status !== "cancelled");
   const knownIds = new Set(baseColumns.map((c) => c.id));
   const byColumns = baseColumns.some((c) => c.id);
@@ -359,7 +363,7 @@ export function AgendaTimeGrid({
                           aria-label={summary}
                           title={summary}
                           className={cn(
-                            "flex h-full flex-col overflow-hidden rounded-md px-2 text-xs leading-tight shadow-xs hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            "flex h-full flex-col overflow-hidden rounded-md px-2 text-detail leading-tight shadow-xs hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                             // En media hora caben justo dos líneas, sin margen.
                             blockHeight >= 40 ? "py-1" : "justify-center",
                             appointmentBlockClass(a.status),
@@ -376,7 +380,13 @@ export function AgendaTimeGrid({
                                   "truncate",
                             )}
                           >
-                            <span className="font-semibold">{time}</span>{" "}
+                            {!nameOnly && (
+                              <>
+                                <span className="font-semibold">
+                                  {time}
+                                </span>{" "}
+                              </>
+                            )}
                             {patient}
                           </span>
                           {detail && blockHeight >= 40 && (

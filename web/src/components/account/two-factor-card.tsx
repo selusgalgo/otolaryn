@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Notice } from "@/components/ui/notice";
 import {
   disableTwoFactorAction,
@@ -371,11 +372,9 @@ function PasswordField({ pending }: { pending: boolean }) {
   return (
     <div className="space-y-2">
       <Label htmlFor="twoFactorPassword">Tu contraseña</Label>
-      <Input
+      <PasswordInput
         id="twoFactorPassword"
         name="password"
-        type="password"
-        autoComplete="current-password"
         required
         disabled={pending}
       />

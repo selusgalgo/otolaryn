@@ -47,15 +47,29 @@ function DialogOverlay({
   );
 }
 
+// Lo que abrió el diálogo. Si fue una opción de un menú («⋯»), el botón del
+// menú: la opción desaparece al cerrarse este y el foco se perdía.
+function openerOf(active: Element | null): Element | null {
+  const triggerId = active
+    ?.closest("[role=menu]")
+    ?.getAttribute("aria-labelledby");
+  return (triggerId && document.getElementById(triggerId)) || active;
+}
+
 function DialogContent({
   className,
   children,
   showCloseButton = true,
+  initialFocus,
   onOpenAutoFocus,
   onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
+  // Dónde empieza el foco al abrir. Por defecto, en el primer control (lo
+  // normal en un formulario). "title": en el título, para los diálogos cuyo
+  // primer control cambia datos o cierra — un Intro de más no debe hacer nada.
+  initialFocus?: "title";
 }) {
   // Al cerrar, Radix solo devuelve el foco a su DialogTrigger. Los diálogos
   // que se abren de otra forma (una hora de la agenda, una fila) lo perdían, y
@@ -71,8 +85,17 @@ function DialogContent({
           className,
         )}
         onOpenAutoFocus={(event) => {
-          openerRef.current = document.activeElement;
+          openerRef.current = openerOf(document.activeElement);
           onOpenAutoFocus?.(event);
+          if (initialFocus !== "title" || event.defaultPrevented) return;
+          const content = event.currentTarget;
+          const title =
+            content instanceof HTMLElement
+              ? content.querySelector<HTMLElement>("[data-slot=dialog-title]")
+              : null;
+          if (!title) return;
+          event.preventDefault();
+          title.focus();
         }}
         onCloseAutoFocus={(event) => {
           onCloseAutoFocus?.(event);
@@ -152,8 +175,11 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
+      // Enfocable desde código (initialFocus="title"), fuera del orden del
+      // tabulador.
+      tabIndex={-1}
       className={cn(
-        "font-heading text-lg leading-none font-semibold tracking-tight",
+        "font-heading text-lg leading-none font-semibold tracking-tight outline-none",
         className,
       )}
       {...props}

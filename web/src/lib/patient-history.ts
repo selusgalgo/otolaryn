@@ -72,6 +72,78 @@ export function buildPatientHistory({
   };
 }
 
+// Qué se enseña de la historia. En la dirección va como `?historia=`.
+export type HistoryFilter = "all" | "consultas" | "citas";
+
+export const HISTORY_FILTERS: { id: HistoryFilter; label: string }[] = [
+  { id: "all", label: "Todo" },
+  { id: "consultas", label: "Consultas" },
+  { id: "citas", label: "Citas" },
+];
+
+export function parseHistoryFilter(
+  value: string | null | undefined,
+): HistoryFilter {
+  return HISTORY_FILTERS.find((f) => f.id === value)?.id ?? "all";
+}
+
+// En «Todo», cuántas citas sin consulta se ven antes de plegar las demás, y
+// desde cuántas de más merece la pena plegar (por una sola no).
+export const PAST_CITAS_SHOWN = 3;
+const FOLD_FROM = 2;
+
+// Lo que hace falta saber de una línea para decidir si se enseña.
+export interface HistoryRow {
+  kind: HistoryItem["kind"];
+  // Una consulta que salió de una cita cuenta también como cita.
+  hasAppointment: boolean;
+}
+
+// Qué líneas se ven con ese filtro. En «Todo», las consultas siempre; de las
+// citas sin consulta (casi iguales entre sí, y eran las que enterraban lo
+// demás), las más recientes, y el resto plegadas hasta que se pidan.
+// `foldable` es cuántas se pliegan, estén a la vista o no.
+export function historyVisibility(
+  rows: HistoryRow[],
+  filter: HistoryFilter,
+  expanded: boolean,
+): { visible: boolean[]; foldable: number } {
+  if (filter === "consultas") {
+    return { visible: rows.map((r) => r.kind === "consulta"), foldable: 0 };
+  }
+  if (filter === "citas") {
+    return {
+      visible: rows.map((r) => r.kind === "cita" || r.hasAppointment),
+      foldable: 0,
+    };
+  }
+  const citas = rows.filter((r) => r.kind === "cita").length;
+  const foldable =
+    citas - PAST_CITAS_SHOWN >= FOLD_FROM ? citas - PAST_CITAS_SHOWN : 0;
+  let seen = 0;
+  return {
+    visible: rows.map((r) => {
+      if (r.kind === "consulta") return true;
+      seen += 1;
+      return expanded || foldable === 0 || seen <= PAST_CITAS_SHOWN;
+    }),
+    foldable,
+  };
+}
+
+// La página de la historia con ese filtro puesto.
+export function historyHref(
+  patientId: string,
+  page: number,
+  filter: HistoryFilter,
+): string {
+  const query = new URLSearchParams();
+  if (page > 1) query.set("entriesPage", String(page));
+  if (filter !== "all") query.set("historia", filter);
+  const search = query.toString();
+  return `/patients/${patientId}${search ? `?${search}` : ""}#historia`;
+}
+
 function time(iso: string): number {
   return new Date(iso).getTime();
 }
