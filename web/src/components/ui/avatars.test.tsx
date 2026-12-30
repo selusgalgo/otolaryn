@@ -16,15 +16,15 @@ describe("burbujas de iniciales", () => {
     expect(bubble.className).not.toContain("bg-success");
   });
 
-  it("InitialsAvatar: la variante doctor usa otro tono (verde)", () => {
+  it("InitialsAvatar: la variante doctor usa otro tono (el tinte cielo)", () => {
     const { container } = render(
       <InitialsAvatar firstName="Luis" lastName="Gil" variant="doctor" />,
     );
     const bubble = container.firstElementChild as HTMLElement;
     expect(bubble).toHaveTextContent("LG");
     expect(bubble.dataset.variant).toBe("doctor");
-    expect(bubble.className).toContain("bg-teal-50");
-    expect(bubble.className).toContain("text-teal-700");
+    expect(bubble.className).toContain("bg-tint-sky");
+    expect(bubble.className).toContain("text-tint-sky-ink");
     expect(bubble.className).not.toContain("bg-primary-tint");
   });
 
@@ -36,14 +36,14 @@ describe("burbujas de iniciales", () => {
     const colors = (el: Element | null) =>
       (el?.className ?? "")
         .split(" ")
-        .filter((c) => /teal/.test(c))
+        .filter((c) => /tint-sky/.test(c))
         .sort();
     expect(colors(bubble.container.firstElementChild)).toEqual(
       colors(badge.container.firstElementChild),
     );
     expect(colors(bubble.container.firstElementChild)).toEqual([
-      "bg-teal-50",
-      "text-teal-700",
+      "bg-tint-sky",
+      "text-tint-sky-ink",
     ]);
   });
 
@@ -58,7 +58,7 @@ describe("burbujas de iniciales", () => {
       <Avatar firstName="Ana" lastName="Ruiz" variant="doctor" />,
     );
     const bubble = doctor.container.firstElementChild as HTMLElement;
-    expect(bubble.className).toContain("bg-teal-50");
+    expect(bubble.className).toContain("bg-tint-sky");
     expect(bubble).toHaveTextContent("AR");
   });
 });

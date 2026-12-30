@@ -53,9 +53,14 @@ function offenders(): string[] {
 }
 
 describe("escala de 4px", () => {
-  it("márgenes, rellenos y gaps sin pasos fraccionarios ni px sueltos", () => {
-    expect(offenders()).toEqual([]);
-  });
+  it(
+    "márgenes, rellenos y gaps sin pasos fraccionarios ni px sueltos",
+    // Lee todos los archivos: con el disco ocupado pasaba de 5 s.
+    { timeout: 30_000 },
+    () => {
+      expect(offenders()).toEqual([]);
+    },
+  );
 
   it("los radios de globals.css son múltiplos de 4px", () => {
     const css = readFileSync(join(SRC, "app/globals.css"), "utf8");

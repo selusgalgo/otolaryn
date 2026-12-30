@@ -9,7 +9,7 @@ interface AvatarProps {
   // not a rewrite. Until then it's always undefined and the circle always
   // shows initials.
   src?: string | null;
-  // "doctor" para quien ejerce como médico (verde), como en InitialsAvatar.
+  // "doctor" para quien ejerce como médico (tinte cielo), como en InitialsAvatar.
   variant?: "patient" | "doctor";
   className?: string;
 }
