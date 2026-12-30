@@ -1,12 +1,7 @@
 import { ClipboardDocumentListIcon } from "@heroicons/react/24/outline";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import {
-  CalendarDaysIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  PaperClipIcon,
-} from "@heroicons/react/24/outline";
+import { CalendarDaysIcon, PaperClipIcon } from "@heroicons/react/24/outline";
 import {
   AppointmentStatusBadge,
   UrgentTag,
@@ -17,11 +12,11 @@ import { DraftBadge } from "@/components/clinical-entries/draft-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
+import { PatientHistoryList } from "@/components/patients/patient-history-list";
 import { formatInClinicTimeZone } from "@/lib/clinic-time";
 import { canWriteDraft, responsibleLabel } from "@/lib/consultation-people";
 import { withHonorific } from "@/lib/doctor-name";
-import type { PatientHistory } from "@/lib/patient-history";
+import type { HistoryFilter, PatientHistory } from "@/lib/patient-history";
 import type { Appointment, ClinicalEntry, Paginated } from "@/lib/types";
 import { stripHtml } from "@/lib/utils";
 
@@ -246,16 +241,19 @@ export interface HistoryViewer {
 }
 
 // «Historia» de la ficha: consultas y citas en una sola lista, con las citas
-// por llegar arriba.
+// por llegar arriba. Con acceso a la Agenda se puede dejar en solo consultas
+// o solo citas (`filter`, de `?historia=`).
 export function PatientHistoryCard({
   patientId,
   history,
   entries,
   appointments,
   viewer,
+  filter = "all",
 }: {
   patientId: string;
   history: PatientHistory;
+  filter?: HistoryFilter;
   entries: Paginated<ClinicalEntry>;
   appointments: {
     upcoming: Paginated<Appointment>;
@@ -277,7 +275,7 @@ export function PatientHistoryCard({
           `Próximas citas: se muestran las ${appointments.upcoming.data.length} más cercanas de ${appointments.upcoming.total}.`,
         appointments.past.total > appointments.past.data.length &&
           `Citas pasadas: se muestran las ${appointments.past.data.length} más recientes de ${appointments.past.total}.`,
-      ].filter(Boolean)
+      ].filter((note) => typeof note === "string")
     : [];
 
   return (
@@ -292,95 +290,43 @@ export function PatientHistoryCard({
         </p>
       </CardHeader>
       <CardContent className="px-0">
-        {appointments && firstPage && (
-          <section aria-labelledby="proximas-citas" className="border-t">
-            <h3
-              id="proximas-citas"
-              className="px-(--card-spacing) pt-3 text-sm font-medium tracking-normal"
-            >
-              Próximas citas
-            </h3>
-            {upcoming.length === 0 ? (
-              <p className="px-(--card-spacing) pb-3 text-muted-foreground">
-                Ninguna.
-              </p>
-            ) : (
-              <ul className="divide-y">
-                {upcoming.map((a) => (
+        <PatientHistoryList
+          patientId={patientId}
+          page={entries.page}
+          pages={pages}
+          initialFilter={appointments ? filter : "all"}
+          hasAgenda={!!appointments}
+          upcoming={
+            appointments && firstPage
+              ? upcoming.map((a) => (
                   <AppointmentRow key={a.id} appointment={a} />
-                ))}
-              </ul>
-            )}
-          </section>
-        )}
-        <section aria-label="Consultas y citas anteriores" className="border-t">
-          {items.length === 0 ? (
-            <EmptyState
-              className="p-(--card-spacing)"
-              title={
-                appointments
-                  ? "Sin consultas ni citas anteriores."
-                  : "Sin consultas todavía."
-              }
-            />
-          ) : (
-            <ul className="divide-y">
-              {items.map((item) =>
-                item.kind === "consulta" ? (
-                  <ConsultaRow
-                    key={item.entry.id}
-                    patientId={patientId}
-                    entry={item.entry}
-                    appointment={item.appointment}
-                    viewer={viewer}
-                  />
-                ) : (
-                  <AppointmentRow
-                    key={item.appointment.id}
-                    appointment={item.appointment}
-                  />
-                ),
-              )}
-            </ul>
+                ))
+              : null
+          }
+          rows={items.map((item) =>
+            item.kind === "consulta"
+              ? {
+                  key: item.entry.id,
+                  kind: item.kind,
+                  hasAppointment: !!item.appointment,
+                  node: (
+                    <ConsultaRow
+                      patientId={patientId}
+                      entry={item.entry}
+                      appointment={item.appointment}
+                      viewer={viewer}
+                    />
+                  ),
+                }
+              : {
+                  key: item.appointment.id,
+                  kind: item.kind,
+                  hasAppointment: true,
+                  node: <AppointmentRow appointment={item.appointment} />,
+                },
           )}
-        </section>
-        {notes.length > 0 && (
-          <p className="border-t px-(--card-spacing) py-3 text-xs text-muted-foreground">
-            {notes.join(" ")}
-          </p>
-        )}
-        {pages > 1 && (
-          <nav
-            aria-label="Páginas de la historia"
-            className="flex flex-wrap items-center justify-between gap-3 border-t px-(--card-spacing) py-3"
-          >
-            <span className="text-muted-foreground">
-              Página {entries.page} de {pages}
-            </span>
-            <div className="flex gap-2">
-              {!firstPage && (
-                <Button asChild size="sm" variant="outline">
-                  <Link
-                    href={`/patients/${patientId}?entriesPage=${entries.page - 1}#historia`}
-                  >
-                    <ChevronLeftIcon data-icon="inline-start" />
-                    Más recientes
-                  </Link>
-                </Button>
-              )}
-              {entries.page < pages && (
-                <Button asChild size="sm" variant="outline">
-                  <Link
-                    href={`/patients/${patientId}?entriesPage=${entries.page + 1}#historia`}
-                  >
-                    Más antiguas
-                    <ChevronRightIcon data-icon="inline-end" />
-                  </Link>
-                </Button>
-              )}
-            </div>
-          </nav>
-        )}
+          notes={notes}
+        />
       </CardContent>
     </Card>
   );

@@ -1,5 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
@@ -10,7 +10,7 @@ vi.mock("@/lib/actions/clinical-entries", () => ({
 }));
 
 import { PatientHistoryCard, type HistoryViewer } from "./patient-history-card";
-import { buildPatientHistory } from "@/lib/patient-history";
+import { buildPatientHistory, type HistoryFilter } from "@/lib/patient-history";
 import type { Appointment, ClinicalEntry, Paginated } from "@/lib/types";
 
 const VIEWER: HistoryViewer = {
@@ -61,7 +61,9 @@ function renderCard({
   past = page<Appointment>([]),
   agenda = true,
   viewer = {},
+  filter,
 }: {
+  filter?: HistoryFilter;
   entries?: Paginated<ClinicalEntry>;
   upcoming?: Paginated<Appointment>;
   past?: Paginated<Appointment>;
@@ -76,6 +78,7 @@ function renderCard({
       entries={entries}
       appointments={appointments}
       viewer={{ ...VIEWER, ...viewer }}
+      filter={filter}
     />,
   );
 }
@@ -197,5 +200,136 @@ describe("PatientHistoryCard", () => {
       "href",
       "/patients/p1?entriesPage=2#historia",
     );
+  });
+});
+
+// Revisión de UX (bloque B1): la Historia era una lista de citas casi iguales
+// en la que las consultas se perdían.
+describe("PatientHistoryCard — qué se enseña", () => {
+  beforeEach(() => window.history.replaceState(null, "", "/patients/p1"));
+  const choose = (name: string) =>
+    fireEvent.click(screen.getByRole("button", { name }));
+  const pastCitas = (n: number) =>
+    page(
+      Array.from({ length: n }, (_, i) =>
+        appt({
+          id: `a${i}`,
+          scheduledAt: `2026-11-${String(28 - i).padStart(2, "0")}T10:00:00Z`,
+        }),
+      ),
+    );
+  const mixed = () =>
+    renderCard({
+      entries: page([entry({})]),
+      past: pastCitas(2),
+      upcoming: page([
+        appt({
+          id: "prox",
+          scheduledAt: "2031-01-03T09:00:00Z",
+          status: "scheduled",
+        }),
+      ]),
+    });
+
+  it("empieza en «Todo», con las tres opciones", () => {
+    mixed();
+    const group = screen.getByRole("group", {
+      name: "Qué se muestra de la historia",
+    });
+    expect(
+      within(group)
+        .getAllByRole("button")
+        .map((b) => [b.textContent, b.getAttribute("aria-pressed")]),
+    ).toEqual([
+      ["Todo", "true"],
+      ["Consultas", "false"],
+      ["Citas", "false"],
+    ]);
+    expect(within(before()).getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it("«Consultas» deja solo las consultas, sin las citas por llegar, y lo apunta en la dirección", () => {
+    mixed();
+    choose("Consultas");
+    const list = screen.getByRole("region", { name: "Consultas" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(list).getByText("Disfonía de 2 semanas")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Próximas citas" })).toBeNull();
+    expect(window.location.search).toBe("?historia=consultas");
+
+    choose("Todo");
+    expect(window.location.search).toBe("");
+    expect(within(before()).getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it("«Citas» deja las citas, también las por llegar", () => {
+    mixed();
+    choose("Citas");
+    const list = screen.getByRole("region", { name: "Citas anteriores" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(list).queryByText("Disfonía de 2 semanas")).toBeNull();
+    expect(within(next()).getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("llega ya filtrada si la dirección lo pide", () => {
+    renderCard({
+      entries: page([entry({})]),
+      past: pastCitas(2),
+      filter: "consultas",
+    });
+    expect(screen.getByRole("button", { name: "Consultas" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(
+      within(screen.getByRole("region", { name: "Consultas" })).getAllByRole(
+        "listitem",
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("en «Todo» las citas antiguas van plegadas, y se despliegan al pedirlo", () => {
+    renderCard({ entries: page([entry({})]), past: pastCitas(8) });
+    // La consulta y las tres citas más recientes.
+    expect(within(before()).getAllByRole("listitem")).toHaveLength(4);
+    const more = screen.getByRole("button", {
+      name: "Ver 5 citas más antiguas",
+    });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(more);
+    expect(within(before()).getAllByRole("listitem")).toHaveLength(9);
+    fireEvent.click(screen.getByRole("button", { name: "Ver menos citas" }));
+    expect(within(before()).getAllByRole("listitem")).toHaveLength(4);
+    // La cuenta de arriba no cambia: dice cuántas hay, no cuántas se ven.
+    expect(screen.getByText("1 consulta · 8 citas")).toBeTruthy();
+  });
+
+  it("con pocas citas no pliega nada", () => {
+    renderCard({ past: pastCitas(4) });
+    expect(within(before()).getAllByRole("listitem")).toHaveLength(4);
+    expect(screen.queryByRole("button", { name: /citas más/ })).toBeNull();
+  });
+
+  it("las páginas siguen con el filtro puesto", () => {
+    renderCard({ entries: page([entry({})], { total: 60 }) });
+    choose("Consultas");
+    expect(screen.getByRole("link", { name: "Más antiguas" })).toHaveAttribute(
+      "href",
+      "/patients/p1?entriesPage=2&historia=consultas#historia",
+    );
+  });
+
+  it("sin acceso a la Agenda no hay nada que filtrar", () => {
+    renderCard({ entries: page([entry({})]), agenda: false, filter: "citas" });
+    expect(
+      screen.queryByRole("group", { name: "Qué se muestra de la historia" }),
+    ).toBeNull();
+    expect(within(before()).getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("si el filtro no deja nada, lo dice", () => {
+    renderCard({ past: pastCitas(1) });
+    choose("Consultas");
+    expect(screen.getByText("Sin consultas todavía.")).toBeTruthy();
   });
 });

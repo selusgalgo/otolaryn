@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildPatientHistory } from "./patient-history";
+import {
+  buildPatientHistory,
+  historyHref,
+  historyVisibility,
+  parseHistoryFilter,
+  type HistoryRow,
+} from "./patient-history";
 import type { Appointment, ClinicalEntry, Paginated } from "./types";
 
 const entry = (id: string, visitDate: string, appointmentId?: string) =>
@@ -119,5 +125,82 @@ describe("buildPatientHistory", () => {
     });
     expect(ids(history)).toEqual(["c1"]);
     expect(history.upcoming).toEqual([]);
+  });
+});
+
+// Revisión de UX (bloque B1): veinte citas casi iguales enterraban las
+// consultas y lo que venía debajo.
+describe("qué se enseña de la historia", () => {
+  const consulta = (hasAppointment = false): HistoryRow => ({
+    kind: "consulta",
+    hasAppointment,
+  });
+  const cita: HistoryRow = { kind: "cita", hasAppointment: true };
+  const shown = (visible: boolean[]) => visible.filter(Boolean).length;
+
+  it("«Consultas» deja solo las consultas", () => {
+    const { visible, foldable } = historyVisibility(
+      [consulta(), cita, consulta(true), cita],
+      "consultas",
+      false,
+    );
+    expect(visible).toEqual([true, false, true, false]);
+    expect(foldable).toBe(0);
+  });
+
+  it("«Citas» deja las citas y las consultas que salieron de una", () => {
+    const { visible } = historyVisibility(
+      [consulta(), cita, consulta(true)],
+      "citas",
+      false,
+    );
+    expect(visible).toEqual([false, true, true]);
+  });
+
+  it("«Todo» enseña todas las consultas y pliega las citas a partir de la cuarta", () => {
+    const rows = [cita, consulta(), cita, cita, cita, consulta(), cita, cita];
+    const folded = historyVisibility(rows, "all", false);
+    expect(folded.visible).toEqual([
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false,
+      false,
+    ]);
+    expect(folded.foldable).toBe(3);
+
+    const open = historyVisibility(rows, "all", true);
+    expect(shown(open.visible)).toBe(rows.length);
+    expect(open.foldable).toBe(3);
+  });
+
+  it("por una sola cita de más no pliega nada", () => {
+    const { visible, foldable } = historyVisibility(
+      [cita, cita, cita, cita],
+      "all",
+      false,
+    );
+    expect(shown(visible)).toBe(4);
+    expect(foldable).toBe(0);
+  });
+
+  it("el filtro de la dirección: lo que no conoce es «Todo»", () => {
+    expect(parseHistoryFilter("consultas")).toBe("consultas");
+    expect(parseHistoryFilter("citas")).toBe("citas");
+    expect(parseHistoryFilter("otra")).toBe("all");
+    expect(parseHistoryFilter(undefined)).toBe("all");
+  });
+
+  it("las páginas conservan el filtro", () => {
+    expect(historyHref("p1", 2, "all")).toBe(
+      "/patients/p1?entriesPage=2#historia",
+    );
+    expect(historyHref("p1", 2, "consultas")).toBe(
+      "/patients/p1?entriesPage=2&historia=consultas#historia",
+    );
+    expect(historyHref("p1", 1, "all")).toBe("/patients/p1#historia");
   });
 });
