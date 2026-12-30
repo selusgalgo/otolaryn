@@ -89,6 +89,7 @@ export default async function NewClinicalEntryPage({
         draftKey={`clinical-entry-draft:new:${id}`}
         attachmentsPatientId={id}
         cancelHref={`/patients/${id}`}
+        exitHref={`/patients/${id}`}
         responsible={responsible}
         signing={{ currentUserId: meId }}
         patientAllergies={clinicalSummary}

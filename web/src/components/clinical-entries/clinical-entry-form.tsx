@@ -18,6 +18,7 @@ import {
 import { createPortal } from "react-dom";
 import type { ComponentProps, FormEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { useDraftScope } from "@/components/layout/draft-scope";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -106,14 +107,20 @@ interface ClinicalEntryFormProps {
       prevState: ClinicalEntryFormState,
       formData: FormData,
     ) => Promise<ClinicalEntryFormState>;
-    // Borra el borrador (y sus adjuntos) del servidor. Lo usa «Cancelar» en el
-    // alta (ver cancelHref).
+    // Borra el borrador (y sus adjuntos) del servidor. Lo usa «Descartar
+    // consulta» en el alta (ver cancelHref).
     discard?: (draftId: string) => Promise<{ error?: string }>;
   };
-  // Solo en el alta: con él aparece «Cancelar», que vuelve aquí descartando
-  // el borrador del servidor y la copia local (pide confirmar si hay algo que
-  // perder). Si hay onCancel, manda onCancel.
+  // Solo en el alta: con él aparece «Descartar consulta», que vuelve aquí
+  // borrando el borrador del servidor y la copia local (pide confirmar si hay
+  // algo que perder). No se llama «Cancelar»: quien lo pulsaba creyendo que
+  // solo salía perdía lo escrito. Si hay onCancel, manda onCancel.
   cancelHref?: string;
+  // Con borrador en el servidor: el botón de guardar el borrador pasa a ser
+  // «Guardar y salir», que espera a que el servidor lo tenga, lo dice y vuelve
+  // aquí. Si no se pudo guardar, se queda en la consulta con el motivo a la
+  // vista. Sin él, el botón es «Guardar borrador» y no sale.
+  exitHref?: string;
   // Con él aparece "Cancelar" junto a guardar (panel lateral de la ficha).
   onCancel?: () => void;
   // Selector «Profesional responsable» (solo en el alta y en el borrador: una
@@ -271,6 +278,7 @@ export function ClinicalEntryForm({
   attachmentsPatientId,
   serverDraft,
   cancelHref,
+  exitHref,
   onCancel,
   actionsContainer,
   responsible,
@@ -394,6 +402,7 @@ export function ClinicalEntryForm({
   const [cancelOpen, setCancelOpen] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
 
   const saveDraftNow = useCallback(() => {
     if (!storageKey || settledRef.current || pendingDraftRef.current) return;
@@ -527,6 +536,33 @@ export function ClinicalEntryForm({
     }
     if (!pendingDraftRef.current) removeDraft(storageKey);
     router.push(cancelHref);
+  }
+
+  // «Guardar y salir»: solo sale cuando el servidor tiene lo escrito (o no hay
+  // nada que guardar). Si el guardado falla se queda aquí: el motivo ya está
+  // junto a los botones (syncError) y la copia local sigue en este dispositivo.
+  async function saveAndLeave() {
+    if (!exitHref || submittingRef.current || leaving) return;
+    setLeaving(true);
+    saveDraftNow();
+    try {
+      // Un guardado en curso puede llevar un texto anterior: se espera y se
+      // vuelve a pedir, para que lo que suba sea lo último.
+      if (syncRef.current) await syncRef.current;
+      if (ensureRef.current) await ensureRef.current.catch(() => null);
+      await syncToServer();
+    } catch {
+      setSyncError("No se pudo guardar el borrador en el servidor.");
+    }
+    const saved = lastSyncedRef.current === snapshot(valuesRef.current);
+    const nothingToSave =
+      !draftIdRef.current && isPristine(valuesRef.current, initialRef.current);
+    if (!saved && !nothingToSave) {
+      setLeaving(false);
+      return;
+    }
+    if (saved) toast.success("Borrador guardado.");
+    router.push(exitHref);
   }
 
   function applyDraft(draft: ClinicalEntryDraft) {
@@ -753,24 +789,44 @@ export function ClinicalEntryForm({
         <Button
           type="button"
           variant="outline"
-          disabled={pending || savingDraft}
-          onClick={() => {
-            saveDraftNow();
-            void syncToServer();
-          }}
+          disabled={pending || savingDraft || leaving}
+          onClick={
+            exitHref
+              ? () => void saveAndLeave()
+              : () => {
+                  saveDraftNow();
+                  void syncToServer();
+                }
+          }
         >
-          {savingDraft ? "Guardando borrador..." : "Guardar borrador"}
+          {savingDraft || leaving
+            ? "Guardando borrador..."
+            : exitHref
+              ? "Guardar y salir"
+              : "Guardar borrador"}
         </Button>
       )}
-      {(onCancel || cancelHref) && (
+      {onCancel ? (
         <Button
           type="button"
           variant="outline"
           disabled={pending}
-          onClick={onCancel ?? handleCancelClick}
+          onClick={onCancel}
         >
           Cancelar
         </Button>
+      ) : (
+        cancelHref && (
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={pending || leaving}
+            onClick={handleCancelClick}
+            className="text-destructive hover:text-destructive"
+          >
+            Descartar consulta
+          </Button>
+        )
       )}
       {draftStatus}
       {signerNote && (

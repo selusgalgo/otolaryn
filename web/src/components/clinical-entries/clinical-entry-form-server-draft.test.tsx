@@ -14,6 +14,8 @@ import {
 } from "./clinical-entry-form";
 
 const push = vi.fn();
+const toastSuccess = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({ toast: { success: toastSuccess } }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/patients/p1/clinical-entries/new",
   useRouter: () => ({ push }),
@@ -61,6 +63,7 @@ function renderForm(opts: {
   initialValues?: Partial<ClinicalEntry>;
   discard?: Discard;
   cancelHref?: string;
+  exitHref?: string;
   responsible?: ResponsibleField;
 }) {
   return render(
@@ -70,6 +73,7 @@ function renderForm(opts: {
         draftKey="new:p1"
         initialValues={opts.initialValues as ClinicalEntry | undefined}
         cancelHref={opts.cancelHref}
+        exitHref={opts.exitHref}
         responsible={opts.responsible}
         serverDraft={{
           draftId: opts.draftId,
@@ -95,6 +99,7 @@ async function tick(ms = TICK) {
 beforeEach(() => {
   vi.useFakeTimers();
   push.mockClear();
+  toastSuccess.mockClear();
 });
 afterEach(() => vi.useRealTimers());
 
@@ -308,8 +313,80 @@ describe("ClinicalEntryForm — «Profesional responsable»", () => {
   });
 });
 
-describe("ClinicalEntryForm — «Cancelar» en el alta", () => {
-  const cancelButton = () => screen.getByRole("button", { name: "Cancelar" });
+// Revisión de UX (bloque A1): «Guardar borrador» guardaba sin decirlo ni salir,
+// y quien quería irse pulsaba «Cancelar», que lo borraba todo.
+describe("ClinicalEntryForm — «Guardar y salir»", () => {
+  const exitButton = () =>
+    screen.getByRole("button", { name: "Guardar y salir" });
+  const click = (el: HTMLElement) => act(async () => fireEvent.click(el));
+
+  it("guarda en el servidor, lo dice y vuelve a la ficha", async () => {
+    const save = vi.fn<Save>().mockResolvedValue({ id: "d1" });
+    renderForm({ save, exitHref: "/patients/p1" });
+    write("Diagnóstico", "Otitis");
+
+    await click(exitButton());
+
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0][1]).toMatchObject({ diagnosis: "Otitis" });
+    expect(toastSuccess).toHaveBeenCalledWith("Borrador guardado.");
+    expect(push).toHaveBeenCalledWith("/patients/p1");
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("si el guardado falla no sale: lo dice y conserva lo escrito", async () => {
+    const save = vi.fn<Save>().mockResolvedValue({ error: "Sin red" });
+    renderForm({ save, exitHref: "/patients/p1" });
+    write("Diagnóstico", "Otitis");
+
+    await click(exitButton());
+
+    expect(push).not.toHaveBeenCalled();
+    expect(toastSuccess).not.toHaveBeenCalled();
+    expect(screen.getByTestId("draft-status")).toHaveTextContent("Sin red");
+    expect(screen.getByLabelText("Diagnóstico")).toHaveValue("Otitis");
+    expect(localStorage.getItem(KEY)).not.toBeNull();
+    expect(exitButton()).toBeEnabled();
+  });
+
+  it("sin nada escrito sale sin crear borrador ni decir que guardó", async () => {
+    const save = vi.fn<Save>();
+    renderForm({ save, exitHref: "/patients/p1" });
+
+    await click(exitButton());
+
+    expect(save).not.toHaveBeenCalled();
+    expect(toastSuccess).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledWith("/patients/p1");
+  });
+
+  it("un borrador abierto sin cambios sale sin volver a guardarlo", async () => {
+    const save = vi.fn<Save>();
+    renderForm({
+      save,
+      exitHref: "/patients/p1",
+      draftId: "d1",
+      savedAt: "2026-12-16T09:05:00.000Z",
+    });
+
+    await click(exitButton());
+
+    expect(save).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledWith("/patients/p1");
+  });
+
+  it("sin exitHref el botón sigue siendo «Guardar borrador» y no sale", async () => {
+    const save = vi.fn<Save>().mockResolvedValue({ id: "d1" });
+    renderForm({ save });
+    write("Diagnóstico", "Otitis");
+    await click(screen.getByRole("button", { name: "Guardar borrador" }));
+    expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe("ClinicalEntryForm — «Descartar consulta» en el alta", () => {
+  const cancelButton = () =>
+    screen.getByRole("button", { name: "Descartar consulta" });
   const confirm = () =>
     screen.getByRole("button", { name: "Descartar y salir" });
   const click = (el: HTMLElement) => act(async () => fireEvent.click(el));
@@ -340,7 +417,7 @@ describe("ClinicalEntryForm — «Cancelar» en el alta", () => {
     write("Diagnóstico", "Otitis media");
 
     await click(cancelButton());
-    expect(screen.getByText("¿Cancelar esta consulta?")).toBeInTheDocument();
+    expect(screen.getByText("¿Descartar esta consulta?")).toBeInTheDocument();
     await click(confirm());
 
     expect(discard).toHaveBeenCalledWith("d1");
@@ -454,8 +531,20 @@ describe("ClinicalEntryForm — «Cancelar» en el alta", () => {
     expect(localStorage.getItem(KEY)).not.toBeNull();
   });
 
-  it("sin cancelHref ni onCancel no hay botón Cancelar", () => {
+  it("sin cancelHref ni onCancel no hay botón de cancelar ni de descartar", () => {
     renderForm({ save: vi.fn<Save>() });
+    expect(
+      screen.queryByRole("button", { name: "Cancelar" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Descartar consulta" }),
+    ).not.toBeInTheDocument();
+  });
+
+  // «Cancelar» sonaba a «salir sin más» y borraba la consulta.
+  it("el botón que borra no se llama «Cancelar»", () => {
+    renderCancel({ save: vi.fn<Save>(), discard: vi.fn<Discard>() });
+    expect(cancelButton()).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Cancelar" }),
     ).not.toBeInTheDocument();

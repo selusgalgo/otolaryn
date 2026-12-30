@@ -258,6 +258,7 @@ export default async function ClinicalEntryDetailPage({
             initialValues={entry}
             draftKey={`clinical-entry-draft:draft:${entry.id}`}
             attachmentsPatientId={id}
+            exitHref={`/patients/${id}`}
             responsible={{ ...responsible, lockedHint: locked }}
             signing={{ currentUserId: meId }}
             patientAllergies={clinicalSummary}
