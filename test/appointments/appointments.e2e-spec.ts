@@ -486,7 +486,9 @@ describe('Agenda (appointments)', () => {
   // Fase 4 · aviso «Citas sin cerrar»: pasaron en los últimos 30 días y siguen
   // pendientes.
   describe('unclosed appointments', () => {
-    // Un día laborable de hace `days` días o algo antes, a esa hora UTC.
+    // Un día laborable de hace `days` días o algo antes, a esa hora UTC. Dos
+    // `days` distintos pueden dar el mismo día (el fin de semana retrocede al
+    // viernes): cada prueba usa su propia hora para el mismo profesional.
     const past = (days: number, hhmm: string) => {
       const day = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
       while ([0, 6].includes(day.getUTCDay())) {
@@ -593,8 +595,11 @@ describe('Agenda (appointments)', () => {
     });
 
     it('narrows an admin to one practitioner, also in the total', async () => {
-      const mine = await book(past(12, '09:00'), practitionerA);
-      const theirs = await book(past(12, '09:00'), practitionerA2);
+      // A otra hora que la prueba anterior: los miércoles, «hace 10 días» cae
+      // en domingo y retrocede al mismo viernes que «hace 12 días», y la
+      // segunda cita chocaba con la primera (409).
+      const mine = await book(past(12, '10:00'), practitionerA);
+      const theirs = await book(past(12, '10:00'), practitionerA2);
       const all = await unclosed(tokenA);
       const body = await unclosed(tokenA, `?practitionerId=${practitionerA}`);
       const ids = body.data.map((a) => a.id);
