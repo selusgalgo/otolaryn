@@ -1,3 +1,4 @@
+import { DocumentTextIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,7 +20,9 @@ export function EntriesCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{title}</CardTitle>
+        <CardTitle icon={DocumentTextIcon} className="text-base">
+          {title}
+        </CardTitle>
       </CardHeader>
       <CardContent>
         {entries.length === 0 ? (

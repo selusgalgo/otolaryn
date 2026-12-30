@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { formatInClinicTimeZone } from "@/lib/clinic-time";
 import { notFound } from "next/navigation";
-import { PlusIcon, ShieldCheckIcon } from "@heroicons/react/24/outline";
+import {
+  HeartIcon,
+  PlusIcon,
+  ShieldCheckIcon,
+} from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PatientAllergiesStrip } from "@/components/patients/patient-allergies-strip";
@@ -306,7 +310,7 @@ export default async function PatientDetailPage({
 
             <Card className="gap-0 pb-0">
               <CardHeader className="flex flex-wrap items-center justify-between gap-x-4 pb-4">
-                <CardTitle>
+                <CardTitle icon={HeartIcon} accent="teal">
                   <h2 className="text-base">Datos clínicos</h2>
                 </CardTitle>
                 {recordGaps.length > 0 && !isBlankRecord(recordGaps) && (

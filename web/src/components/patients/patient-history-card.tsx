@@ -1,3 +1,4 @@
+import { ClipboardDocumentListIcon } from "@heroicons/react/24/outline";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -282,7 +283,7 @@ export function PatientHistoryCard({
   return (
     <Card id="historia" className="scroll-mt-24 gap-0 pb-0">
       <CardHeader className="flex flex-wrap items-baseline justify-between gap-x-4 pb-4">
-        <CardTitle>
+        <CardTitle icon={ClipboardDocumentListIcon}>
           <h2 className="text-base">Historia</h2>
         </CardTitle>
         <p className="text-muted-foreground">

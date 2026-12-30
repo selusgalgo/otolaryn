@@ -3,8 +3,9 @@
 import { useRef, useState, useTransition } from "react";
 import { ClipboardDocumentIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import { ConfirmActionButton } from "@/components/settings/confirm-action-button";
+import { SettingGroup, SettingRow } from "@/components/settings/setting-rows";
 import {
   generateDeviceCredentialAction,
   revokeDeviceCredentialAction,
@@ -100,91 +101,92 @@ export function DeviceLockForm({ initialDeviceLock }: DeviceLockFormProps) {
 
   return (
     <div className="space-y-4">
-      <label className="flex items-start gap-3">
-        <span className="flex h-lh shrink-0 items-center">
-          <Checkbox
-            checked={enabled}
-            onCheckedChange={(checked) => setEnabled(checked === true)}
-            disabled={pending}
-          />
-        </span>
-        <span>
-          <span className="block font-medium">
-            Restringir a dispositivos autorizados
-          </span>
-          <span className="block text-sm text-muted-foreground">
-            Los profesionales solo podrán iniciar sesión desde un ordenador
-            donde se haya instalado la credencial de esta clínica.
-          </span>
-        </span>
-      </label>
-
-      {changed && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" onClick={saveEnabled} disabled={pending}>
-            {pending ? "Guardando..." : "Guardar"}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setEnabled(deviceLock.enabled)}
-            disabled={pending}
-          >
-            Cancelar
-          </Button>
-          <p className="text-sm text-muted-foreground">
-            {enabled
-              ? "Al guardar, los profesionales solo podrán entrar desde los ordenadores autorizados."
-              : "Al guardar, los profesionales podrán entrar desde cualquier ordenador."}
-          </p>
-        </div>
-      )}
+      <SettingGroup>
+        <SettingRow
+          htmlFor="deviceLockEnabled"
+          title="Restringir a dispositivos autorizados"
+          description="Los profesionales solo podrán iniciar sesión desde un ordenador donde se haya instalado la credencial de esta clínica."
+          descriptionId="deviceLockEnabled-hint"
+          control={
+            <Switch
+              id="deviceLockEnabled"
+              checked={enabled}
+              onChange={(event) => setEnabled(event.target.checked)}
+              disabled={pending}
+              aria-describedby="deviceLockEnabled-hint"
+            />
+          }
+        >
+          {changed && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" onClick={saveEnabled} disabled={pending}>
+                {pending ? "Guardando..." : "Guardar"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEnabled(deviceLock.enabled)}
+                disabled={pending}
+              >
+                Cancelar
+              </Button>
+              <p className="text-sm text-muted-foreground">
+                {enabled
+                  ? "Al guardar, los profesionales solo podrán entrar desde los ordenadores autorizados."
+                  : "Al guardar, los profesionales podrán entrar desde cualquier ordenador."}
+              </p>
+            </div>
+          )}
+        </SettingRow>
+        <SettingRow
+          title="Credencial de la clínica"
+          description={
+            deviceLock.hasCredential
+              ? "Hay una credencial activa. Generar una nueva desautoriza al instante todos los ordenadores instalados con la anterior. Revocarla los desautoriza sin dar otra a cambio: con la restricción activada, ningún profesional podrá entrar hasta que generes una."
+              : "Genera una credencial y abre el enlace de instalación una vez en cada ordenador de la clínica."
+          }
+          control={
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={generate}
+                disabled={pending}
+              >
+                {deviceLock.hasCredential
+                  ? "Generar nueva credencial"
+                  : "Generar credencial"}
+              </Button>
+              {deviceLock.hasCredential && (
+                <ConfirmActionButton
+                  label="Revocar"
+                  accessibleLabel="Revocar la credencial"
+                  title="¿Revocar la credencial?"
+                  description={
+                    deviceLock.enabled
+                      ? "Todos los ordenadores instalados dejan de estar autorizados y, hasta que generes otra, ningún profesional podrá iniciar sesión."
+                      : "Todos los ordenadores instalados dejan de estar autorizados. Si activas la restricción, tendrás que generar otra."
+                  }
+                  confirm="Revocar"
+                  done="Credencial revocada."
+                  destructive
+                  onConfirm={revoke}
+                />
+              )}
+            </>
+          }
+        />
+      </SettingGroup>
 
       {deviceLock.enabled && !deviceLock.hasCredential && (
         <Notice tone="warning">
           <p>
             Activado pero sin credencial generada todavía — hasta que generes
             una, ningún profesional podrá iniciar sesión. Genera una credencial
-            abajo.
+            arriba.
           </p>
         </Notice>
       )}
-
-      <div className="space-y-2 border-t pt-4">
-        <p className="text-sm text-muted-foreground">
-          {deviceLock.hasCredential
-            ? "Hay una credencial activa. Generar una nueva desautoriza al instante todos los ordenadores instalados con la anterior. Revocarla los desautoriza sin dar otra a cambio: con la restricción activada, ningún profesional podrá entrar hasta que generes una."
-            : "Genera una credencial y abre el enlace de instalación una vez en cada ordenador de la clínica."}
-        </p>
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={generate}
-            disabled={pending}
-          >
-            {deviceLock.hasCredential
-              ? "Generar nueva credencial"
-              : "Generar credencial"}
-          </Button>
-          {deviceLock.hasCredential && (
-            <ConfirmActionButton
-              label="Revocar"
-              accessibleLabel="Revocar la credencial"
-              title="¿Revocar la credencial?"
-              description={
-                deviceLock.enabled
-                  ? "Todos los ordenadores instalados dejan de estar autorizados y, hasta que generes otra, ningún profesional podrá iniciar sesión."
-                  : "Todos los ordenadores instalados dejan de estar autorizados. Si activas la restricción, tendrás que generar otra."
-              }
-              confirm="Revocar"
-              done="Credencial revocada."
-              destructive
-              onConfirm={revoke}
-            />
-          )}
-        </div>
-      </div>
 
       {installLink && (
         <div className="space-y-2 rounded-md border bg-muted/50 p-3">

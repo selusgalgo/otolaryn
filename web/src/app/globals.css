@@ -71,6 +71,14 @@
   --color-nav-foreground: var(--nav-foreground);
   --color-nav: var(--nav);
   --color-surface: var(--surface);
+  --color-mark-blue: var(--mark-blue);
+  --color-mark-blue-soft: var(--mark-blue-soft);
+  --color-mark-teal: var(--mark-teal);
+  --color-mark-teal-soft: var(--mark-teal-soft);
+  --color-mark-violet: var(--mark-violet);
+  --color-mark-violet-soft: var(--mark-violet-soft);
+  --color-mark-slate: var(--mark-slate);
+  --color-mark-slate-soft: var(--mark-slate-soft);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -115,6 +123,17 @@
   --body: color-mix(in srgb, var(--dark) 66%, var(--white));
   --stock: color-mix(in srgb, var(--dark) 11%, var(--white));
   --surface: #f5f7fb;
+  /* El icono de cada bloque (ver CardTitle): cuatro colores para reconocer
+     el bloque de un vistazo. Ninguno es rojo, ámbar ni verde, que siguen
+     significando peligro, aviso y correcto. */
+  --mark-blue: #0022b0;
+  --mark-blue-soft: #d9e2ff;
+  --mark-teal: #0b6470;
+  --mark-teal-soft: #cfeef0;
+  --mark-violet: #5b33b8;
+  --mark-violet-soft: #e5dcfb;
+  --mark-slate: var(--dark);
+  --mark-slate-soft: #dbe2ec;
 
   --card: var(--white);
   --card-foreground: var(--dark);
@@ -300,4 +319,14 @@
   float: left;
   height: 0;
   pointer-events: none;
+}
+
+/* El marco de la aplicación en el ordenador (ver AppFrame): el fondo que
+   asoma al rebotar el desplazamiento y la barra de desplazamiento van en el
+   mismo azul marino, para que la hoja de trabajo no parezca cortada. */
+@media (min-width: 48rem) {
+  html:has([data-app-frame]) {
+    background: var(--nav);
+    scrollbar-color: color-mix(in srgb, var(--white) 35%, var(--nav)) var(--nav);
+  }
 }

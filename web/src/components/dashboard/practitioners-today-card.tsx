@@ -1,5 +1,6 @@
+import { UserGroupIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Progress } from "@/components/ui/progress";
 import { agendaHref } from "@/lib/agenda-period";
@@ -35,8 +36,12 @@ export function PractitionersTodayCard({
 }) {
   return (
     <Card>
+      <CardHeader>
+        <CardTitle icon={UserGroupIcon} accent="blue">
+          <h2 className="text-base">Profesionales hoy</h2>
+        </CardTitle>
+      </CardHeader>
       <CardContent>
-        <h2 className="mb-1 text-base font-semibold">Profesionales hoy</h2>
         {days.length === 0 ? (
           <EmptyState
             title="Todavía no pasa consulta nadie."

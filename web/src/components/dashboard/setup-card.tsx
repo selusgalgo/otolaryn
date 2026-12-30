@@ -1,11 +1,12 @@
 "use client";
 
+import { RocketLaunchIcon } from "@heroicons/react/24/outline";
 import { useId, useState } from "react";
 import Link from "next/link";
 import { CheckCircleIcon } from "@heroicons/react/24/solid";
 import { ReviewButton } from "@/components/settings/setup-milestones";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { StartPracticingButton } from "@/components/users/start-practicing-button";
 import { canResumeAssistant, itemHref } from "@/lib/setup-assistant";
@@ -40,7 +41,7 @@ export function SetupCard({
 
   return (
     <Card role="region" aria-labelledby={`${stepsId}-title`}>
-      <CardContent className="space-y-4">
+      <CardHeader>
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id={`${stepsId}-title`} className="text-base font-semibold">
@@ -56,6 +57,8 @@ export function SetupCard({
             {percent} %
           </p>
         </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
         <Progress
           value={percent}
           max={100}
@@ -139,10 +142,14 @@ export function SetupMiniCard({ setup }: { setup: SetupState }) {
   if (!next) return null;
   return (
     <Card>
+      <CardHeader>
+        <CardTitle icon={RocketLaunchIcon}>
+          <h2 className="text-base">
+            Configuración: <span className="tabular-nums">{percent} %</span>
+          </h2>
+        </CardTitle>
+      </CardHeader>
       <CardContent className="space-y-3">
-        <h2 className="text-base font-semibold">
-          Configuración: <span className="tabular-nums">{percent} %</span>
-        </h2>
         <Progress
           value={percent}
           max={100}

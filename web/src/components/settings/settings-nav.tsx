@@ -6,12 +6,13 @@ import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import {
   legacySettingsHref,
+  SETTINGS_GROUPS,
   SETTINGS_SECTIONS,
   settingsHref,
 } from "./settings-sections";
 
-// El menú de Configuración: lista a la izquierda en el ordenador y fila de
-// botones arriba en el móvil. Cada sección es una página; al cambiar con algo
+// El menú de Configuración: lista por grupos a la izquierda en el ordenador y
+// fila de botones arriba en el móvil. Cada sección es una página; al cambiar con algo
 // sin guardar, el aviso de la app pregunta como en cualquier otro enlace.
 export function SettingsNav({
   whatsappEnabled = true,
@@ -57,7 +58,7 @@ export function SettingsNav({
     // stretch the single mobile column past the viewport.
     <nav
       aria-label="Secciones de configuración"
-      className="sticky top-0 z-30 min-w-0 lg:top-6 lg:col-span-4 xl:col-span-3"
+      className="sticky top-0 z-30 min-w-0 md:top-2 lg:top-6 lg:col-span-4 xl:col-span-3"
     >
       {/* Mobile / tablet: row of pills */}
       <div className="-mx-4 bg-surface/95 px-4 py-2 backdrop-blur lg:hidden">
@@ -85,35 +86,81 @@ export function SettingsNav({
         </ul>
       </div>
 
-      {/* Desktop: vertical list. Padding inside the card keeps each item —
-          and the active item's indicator — clear of the rounded corners. */}
-      <ul className="hidden space-y-1 rounded-xl border border-border/60 bg-card p-2 shadow-sm lg:block">
-        {sections.map(({ id, title, icon: Icon }) => {
-          const active = id === activeId;
+      {/* Desktop: la portada arriba y el resto por grupos, cada uno con su
+          rótulo. Padding inside the card keeps each item — and the active
+          item's indicator — clear of the rounded corners. */}
+      <div className="hidden rounded-xl border border-border/60 bg-card p-2 shadow-xs lg:block">
+        <ul className="space-y-1">
+          {sections
+            .filter((section) => !section.group)
+            .map((section) => (
+              <MenuItem
+                key={section.id}
+                section={section}
+                active={section.id === activeId}
+              />
+            ))}
+        </ul>
+        {SETTINGS_GROUPS.map((group) => {
+          const items = sections.filter(
+            (section) => section.group === group.id,
+          );
+          if (items.length === 0) return null;
           return (
-            <li key={id}>
-              <Link
-                href={settingsHref(id)}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
-                  active
-                    ? "bg-primary-tint font-semibold text-primary before:absolute before:top-1/2 before:left-0 before:h-5 before:w-1 before:-translate-y-1/2 before:rounded-full before:bg-primary"
-                    : "text-foreground hover:bg-muted/60",
-                )}
+            <div key={group.id}>
+              <p
+                id={`settings-group-${group.id}`}
+                className="px-3 pt-4 pb-1 text-xs font-medium text-muted-foreground"
               >
-                <Icon
-                  className={cn(
-                    "size-5 shrink-0",
-                    active ? "text-primary" : "text-muted-foreground",
-                  )}
-                />
-                {title}
-              </Link>
-            </li>
+                {group.title}
+              </p>
+              <ul
+                aria-labelledby={`settings-group-${group.id}`}
+                className="space-y-1"
+              >
+                {items.map((section) => (
+                  <MenuItem
+                    key={section.id}
+                    section={section}
+                    active={section.id === activeId}
+                  />
+                ))}
+              </ul>
+            </div>
           );
         })}
-      </ul>
+      </div>
     </nav>
+  );
+}
+
+function MenuItem({
+  section: { id, title, icon: Icon },
+  active,
+}: {
+  section: (typeof SETTINGS_SECTIONS)[number];
+  active: boolean;
+}) {
+  return (
+    <li>
+      <Link
+        href={settingsHref(id)}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          "relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+          active
+            ? "bg-primary-tint font-semibold text-primary before:absolute before:top-1/2 before:left-0 before:h-5 before:w-1 before:-translate-y-1/2 before:rounded-full before:bg-primary"
+            : "text-foreground hover:bg-muted/60",
+        )}
+      >
+        <Icon
+          className={cn(
+            "size-5 shrink-0",
+            active ? "text-primary" : "text-muted-foreground",
+          )}
+        />
+        {title}
+      </Link>
+    </li>
   );
 }

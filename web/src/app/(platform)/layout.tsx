@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { AppFrame } from "@/components/layout/app-frame";
 import { PlatformSidebar } from "@/components/layout/platform-sidebar";
 import { SessionGuard } from "@/components/layout/session-guard";
 import { getCurrentUser } from "@/lib/auth";
@@ -20,7 +21,8 @@ export default async function PlatformLayout({
   return (
     <div className="min-h-screen bg-surface">
       <PlatformSidebar me={me} />
-      <main className="pb-16 md:pb-0 md:pl-60">
+      <AppFrame />
+      <main className="pb-16 md:py-2 md:pr-2 md:pl-60">
         <Container size="default" className="py-6">
           {children}
         </Container>

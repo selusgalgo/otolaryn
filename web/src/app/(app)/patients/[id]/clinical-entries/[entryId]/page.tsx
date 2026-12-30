@@ -233,7 +233,7 @@ export default async function ClinicalEntryDetailPage({
             <PatientClinicalHeader
               summary={clinicalSummary}
               patientId={id}
-              className="sticky top-0 z-20"
+              className="sticky top-0 z-20 md:top-2"
             />
           )}
           {lastVisit && (

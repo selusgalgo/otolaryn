@@ -1,3 +1,4 @@
+import { PencilSquareIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import { DraftBadge } from "@/components/clinical-entries/draft-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -37,7 +38,11 @@ export function DraftsCard({
   return (
     <Card id="borradores" className="scroll-mt-4">
       <CardHeader>
-        <CardTitle className="text-base">
+        <CardTitle
+          icon={PencilSquareIcon}
+          accent="violet"
+          className="text-base"
+        >
           Borradores pendientes ({count})
         </CardTitle>
       </CardHeader>

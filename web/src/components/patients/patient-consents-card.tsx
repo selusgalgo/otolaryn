@@ -1,5 +1,6 @@
 "use client";
 
+import { DocumentCheckIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -216,6 +217,8 @@ export function PatientConsentsCard({
     <Card>
       <CardHeader className="flex flex-row items-center justify-between gap-2">
         <CardTitle
+          icon={DocumentCheckIcon}
+          accent="violet"
           id={CONSENTS_HEADING_ID}
           tabIndex={-1}
           className="scroll-mt-4 text-base focus-visible:outline-none"

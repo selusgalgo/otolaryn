@@ -1,12 +1,13 @@
 "use client";
 
+import { RocketLaunchIcon } from "@heroicons/react/24/outline";
 import { useState, type ReactNode } from "react";
 import { ArrowUpTrayIcon } from "@heroicons/react/24/outline";
 import { NewAppointmentDialog } from "@/components/appointments/new-appointment-dialog";
 import { CreatePatientDialog } from "@/components/patients/create-patient-dialog";
 import { ImportPatientsDialog } from "@/components/patients/import-patients-dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { InsuranceOption } from "@/lib/insurance-options";
 import type { PractitionerOption } from "@/lib/practitioners";
 import type { AntecedenteType } from "@/lib/types";
@@ -52,8 +53,12 @@ export function FirstStepsCard({
     <>
       {show && (
         <Card>
+          <CardHeader>
+            <CardTitle icon={RocketLaunchIcon}>
+              <h2 className="text-base">Tus primeros pasos</h2>
+            </CardTitle>
+          </CardHeader>
           <CardContent className="space-y-3">
-            <h2 className="text-base font-semibold">Tus primeros pasos</h2>
             <ul className="grid gap-3 md:grid-cols-3">
               <Step
                 title="Crea tu primer paciente"

@@ -2,6 +2,8 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
+// Blanca sobre el fondo gris claro de la aplicación, con borde fino y casi
+// sin sombra: lo blanco es siempre «aquí está el contenido».
 function Card({
   className,
   size = "default",
@@ -12,7 +14,7 @@ function Card({
       data-slot="card"
       data-size={size}
       className={cn(
-        "group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl border border-border/60 bg-card py-(--card-spacing) text-sm text-card-foreground shadow-sm [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
+        "group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl border border-border/60 bg-card py-(--card-spacing) text-sm text-card-foreground shadow-xs [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
         className,
       )}
       {...props}
@@ -33,16 +35,59 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
+export type CardAccent = "blue" | "teal" | "violet" | "slate" | "warning";
+
+const ACCENTS: Record<CardAccent, string> = {
+  blue: "bg-mark-blue-soft text-mark-blue",
+  teal: "bg-mark-teal-soft text-mark-teal",
+  violet: "bg-mark-violet-soft text-mark-violet",
+  slate: "bg-mark-slate-soft text-mark-slate",
+  // Solo para lo que está pendiente de hacer.
+  warning: "bg-warning-soft text-warning ring-1 ring-inset ring-warning-line",
+};
+
+// Con `icon`, el título lleva delante el icono del bloque en su color: es lo
+// único que distingue una sección de otra, la tarjeta no cambia de color.
+function CardTitle({
+  className,
+  icon: Icon,
+  accent = "blue",
+  children,
+  ...props
+}: React.ComponentProps<"div"> & {
+  icon?: React.ComponentType<{ className?: string }>;
+  accent?: CardAccent;
+}) {
+  if (Icon) {
+    children = (
+      <>
+        <span
+          aria-hidden
+          data-slot="card-icon"
+          data-accent={accent}
+          className={cn(
+            "grid size-7 shrink-0 place-items-center rounded-lg",
+            ACCENTS[accent],
+          )}
+        >
+          <Icon className="size-4" />
+        </span>
+        <span className="min-w-0">{children}</span>
+      </>
+    );
+  }
   return (
     <div
       data-slot="card-title"
       className={cn(
+        Icon && "flex items-center gap-2",
         "font-heading text-base leading-snug font-semibold tracking-tight group-data-[size=sm]/card:text-sm",
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+    </div>
   );
 }
 
