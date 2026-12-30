@@ -300,6 +300,9 @@ export interface Appointment {
   // detalle: decide si el botón dice «Iniciar», «Seguir» o «Ver consulta».
   // Recepción nunca recibe 'borrador'.
   consultationStatus?: ClinicalEntryStatus | null;
+  // Cómo se dio: a mano, por WhatsApp o, las anteriores a registrarlo,
+  // 'unknown'. Llega en la lista y en el detalle.
+  bookingSource?: "unknown" | "manual" | "whatsapp";
   createdAt: string;
 }
 
