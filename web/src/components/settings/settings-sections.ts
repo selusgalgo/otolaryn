@@ -78,7 +78,7 @@ export const SETTINGS_SECTIONS: {
     id: "security",
     title: "Seguridad",
     description:
-      "Restringir el acceso de los profesionales a ordenadores autorizados.",
+      "La verificación en dos pasos y los ordenadores desde los que pueden entrar los profesionales.",
     icon: LockClosedIcon,
   },
 ];

@@ -9,6 +9,12 @@ export interface TwoFactorResult<T = undefined> {
   data?: T;
 }
 
+// Se gestiona en Mi cuenta y, para quien administra, también en Configuración.
+function refreshStatus() {
+  revalidatePath("/account");
+  revalidatePath("/settings/security");
+}
+
 async function run<T>(call: () => Promise<T>): Promise<TwoFactorResult<T>> {
   try {
     return { data: await call() };
@@ -52,7 +58,7 @@ export async function enableTwoFactorAction(
       body: { code: code.trim() },
     });
     await setSessionToken(accessToken);
-    revalidatePath("/account");
+    refreshStatus();
     return recoveryCodes;
   });
 }
@@ -66,7 +72,7 @@ export async function renewRecoveryCodesAction(
       "/account/two-factor/recovery-codes",
       { method: "POST", body: { code: code.trim() } },
     );
-    revalidatePath("/account");
+    refreshStatus();
     return recoveryCodes;
   });
 }
@@ -83,7 +89,7 @@ export async function disableTwoFactorAction(
       method: "POST",
       body: { password, code: code.trim() },
     });
-    revalidatePath("/account");
+    refreshStatus();
     return undefined;
   });
 }
@@ -93,7 +99,7 @@ export async function forgetTrustedDevicesAction(): Promise<TwoFactorResult> {
     await apiFetch("/account/two-factor/trusted-devices", {
       method: "DELETE",
     });
-    revalidatePath("/account");
+    refreshStatus();
     return undefined;
   });
 }
