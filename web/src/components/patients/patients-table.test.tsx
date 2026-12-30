@@ -72,6 +72,38 @@ describe("lista de pacientes", () => {
     expect(row("Prueba DOS")).not.toHaveTextContent(/aseguradora/i);
   });
 
+  it("la aseguradora tiene su columna en pantallas anchas, y sigue bajo el nombre en las demás", () => {
+    renderTable({
+      patients: [
+        patient("uno", { insuranceEntityId: "i1" }),
+        patient("dos", { insuranceEntityId: null }),
+      ],
+      insuranceOptions: [{ id: "i1", label: "Aseguradora Uno", active: true }],
+    });
+    const header = screen.getByRole("columnheader", { name: "Aseguradora" });
+    expect(header).toHaveClass("hidden", "xl:table-cell");
+    // La columna va justo después del nombre.
+    const headers = screen.getAllByRole("columnheader");
+    const index = headers.indexOf(header);
+    expect(headers[index - 1]).toHaveTextContent("Nombre");
+    const cellOf = (name: string) =>
+      within(row(name)).getAllByRole("cell")[index];
+    expect(cellOf("Prueba UNO")).toHaveTextContent(/^Aseguradora Uno$/);
+    expect(cellOf("Prueba UNO")).toHaveClass("hidden", "xl:table-cell");
+    expect(cellOf("Prueba DOS")).toHaveTextContent(/^-$/);
+    // Donde no cabe la columna, debajo del nombre.
+    expect(
+      within(row("Prueba UNO")).getByText("Aseguradora:").closest("div"),
+    ).toHaveClass("xl:hidden");
+  });
+
+  it("sin la lista de aseguradoras no hay columna", () => {
+    renderTable();
+    expect(
+      screen.queryByRole("columnheader", { name: "Aseguradora" }),
+    ).toBeNull();
+  });
+
   it("marcar la casilla o abrir las acciones no lleva a la ficha", () => {
     renderTable();
     const cells = within(row("Prueba UNO"));
