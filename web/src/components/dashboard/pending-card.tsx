@@ -3,7 +3,6 @@
 import {
   ArrowsRightLeftIcon,
   ChatBubbleLeftRightIcon,
-  ChevronRightIcon,
   ClipboardDocumentCheckIcon,
   ClockIcon,
   PencilSquareIcon,
@@ -15,12 +14,13 @@ import Link from "next/link";
 import { OutsideScheduleList } from "@/components/appointments/outside-schedule-notice";
 import { UnclosedAppointmentsList } from "@/components/appointments/unclosed-appointments-notice";
 import {
-  HOME_ROW,
-  HomeCard,
+  ROW_LINK,
+  RowChevron,
   RowText,
   TintIcon,
-} from "@/components/dashboard/home-card";
+} from "@/components/ui/icon-row";
 import {
+  Card,
   CardContent,
   CardHeader,
   CardTitle,
@@ -89,10 +89,7 @@ function RowContent({
         detail={detail}
       />{" "}
       <span className="sr-only">{action}</span>
-      <ChevronRightIcon
-        aria-hidden
-        className="size-5 shrink-0 text-muted-foreground"
-      />
+      <RowChevron />
     </>
   );
 }
@@ -139,7 +136,7 @@ export function PendingCard({
   const nothing =
     links.length === 0 && unclosed.total === 0 && outside.length === 0;
   return (
-    <HomeCard>
+    <Card>
       <CardHeader>
         <CardTitle>
           <h2 className="text-base">{title}</h2>
@@ -154,7 +151,7 @@ export function PendingCard({
           <ul aria-label={title} className="divide-y">
             {links.map(({ key, href, ...row }) => (
               <li key={key}>
-                <Link href={href} className={HOME_ROW}>
+                <Link href={href} className={ROW_LINK}>
                   <RowContent look={key} {...row} />
                 </Link>
               </li>
@@ -165,7 +162,7 @@ export function PendingCard({
                   type="button"
                   aria-haspopup="dialog"
                   onClick={() => setDialog("outside")}
-                  className={HOME_ROW}
+                  className={ROW_LINK}
                 >
                   <RowContent
                     look="outside"
@@ -187,7 +184,7 @@ export function PendingCard({
                   type="button"
                   aria-haspopup="dialog"
                   onClick={() => setDialog("unclosed")}
-                  className={HOME_ROW}
+                  className={ROW_LINK}
                 >
                   <RowContent
                     look="unclosed"
@@ -230,6 +227,6 @@ export function PendingCard({
           <p>No queda ninguna cita por recolocar.</p>
         )}
       </ListDialog>
-    </HomeCard>
+    </Card>
   );
 }

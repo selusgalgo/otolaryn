@@ -48,11 +48,11 @@ export function WhatsappHoursFields({ features }: { features: Features }) {
       <div hidden={!restrict} className="grid gap-3">
         {hours.map((range) => (
           <div
-            className="grid gap-2 rounded-md border bg-background p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:items-end"
+            className="grid gap-2 rounded-md border bg-background p-3 sm:flex sm:items-end"
             key={range.id}
           >
             <input type="hidden" name="rangeId" value={range.id} />
-            <div className="grid gap-2">
+            <div className="grid gap-2 sm:flex-1">
               <Label htmlFor={`weekday-${range.id}`}>Día</Label>
               <NativeSelect
                 id={`weekday-${range.id}`}

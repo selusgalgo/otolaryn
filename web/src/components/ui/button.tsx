@@ -13,7 +13,7 @@ const buttonVariants = cva(
         // highlight at rest, and on hover the lighter brand blue, a
         // blue-tinted glow and a 1px lift.
         default:
-          "bg-primary text-primary-foreground shadow-[0_1px_2px_rgba(0,34,176,0.15),inset_0_1px_0_rgba(255,255,255,0.15)] hover:-translate-y-px hover:bg-primary-hover hover:shadow-[0_10px_24px_-10px_rgba(51,102,255,0.6)]",
+          "bg-primary text-primary-foreground shadow-button hover:-translate-y-px hover:bg-primary-hover hover:shadow-button-hover",
         outline:
           "border-input bg-background hover:border-primary-hover hover:text-primary aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
         secondary:

@@ -1,18 +1,18 @@
 import {
   CalendarDaysIcon,
-  ChevronRightIcon,
   ClockIcon,
   UserGroupIcon,
   UserPlusIcon,
 } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import {
-  HOME_ROW,
-  HomeCard,
+  ROW_LINK,
+  RowChevron,
   RowText,
   TintIcon,
-} from "@/components/dashboard/home-card";
+} from "@/components/ui/icon-row";
 import {
+  Card,
   CardContent,
   CardHeader,
   CardTitle,
@@ -54,7 +54,7 @@ const LINKS: {
 // A dónde va más a menudo quien administra la clínica.
 export function QuickLinks() {
   return (
-    <HomeCard>
+    <Card>
       <CardHeader>
         <CardTitle>
           <h2 className="text-base">Accesos rápidos</h2>
@@ -64,18 +64,15 @@ export function QuickLinks() {
         <ul aria-label="Accesos rápidos">
           {LINKS.map(({ label, href, icon, tint }) => (
             <li key={href}>
-              <Link href={href} className={HOME_ROW}>
+              <Link href={href} className={ROW_LINK}>
                 <TintIcon icon={icon} tint={tint} />
                 <RowText title={label} />
-                <ChevronRightIcon
-                  aria-hidden
-                  className="size-5 shrink-0 text-muted-foreground"
-                />
+                <RowChevron />
               </Link>
             </li>
           ))}
         </ul>
       </CardContent>
-    </HomeCard>
+    </Card>
   );
 }

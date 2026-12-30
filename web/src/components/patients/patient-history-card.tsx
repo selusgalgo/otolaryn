@@ -50,7 +50,7 @@ function Row({
   action: ReactNode;
 }) {
   return (
-    <li className="relative grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 px-4 py-3 hover:bg-muted/40 has-[[aria-current=true]]:bg-info-soft sm:grid-cols-[7rem_minmax(0,1fr)_auto]">
+    <li className="relative grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 px-(--card-spacing) py-3 hover:bg-muted/40 has-[[aria-current=true]]:bg-info-soft sm:grid-cols-[7rem_minmax(0,1fr)_auto]">
       <div className="col-start-1 font-medium whitespace-nowrap tabular-nums">
         {date}
       </div>
@@ -282,7 +282,7 @@ export function PatientHistoryCard({
 
   return (
     <Card id="historia" className="scroll-mt-24 gap-0 pb-0">
-      <CardHeader className="flex flex-wrap items-baseline justify-between gap-x-4 pb-4">
+      <CardHeader className="flex flex-wrap items-baseline justify-between gap-x-4 pb-(--card-spacing)">
         <CardTitle icon={ClipboardDocumentListIcon}>
           <h2 className="text-base">Historia</h2>
         </CardTitle>
@@ -296,12 +296,14 @@ export function PatientHistoryCard({
           <section aria-labelledby="proximas-citas" className="border-t">
             <h3
               id="proximas-citas"
-              className="px-4 pt-3 text-sm font-medium tracking-normal"
+              className="px-(--card-spacing) pt-3 text-sm font-medium tracking-normal"
             >
               Próximas citas
             </h3>
             {upcoming.length === 0 ? (
-              <p className="px-4 pb-3 text-muted-foreground">Ninguna.</p>
+              <p className="px-(--card-spacing) pb-3 text-muted-foreground">
+                Ninguna.
+              </p>
             ) : (
               <ul className="divide-y">
                 {upcoming.map((a) => (
@@ -314,7 +316,7 @@ export function PatientHistoryCard({
         <section aria-label="Consultas y citas anteriores" className="border-t">
           {items.length === 0 ? (
             <EmptyState
-              className="p-4"
+              className="p-(--card-spacing)"
               title={
                 appointments
                   ? "Sin consultas ni citas anteriores."
@@ -343,14 +345,14 @@ export function PatientHistoryCard({
           )}
         </section>
         {notes.length > 0 && (
-          <p className="border-t px-4 py-3 text-xs text-muted-foreground">
+          <p className="border-t px-(--card-spacing) py-3 text-xs text-muted-foreground">
             {notes.join(" ")}
           </p>
         )}
         {pages > 1 && (
           <nav
             aria-label="Páginas de la historia"
-            className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3"
+            className="flex flex-wrap items-center justify-between gap-3 border-t px-(--card-spacing) py-3"
           >
             <span className="text-muted-foreground">
               Página {entries.page} de {pages}

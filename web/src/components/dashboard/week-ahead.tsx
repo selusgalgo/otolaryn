@@ -1,7 +1,6 @@
 import { CalendarDaysIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
-import { HomeCard } from "@/components/dashboard/home-card";
-import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { agendaHref } from "@/lib/agenda-period";
 import { parseDateKey } from "@/lib/calendar-grid";
 import type { DayAhead } from "@/lib/home-day";
@@ -27,7 +26,7 @@ export function WeekAhead({
 }) {
   const busiest = Math.max(1, ...days.map((day) => day.count));
   return (
-    <HomeCard>
+    <Card>
       <CardHeader>
         <CardTitle icon={CalendarDaysIcon} accent="sky">
           <h2 className="text-base">Próximos 7 días</h2>
@@ -80,6 +79,6 @@ export function WeekAhead({
           Ver el mes en la Agenda
         </Link>
       </CardContent>
-    </HomeCard>
+    </Card>
   );
 }

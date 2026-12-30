@@ -1,5 +1,5 @@
-import { HomeCard } from "@/components/dashboard/home-card";
 import {
+  Card,
   CardContent,
   CardDescription,
   CardHeader,
@@ -17,7 +17,7 @@ const MAX_LABELS = 10;
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <HomeCard>
+    <Card>
       <CardHeader>
         <CardTitle>
           <h2 className="text-base">{TITLE}</h2>
@@ -25,7 +25,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         <CardDescription>{LEGEND}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">{children}</CardContent>
-    </HomeCard>
+    </Card>
   );
 }
 

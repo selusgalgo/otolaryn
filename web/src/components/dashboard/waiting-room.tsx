@@ -1,11 +1,11 @@
 "use client";
 
+import { Card } from "@/components/ui/card";
 import { useState } from "react";
 import { AppointmentList } from "@/components/appointments/appointment-list";
 import { useAppointmentPanel } from "@/components/appointments/appointment-panel";
 import type { AppointmentTools } from "@/components/appointments/appointment-row-actions";
 import { Button } from "@/components/ui/button";
-import { HomeCard } from "@/components/dashboard/home-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { waitingGroup, type WaitingGroup } from "@/lib/home-day";
 import type { AgendaAppointment } from "@/lib/types";
@@ -33,8 +33,8 @@ export function WaitingRoom({
     ? appointments.filter((a) => waitingGroup(a.status) === filter)
     : appointments;
   return (
-    <HomeCard className="gap-0 overflow-hidden py-0">
-      <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 border-b px-5 py-3">
+    <Card className="gap-0 overflow-hidden py-0">
+      <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 border-b px-(--card-spacing) py-3">
         <h2 className="text-base font-semibold">Pacientes de hoy</h2>
         {filter && (
           <Button
@@ -48,7 +48,7 @@ export function WaitingRoom({
         )}
       </div>
       {appointments.length === 0 ? (
-        <EmptyState className="p-5" title="Hoy no hay citas." />
+        <EmptyState className="p-(--card-spacing)" title="Hoy no hay citas." />
       ) : (
         <>
           <div
@@ -85,7 +85,10 @@ export function WaitingRoom({
             ))}
           </div>
           {shown.length === 0 ? (
-            <EmptyState className="p-5" title="Nadie ahora mismo." />
+            <EmptyState
+              className="p-(--card-spacing)"
+              title="Nadie ahora mismo."
+            />
           ) : (
             <AppointmentList
               label="Citas de hoy"
@@ -93,12 +96,11 @@ export function WaitingRoom({
               tools={tools}
               showPractitioner
               onOpen={open}
-              rowClassName="px-5"
             />
           )}
         </>
       )}
       {panel}
-    </HomeCard>
+    </Card>
   );
 }

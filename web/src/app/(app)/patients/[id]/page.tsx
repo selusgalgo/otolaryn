@@ -309,7 +309,7 @@ export default async function PatientDetailPage({
             />
 
             <Card className="gap-0 pb-0">
-              <CardHeader className="flex flex-wrap items-center justify-between gap-x-4 pb-4">
+              <CardHeader className="flex flex-wrap items-center justify-between gap-x-4 pb-(--card-spacing)">
                 <CardTitle icon={HeartIcon} accent="sky">
                   <h2 className="text-base">Datos clínicos</h2>
                 </CardTitle>

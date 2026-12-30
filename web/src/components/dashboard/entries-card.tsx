@@ -1,8 +1,7 @@
 import { DocumentTextIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { HomeCard } from "@/components/dashboard/home-card";
-import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatInClinicTimeZone } from "@/lib/clinic-time";
 import type { TodayDashboard } from "@/lib/types";
 import { stripHtml, truncateText } from "@/lib/utils";
@@ -19,7 +18,7 @@ export function EntriesCard({
   entries: NonNullable<TodayDashboard["clinicalEntries"]>;
 }) {
   return (
-    <HomeCard>
+    <Card>
       <CardHeader>
         <CardTitle icon={DocumentTextIcon} className="text-base">
           {title}
@@ -60,6 +59,6 @@ export function EntriesCard({
           </ul>
         )}
       </CardContent>
-    </HomeCard>
+    </Card>
   );
 }

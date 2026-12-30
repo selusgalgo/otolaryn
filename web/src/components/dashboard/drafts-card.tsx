@@ -1,8 +1,7 @@
 import { PencilSquareIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import { DraftBadge } from "@/components/clinical-entries/draft-badge";
-import { HomeCard } from "@/components/dashboard/home-card";
-import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   canWriteDraft,
   responsibleLabel,
@@ -37,7 +36,7 @@ export function DraftsCard({
   const count = groups.reduce((sum, group) => sum + group.drafts.length, 0);
   if (count === 0) return null;
   return (
-    <HomeCard id="borradores" className="scroll-mt-4">
+    <Card id="borradores" className="scroll-mt-4">
       <CardHeader>
         <CardTitle icon={PencilSquareIcon} accent="lilac" className="text-base">
           Borradores pendientes ({count})
@@ -95,6 +94,6 @@ export function DraftsCard({
           </section>
         ))}
       </CardContent>
-    </HomeCard>
+    </Card>
   );
 }

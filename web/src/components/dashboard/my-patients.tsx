@@ -8,16 +8,12 @@ import { AppointmentNextButton } from "@/components/appointments/appointment-nex
 import { useAppointmentPanel } from "@/components/appointments/appointment-panel";
 import type { AppointmentTools } from "@/components/appointments/appointment-row-actions";
 import { Button } from "@/components/ui/button";
-import {
-  HOME_MAIN,
-  HOME_SPOT,
-  HomeCard,
-} from "@/components/dashboard/home-card";
+import { HOME_MAIN, HOME_SPOT } from "@/components/dashboard/home-grid";
 import {
   ON_NAVY_PRIMARY,
   SPOTLIGHT,
 } from "@/components/dashboard/spotlight-card";
-import { CardContent } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { agendaHref } from "@/lib/agenda-period";
 import { daySummary } from "@/lib/appointment-next-step";
@@ -166,7 +162,7 @@ export function MyPatients({
       )}
       <div className={HOME_MAIN}>
         {!next && (
-          <HomeCard>
+          <Card>
             <CardContent>
               {total > 0 ? (
                 <EmptyState title="Has terminado por hoy">
@@ -186,11 +182,11 @@ export function MyPatients({
                 />
               )}
             </CardContent>
-          </HomeCard>
+          </Card>
         )}
         {rest.length > 0 && (
-          <HomeCard className="gap-0 overflow-hidden py-0">
-            <div className="border-b px-5 py-4">
+          <Card className="gap-0 overflow-hidden py-0">
+            <div className="border-b px-(--card-spacing) py-4">
               <h2 className="text-base font-semibold">
                 {next
                   ? "El resto de tus pacientes de hoy"
@@ -206,9 +202,8 @@ export function MyPatients({
               tools={tools}
               showPractitioner={false}
               onOpen={open}
-              rowClassName="px-5"
             />
-          </HomeCard>
+          </Card>
         )}
         {children}
         {panel}

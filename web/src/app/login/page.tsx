@@ -83,7 +83,7 @@ export default function LoginPage() {
 
   return (
     // Same soft blue glow from the top as the Mederi website's hero.
-    <div className="flex min-h-screen flex-col items-center justify-center bg-surface bg-[radial-gradient(ellipse_80%_60%_at_50%_0%,rgba(51,102,255,0.12),transparent_70%)] p-4">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-surface backdrop-glow p-4">
       <div className="w-full max-w-sm">
         {/* eslint-disable-next-line @next/next/no-img-element -- static local SVG, next/image adds no value here */}
         <img
