@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { AgendaNewAppointment } from "@/components/appointments/agenda-new-appointment";
 import { AgendaViewSwitch } from "@/components/appointments/agenda-view-switch";
 import { MonthAgenda } from "@/components/appointments/month-agenda";
 import { TimeAgenda } from "@/components/appointments/time-agenda";
@@ -145,7 +146,15 @@ export default async function AppointmentsPage({
             </span>
           )
         }
-        actions={<AgendaViewSwitch current={view} todayKey={todayKey} />}
+        actions={
+          <>
+            <AgendaViewSwitch current={view} todayKey={todayKey} />
+            <AgendaNewAppointment
+              practitioners={practitioners}
+              todayKey={todayKey}
+            />
+          </>
+        }
       />
 
       <OutsideScheduleNotice appointments={outsideSchedule} />
