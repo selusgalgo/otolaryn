@@ -107,7 +107,12 @@ function ListDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85vh] flex-col overflow-y-auto sm:max-w-[min(64rem,calc(100%-2rem))]">
+      <DialogContent
+        // Al título: lo primero de la lista es «Completada», que cierra la
+        // cita de la primera fila.
+        initialFocus="title"
+        className="flex max-h-[85vh] flex-col overflow-y-auto sm:max-w-[min(64rem,calc(100%-2rem))]"
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>

@@ -72,6 +72,9 @@ export function NewAppointmentDialog({
         </Button>
       </DialogTrigger>
       <DialogContent
+        // Al título: mientras cargan los huecos lo único enfocable era
+        // «Cerrar».
+        initialFocus="title"
         className={cn(
           "flex max-h-[90vh] flex-col overflow-hidden",
           step === "slot"

@@ -67,7 +67,12 @@ export function SignConsultationDialog({
 
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-2xl">
+      <DialogContent
+        // Al título: lo primero del diálogo puede ser «Sin alergias
+        // conocidas», que anota en la ficha con un solo Intro.
+        initialFocus="title"
+        className="flex max-h-[90vh] flex-col sm:max-w-2xl"
+      >
         <DialogHeader>
           <DialogTitle>¿Finalizar y firmar la consulta?</DialogTitle>
           <DialogDescription>

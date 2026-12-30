@@ -171,6 +171,32 @@ describe("ClinicalEntryForm — Finalizar y firmar", () => {
     );
   });
 
+  // Revisión de UX (bloque A3): el resumen abría con el foco en «Sin alergias
+  // conocidas», y un Intro de más lo anotaba en la ficha.
+  it("el resumen abre con el foco en el título, no en «Sin alergias conocidas»", async () => {
+    renderForm({
+      currentUserId: "u1",
+      patientId: "p1",
+      patientAllergies: {
+        drugAllergies: null,
+        drugAllergiesStatus: "sin_preguntar",
+        drugAllergiesReviewedAt: null,
+      },
+    });
+    fireEvent.click(signButton());
+    const dialog = within(await screen.findByRole("dialog"));
+    await waitFor(() =>
+      expect(
+        dialog.getByRole("heading", {
+          name: "¿Finalizar y firmar la consulta?",
+        }),
+      ).toHaveFocus(),
+    );
+    expect(
+      dialog.getByRole("button", { name: "Sin alergias conocidas" }),
+    ).not.toHaveFocus();
+  });
+
   it("se contesta desde el resumen, sin firmar con la alergia a medias", async () => {
     const action = renderForm({
       currentUserId: "u1",
