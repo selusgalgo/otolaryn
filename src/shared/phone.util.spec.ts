@@ -37,6 +37,19 @@ describe('teléfono a medias', () => {
     (phone) => expect(isIncompletePhone(phone)).toBe(true),
   );
 
+  // Escrito con letras no hay número al que llamar: se guardaba tal cual.
+  it.each(['abc', '6OO111222', 'no tiene', '600 111 (hija)'])(
+    'también «%s», aunque lleve letras',
+    (phone) => expect(isIncompletePhone(phone)).toBe(true),
+  );
+
+  it('una anotación junto a un número completo se sigue admitiendo', () => {
+    expect(isIncompletePhone('600 111 222 (hija)')).toBe(false);
+    expect(() => assertCompletePhone('abc', null)).toThrow(/incompleto/);
+    // La ficha antigua que ya lo tenía así se puede seguir editando.
+    expect(() => assertCompletePhone('abc', 'abc')).not.toThrow();
+  });
+
   it.each([
     '600 123 123',
     '+34 954 123 456',

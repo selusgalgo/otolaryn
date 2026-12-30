@@ -115,10 +115,10 @@ describe("Pacientes de hoy", () => {
     expect(nameColumn).not.toHaveClass("min-w-0");
   });
 
-  it("un clic en «Ha llegado» guarda el estado", () => {
+  it("un clic en «Marcar llegada» guarda el estado", () => {
     renderRoom([cita("1", "scheduled")]);
     fireEvent.click(
-      screen.getByRole("button", { name: "Ha llegado: Paciente 1" }),
+      screen.getByRole("button", { name: "Marcar llegada: Paciente 1" }),
     );
     expect(setStatus).toHaveBeenCalledWith("1", "arrived");
   });

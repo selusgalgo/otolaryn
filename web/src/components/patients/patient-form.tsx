@@ -215,6 +215,8 @@ export function PatientForm({
         <Input
           id="phone"
           name="phone"
+          type="tel"
+          inputMode="tel"
           defaultValue={initialValues?.phone ?? prefill?.phone ?? ""}
           onChange={(event) =>
             setIdentity((current) => ({
@@ -408,6 +410,8 @@ export function PatientForm({
         <Input
           id="phone2"
           name="phone2"
+          type="tel"
+          inputMode="tel"
           defaultValue={initialValues?.phone2 ?? ""}
           disabled={pending}
           aria-invalid={!!fieldErrors.phone2}

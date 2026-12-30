@@ -44,8 +44,8 @@ describe("el paso siguiente de una cita", () => {
   });
 
   it.each([
-    ["scheduled", "Ha llegado"],
-    ["confirmed", "Ha llegado"],
+    ["scheduled", "Marcar llegada"],
+    ["confirmed", "Marcar llegada"],
     ["arrived", "Pasar a consulta"],
     ["in_consultation", "Completada"],
     ["completed", null],

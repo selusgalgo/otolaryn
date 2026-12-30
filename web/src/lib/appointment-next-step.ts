@@ -34,11 +34,16 @@ export type NextStep =
   | { kind: "status"; to: AppointmentStatus; label: string; highlight: boolean }
   | { kind: "consultation"; label: string; highlight: boolean };
 
-// Lo que dice el botón de cada cambio de estado.
+// Lo que dice el botón de cada cambio de estado: lo que va a hacer, con su
+// verbo. «Ha llegado» es el estado en que queda; como botón, junto a la
+// etiqueta de otra cita que ya dice «Ha llegado», parecía que ya había llegado.
+const STEP_LABELS: Partial<Record<AppointmentStatus, string>> = {
+  arrived: "Marcar llegada",
+  in_consultation: "Pasar a consulta",
+};
+
 export function statusStepLabel(to: AppointmentStatus): string {
-  return to === "in_consultation"
-    ? "Pasar a consulta"
-    : APPOINTMENT_STATUS_LABELS[to];
+  return STEP_LABELS[to] ?? APPOINTMENT_STATUS_LABELS[to];
 }
 
 type StepAppointment = Pick<

@@ -473,6 +473,8 @@ export function PatientDataCard({
               <Input
                 id="phone"
                 name="phone"
+                type="tel"
+                inputMode="tel"
                 defaultValue={patient.phone ?? ""}
                 required={!!patient.phone}
                 disabled={pending}
@@ -488,6 +490,8 @@ export function PatientDataCard({
               <Input
                 id="phone2"
                 name="phone2"
+                type="tel"
+                inputMode="tel"
                 defaultValue={patient.phone2 ?? ""}
                 disabled={pending}
                 {...errorProps("phone2", fieldErrors.phone2)}
