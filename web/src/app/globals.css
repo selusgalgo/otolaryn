@@ -113,6 +113,98 @@
   --shadow-lg:
     0 8px 16px -8px rgba(2, 35, 65, 0.08),
     0 30px 60px -30px rgba(0, 34, 176, 0.3);
+  /* El botón principal: un brillo interior en reposo y, al pasar, el
+     resplandor azul de los botones de la web de Mederi. */
+  --shadow-button:
+    0 1px 2px rgba(0, 34, 176, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  --shadow-button-hover: 0 10px 24px -10px rgba(51, 102, 255, 0.6);
+  /* El marco de la aplicación (ver AppFrame): una sombra enorme alrededor
+     del hueco redondeado del espacio de trabajo. */
+  --shadow-frame: 0 0 0 100vmax var(--nav);
+}
+
+/* Estilos con nombre: lo que no cabe en una clase de Tailwind se define aquí
+   una vez y los componentes lo usan por su nombre. En los componentes no se
+   escriben colores, degradados ni sombras a mano (lo vigila
+   lib/no-hardcoded-styles.test.ts). */
+
+/* Las dos columnas de Inicio en el ordenador: lo de hoy y, a la derecha, una
+   columna fija. La primera fila mide lo que lo destacado y la segunda se
+   lleva el resto. */
+@utility home-columns {
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  grid-template-rows: auto 1fr;
+}
+
+/* Una fila que se pulsa entera: sobresale 8 px a cada lado de su lista para
+   que el fondo al pasar el ratón no quede pegado al texto. */
+@utility row-bleed {
+  margin-inline: calc(var(--spacing) * -2);
+  width: calc(100% + var(--spacing) * 4);
+}
+
+/* El botón blanco de un interruptor (ver Switch): un fondo que se desplaza
+   al marcarlo, sin elementos añadidos. */
+@utility switch-knob {
+  background-image: radial-gradient(
+    circle closest-side,
+    var(--white) 92%,
+    transparent
+  );
+  background-size: calc(var(--spacing) * 5) calc(var(--spacing) * 5);
+  background-position: calc(var(--spacing) * 0.5) center;
+  background-repeat: no-repeat;
+  transition-property: background-color, background-position;
+
+  &:checked {
+    background-position: calc(100% - var(--spacing) * 0.5) center;
+  }
+}
+
+/* El resplandor azul de la parte de arriba del inicio de sesión, como el de
+   la web de Mederi. */
+@utility backdrop-glow {
+  background-image: radial-gradient(
+    ellipse 80% 60% at 50% 0%,
+    color-mix(in srgb, var(--primary-hover) 12%, transparent),
+    transparent 70%
+  );
+}
+
+/* Agenda por horas: una línea al empezar cada hora. Lo que mide una hora lo
+   pone el componente en --hour-height, porque con ella coloca las citas. */
+@utility hour-lines {
+  background-image: linear-gradient(
+    to bottom,
+    var(--border) 1px,
+    transparent 1px
+  );
+  background-size: 100% var(--hour-height);
+}
+
+/* Cuadrante de profesionales: lo que no es «pasa consulta» va rayado, para
+   no depender solo del color. */
+@utility hatch-partial {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 3px,
+    var(--warning-strong) 3px 6px
+  );
+}
+@utility hatch-absent {
+  background-color: var(--warning-strong);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 4px,
+    color-mix(in srgb, var(--white) 35%, transparent) 4px 6px
+  );
+}
+@utility hatch-closure {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 3px,
+    color-mix(in srgb, var(--dark) 15%, transparent) 3px 6px
+  );
 }
 
 :root {
@@ -188,6 +280,10 @@
   --chart-4: #022341;
   --chart-5: #c7d4ff;
   --radius: 0.75rem;
+  /* El relleno de todas las tarjetas (20 px) y de lo que va dentro a sangre:
+     listas de citas, filas de la ficha. Las tarjetas pequeñas lo reducen más
+     abajo. */
+  --card-spacing: calc(var(--spacing) * 5);
   --sidebar: var(--white);
   --sidebar-foreground: var(--dark);
   --sidebar-primary: var(--nav);
@@ -266,6 +362,9 @@
   }
   html {
     @apply font-sans;
+  }
+  [data-slot="card"][data-size="sm"] {
+    --card-spacing: calc(var(--spacing) * 3);
   }
   h1,
   h2,

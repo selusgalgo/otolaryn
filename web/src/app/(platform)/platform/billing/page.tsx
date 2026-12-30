@@ -1,3 +1,4 @@
+import { BanknotesIcon, ShieldCheckIcon } from "@heroicons/react/24/outline";
 import {
   Card,
   CardContent,
@@ -54,7 +55,9 @@ export default async function BillingPage() {
       )}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Acreedor SEPA</CardTitle>
+          <CardTitle icon={BanknotesIcon} accent="blue" className="text-base">
+            Acreedor SEPA
+          </CardTitle>
           <CardDescription>
             Aparecen como acreedor en todas las órdenes de domiciliación que se
             generan para las clínicas.
@@ -70,7 +73,9 @@ export default async function BillingPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Certificado digital</CardTitle>
+          <CardTitle icon={ShieldCheckIcon} accent="blue" className="text-base">
+            Certificado digital
+          </CardTitle>
           <CardDescription>
             Con él se firma automáticamente cada orden de domiciliación antes de
             enviarla a la clínica.

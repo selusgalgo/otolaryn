@@ -21,13 +21,11 @@ function AppointmentListItem({
   tools,
   showPractitioner,
   onOpen,
-  className,
 }: {
   appointment: AgendaAppointment;
   tools: AppointmentTools;
   showPractitioner: boolean;
   onOpen: (id: string) => void;
-  className?: string;
 }) {
   const time = clinicTimeInputValue(appointment.scheduledAt);
   const patientName = appointment.patientName ?? "Paciente dado de baja";
@@ -38,9 +36,8 @@ function AppointmentListItem({
     // cubre la fila con un pseudo-elemento y lo demás va por encima (z-10).
     <li
       className={cn(
-        "relative flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm hover:bg-muted/50",
+        "relative flex flex-wrap items-center gap-x-4 gap-y-2 px-(--card-spacing) py-3 text-sm hover:bg-muted/50",
         appointment.status === "cancelled" && "opacity-60",
-        className,
       )}
     >
       <AppointmentLink
@@ -116,15 +113,12 @@ export function AppointmentList({
   showPractitioner,
   onOpen,
   label,
-  rowClassName,
 }: {
   appointments: AgendaAppointment[];
   tools: AppointmentTools;
   showPractitioner: boolean;
   onOpen: (id: string) => void;
   label: string;
-  // Inicio da más aire a sus tarjetas que la Agenda.
-  rowClassName?: string;
 }) {
   const rows = [...appointments].sort(
     (a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt),
@@ -138,7 +132,6 @@ export function AppointmentList({
           tools={tools}
           showPractitioner={showPractitioner}
           onOpen={onOpen}
-          className={rowClassName}
         />
       ))}
     </ul>

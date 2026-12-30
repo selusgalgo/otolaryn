@@ -1,9 +1,7 @@
 import { Suspense } from "react";
 import {
-  CalendarDaysIcon,
   ChatBubbleLeftRightIcon,
   PencilSquareIcon,
-  UsersIcon,
 } from "@heroicons/react/24/outline";
 import { redirect } from "next/navigation";
 import type { AppointmentTools } from "@/components/appointments/appointment-row-actions";
@@ -19,11 +17,8 @@ import {
   HOME_GRID,
   HOME_MAIN,
   HOME_SPOT,
-} from "@/components/dashboard/home-card";
-import {
-  HomeFigures,
-  type HomeFigure,
-} from "@/components/dashboard/home-figures";
+} from "@/components/dashboard/home-grid";
+import { HomeFigures } from "@/components/dashboard/home-figures";
 import { HomeViewSwitch } from "@/components/dashboard/home-view-switch";
 import { MyPatients } from "@/components/dashboard/my-patients";
 import {
@@ -60,21 +55,21 @@ import { parseDateKey } from "@/lib/calendar-grid";
 import {
   clinicDateInputValue,
   clinicLocalToUtcIso,
-  clinicTimeInputValue,
   formatInClinicTimeZone,
 } from "@/lib/clinic-time";
 import { canWriteDraft, responsibleLabel } from "@/lib/consultation-people";
 import { isDoctor, withHonorific } from "@/lib/doctor-name";
 import {
   appointmentsOn,
+  dayFigures,
   daysAhead,
   draftsToSign,
   groupDrafts,
   nextFreeSlots,
+  oldestVisit,
   practitionersToday,
   unconfirmedNextDay,
   upcomingDays,
-  waitingGroup,
 } from "@/lib/home-day";
 import { homeViews, resolveHomeView, type HomeView } from "@/lib/home-view";
 import { getInsuranceOptions } from "@/lib/insurance";
@@ -360,73 +355,20 @@ export default async function DashboardPage({
       : null;
 
   const search = { practitioners, insuranceOptions, canBook: canSeeAgenda };
-  const { total, done, next: nextAppointment } = daySummary(today);
+  const { total } = daySummary(today);
 
-  // Las cifras de arriba, solo con lo que ya se sabe de hoy. Recepción no ve
-  // borradores y, sin agenda, no hay citas que contar.
-  const inGroup = (group: "waiting" | "inside") =>
-    today.filter((a) => waitingGroup(a.status) === group).length;
-  const inside = inGroup("inside");
+  // Las cifras de arriba: qué ve cada perfil se decide aquí y se cuenta en
+  // lib/home-day.
   const toSign = view === "clinic" ? drafts : draftsToSign(drafts, userId);
-  const oldestToSign = toSign.length
-    ? toSign.reduce((a, b) => (a.visitDate <= b.visitDate ? a : b))
-    : null;
-  const figures: HomeFigure[] = [
-    ...(canSeeAgenda
-      ? [
-          {
-            key: "today",
-            label: "Citas de hoy",
-            value: total,
-            hint:
-              done > 0
-                ? `${done} ${done === 1 ? "atendida" : "atendidas"}`
-                : nextAppointment
-                  ? `La próxima, a las ${clinicTimeInputValue(nextAppointment.scheduledAt)}`
-                  : undefined,
-            tint: "blue" as const,
-            icon: CalendarDaysIcon,
-          },
-          {
-            key: "waiting",
-            label: "En sala de espera",
-            value: inGroup("waiting"),
-            hint: inside > 0 ? `${inside} en consulta` : undefined,
-            tint: "sky" as const,
-            icon: UsersIcon,
-          },
-        ]
-      : []),
-    ...(view !== "desk"
-      ? [
-          {
-            key: "drafts",
-            label:
-              view === "clinic"
-                ? "Borradores sin firmar"
-                : "Borradores por firmar",
-            value: toSign.length,
-            hint: oldestToSign
-              ? `El más antiguo, del ${longDay(oldestToSign.visitDate)}`
-              : undefined,
-            tint: "lilac" as const,
-            icon: PencilSquareIcon,
-          },
-        ]
-      : []),
-    ...(unread !== null
-      ? [
-          {
-            key: "whatsapp",
-            label: "WhatsApp sin leer",
-            value: unread,
-            hint: "Novedades de reservas",
-            tint: "sand" as const,
-            icon: ChatBubbleLeftRightIcon,
-          },
-        ]
-      : []),
-  ];
+  const oldestToSign = oldestVisit(toSign);
+  const figures = dayFigures({
+    today,
+    toSign,
+    unread,
+    showAgenda: canSeeAgenda,
+    showDrafts: view !== "desk",
+    clinicWide: view === "clinic",
+  });
 
   // Lo más importante del día, en la tarjeta azul marino. En «Mis pacientes»
   // es el paciente siguiente y lo pinta MyPatients. Sin nada que destacar, no

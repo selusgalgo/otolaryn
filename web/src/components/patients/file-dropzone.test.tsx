@@ -88,6 +88,32 @@ describe("FileDropzone", () => {
     ]);
   });
 
+  it("collapsed: the drop area is hidden but the field stays, and a refused file still says why", () => {
+    const onFileSelected = vi.fn();
+    const inputRef = { current: null as HTMLInputElement | null };
+    render(
+      <FileDropzone
+        id="logo"
+        accept="image/png"
+        collapsed
+        inputRef={inputRef}
+        onFileSelected={onFileSelected}
+      />,
+    );
+    expect(screen.getByText(/Arrastra un fichero aquí/)).not.toBeVisible();
+    // Quien la usa abre el campo con su propio botón.
+    expect(inputRef.current).toBe(document.getElementById("logo"));
+    fireEvent.change(inputRef.current!, {
+      target: {
+        files: [new File(["x"], "notas.txt", { type: "text/plain" })],
+      },
+    });
+    expect(onFileSelected).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Este formato no está admitido.",
+    );
+  });
+
   it("ignores drops while disabled", () => {
     const onFilesSelected = vi.fn();
     render(

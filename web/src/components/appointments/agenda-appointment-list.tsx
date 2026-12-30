@@ -48,7 +48,7 @@ export function AgendaAppointmentList({
 
   return (
     <Card className="gap-0 overflow-hidden py-0">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-(--card-spacing) py-3">
         <h2 className="text-base font-semibold">
           {title}{" "}
           <span className="font-normal text-muted-foreground">
@@ -66,7 +66,7 @@ export function AgendaAppointmentList({
       </div>
       {days.length === 0 ? (
         <EmptyState
-          className="p-4"
+          className="p-(--card-spacing)"
           title={
             wholeMonth ? "No hay citas este mes." : "No hay citas este día."
           }
@@ -75,7 +75,7 @@ export function AgendaAppointmentList({
         days.map(([day, dayAppointments]) => (
           <div key={day} className="border-b last:border-b-0">
             {wholeMonth && (
-              <h3 className="bg-muted/50 px-4 py-2 text-sm font-medium first-letter:uppercase">
+              <h3 className="bg-muted/50 px-(--card-spacing) py-2 text-sm font-medium first-letter:uppercase">
                 {dayName(day)}
               </h3>
             )}

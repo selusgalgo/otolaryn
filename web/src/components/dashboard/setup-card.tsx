@@ -1,13 +1,13 @@
 "use client";
 
+import { ArrowLink } from "@/components/ui/icon-row";
 import { RocketLaunchIcon } from "@heroicons/react/24/outline";
 import { useId, useState } from "react";
 import Link from "next/link";
 import { CheckCircleIcon } from "@heroicons/react/24/solid";
 import { ReviewButton } from "@/components/settings/setup-milestones";
 import { Button } from "@/components/ui/button";
-import { HomeCard } from "@/components/dashboard/home-card";
-import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { StartPracticingButton } from "@/components/users/start-practicing-button";
 import { canResumeAssistant, itemHref } from "@/lib/setup-assistant";
@@ -41,7 +41,7 @@ export function SetupCard({
   const hrefOf = (item: typeof next) => (guided ? itemHref(item) : item.href);
 
   return (
-    <HomeCard role="region" aria-labelledby={`${stepsId}-title`}>
+    <Card role="region" aria-labelledby={`${stepsId}-title`}>
       <CardHeader>
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -121,19 +121,16 @@ export function SetupCard({
                 {item.done ? (
                   <span className="text-muted-foreground">{item.label}</span>
                 ) : (
-                  <Link
-                    href={hrefOf(item)}
-                    className="font-medium text-primary underline-offset-4 hover:underline"
-                  >
+                  <ArrowLink href={hrefOf(item)} className="min-h-9 flex-1">
                     {item.label}
-                  </Link>
+                  </ArrowLink>
                 )}
               </li>
             ))}
           </ul>
         )}
       </CardContent>
-    </HomeCard>
+    </Card>
   );
 }
 
@@ -142,7 +139,7 @@ export function SetupMiniCard({ setup }: { setup: SetupState }) {
   const { percent, next } = setupProgress(setup.milestones);
   if (!next) return null;
   return (
-    <HomeCard>
+    <Card>
       <CardHeader>
         <CardTitle icon={RocketLaunchIcon}>
           <h2 className="text-base">
@@ -156,13 +153,10 @@ export function SetupMiniCard({ setup }: { setup: SetupState }) {
           max={100}
           aria-label="Configuración completada"
         />
-        <Link
-          href="/dashboard?view=clinic"
-          className="inline-block text-sm font-medium underline"
-        >
+        <ArrowLink href="/dashboard?view=clinic" className="row-bleed">
           Ver qué falta
-        </Link>
+        </ArrowLink>
       </CardContent>
-    </HomeCard>
+    </Card>
   );
 }

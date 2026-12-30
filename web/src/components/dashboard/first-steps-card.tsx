@@ -7,8 +7,7 @@ import { NewAppointmentDialog } from "@/components/appointments/new-appointment-
 import { CreatePatientDialog } from "@/components/patients/create-patient-dialog";
 import { ImportPatientsDialog } from "@/components/patients/import-patients-dialog";
 import { Button } from "@/components/ui/button";
-import { HomeCard } from "@/components/dashboard/home-card";
-import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { InsuranceOption } from "@/lib/insurance-options";
 import type { PractitionerOption } from "@/lib/practitioners";
 import type { AntecedenteType } from "@/lib/types";
@@ -53,7 +52,7 @@ export function FirstStepsCard({
   return (
     <>
       {show && (
-        <HomeCard>
+        <Card>
           <CardHeader>
             <CardTitle icon={RocketLaunchIcon}>
               <h2 className="text-base">Tus primeros pasos</h2>
@@ -105,7 +104,7 @@ export function FirstStepsCard({
               </Step>
             </ul>
           </CardContent>
-        </HomeCard>
+        </Card>
       )}
       {/* Aparte: al terminar de importar ya hay pacientes y la tarjeta se va,
           pero el resultado (qué filas no han entrado) hay que poder leerlo. */}

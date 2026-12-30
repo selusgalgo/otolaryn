@@ -1,3 +1,9 @@
+import {
+  BuildingOffice2Icon,
+  ChatBubbleLeftRightIcon,
+  ClockIcon,
+  DocumentTextIcon,
+} from "@heroicons/react/24/outline";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AppointmentDefaultsForm } from "@/components/settings/appointment-defaults-form";
 import { ClinicProfileForm } from "@/components/settings/clinic-profile-form";
@@ -65,7 +71,13 @@ export default async function TenantSettingsPage({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Reservas por WhatsApp</CardTitle>
+          <CardTitle
+            icon={ChatBubbleLeftRightIcon}
+            accent="sand"
+            className="text-base"
+          >
+            Reservas por WhatsApp
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <WhatsappPlatformForm
@@ -77,7 +89,13 @@ export default async function TenantSettingsPage({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Perfil de la clínica</CardTitle>
+          <CardTitle
+            icon={BuildingOffice2Icon}
+            accent="blue"
+            className="text-base"
+          >
+            Perfil de la clínica
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <ClinicProfileForm
@@ -89,7 +107,13 @@ export default async function TenantSettingsPage({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Plantilla de consulta</CardTitle>
+          <CardTitle
+            icon={DocumentTextIcon}
+            accent="lilac"
+            className="text-base"
+          >
+            Plantilla de consulta
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <ConsultationTemplateForm
@@ -102,7 +126,9 @@ export default async function TenantSettingsPage({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Horario de la clínica</CardTitle>
+          <CardTitle icon={ClockIcon} accent="sky" className="text-base">
+            Horario de la clínica
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <ScheduleForm action={scheduleAction} initialDays={schedule.days} />
@@ -111,7 +137,9 @@ export default async function TenantSettingsPage({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Duración de las citas</CardTitle>
+          <CardTitle icon={ClockIcon} accent="sky" className="text-base">
+            Duración de las citas
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <AppointmentDefaultsForm

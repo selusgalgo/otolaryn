@@ -59,13 +59,14 @@ export function SummaryStep({
                 </dd>
               ))}
             </div>
-            <Link
-              href={stepHref(line.step)}
-              aria-label={`Cambiar: ${line.label}`}
-              className="shrink-0 text-primary underline"
-            >
-              Cambiar
-            </Link>
+            <Button asChild variant="outline" size="sm" className="shrink-0">
+              <Link
+                href={stepHref(line.step)}
+                aria-label={`Cambiar: ${line.label}`}
+              >
+                Cambiar
+              </Link>
+            </Button>
           </div>
         ))}
       </dl>

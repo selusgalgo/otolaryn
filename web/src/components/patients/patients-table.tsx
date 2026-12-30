@@ -150,6 +150,9 @@ export function PatientsTable({
   // También las desactivadas: el paciente la sigue teniendo.
   const insuranceName = (patient: Patient) =>
     insuranceOptions?.find((o) => o.id === patient.insuranceEntityId)?.label;
+  // La aseguradora tiene su columna en pantallas anchas; en las demás no cabe
+  // y va debajo del nombre, como el teléfono y la próxima cita en el móvil.
+  const showInsurance = insuranceOptions !== undefined;
 
   const allSelected =
     patients.length > 0 && patients.every((p) => selected.has(p.id));
@@ -303,6 +306,11 @@ export function PatientsTable({
                   sortDir={sortDir}
                 />
               </TableHead>
+              {showInsurance && (
+                <TableHead className="hidden xl:table-cell">
+                  Aseguradora
+                </TableHead>
+              )}
               {nextAppointmentLabel && (
                 <TableHead className="hidden md:table-cell">
                   {nextAppointmentLabel}
@@ -331,7 +339,7 @@ export function PatientsTable({
             {patients.length === 0 && (
               <TableRow>
                 <TableCell
-                  colSpan={8}
+                  colSpan={9}
                   className="text-center whitespace-normal text-muted-foreground"
                 >
                   {emptyMessage}
@@ -380,9 +388,9 @@ export function PatientsTable({
                           Nº de historia {formatLegacyId(patient.legacyId)}
                         </p>
                       )}
-                      {/* Aquí y no en una columna: a 1280 px no cabe otra más. */}
+                      {/* Sin sitio para su columna, debajo del nombre. */}
                       {insuranceName(patient) && (
-                        <div className="max-w-64 whitespace-normal">
+                        <div className="max-w-64 whitespace-normal xl:hidden">
                           <PatientInsurance
                             patient={{ insuranceName: insuranceName(patient) }}
                           />
@@ -402,6 +410,15 @@ export function PatientsTable({
                     </div>
                   </div>
                 </TableCell>
+                {showInsurance && (
+                  // Los nombres largos parten en dos líneas en vez de ensanchar
+                  // la tabla.
+                  <TableCell className="hidden max-w-56 whitespace-normal xl:table-cell">
+                    {insuranceName(patient) ?? (
+                      <span className="text-muted-foreground">-</span>
+                    )}
+                  </TableCell>
+                )}
                 {nextAppointmentLabel && (
                   <TableCell
                     className={cn(

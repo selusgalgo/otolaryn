@@ -1,3 +1,4 @@
+import { CalendarDaysIcon, ClockIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { OutsideScheduleNotice } from "@/components/appointments/outside-schedule-notice";
@@ -66,7 +67,7 @@ export default async function UserSchedulePage({
       />
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">
+          <CardTitle icon={ClockIcon} accent="sky" className="text-base">
             Horario y turnos por fechas
           </CardTitle>
         </CardHeader>
@@ -82,7 +83,9 @@ export default async function UserSchedulePage({
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Vacaciones y ausencias</CardTitle>
+          <CardTitle icon={CalendarDaysIcon} accent="sky" className="text-base">
+            Vacaciones y ausencias
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <AbsencesList

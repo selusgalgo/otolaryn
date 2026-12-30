@@ -193,7 +193,8 @@ export function weekIndex(
 
 // Lo que se ve en la leyenda y en cada mitad. Lo de siempre, en suave, para
 // que resalte lo que cambia: ausencias y turnos por fechas. Las ausencias y
-// los cierres van rayados, para no depender solo del color.
+// los cierres van rayados, para no depender solo del color (los rayados
+// están en globals.css).
 export const HALF_STYLES: Record<
   Exclude<HalfState, "off">,
   { label: string; className: string }
@@ -201,18 +202,15 @@ export const HALF_STYLES: Record<
   work: { label: "Pasa consulta", className: "bg-primary/20" },
   partial: {
     label: "Ausente unas horas",
-    className:
-      "bg-primary/20 bg-[image:repeating-linear-gradient(135deg,transparent_0_3px,rgb(217_119_6)_3px_6px)]",
+    className: "bg-primary/20 hatch-partial",
   },
   absent: {
     label: "Ausente",
-    className:
-      "bg-[rgb(217_119_6)] bg-[image:repeating-linear-gradient(135deg,transparent_0_4px,rgb(255_255_255/0.35)_4px_6px)]",
+    className: "hatch-absent",
   },
   closure: {
     label: "Festivo o cierre",
-    className:
-      "bg-muted bg-[image:repeating-linear-gradient(135deg,transparent_0_3px,rgb(0_0_0/0.15)_3px_6px)]",
+    className: "bg-muted hatch-closure",
   },
 };
 

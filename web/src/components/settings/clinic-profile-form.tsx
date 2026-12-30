@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ChevronDownIcon } from "@heroicons/react/24/outline";
+import { ArrowUpTrayIcon, ChevronDownIcon } from "@heroicons/react/24/outline";
 import { FileDropzone } from "@/components/patients/file-dropzone";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,6 +50,8 @@ export function ClinicProfileForm({
     initialProfile.logo,
   );
   const [removeLogo, setRemoveLogo] = useState(false);
+  // Se ha elegido otro logotipo o se ha quitado, y aún no se ha guardado.
+  const [logoChanged, setLogoChanged] = useState(false);
   // El del teléfono va junto a su campo, que queda lejos de «Guardar».
   const phoneError =
     state.error && /teléfono/i.test(state.error) ? state.error : undefined;
@@ -61,6 +63,7 @@ export function ClinicProfileForm({
     else if (state.error && extraRef.current) extraRef.current.open = true;
   }, [state, phoneError]);
   useEffect(() => {
+    if (state.success) setLogoChanged(false);
     if (state.success) onSuccess?.();
     // Solo al llegar una respuesta, no cuando cambia la función.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -68,9 +71,24 @@ export function ClinicProfileForm({
   // Bumped by "Quitar" to remount the dropzone empty — its <input> is what
   // the form submits as `logo`, and a file input can't be cleared from here.
   const [dropzoneKey, setDropzoneKey] = useState(0);
+  // Con un logotipo, la zona de arrastre se pliega y otro se elige con
+  // «Cambiar», que abre el mismo campo de archivo.
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const changeLogoRef = useRef<HTMLButtonElement>(null);
+  const hasLogo = logoPreview !== null;
+  const hadLogo = useRef(hasLogo);
+  // Al aparecer o desaparecer la zona de arrastre, el foco sigue a lo que la
+  // sustituye: si no, quien usa el teclado se queda sin sitio.
+  useEffect(() => {
+    if (hadLogo.current === hasLogo) return;
+    hadLogo.current = hasLogo;
+    if (hasLogo) changeLogoRef.current?.focus();
+    else logoInputRef.current?.closest<HTMLElement>("[role=button]")?.focus();
+  }, [hasLogo, dropzoneKey]);
 
   function handleFileSelected(file: File) {
     setRemoveLogo(false);
+    setLogoChanged(true);
     const reader = new FileReader();
     reader.onload = () => setLogoPreview(reader.result as string);
     reader.readAsDataURL(file);
@@ -79,6 +97,8 @@ export function ClinicProfileForm({
   function handleRemoveLogo() {
     setLogoPreview(null);
     setRemoveLogo(true);
+    // Quitar uno que solo se había elegido deja las cosas como estaban.
+    setLogoChanged(initialProfile.logo !== null);
     setDropzoneKey((key) => key + 1);
   }
 
@@ -194,60 +214,85 @@ export function ClinicProfileForm({
           estos datos, solo sale en los PDF si lo rellenas.
         </p>
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="logo">Logotipo</Label>
-        {logoPreview && (
-          // A data: URI (the stored logo or a freshly-picked file) isn't
-          // something next/image's remote-loader pipeline applies to.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={logoPreview}
-            alt="Logo de la clínica"
-            className="h-16 w-auto rounded border bg-white object-contain p-1"
-          />
-        )}
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <FileDropzone
-              key={dropzoneKey}
-              id="logo"
-              name="logo"
-              accept="image/png,image/jpeg,image/webp"
-              required={false}
-              disabled={pending}
-              fileLabel="el logotipo"
-              compact
-              onFileSelected={handleFileSelected}
-            />
-          </div>
-          {logoPreview && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleRemoveLogo}
-              disabled={pending}
-            >
-              Quitar
-            </Button>
-          )}
-        </div>
-        <input
-          type="hidden"
-          name="removeLogo"
-          value={removeLogo ? "true" : "false"}
-        />
-        <p className="text-xs text-muted-foreground">
-          PNG, JPEG o WebP, máx. 1 MB.
-        </p>
-      </div>
     </>
+  );
+  const logoField = (
+    <div className="space-y-2">
+      <Label htmlFor="logo">Logotipo</Label>
+      {logoPreview && (
+        // A data: URI (the stored logo or a freshly-picked file) isn't
+        // something next/image's remote-loader pipeline applies to.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={logoPreview}
+          alt="Logo de la clínica"
+          className="h-20 w-auto max-w-full rounded border bg-white object-contain p-1"
+        />
+      )}
+      {logoPreview && (
+        // Dos acciones de distinto peso: cambiar es lo habitual y lleva
+        // borde; quitar es lo raro y lo que no se quiere pulsar sin querer,
+        // así que va sin borde y en el color de lo que elimina.
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            ref={changeLogoRef}
+            type="button"
+            variant="outline"
+            aria-label="Cambiar el logotipo"
+            onClick={() => logoInputRef.current?.click()}
+            disabled={pending}
+          >
+            <ArrowUpTrayIcon data-icon="inline-start" />
+            Cambiar
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            aria-label="Quitar el logotipo"
+            onClick={handleRemoveLogo}
+            disabled={pending}
+            className="text-destructive hover:text-destructive"
+          >
+            Quitar
+          </Button>
+        </div>
+      )}
+      <FileDropzone
+        key={dropzoneKey}
+        id="logo"
+        name="logo"
+        accept="image/png,image/jpeg,image/webp"
+        required={false}
+        disabled={pending}
+        fileLabel="el logotipo"
+        compact
+        collapsed={hasLogo}
+        inputRef={logoInputRef}
+        onFileSelected={handleFileSelected}
+      />
+      <input
+        type="hidden"
+        name="removeLogo"
+        value={removeLogo ? "true" : "false"}
+      />
+      <p className="text-xs text-muted-foreground">
+        PNG, JPEG o WebP, máx. 1 MB.
+      </p>
+      {logoChanged && (
+        // Ni cambiarlo ni quitarlo se aplica hasta guardar: se dice aquí,
+        // junto a lo que se acaba de tocar.
+        <p className="text-xs font-medium text-foreground">
+          Sin guardar todavía: se aplica al guardar.
+        </p>
+      )}
+    </div>
   );
 
   return (
     <form
       {...guard.formProps}
       onSubmit={keepValuesOnSubmit(formAction)}
-      className={cn("grid gap-4", !renderFooter && "max-w-md")}
+      className={cn("grid gap-4", !renderFooter && "@container")}
     >
       {renderFooter ? (
         <>
@@ -273,16 +318,26 @@ export function ClinicProfileForm({
             <div className="mt-4 grid gap-4">
               {taglineField}
               {otherFields}
+              {logoField}
             </div>
           </details>
         </>
       ) : (
-        <>
-          {nameField}
-          {taglineField}
-          {contactFields}
-          {otherFields}
-        </>
+        // En Configuración: los datos a la izquierda y el logotipo arriba a
+        // la derecha, si el contenedor es lo bastante ancho. El logotipo va
+        // después de los datos en el orden de lectura y del teclado, y debajo
+        // de ellos en el móvil.
+        <div className="grid gap-x-8 gap-y-4 @xl:grid-cols-3">
+          <div className="grid gap-4 @xl:col-span-2">
+            {nameField}
+            {taglineField}
+            {contactFields}
+            {otherFields}
+          </div>
+          <div data-slot="logo-column" className="@xl:col-span-1">
+            {logoField}
+          </div>
+        </div>
       )}
 
       {state.error && !phoneError && (

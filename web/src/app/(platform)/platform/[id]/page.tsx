@@ -4,6 +4,8 @@ import {
   ArrowDownTrayIcon,
   BanknotesIcon,
   Cog6ToothIcon,
+  UserGroupIcon,
+  UsersIcon,
 } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -78,7 +80,9 @@ export default async function TenantOverviewPage({
 
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-          <CardTitle className="text-base">Domiciliación SEPA</CardTitle>
+          <CardTitle icon={BanknotesIcon} accent="blue" className="text-base">
+            Domiciliación SEPA
+          </CardTitle>
           <div className="flex flex-wrap gap-2">
             {mandate && (
               <Button asChild variant="outline" size="sm">
@@ -135,7 +139,7 @@ export default async function TenantOverviewPage({
       <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
         <Card className="md:col-span-6">
           <CardHeader>
-            <CardTitle className="text-base">
+            <CardTitle icon={UsersIcon} accent="sand" className="text-base">
               Pacientes{" "}
               <span className="text-sm font-normal text-muted-foreground">
                 ({patients.total})
@@ -151,7 +155,9 @@ export default async function TenantOverviewPage({
 
         <Card className="md:col-span-6">
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-base">Usuarios</CardTitle>
+            <CardTitle icon={UserGroupIcon} accent="sand" className="text-base">
+              Usuarios
+            </CardTitle>
             <CreateUserDialog action={createTenantUserAction.bind(null, id)} />
           </CardHeader>
           <CardContent>

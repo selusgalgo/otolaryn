@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { AppointmentLink } from "@/components/appointments/appointment-link";
 import { FreeSlotButtons } from "@/components/appointments/free-slot-buttons";
@@ -274,13 +275,15 @@ export function AgendaTimeGrid({
               <section
                 key={`${day}-${column.id ?? "yo"}`}
                 aria-label={`${column.label}, ${dayLabel(day, "long")}`}
-                className="relative border-l"
-                style={{
-                  height,
-                  backgroundImage:
-                    "linear-gradient(to bottom, var(--border) 1px, transparent 1px)",
-                  backgroundSize: `100% ${HOUR_HEIGHT}px`,
-                }}
+                className="relative border-l hour-lines"
+                // La rejilla se dibuja en la hoja de estilos (hour-lines);
+                // aquí solo se le dice cuánto mide una hora.
+                style={
+                  {
+                    height,
+                    "--hour-height": `${HOUR_HEIGHT}px`,
+                  } as CSSProperties
+                }
               >
                 {closed.map((range) => (
                   <div

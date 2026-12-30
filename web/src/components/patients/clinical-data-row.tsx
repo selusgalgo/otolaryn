@@ -41,7 +41,7 @@ export function ClinicalDataRow({
   return (
     <section
       aria-labelledby={titleId}
-      className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 border-t px-4 py-3 md:grid-cols-[11rem_minmax(0,1fr)_auto]"
+      className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 border-t px-(--card-spacing) py-3 md:grid-cols-[11rem_minmax(0,1fr)_auto]"
     >
       <h3 id={titleId} className="text-sm font-medium tracking-normal md:py-1">
         {title}

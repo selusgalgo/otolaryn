@@ -1,7 +1,7 @@
-import { ChevronRightIcon, UserIcon } from "@heroicons/react/24/outline";
+import { UserIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
-import { HomeCard, TintIcon } from "@/components/dashboard/home-card";
-import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { RowChevron, TintIcon } from "@/components/ui/icon-row";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Progress } from "@/components/ui/progress";
 import { agendaHref } from "@/lib/agenda-period";
@@ -36,7 +36,7 @@ export function PractitionersTodayCard({
   todayKey: string;
 }) {
   return (
-    <HomeCard>
+    <Card>
       <CardHeader>
         <CardTitle>
           <h2 className="text-base">Profesionales hoy</h2>
@@ -90,16 +90,13 @@ export function PractitionersTodayCard({
                       </p>
                     </div>
                   )}
-                  <ChevronRightIcon
-                    aria-hidden
-                    className="size-5 shrink-0 text-muted-foreground"
-                  />
+                  <RowChevron />
                 </div>
               </li>
             ))}
           </ul>
         )}
       </CardContent>
-    </HomeCard>
+    </Card>
   );
 }

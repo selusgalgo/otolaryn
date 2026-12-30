@@ -1,8 +1,8 @@
+import { ROW_LINK, RowChevron, TintIcon } from "@/components/ui/icon-row";
 import { PencilSquareIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import { DraftBadge } from "@/components/clinical-entries/draft-badge";
-import { HomeCard } from "@/components/dashboard/home-card";
-import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   canWriteDraft,
   responsibleLabel,
@@ -37,7 +37,7 @@ export function DraftsCard({
   const count = groups.reduce((sum, group) => sum + group.drafts.length, 0);
   if (count === 0) return null;
   return (
-    <HomeCard id="borradores" className="scroll-mt-4">
+    <Card id="borradores" className="scroll-mt-4">
       <CardHeader>
         <CardTitle icon={PencilSquareIcon} accent="lilac" className="text-base">
           Borradores pendientes ({count})
@@ -54,40 +54,46 @@ export function DraftsCard({
             </h3>
             <ul className="divide-y">
               {group.drafts.map((draft) => (
-                <li key={draft.id} className="py-2">
+                <li key={draft.id}>
+                  {/* Qué se va a hacer («Continuar» o «Ver») sigue en el
+                      nombre de la fila, aunque a la vista sea una flecha. */}
                   <Link
                     href={`/patients/${draft.patientId}/clinical-entries/${draft.id}`}
-                    className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 hover:underline"
+                    className={ROW_LINK}
                   >
-                    <span className="text-sm">
-                      <span className="font-bold">
-                        {draft.patientName ?? "—"}
-                      </span>
-                      {" · "}
-                      {draft.chiefComplaint ? (
-                        truncateText(
-                          stripHtml(draft.chiefComplaint),
-                          MOTIVO_MAX_CHARS,
-                        )
-                      ) : (
-                        <span className="text-muted-foreground">
-                          Sin motivo todavía
+                    <TintIcon icon={PencilSquareIcon} tint="lilac" />
+                    <span className="min-w-0 flex-1 space-y-1">
+                      <span className="block">
+                        <span className="font-semibold">
+                          {draft.patientName ?? "—"}
                         </span>
-                      )}
+                        {" · "}
+                        {draft.chiefComplaint ? (
+                          truncateText(
+                            stripHtml(draft.chiefComplaint),
+                            MOTIVO_MAX_CHARS,
+                          )
+                        ) : (
+                          <span className="text-muted-foreground">
+                            Sin motivo todavía
+                          </span>
+                        )}
+                      </span>{" "}
                       {writtenByLabel(draft) && (
                         <span className="block text-xs text-muted-foreground">
                           {writtenByLabel(draft)}
                         </span>
-                      )}
-                    </span>
-                    <span className="flex flex-wrap items-center gap-3">
-                      <DraftBadge savedAt={draft.draftUpdatedAt} />
-                      <span className="text-sm font-medium">
-                        {canWriteDraft(draft, currentUserId)
-                          ? "Continuar borrador →"
-                          : "Ver borrador →"}
+                      )}{" "}
+                      <span className="block">
+                        <DraftBadge savedAt={draft.draftUpdatedAt} />
                       </span>
+                    </span>{" "}
+                    <span className="sr-only">
+                      {canWriteDraft(draft, currentUserId)
+                        ? "Continuar borrador"
+                        : "Ver borrador"}
                     </span>
+                    <RowChevron />
                   </Link>
                 </li>
               ))}
@@ -95,6 +101,6 @@ export function DraftsCard({
           </section>
         ))}
       </CardContent>
-    </HomeCard>
+    </Card>
   );
 }

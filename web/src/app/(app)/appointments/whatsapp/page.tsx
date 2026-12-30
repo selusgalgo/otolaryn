@@ -1,3 +1,4 @@
+import { ArrowRightIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -103,12 +104,12 @@ export default async function WhatsappActivityPage() {
               <time dateTime={event.occurredAt}>
                 {format(event.occurredAt)}
               </time>
-              <Link
-                href={`/appointments/${event.appointmentId}`}
-                className="font-medium underline"
-              >
-                Revisar cita →
-              </Link>
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/appointments/${event.appointmentId}`}>
+                  Revisar cita
+                  <ArrowRightIcon data-icon="inline-end" />
+                </Link>
+              </Button>
               {event.unread && (
                 <form action={acknowledge.bind(null, event.id)}>
                   <Button type="submit" variant="outline" size="sm">
@@ -144,12 +145,12 @@ export default async function WhatsappActivityPage() {
                 )}
                 <span>Cita del {format(reminder.scheduledAt)}</span>
                 <span>· {reminderLabels[reminder.status]}</span>
-                <Link
-                  href={`/appointments/${reminder.appointmentId}`}
-                  className="font-medium underline"
-                >
-                  Revisar cita →
-                </Link>
+                <Button asChild variant="outline" size="sm">
+                  <Link href={`/appointments/${reminder.appointmentId}`}>
+                    Revisar cita
+                    <ArrowRightIcon data-icon="inline-end" />
+                  </Link>
+                </Button>
               </div>
               {reminder.status === "accepted" && (
                 <p className="mt-1 text-xs text-muted-foreground">

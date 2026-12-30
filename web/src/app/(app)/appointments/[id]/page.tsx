@@ -1,3 +1,4 @@
+import { CalendarDaysIcon } from "@heroicons/react/24/outline";
 import { notFound, redirect } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CancelAppointmentButton } from "@/components/appointments/cancel-appointment-button";
@@ -98,7 +99,9 @@ export default async function AppointmentDetailPage({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Datos de la cita</CardTitle>
+          <CardTitle icon={CalendarDaysIcon} accent="sky" className="text-base">
+            Datos de la cita
+          </CardTitle>
         </CardHeader>
         <CardContent className="grid grid-cols-12 gap-4 text-sm">
           <div className="col-span-12 min-w-0 sm:col-span-6">

@@ -2,6 +2,9 @@ import Link from "next/link";
 import {
   ArrowLeftIcon,
   ArrowLeftOnRectangleIcon,
+  ClockIcon,
+  KeyIcon,
+  UserIcon,
 } from "@heroicons/react/24/outline";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProfileForm } from "@/components/account/profile-form";
@@ -67,7 +70,9 @@ export default async function AccountPage({
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Datos personales</CardTitle>
+              <CardTitle icon={UserIcon} accent="sand" className="text-base">
+                Datos personales
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <ProfileForm profile={profile} />
@@ -77,7 +82,9 @@ export default async function AccountPage({
           {schedule && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Mi horario</CardTitle>
+                <CardTitle icon={ClockIcon} accent="sky" className="text-base">
+                  Mi horario
+                </CardTitle>
               </CardHeader>
               <CardContent>
                 <MySchedule
@@ -90,7 +97,9 @@ export default async function AccountPage({
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Cambiar contraseña</CardTitle>
+              <CardTitle icon={KeyIcon} accent="blue" className="text-base">
+                Cambiar contraseña
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <PasswordForm />

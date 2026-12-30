@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { ArrowUpTrayIcon, DocumentIcon } from "@heroicons/react/24/outline";
 import { matchesAccept } from "@/lib/file-accept";
 import { cn } from "@/lib/utils";
@@ -33,6 +33,11 @@ interface FileDropzoneProps {
   // get it without reaching into this component's own DOM/state.
   onFileSelected?: (file: File) => void;
   onFilesSelected?: (files: File[]) => void;
+  // Con algo ya subido: la zona de arrastre no se ve y otro archivo se elige
+  // con un botón de quien la usa (que abre el campo con `inputRef`). El campo
+  // sigue en el formulario y el aviso de formato no admitido sigue saliendo.
+  collapsed?: boolean;
+  inputRef?: RefObject<HTMLInputElement | null>;
 }
 
 // A styled drag-and-drop area over a real (visually hidden, not display:none
@@ -61,6 +66,8 @@ export function FileDropzone({
   inputTestId,
   onFileSelected,
   onFilesSelected,
+  collapsed = false,
+  inputRef: outerInputRef,
 }: FileDropzoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [fileNames, setFileNames] = useState<string[]>([]);
@@ -102,6 +109,7 @@ export function FileDropzone({
     <div className="space-y-2">
       <div
         role="button"
+        hidden={collapsed}
         tabIndex={disabled ? -1 : 0}
         aria-disabled={disabled}
         onClick={() => !disabled && inputRef.current?.click()}
@@ -169,7 +177,10 @@ export function FileDropzone({
           </>
         )}
         <input
-          ref={inputRef}
+          ref={(node) => {
+            inputRef.current = node;
+            if (outerInputRef) outerInputRef.current = node;
+          }}
           id={id}
           type="file"
           name={name}

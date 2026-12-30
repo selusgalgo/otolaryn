@@ -1,33 +1,26 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { HomeCard, TintIcon } from "./home-card";
-import { HomeFigures, type HomeFigure } from "./home-figures";
+import { Card } from "@/components/ui/card";
+import { TintIcon } from "@/components/ui/icon-row";
+import { HomeFigures } from "./home-figures";
 import { QuickLinks } from "./quick-links";
 import { SpotlightCard } from "./spotlight-card";
 
 const Icon = ({ className }: { className?: string }) => (
   <svg data-testid="icono" className={className} />
 );
-const figure = (key: string, extra: Partial<HomeFigure> = {}): HomeFigure => ({
-  key,
-  label: `Etiqueta ${key}`,
-  value: 3,
-  tint: "blue",
-  icon: Icon,
-  ...extra,
-});
-
 describe("las cifras de Inicio", () => {
   it("cada una con su etiqueta, su número y su frase, en ese orden", () => {
     render(
       <HomeFigures
         figures={[
-          figure("hoy", {
+          {
+            key: "today",
             label: "Citas de hoy",
             value: 18,
             hint: "5 atendidas",
-          }),
-          figure("sala", { label: "En sala de espera", value: 0, tint: "sky" }),
+          },
+          { key: "waiting", label: "En sala de espera", value: 0 },
         ]}
       />,
     );
@@ -46,7 +39,11 @@ describe("las cifras de Inicio", () => {
   });
 
   it("con una sola no se pinta la fila", () => {
-    const { container } = render(<HomeFigures figures={[figure("una")]} />);
+    const { container } = render(
+      <HomeFigures
+        figures={[{ key: "drafts", label: "Borradores por firmar", value: 1 }]}
+      />,
+    );
     expect(container).toBeEmptyDOMElement();
   });
 });
@@ -93,7 +90,11 @@ describe("accesos rápidos", () => {
           "aria-hidden",
           "true",
         );
-        expect(link).toHaveClass("min-h-14", "focus-visible:ring-2");
+        expect(link).toHaveClass(
+          "row-bleed",
+          "min-h-14",
+          "focus-visible:ring-2",
+        );
         return [link.textContent?.trim(), link.getAttribute("href")];
       }),
     ).toEqual([
@@ -105,17 +106,17 @@ describe("accesos rápidos", () => {
   });
 });
 
-describe("las tarjetas de Inicio", () => {
-  it("llevan más aire y esquinas más redondas que las del resto", () => {
-    render(<HomeCard data-testid="tarjeta" className="scroll-mt-4" />);
-    expect(screen.getByTestId("tarjeta")).toHaveClass(
+describe("las tarjetas", () => {
+  it("todas llevan el mismo aire y las mismas esquinas, definidos en la hoja de estilos", () => {
+    render(<Card data-testid="tarjeta" className="scroll-mt-4" />);
+    const card = screen.getByTestId("tarjeta");
+    expect(card).toHaveClass(
       "rounded-2xl",
-      "[--card-spacing:--spacing(5)]",
+      "py-(--card-spacing)",
       "scroll-mt-4",
     );
-    expect(screen.getByTestId("tarjeta")).not.toHaveClass(
-      "[--card-spacing:--spacing(4)]",
-    );
+    // El relleno no se escribe en el componente: viene de --card-spacing.
+    expect(card.className).not.toMatch(/\[--card-spacing/);
   });
 
   it("el icono de una fila va en un cuadrado de 40 px con su tinte", () => {

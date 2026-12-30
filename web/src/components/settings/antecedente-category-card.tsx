@@ -1,6 +1,9 @@
 "use client";
 
-import { ChevronDownIcon } from "@heroicons/react/24/outline";
+import {
+  ChevronDownIcon,
+  ClipboardDocumentListIcon,
+} from "@heroicons/react/24/outline";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Collapsible,
@@ -28,7 +31,13 @@ export function AntecedenteCategoryCard({
       <Collapsible defaultOpen>
         <CardHeader>
           <CollapsibleTrigger className="group flex w-full items-center justify-between text-left">
-            <CardTitle className="text-base">{title}</CardTitle>
+            <CardTitle
+              icon={ClipboardDocumentListIcon}
+              accent="lilac"
+              className="text-base"
+            >
+              {title}
+            </CardTitle>
             <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-data-open:rotate-180" />
           </CollapsibleTrigger>
         </CardHeader>
