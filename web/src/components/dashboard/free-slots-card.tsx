@@ -1,8 +1,8 @@
 "use client";
 
+import { ArrowLink } from "@/components/ui/icon-row";
 import { ClockIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
-import Link from "next/link";
 import { BookSlotDialog } from "@/components/appointments/book-slot-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -102,16 +102,16 @@ export function FreeSlotsCard({
             No quedan huecos en los próximos 7 días.
           </p>
         )}
-        <Link
+        <ArrowLink
           href={agendaHref(
             next?.dateKey ?? todayKey,
             undefined,
             next ? "day" : "month",
           )}
-          className="inline-block text-sm font-medium underline"
+          className="row-bleed"
         >
           {next ? "Ver el día en la Agenda" : "Buscar en la Agenda"}
-        </Link>
+        </ArrowLink>
       </CardContent>
       {slot && booking && (
         <BookSlotDialog

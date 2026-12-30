@@ -1,3 +1,4 @@
+import { ArrowLink } from "@/components/ui/icon-row";
 import { CalendarDaysIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -72,12 +73,12 @@ export function WeekAhead({
             </li>
           ))}
         </ul>
-        <Link
+        <ArrowLink
           href={agendaHref(days[0].dateKey, practitionerId)}
-          className="inline-block text-sm font-medium underline"
+          className="row-bleed"
         >
           Ver el mes en la Agenda
-        </Link>
+        </ArrowLink>
       </CardContent>
     </Card>
   );

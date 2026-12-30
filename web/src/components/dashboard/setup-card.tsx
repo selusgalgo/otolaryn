@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLink } from "@/components/ui/icon-row";
 import { RocketLaunchIcon } from "@heroicons/react/24/outline";
 import { useId, useState } from "react";
 import Link from "next/link";
@@ -120,12 +121,9 @@ export function SetupCard({
                 {item.done ? (
                   <span className="text-muted-foreground">{item.label}</span>
                 ) : (
-                  <Link
-                    href={hrefOf(item)}
-                    className="font-medium text-primary underline-offset-4 hover:underline"
-                  >
+                  <ArrowLink href={hrefOf(item)} className="min-h-9 flex-1">
                     {item.label}
-                  </Link>
+                  </ArrowLink>
                 )}
               </li>
             ))}
@@ -155,12 +153,9 @@ export function SetupMiniCard({ setup }: { setup: SetupState }) {
           max={100}
           aria-label="Configuración completada"
         />
-        <Link
-          href="/dashboard?view=clinic"
-          className="inline-block text-sm font-medium underline"
-        >
+        <ArrowLink href="/dashboard?view=clinic" className="row-bleed">
           Ver qué falta
-        </Link>
+        </ArrowLink>
       </CardContent>
     </Card>
   );

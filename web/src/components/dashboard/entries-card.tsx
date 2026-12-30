@@ -1,6 +1,11 @@
+import {
+  ROW_LINK,
+  RowChevron,
+  RowText,
+  TintIcon,
+} from "@/components/ui/icon-row";
 import { DocumentTextIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatInClinicTimeZone } from "@/lib/clinic-time";
 import type { TodayDashboard } from "@/lib/types";
@@ -32,27 +37,31 @@ export function EntriesCard({
         ) : (
           <ul className="divide-y">
             {entries.map((entry) => (
-              <li key={entry.id} className="py-2">
+              <li key={entry.id}>
                 <Link
                   href={`/patients/${entry.patientId}/clinical-entries/${entry.id}`}
-                  className="flex items-center justify-between gap-4 hover:underline"
+                  className={ROW_LINK}
                 >
-                  <span className="text-sm">
-                    <span className="font-bold">
-                      {entry.patientName ?? "—"}
-                    </span>
-                    {" · "}
-                    {truncateText(
-                      stripHtml(entry.chiefComplaint ?? ""),
-                      MOTIVO_MAX_CHARS,
-                    )}
-                  </span>
-                  <Badge>
-                    {formatInClinicTimeZone(entry.visitDate, {
+                  <TintIcon icon={DocumentTextIcon} tint="blue" />
+                  <RowText
+                    title={
+                      <>
+                        <span className="font-semibold">
+                          {entry.patientName ?? "—"}
+                        </span>
+                        {" · "}
+                        {truncateText(
+                          stripHtml(entry.chiefComplaint ?? ""),
+                          MOTIVO_MAX_CHARS,
+                        )}
+                      </>
+                    }
+                    detail={formatInClinicTimeZone(entry.visitDate, {
                       dateStyle: "medium",
                       timeStyle: "short",
                     })}
-                  </Badge>
+                  />
+                  <RowChevron />
                 </Link>
               </li>
             ))}

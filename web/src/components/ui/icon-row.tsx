@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
+import Link from "next/link";
 import { ChevronRightIcon } from "@heroicons/react/24/outline";
 import { TINTS, type Tint } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -60,5 +61,23 @@ export function RowChevron() {
       aria-hidden
       className="size-5 shrink-0 text-muted-foreground"
     />
+  );
+}
+
+// Un enlace suelto que lleva a otra pantalla (el pie de una tarjeta, un paso
+// de una lista): el texto y una flecha, sin subrayado, con 44 px de alto.
+const ARROW_LINK =
+  "flex min-h-11 items-center justify-between gap-3 rounded-xl px-2 text-sm font-medium outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring";
+
+export function ArrowLink({
+  className,
+  children,
+  ...props
+}: ComponentProps<typeof Link>) {
+  return (
+    <Link className={cn(ARROW_LINK, className)} {...props}>
+      <span className="min-w-0">{children}</span>
+      <RowChevron />
+    </Link>
   );
 }
