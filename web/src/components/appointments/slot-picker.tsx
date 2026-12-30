@@ -2,6 +2,7 @@
 
 import { useId, type ReactNode } from "react";
 import { InitialsAvatar } from "@/components/ui/initials-avatar";
+import { MobileFold } from "@/components/ui/mobile-fold";
 import { NativeSelect } from "@/components/ui/native-select";
 import {
   DayFreeSlots,
@@ -64,6 +65,24 @@ interface SlotPickerProps {
   onPick: (booking: Booking) => void;
   // Sustituye a las horas libres mientras no se puedan calcular.
   hoursStatus?: ReactNode;
+  // En el móvil, con quién, qué tipo y cuánto dura, y las horas libres, van
+  // plegados tras una línea: en la Agenda, donde lo primero que se busca son
+  // las citas del día, que quedaban a pantalla y media. En el modal de «Nueva
+  // cita» no: ahí elegirlos es justo lo que se viene a hacer.
+  foldOnMobile?: boolean;
+}
+
+function Fold({
+  enabled,
+  children,
+  ...fold
+}: {
+  enabled?: boolean;
+  summary: string;
+  action: string;
+  children: ReactNode;
+}) {
+  return enabled ? <MobileFold {...fold}>{children}</MobileFold> : children;
 }
 
 // Con quién y cuánto dura (izquierda), qué día (centro) y a qué hora
@@ -89,6 +108,7 @@ export function SlotPicker({
   navigate,
   onPick,
   hoursStatus,
+  foldOnMobile,
 }: SlotPickerProps) {
   const typeFieldId = useId();
   const activeDate = parseDateKey(activeKey);
@@ -269,127 +289,147 @@ export function SlotPicker({
 
   return (
     <div className="divide-y lg:grid lg:grid-cols-[250px_minmax(0,1fr)_240px] lg:divide-x lg:divide-y-0">
-      <div className="space-y-5 p-4">
-        {/* Solo admin/recepción: un profesional no tiene a nadie más por
+      <div className="p-4">
+        <Fold
+          enabled={foldOnMobile}
+          action="Cambiar"
+          summary={[
+            practitioners &&
+              hasPractitionerChoice(practitioners, practitionerId) &&
+              (practitioners.find((p) => p.id === practitionerId)?.label ??
+                "Todos los profesionales"),
+            appointmentTypes.length > 0 &&
+              (appointmentType?.name ?? "Sin tipo"),
+            `${duration} min`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        >
+          <div className="space-y-5">
+            {/* Solo admin/recepción: un profesional no tiene a nadie más por
             quien filtrar, ni hay a quién elegir si solo la pasa uno. El punto de cada uno dice cómo tiene el día
             activo. */}
-        {practitioners &&
-          hasPractitionerChoice(practitioners, practitionerId) && (
-            <section className="space-y-2">
-              <h2 className="text-sm font-semibold">Profesional</h2>
-              <div className="max-h-80 space-y-2 overflow-y-auto">
-                <NavItem
-                  to={navigate(activeKey)}
-                  aria-current={practitionerId ? undefined : "true"}
-                  className={cn(
-                    "flex min-h-10 w-full items-center rounded-lg border px-3 text-left text-sm transition-colors",
-                    practitionerId
-                      ? "border-input bg-background hover:bg-muted"
-                      : "border-primary bg-primary/5 text-primary",
-                  )}
+            {practitioners &&
+              hasPractitionerChoice(practitioners, practitionerId) && (
+                <section className="space-y-2">
+                  <h2 className="text-sm font-semibold">Profesional</h2>
+                  <div className="max-h-80 space-y-2 overflow-y-auto">
+                    <NavItem
+                      to={navigate(activeKey)}
+                      aria-current={practitionerId ? undefined : "true"}
+                      className={cn(
+                        "flex min-h-10 w-full items-center rounded-lg border px-3 text-left text-sm transition-colors",
+                        practitionerId
+                          ? "border-input bg-background hover:bg-muted"
+                          : "border-primary bg-primary/5 text-primary",
+                      )}
+                    >
+                      Todos los profesionales
+                    </NavItem>
+                    {practitioners
+                      .filter(
+                        (p) =>
+                          p.id === practitionerId ||
+                          roster?.some((r) => r.id === p.id),
+                      )
+                      .map((p) => {
+                        const selected = practitionerId === p.id;
+                        const status = computeDayOccupancy(
+                          activeDate,
+                          allDayAppointments,
+                          schedule,
+                          [p.id],
+                        );
+                        const dot =
+                          status === "closed"
+                            ? {
+                                label: "No pasa consulta este día",
+                                dot: "bg-border",
+                              }
+                            : status === "ended"
+                              ? { label: ENDED_DAY_LABEL, dot: "bg-border" }
+                              : OCCUPANCY_DOTS[status];
+                        return (
+                          <NavItem
+                            key={p.id}
+                            to={navigate(activeKey, p.id)}
+                            aria-current={selected ? "true" : undefined}
+                            className={cn(
+                              "flex min-h-10 w-full items-center gap-2 rounded-lg border py-1 pr-3 pl-2 text-left text-sm transition-colors",
+                              selected
+                                ? "border-primary bg-primary/5 text-primary"
+                                : "border-input bg-background hover:bg-muted",
+                            )}
+                          >
+                            <InitialsAvatar
+                              firstName={p.firstName}
+                              lastName={p.lastName}
+                              size="sm"
+                              variant="doctor"
+                            />
+                            <span className="min-w-0 flex-1 truncate">
+                              {p.label}
+                            </span>
+                            <span
+                              title={dot.label}
+                              className={cn(
+                                "size-2.5 shrink-0 rounded-full",
+                                dot.dot,
+                              )}
+                            />
+                          </NavItem>
+                        );
+                      })}
+                  </div>
+                </section>
+              )}
+            {appointmentTypes.length > 0 && (
+              <section className="space-y-2">
+                <h2 className="text-sm font-semibold">
+                  <label htmlFor={typeFieldId}>Tipo de cita</label>
+                </h2>
+                <NativeSelect
+                  id={typeFieldId}
+                  value={appointmentType?.id ?? ""}
+                  onChange={(e) => {
+                    onAppointmentTypeChange?.(e.target.value);
+                    const chosen = appointmentTypes.find(
+                      (t) => t.id === e.target.value,
+                    );
+                    onDurationChange(
+                      chosen?.durationMinutes ?? defaultDuration,
+                    );
+                  }}
                 >
-                  Todos los profesionales
-                </NavItem>
-                {practitioners
-                  .filter(
-                    (p) =>
-                      p.id === practitionerId ||
-                      roster?.some((r) => r.id === p.id),
-                  )
-                  .map((p) => {
-                    const selected = practitionerId === p.id;
-                    const status = computeDayOccupancy(
-                      activeDate,
-                      allDayAppointments,
-                      schedule,
-                      [p.id],
-                    );
-                    const dot =
-                      status === "closed"
-                        ? {
-                            label: "No pasa consulta este día",
-                            dot: "bg-border",
-                          }
-                        : status === "ended"
-                          ? { label: ENDED_DAY_LABEL, dot: "bg-border" }
-                          : OCCUPANCY_DOTS[status];
-                    return (
-                      <NavItem
-                        key={p.id}
-                        to={navigate(activeKey, p.id)}
-                        aria-current={selected ? "true" : undefined}
-                        className={cn(
-                          "flex min-h-10 w-full items-center gap-2 rounded-lg border py-1 pr-3 pl-2 text-left text-sm transition-colors",
-                          selected
-                            ? "border-primary bg-primary/5 text-primary"
-                            : "border-input bg-background hover:bg-muted",
-                        )}
-                      >
-                        <InitialsAvatar
-                          firstName={p.firstName}
-                          lastName={p.lastName}
-                          size="sm"
-                          variant="doctor"
-                        />
-                        <span className="min-w-0 flex-1 truncate">
-                          {p.label}
-                        </span>
-                        <span
-                          title={dot.label}
-                          className={cn(
-                            "size-2.5 shrink-0 rounded-full",
-                            dot.dot,
-                          )}
-                        />
-                      </NavItem>
-                    );
-                  })}
-              </div>
-            </section>
-          )}
-        {appointmentTypes.length > 0 && (
-          <section className="space-y-2">
-            <h2 className="text-sm font-semibold">
-              <label htmlFor={typeFieldId}>Tipo de cita</label>
-            </h2>
-            <NativeSelect
-              id={typeFieldId}
-              value={appointmentType?.id ?? ""}
-              onChange={(e) => {
-                onAppointmentTypeChange?.(e.target.value);
-                const chosen = appointmentTypes.find(
-                  (t) => t.id === e.target.value,
-                );
-                onDurationChange(chosen?.durationMinutes ?? defaultDuration);
-              }}
-            >
-              <option value="">Sin tipo</option>
-              {appointmentTypes.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name} · {t.durationMinutes} min
-                </option>
-              ))}
-            </NativeSelect>
-            {appointmentType && (
-              <TypeDuration
-                key={appointmentType.id}
-                type={appointmentType}
-                minutes={duration}
-                onReset={() =>
-                  onDurationChange(appointmentType.durationMinutes)
-                }
-              >
-                {durationPicker}
-              </TypeDuration>
+                  <option value="">Sin tipo</option>
+                  {appointmentTypes.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} · {t.durationMinutes} min
+                    </option>
+                  ))}
+                </NativeSelect>
+                {appointmentType && (
+                  <TypeDuration
+                    key={appointmentType.id}
+                    type={appointmentType}
+                    minutes={duration}
+                    onReset={() =>
+                      onDurationChange(appointmentType.durationMinutes)
+                    }
+                  >
+                    {durationPicker}
+                  </TypeDuration>
+                )}
+              </section>
             )}
-          </section>
-        )}
-        {!appointmentType && (
-          <section className="space-y-2">
-            <h2 className="text-sm font-semibold">Duración de la cita</h2>
-            {durationPicker}
-          </section>
-        )}
+            {!appointmentType && (
+              <section className="space-y-2">
+                <h2 className="text-sm font-semibold">Duración de la cita</h2>
+                {durationPicker}
+              </section>
+            )}
+          </div>
+        </Fold>
       </div>
 
       <div className="p-4">
@@ -407,17 +447,29 @@ export function SlotPicker({
       </div>
 
       <div className="p-4">
-        <DayFreeSlots
-          dateKey={activeKey}
-          slots={slots}
-          emptyMessage={emptyMessage}
-          durationMinutes={duration}
-          countFree={hasPractitionerChoice(practitioners, practitionerId)}
-          onPick={pick}
-          // También en un día cerrado: una urgencia se puede dar igual.
-          checkTime={nobodyToBook ? undefined : checkTime}
-          status={hoursStatus}
-        />
+        <Fold
+          enabled={foldOnMobile}
+          action="Ver"
+          summary={
+            slots.length === 0
+              ? "Sin horas libres este día"
+              : slots.length === 1
+                ? "1 hora libre este día"
+                : `${slots.length} horas libres este día`
+          }
+        >
+          <DayFreeSlots
+            dateKey={activeKey}
+            slots={slots}
+            emptyMessage={emptyMessage}
+            durationMinutes={duration}
+            countFree={hasPractitionerChoice(practitioners, practitionerId)}
+            onPick={pick}
+            // También en un día cerrado: una urgencia se puede dar igual.
+            checkTime={nobodyToBook ? undefined : checkTime}
+            status={hoursStatus}
+          />
+        </Fold>
       </div>
     </div>
   );
