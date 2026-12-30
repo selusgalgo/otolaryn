@@ -5,7 +5,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { BookSlotDialog } from "@/components/appointments/book-slot-dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { HomeCard } from "@/components/dashboard/home-card";
+import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { agendaHref } from "@/lib/agenda-period";
 import { bookingAt } from "@/lib/booking";
 import { parseDateKey } from "@/lib/calendar-grid";
@@ -43,9 +44,9 @@ export function FreeSlotsCard({
   const booking =
     slot && bookingAt(slot.agenda, slot.time, defaultDurationMinutes);
   return (
-    <Card>
+    <HomeCard>
       <CardHeader>
-        <CardTitle icon={ClockIcon} accent="teal">
+        <CardTitle icon={ClockIcon} accent="sky">
           <h2 className="text-base">Próximos huecos</h2>
         </CardTitle>
       </CardHeader>
@@ -125,6 +126,6 @@ export function FreeSlotsCard({
           onClose={() => setSlot(null)}
         />
       )}
-    </Card>
+    </HomeCard>
   );
 }

@@ -310,7 +310,7 @@ export default async function PatientDetailPage({
 
             <Card className="gap-0 pb-0">
               <CardHeader className="flex flex-wrap items-center justify-between gap-x-4 pb-4">
-                <CardTitle icon={HeartIcon} accent="teal">
+                <CardTitle icon={HeartIcon} accent="sky">
                   <h2 className="text-base">Datos clínicos</h2>
                 </CardTitle>
                 {recordGaps.length > 0 && !isBlankRecord(recordGaps) && (

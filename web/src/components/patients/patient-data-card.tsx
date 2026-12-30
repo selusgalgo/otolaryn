@@ -340,7 +340,7 @@ export function PatientDataCard({
       <CardHeader className="flex flex-row items-center justify-between gap-2">
         <CardTitle
           icon={IdentificationIcon}
-          accent="slate"
+          accent="sand"
           className="text-base"
         >
           Datos del paciente

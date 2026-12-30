@@ -162,6 +162,15 @@ describe("Profesionales hoy", () => {
     );
     expect(second).toHaveTextContent("Ausente hasta el 20 de enero");
     expect(second).not.toHaveTextContent("atendidos");
+    // El enlace cubre la fila entera, pero las horas quedan fuera de él: se
+    // leen como texto.
+    const link = within(first).getByRole("link");
+    expect(link).toHaveClass("after:absolute", "after:inset-0");
+    expect(link).toHaveTextContent(/^Dra\. Ana Pérez$/);
+    expect(first.querySelector("[data-slot=tint-icon]")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
   });
 });
 

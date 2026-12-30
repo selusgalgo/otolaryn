@@ -8,7 +8,8 @@ import { CreatePatientDialog } from "@/components/patients/create-patient-dialog
 import { PatientInsurance } from "@/components/patients/patient-insurance";
 import { usePatientSearch } from "@/components/patients/use-patient-search";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { HomeCard } from "@/components/dashboard/home-card";
+import { CardContent } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -141,11 +142,11 @@ function PatientSearch({
 // En recepción es lo primero: quien llama o llega casi siempre ya es paciente.
 export function PatientSearchCard(props: PatientSearchProps) {
   return (
-    <Card>
+    <HomeCard>
       <CardContent>
         <PatientSearch {...props} />
       </CardContent>
-    </Card>
+    </HomeCard>
   );
 }
 

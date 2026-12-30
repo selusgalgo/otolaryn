@@ -18,6 +18,11 @@
   --text-heading: 1.125rem;
   --text-heading--line-height: 1.5;
   /* Body: Inter Regular, 14px, 160% line-height. */
+  /* «Cifra»: el número grande de un dato de Inicio, con su etiqueta pequeña
+     encima. Se usa con tabular-nums. */
+  --text-figure: 1.875rem;
+  --text-figure--line-height: 1.15;
+  --text-figure--font-weight: 600;
   --text-body: 0.875rem;
   --text-body--line-height: 1.6;
   /* Button/badge label: Inter Medium, 13px, 140% line-height. Was Departure
@@ -71,14 +76,14 @@
   --color-nav-foreground: var(--nav-foreground);
   --color-nav: var(--nav);
   --color-surface: var(--surface);
-  --color-mark-blue: var(--mark-blue);
-  --color-mark-blue-soft: var(--mark-blue-soft);
-  --color-mark-teal: var(--mark-teal);
-  --color-mark-teal-soft: var(--mark-teal-soft);
-  --color-mark-violet: var(--mark-violet);
-  --color-mark-violet-soft: var(--mark-violet-soft);
-  --color-mark-slate: var(--mark-slate);
-  --color-mark-slate-soft: var(--mark-slate-soft);
+  --color-tint-blue: var(--tint-blue);
+  --color-tint-blue-ink: var(--tint-blue-ink);
+  --color-tint-sky: var(--tint-sky);
+  --color-tint-sky-ink: var(--tint-sky-ink);
+  --color-tint-lilac: var(--tint-lilac);
+  --color-tint-lilac-ink: var(--tint-lilac-ink);
+  --color-tint-sand: var(--tint-sand);
+  --color-tint-sand-ink: var(--tint-sand-ink);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -123,17 +128,18 @@
   --body: color-mix(in srgb, var(--dark) 66%, var(--white));
   --stock: color-mix(in srgb, var(--dark) 11%, var(--white));
   --surface: #f5f7fb;
-  /* El icono de cada bloque (ver CardTitle): cuatro colores para reconocer
-     el bloque de un vistazo. Ninguno es rojo, ámbar ni verde, que siguen
-     significando peligro, aviso y correcto. */
-  --mark-blue: #0022b0;
-  --mark-blue-soft: #d9e2ff;
-  --mark-teal: #0b6470;
-  --mark-teal-soft: #cfeef0;
-  --mark-violet: #5b33b8;
-  --mark-violet-soft: #e5dcfb;
-  --mark-slate: var(--dark);
-  --mark-slate-soft: #dbe2ec;
+  /* Tintes de marca: cuatro fondos suaves, cada uno con su tinta para el texto
+     y los iconos (contraste de 4,5:1 o más). Son decorativos: sirven para
+     distinguir bloques, no significan nada. Ninguno es verde, ámbar ni rojo,
+     que siguen siendo correcto, aviso y peligro. */
+  --tint-blue: #e8eeff;
+  --tint-blue-ink: #1b3a9a;
+  --tint-sky: #e3f3fb;
+  --tint-sky-ink: #0b5a80;
+  --tint-lilac: #efeafb;
+  --tint-lilac-ink: #4a3a96;
+  --tint-sand: #f6efe4;
+  --tint-sand-ink: #6b4a1b;
 
   --card: var(--white);
   --card-foreground: var(--dark);
@@ -225,6 +231,14 @@
   --warning-strong: #fbbf24;
   --info-soft: color-mix(in srgb, #3366ff 20%, #1c1c1c);
   --info-line: color-mix(in srgb, #3366ff 50%, #1c1c1c);
+  --tint-blue: #18244f;
+  --tint-blue-ink: #c5d2ff;
+  --tint-sky: #0f2c3d;
+  --tint-sky-ink: #b4e0f5;
+  --tint-lilac: #292250;
+  --tint-lilac-ink: #d7cdfb;
+  --tint-sand: #382b15;
+  --tint-sand-ink: #efd9b3;
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: #0022b0;

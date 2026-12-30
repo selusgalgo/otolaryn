@@ -59,6 +59,24 @@ const rest = () =>
     .getAllByRole("listitem")
     .map((li) => within(li).getByText(/^Paciente/).textContent);
 
+describe("Mis pacientes, en la rejilla de Inicio", () => {
+  it("el paciente siguiente es la tarjeta destacada, con el botón principal de 44 px", () => {
+    renderMine([cita("1", "10:30"), cita("2", "11:00")]);
+    expect(next()).toHaveClass("bg-nav", "text-nav-foreground");
+    // Va antes que la lista: es lo primero en el móvil.
+    expect(
+      next().compareDocumentPosition(
+        screen.getByRole("list", { name: "Tus citas de hoy" }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    for (const control of [
+      ...within(next()).getAllByRole("button"),
+      ...within(next()).getAllByRole("link"),
+    ])
+      expect(control).toHaveClass("h-11");
+  });
+});
+
 describe("Mis pacientes", () => {
   it("arriba, quien ya espera, con su motivo y el botón de empezar", () => {
     renderMine([

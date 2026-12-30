@@ -69,9 +69,18 @@ describe("Lo pendiente en Inicio", () => {
         unclosed={none}
       />,
     );
-    expect(
-      screen.getByRole("link", { name: /^2 borradores por firmar/ }),
-    ).toHaveAttribute("href", "#borradores");
+    const row = screen.getByRole("link", { name: /^2 borradores por firmar/ });
+    expect(row).toHaveAttribute("href", "#borradores");
+    // A la vista es una flecha, pero qué se va a hacer sigue en el nombre.
+    expect(row).toHaveAccessibleName(
+      "2 borradores por firmar El más antiguo, del 9 de enero Ver",
+    );
+    expect(within(row).getByText("Ver")).toHaveClass("sr-only");
+    expect(row.querySelector("[data-slot=tint-icon]")).toHaveAttribute(
+      "data-tint",
+      "lilac",
+    );
+    expect(row).toHaveClass("min-h-14", "focus-visible:ring-2");
     expect(screen.queryByText(/sin cerrar/)).not.toBeInTheDocument();
   });
 

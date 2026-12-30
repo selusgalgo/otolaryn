@@ -218,7 +218,7 @@ export function PatientConsentsCard({
       <CardHeader className="flex flex-row items-center justify-between gap-2">
         <CardTitle
           icon={DocumentCheckIcon}
-          accent="violet"
+          accent="lilac"
           id={CONSENTS_HEADING_ID}
           tabIndex={-1}
           className="scroll-mt-4 text-base focus-visible:outline-none"
