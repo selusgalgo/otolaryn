@@ -1,11 +1,31 @@
 "use client";
 
-import { ClipboardDocumentCheckIcon } from "@heroicons/react/24/outline";
+import {
+  ArrowsRightLeftIcon,
+  ChatBubbleLeftRightIcon,
+  ChevronRightIcon,
+  ClipboardDocumentCheckIcon,
+  ClockIcon,
+  PencilSquareIcon,
+  PhoneIcon,
+  SignalSlashIcon,
+} from "@heroicons/react/24/outline";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { OutsideScheduleList } from "@/components/appointments/outside-schedule-notice";
 import { UnclosedAppointmentsList } from "@/components/appointments/unclosed-appointments-notice";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  HOME_ROW,
+  HomeCard,
+  RowText,
+  TintIcon,
+} from "@/components/dashboard/home-card";
+import {
+  CardContent,
+  CardHeader,
+  CardTitle,
+  type Tint,
+} from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -28,30 +48,51 @@ export interface PendingLink {
   action: string;
 }
 
-const ROW =
-  "-mx-2 flex min-h-14 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2 text-left text-sm outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring";
+// El icono de cada cosa pendiente. Decorativo: lo que es lo dice el texto.
+const LOOKS: Record<string, { icon: typeof ClockIcon; tint: Tint }> = {
+  unconfirmed: { icon: PhoneIcon, tint: "sky" },
+  whatsapp: { icon: ChatBubbleLeftRightIcon, tint: "sand" },
+  "whatsapp-connection": { icon: SignalSlashIcon, tint: "sand" },
+  drafts: { icon: PencilSquareIcon, tint: "lilac" },
+  outside: { icon: ArrowsRightLeftIcon, tint: "blue" },
+  unclosed: { icon: ClockIcon, tint: "sky" },
+};
+const DEFAULT_LOOK = {
+  icon: ClipboardDocumentCheckIcon,
+  tint: "blue",
+} as const;
 
+// Lo que hay que hacer va en el nombre de la fila («… Ver», «… Firmar»),
+// aunque a la vista sea una flecha.
 function RowContent({
+  look,
   count,
   label,
   detail,
   action,
-}: Pick<PendingLink, "count" | "label" | "detail" | "action">) {
+}: Pick<PendingLink, "count" | "label" | "detail" | "action"> & {
+  look: string;
+}) {
+  const { icon, tint } = LOOKS[look] ?? DEFAULT_LOOK;
   return (
     <>
-      <span
-        aria-hidden={count === undefined}
-        className="min-w-7 text-center text-xl font-semibold text-warning tabular-nums"
-      >
-        {count ?? "!"}
-      </span>{" "}
-      <span className="min-w-0 flex-1">
-        {label}{" "}
-        {detail && (
-          <span className="block text-xs text-muted-foreground">{detail}</span>
-        )}
-      </span>{" "}
-      <span className="shrink-0 font-medium text-primary">{action}</span>
+      <TintIcon icon={icon} tint={tint} />
+      <RowText
+        title={
+          <>
+            {count !== undefined && (
+              <span className="tabular-nums">{count} </span>
+            )}
+            {label}
+          </>
+        }
+        detail={detail}
+      />{" "}
+      <span className="sr-only">{action}</span>
+      <ChevronRightIcon
+        aria-hidden
+        className="size-5 shrink-0 text-muted-foreground"
+      />
     </>
   );
 }
@@ -98,9 +139,9 @@ export function PendingCard({
   const nothing =
     links.length === 0 && unclosed.total === 0 && outside.length === 0;
   return (
-    <Card>
+    <HomeCard>
       <CardHeader>
-        <CardTitle icon={ClipboardDocumentCheckIcon} accent="warning">
+        <CardTitle>
           <h2 className="text-base">{title}</h2>
         </CardTitle>
       </CardHeader>
@@ -113,8 +154,8 @@ export function PendingCard({
           <ul aria-label={title} className="divide-y">
             {links.map(({ key, href, ...row }) => (
               <li key={key}>
-                <Link href={href} className={ROW}>
-                  <RowContent {...row} />
+                <Link href={href} className={HOME_ROW}>
+                  <RowContent look={key} {...row} />
                 </Link>
               </li>
             ))}
@@ -124,9 +165,10 @@ export function PendingCard({
                   type="button"
                   aria-haspopup="dialog"
                   onClick={() => setDialog("outside")}
-                  className={ROW}
+                  className={HOME_ROW}
                 >
                   <RowContent
+                    look="outside"
                     count={outside.length}
                     label={
                       outside.length === 1
@@ -145,9 +187,10 @@ export function PendingCard({
                   type="button"
                   aria-haspopup="dialog"
                   onClick={() => setDialog("unclosed")}
-                  className={ROW}
+                  className={HOME_ROW}
                 >
                   <RowContent
+                    look="unclosed"
                     count={unclosed.total}
                     label={
                       unclosed.total === 1
@@ -187,6 +230,6 @@ export function PendingCard({
           <p>No queda ninguna cita por recolocar.</p>
         )}
       </ListDialog>
-    </Card>
+    </HomeCard>
   );
 }

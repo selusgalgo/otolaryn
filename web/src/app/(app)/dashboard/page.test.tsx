@@ -25,6 +25,22 @@ vi.mock("@/lib/actions/clinical-entries", () => ({}));
 vi.mock("@/lib/actions/patients", () => ({ createPatientAction: vi.fn() }));
 vi.mock("@/lib/actions/settings", () => ({}));
 vi.mock("@/lib/actions/users", () => ({}));
+// El gráfico pide ocho semanas de citas aparte, dentro de un <Suspense>: aquí
+// se sustituye por una marca con lo que la página le pasa.
+vi.mock("@/components/dashboard/busy-hours-section", () => ({
+  BusyHoursSection: (props: {
+    own: boolean;
+    whatsapp: boolean;
+    practitionerId?: string;
+  }) => (
+    <div
+      data-testid="horas"
+      data-own={String(props.own)}
+      data-whatsapp={String(props.whatsapp)}
+      data-practitioner={props.practitionerId ?? ""}
+    />
+  ),
+}));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn(),
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
@@ -215,6 +231,119 @@ describe("Inicio de un administrador que pasa consulta", () => {
       screen.getByRole("region", { name: "Configuración de la clínica" }),
     ).toHaveTextContent("50 %");
     expect(paths()).toContain("/appointments/unclosed");
+  });
+});
+
+const figures = () =>
+  within(screen.getByRole("list", { name: "Resumen de hoy" }))
+    .getAllByRole("listitem")
+    .map((item) => item.textContent);
+const before = (first: HTMLElement, second: HTMLElement) =>
+  Boolean(
+    first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+
+describe("Las cifras y lo destacado de Inicio", () => {
+  it("en «Mis pacientes»: sus citas, su sala de espera y sus borradores, sin WhatsApp", async () => {
+    await inicio({ staffFunction: "profesional" });
+    expect(figures()).toEqual([
+      "Citas de hoy1La próxima, a las 11:30",
+      "En sala de espera0",
+      "Borradores por firmar1El más antiguo, del 9 de enero",
+    ]);
+    // Lo destacado es su paciente siguiente, antes que el resto.
+    const next = screen.getByRole("region", { name: /Paciente mia/ });
+    expect(next).toHaveClass("bg-nav");
+    expect(before(next, screen.getByText("Borradores pendientes (1)"))).toBe(
+      true,
+    );
+    expect(screen.getByTestId("horas")).toHaveAttribute("data-own", "true");
+    expect(screen.getByTestId("horas")).toHaveAttribute(
+      "data-practitioner",
+      "yo",
+    );
+    expect(screen.getByTestId("horas")).toHaveAttribute(
+      "data-whatsapp",
+      "false",
+    );
+  });
+
+  it("en «Toda la clínica»: todo, y destacan los borradores sin firmar", async () => {
+    appointments = [
+      cita("otra", "10:15", "otra", { status: "arrived" }),
+      cita("mia", "09:00", "yo", { status: "completed" }),
+      cita("fuera", "12:00", "yo", { status: "cancelled" }),
+    ];
+    await inicio({ staffFunction: "profesional" }, "clinic");
+    expect(figures()).toEqual([
+      "Citas de hoy21 atendida",
+      "En sala de espera1",
+      "Borradores sin firmar3El más antiguo, del 9 de enero",
+      "WhatsApp sin leer2Novedades de reservas",
+    ]);
+    const spot = screen.getByRole("region", {
+      name: "3 borradores sin firmar",
+    });
+    expect(
+      within(spot).getByRole("link", { name: "Ver los borradores" }),
+    ).toHaveAttribute("href", "#borradores");
+    expect(
+      before(spot, screen.getByRole("list", { name: "Profesionales hoy" })),
+    ).toBe(true);
+    // Lo que ya salía sigue saliendo.
+    expect(
+      screen.getByRole("link", { name: /^3 borradores sin firmar/ }),
+    ).toBeVisible();
+    expect(screen.getByText("Accesos rápidos")).toBeVisible();
+    expect(screen.getByTestId("horas")).toHaveAttribute("data-own", "false");
+    expect(screen.getByTestId("horas")).toHaveAttribute(
+      "data-whatsapp",
+      "true",
+    );
+  });
+
+  it("en «Recepción»: sin borradores, y destacan las novedades de WhatsApp", async () => {
+    await inicio({ role: "recepcion" });
+    expect(figures()).toEqual([
+      "Citas de hoy2La próxima, a las 10:15",
+      "En sala de espera0",
+      "WhatsApp sin leer2Novedades de reservas",
+    ]);
+    const spot = screen.getByRole("region", {
+      name: "2 novedades de WhatsApp sin revisar",
+    });
+    expect(
+      within(spot).getByRole("link", { name: "Ver novedades" }),
+    ).toHaveAttribute("href", "/appointments/whatsapp");
+    expect(before(spot, screen.getByText("Pacientes de hoy"))).toBe(true);
+  });
+
+  it("sin nada que destacar no hay tarjeta azul, y sin WhatsApp no hay su cifra", async () => {
+    const answer = api.getMockImplementation()!;
+    api.mockImplementation(async (path: string) =>
+      path.startsWith("/whatsapp-booking/feature-status")
+        ? { enabled: false }
+        : answer(path),
+    );
+    await inicio({ role: "recepcion" });
+    expect(figures()).toEqual([
+      "Citas de hoy2La próxima, a las 10:15",
+      "En sala de espera0",
+    ]);
+    expect(screen.queryByRole("region", { name: /WhatsApp/ })).toBeNull();
+    expect(screen.getByTestId("horas")).toHaveAttribute(
+      "data-whatsapp",
+      "false",
+    );
+  });
+
+  it("un profesional sin acceso a la Agenda no ve cifras de citas ni el gráfico", async () => {
+    await inicio({ role: "profesional", agendaAccess: false });
+    expect(screen.queryByRole("list", { name: "Resumen de hoy" })).toBeNull();
+    expect(screen.queryByTestId("horas")).toBeNull();
+    expect(paths().some((path) => path.startsWith("/appointments?"))).toBe(
+      false,
+    );
   });
 });
 

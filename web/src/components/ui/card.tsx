@@ -35,15 +35,14 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-export type CardAccent = "blue" | "teal" | "violet" | "slate" | "warning";
+// Los tintes de marca (ver globals.css): decorativos, sin significado.
+export type Tint = "blue" | "sky" | "lilac" | "sand";
 
-const ACCENTS: Record<CardAccent, string> = {
-  blue: "bg-mark-blue-soft text-mark-blue",
-  teal: "bg-mark-teal-soft text-mark-teal",
-  violet: "bg-mark-violet-soft text-mark-violet",
-  slate: "bg-mark-slate-soft text-mark-slate",
-  // Solo para lo que está pendiente de hacer.
-  warning: "bg-warning-soft text-warning ring-1 ring-inset ring-warning-line",
+export const TINTS: Record<Tint, string> = {
+  blue: "bg-tint-blue text-tint-blue-ink",
+  sky: "bg-tint-sky text-tint-sky-ink",
+  lilac: "bg-tint-lilac text-tint-lilac-ink",
+  sand: "bg-tint-sand text-tint-sand-ink",
 };
 
 // Con `icon`, el título lleva delante el icono del bloque en su color: es lo
@@ -56,7 +55,7 @@ function CardTitle({
   ...props
 }: React.ComponentProps<"div"> & {
   icon?: React.ComponentType<{ className?: string }>;
-  accent?: CardAccent;
+  accent?: Tint;
 }) {
   if (Icon) {
     children = (
@@ -67,7 +66,7 @@ function CardTitle({
           data-accent={accent}
           className={cn(
             "grid size-7 shrink-0 place-items-center rounded-lg",
-            ACCENTS[accent],
+            TINTS[accent],
           )}
         >
           <Icon className="size-4" />

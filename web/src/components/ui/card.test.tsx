@@ -14,7 +14,7 @@ describe("tarjeta", () => {
 
   it("el icono del bloque es decorativo y no cambia el nombre del título", () => {
     render(
-      <CardTitle icon={Icon} accent="teal">
+      <CardTitle icon={Icon} accent="sky">
         <h2>Datos clínicos</h2>
       </CardTitle>,
     );
@@ -23,7 +23,7 @@ describe("tarjeta", () => {
     ).toBeVisible();
     const mark = screen.getByTestId("icono").parentElement!;
     expect(mark).toHaveAttribute("aria-hidden", "true");
-    expect(mark).toHaveAttribute("data-accent", "teal");
+    expect(mark).toHaveAttribute("data-accent", "sky");
   });
 
   it("sin icono, el título queda como estaba", () => {

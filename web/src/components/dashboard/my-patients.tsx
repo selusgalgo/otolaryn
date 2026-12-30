@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { AppointmentLink } from "@/components/appointments/appointment-link";
 import { AppointmentList } from "@/components/appointments/appointment-list";
@@ -7,7 +8,16 @@ import { AppointmentNextButton } from "@/components/appointments/appointment-nex
 import { useAppointmentPanel } from "@/components/appointments/appointment-panel";
 import type { AppointmentTools } from "@/components/appointments/appointment-row-actions";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import {
+  HOME_MAIN,
+  HOME_SPOT,
+  HomeCard,
+} from "@/components/dashboard/home-card";
+import {
+  ON_NAVY_PRIMARY,
+  SPOTLIGHT,
+} from "@/components/dashboard/spotlight-card";
+import { CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { agendaHref } from "@/lib/agenda-period";
 import { daySummary } from "@/lib/appointment-next-step";
@@ -17,10 +27,11 @@ import {
 } from "@/lib/clinic-time";
 import { nextPatient } from "@/lib/home-day";
 import type { AgendaAppointment, TodayDashboard } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
-// Blanco sobre el azul de la tarjeta.
-const ON_PRIMARY =
-  "h-11 flex-1 border-white/60 bg-transparent text-primary-foreground hover:border-white hover:bg-white/15 hover:text-primary-foreground focus-visible:border-white focus-visible:ring-white/50 sm:h-9 sm:flex-none";
+// Los botones secundarios, blanco sobre el azul marino de la tarjeta.
+const ON_NAVY =
+  "h-11 flex-1 border-white/60 bg-transparent text-nav-foreground hover:border-white hover:bg-white/15 hover:text-nav-foreground focus-visible:border-white focus-visible:ring-white/50";
 
 function whenLabel(appointment: AgendaAppointment, now: string): string {
   const time = clinicTimeInputValue(appointment.scheduledAt);
@@ -67,12 +78,13 @@ function NextPatientCard({
   const name = appointment.patientName ?? "Paciente dado de baja";
   const lastVisit = lastVisitLabel(appointment.patientId, lastVisits, now);
   return (
+    // Lo más importante del día de quien pasa consulta: la tarjeta destacada.
     <section
       aria-labelledby="next-patient"
-      className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-primary p-5 text-primary-foreground shadow-sm"
+      className={cn(SPOTLIGHT, "space-y-4")}
     >
-      <div className="min-w-0 flex-1 basis-72 space-y-1 text-sm">
-        <p>{whenLabel(appointment, now)}</p>
+      <div className="min-w-0 space-y-1 text-sm">
+        <p className="text-nav-foreground/70">{whenLabel(appointment, now)}</p>
         <h2 id="next-patient" className="text-xl font-semibold">
           <span className="sr-only">Paciente siguiente: </span>
           {name}
@@ -88,20 +100,20 @@ function NextPatientCard({
         </p>
         {reason && <p className="line-clamp-2">Motivo: {reason}</p>}
       </div>
-      <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+      <div className="flex flex-wrap items-center gap-2">
         <AppointmentNextButton
           appointment={appointment}
           viewer={tools.viewer}
           todayKey={tools.todayKey}
           prominent
-          className="basis-full bg-white text-primary shadow-none hover:bg-white/90 hover:shadow-none focus-visible:border-white focus-visible:ring-white/50 sm:basis-auto"
+          className={cn(ON_NAVY_PRIMARY, "basis-full sm:h-11")}
         />
         {appointment.patientName && (
-          <Button asChild variant="outline" className={ON_PRIMARY}>
+          <Button asChild variant="outline" className={ON_NAVY}>
             <Link href={`/patients/${appointment.patientId}`}>Ver ficha</Link>
           </Button>
         )}
-        <Button asChild variant="outline" className={ON_PRIMARY}>
+        <Button asChild variant="outline" className={ON_NAVY}>
           <AppointmentLink
             appointmentId={appointment.id}
             onOpen={onOpen}
@@ -122,6 +134,7 @@ export function MyPatients({
   lastVisits,
   tools,
   now,
+  children,
 }: {
   // Las suyas de hoy.
   appointments: AgendaAppointment[];
@@ -129,66 +142,77 @@ export function MyPatients({
   tools: AppointmentTools;
   // La hora del servidor: la misma al pintar en los dos sitios.
   now: string;
+  // Lo que va debajo de su lista, en la misma columna.
+  children?: ReactNode;
 }) {
   const { open, panel } = useAppointmentPanel(appointments, tools);
   const next = nextPatient(appointments);
   const rest = appointments.filter((a) => a.id !== next?.id);
   const { total, done } = daySummary(appointments);
+  // Dos piezas de la rejilla de Inicio: el paciente siguiente, destacado, y la
+  // columna de lo de hoy.
   return (
     <>
-      {next ? (
-        <NextPatientCard
-          appointment={next}
-          lastVisits={lastVisits}
-          tools={tools}
-          now={now}
-          onOpen={open}
-        />
-      ) : (
-        <Card>
-          <CardContent>
-            {total > 0 ? (
-              <EmptyState title="Has terminado por hoy">
-                No te quedan pacientes por atender.
-              </EmptyState>
-            ) : (
-              <EmptyState
-                title="Hoy no tienes citas"
-                action={
-                  <Link
-                    href={agendaHref(tools.todayKey, undefined, "week")}
-                    className="font-medium text-foreground underline"
-                  >
-                    Ver la semana en la Agenda
-                  </Link>
-                }
-              />
-            )}
-          </CardContent>
-        </Card>
-      )}
-      {rest.length > 0 && (
-        <Card className="gap-0 overflow-hidden py-0">
-          <div className="border-b px-4 py-3">
-            <h2 className="text-base font-semibold">
-              {next
-                ? "El resto de tus pacientes de hoy"
-                : "Tus pacientes de hoy"}
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              {done} de {total} atendidos
-            </p>
-          </div>
-          <AppointmentList
-            label="Tus citas de hoy"
-            appointments={rest}
+      {next && (
+        <div className={HOME_SPOT}>
+          <NextPatientCard
+            appointment={next}
+            lastVisits={lastVisits}
             tools={tools}
-            showPractitioner={false}
+            now={now}
             onOpen={open}
           />
-        </Card>
+        </div>
       )}
-      {panel}
+      <div className={HOME_MAIN}>
+        {!next && (
+          <HomeCard>
+            <CardContent>
+              {total > 0 ? (
+                <EmptyState title="Has terminado por hoy">
+                  No te quedan pacientes por atender.
+                </EmptyState>
+              ) : (
+                <EmptyState
+                  title="Hoy no tienes citas"
+                  action={
+                    <Link
+                      href={agendaHref(tools.todayKey, undefined, "week")}
+                      className="font-medium text-foreground underline"
+                    >
+                      Ver la semana en la Agenda
+                    </Link>
+                  }
+                />
+              )}
+            </CardContent>
+          </HomeCard>
+        )}
+        {rest.length > 0 && (
+          <HomeCard className="gap-0 overflow-hidden py-0">
+            <div className="border-b px-5 py-4">
+              <h2 className="text-base font-semibold">
+                {next
+                  ? "El resto de tus pacientes de hoy"
+                  : "Tus pacientes de hoy"}
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                {done} de {total} atendidos
+              </p>
+            </div>
+            <AppointmentList
+              label="Tus citas de hoy"
+              appointments={rest}
+              tools={tools}
+              showPractitioner={false}
+              onOpen={open}
+              rowClassName="px-5"
+            />
+          </HomeCard>
+        )}
+        {children}
+        {panel}
+      </div>
     </>
   );
 }

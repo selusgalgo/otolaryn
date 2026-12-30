@@ -1,12 +1,29 @@
-import type { ReactNode } from "react";
-import Link from "next/link";
+import { Suspense } from "react";
+import {
+  CalendarDaysIcon,
+  ChatBubbleLeftRightIcon,
+  PencilSquareIcon,
+  UsersIcon,
+} from "@heroicons/react/24/outline";
 import { redirect } from "next/navigation";
 import type { AppointmentTools } from "@/components/appointments/appointment-row-actions";
 import { NewAppointmentDialog } from "@/components/appointments/new-appointment-dialog";
+import { BusyHoursSkeleton } from "@/components/dashboard/busy-hours-card";
+import { BusyHoursSection } from "@/components/dashboard/busy-hours-section";
 import { DraftsCard } from "@/components/dashboard/drafts-card";
 import { EntriesCard } from "@/components/dashboard/entries-card";
 import { FirstStepsCard } from "@/components/dashboard/first-steps-card";
 import { FreeSlotsCard } from "@/components/dashboard/free-slots-card";
+import {
+  HOME_ASIDE,
+  HOME_GRID,
+  HOME_MAIN,
+  HOME_SPOT,
+} from "@/components/dashboard/home-card";
+import {
+  HomeFigures,
+  type HomeFigure,
+} from "@/components/dashboard/home-figures";
 import { HomeViewSwitch } from "@/components/dashboard/home-view-switch";
 import { MyPatients } from "@/components/dashboard/my-patients";
 import {
@@ -18,12 +35,13 @@ import {
   type PendingLink,
 } from "@/components/dashboard/pending-card";
 import { PractitionersTodayCard } from "@/components/dashboard/practitioners-today-card";
+import { QuickLinks } from "@/components/dashboard/quick-links";
 import { SetupCard, SetupMiniCard } from "@/components/dashboard/setup-card";
+import { SpotlightCard } from "@/components/dashboard/spotlight-card";
 import { WaitingRoom } from "@/components/dashboard/waiting-room";
 import { WeekAhead } from "@/components/dashboard/week-ahead";
 import { PageHeader } from "@/components/layout/page-header";
 import { CreatePatientDialog } from "@/components/patients/create-patient-dialog";
-import { Card, CardContent } from "@/components/ui/card";
 import { agendaHref, shiftDays } from "@/lib/agenda-period";
 import { getActiveAntecedenteTypes } from "@/lib/antecedentes";
 import { apiFetch } from "@/lib/api";
@@ -42,6 +60,7 @@ import { parseDateKey } from "@/lib/calendar-grid";
 import {
   clinicDateInputValue,
   clinicLocalToUtcIso,
+  clinicTimeInputValue,
   formatInClinicTimeZone,
 } from "@/lib/clinic-time";
 import { canWriteDraft, responsibleLabel } from "@/lib/consultation-people";
@@ -55,6 +74,7 @@ import {
   practitionersToday,
   unconfirmedNextDay,
   upcomingDays,
+  waitingGroup,
 } from "@/lib/home-day";
 import { homeViews, resolveHomeView, type HomeView } from "@/lib/home-view";
 import { getInsuranceOptions } from "@/lib/insurance";
@@ -149,45 +169,6 @@ function draftLinks(
         : { href: "#borradores", action: "Ver" }),
     },
   ];
-}
-
-function QuickLinks() {
-  const links = [
-    ["Apuntar una ausencia", "/settings/schedule#practitioner-schedules"],
-    ["Cambiar el horario de la clínica", "/settings/schedule#clinic-hours"],
-    ["Ver el cuadrante de profesionales", "/appointments/roster"],
-    ["Añadir un usuario", "/users"],
-  ];
-  return (
-    <Card>
-      <CardContent>
-        <h2 className="mb-1 text-base font-semibold">Accesos rápidos</h2>
-        <ul>
-          {links.map(([label, href]) => (
-            <li key={href}>
-              <Link
-                href={href}
-                className="flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline lg:min-h-9"
-              >
-                {label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </CardContent>
-    </Card>
-  );
-}
-
-// Lo de hoy a la izquierda; a la derecha (debajo, en el móvil), lo pendiente y
-// los próximos días.
-function Columns({ main, aside }: { main: ReactNode; aside: ReactNode }) {
-  return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="grid gap-4">{main}</div>
-      <div className="grid gap-4">{aside}</div>
-    </div>
-  );
 }
 
 export default async function DashboardPage({
@@ -379,7 +360,119 @@ export default async function DashboardPage({
       : null;
 
   const search = { practitioners, insuranceOptions, canBook: canSeeAgenda };
-  const { total } = daySummary(today);
+  const { total, done, next: nextAppointment } = daySummary(today);
+
+  // Las cifras de arriba, solo con lo que ya se sabe de hoy. Recepción no ve
+  // borradores y, sin agenda, no hay citas que contar.
+  const inGroup = (group: "waiting" | "inside") =>
+    today.filter((a) => waitingGroup(a.status) === group).length;
+  const inside = inGroup("inside");
+  const toSign = view === "clinic" ? drafts : draftsToSign(drafts, userId);
+  const oldestToSign = toSign.length
+    ? toSign.reduce((a, b) => (a.visitDate <= b.visitDate ? a : b))
+    : null;
+  const figures: HomeFigure[] = [
+    ...(canSeeAgenda
+      ? [
+          {
+            key: "today",
+            label: "Citas de hoy",
+            value: total,
+            hint:
+              done > 0
+                ? `${done} ${done === 1 ? "atendida" : "atendidas"}`
+                : nextAppointment
+                  ? `La próxima, a las ${clinicTimeInputValue(nextAppointment.scheduledAt)}`
+                  : undefined,
+            tint: "blue" as const,
+            icon: CalendarDaysIcon,
+          },
+          {
+            key: "waiting",
+            label: "En sala de espera",
+            value: inGroup("waiting"),
+            hint: inside > 0 ? `${inside} en consulta` : undefined,
+            tint: "sky" as const,
+            icon: UsersIcon,
+          },
+        ]
+      : []),
+    ...(view !== "desk"
+      ? [
+          {
+            key: "drafts",
+            label:
+              view === "clinic"
+                ? "Borradores sin firmar"
+                : "Borradores por firmar",
+            value: toSign.length,
+            hint: oldestToSign
+              ? `El más antiguo, del ${longDay(oldestToSign.visitDate)}`
+              : undefined,
+            tint: "lilac" as const,
+            icon: PencilSquareIcon,
+          },
+        ]
+      : []),
+    ...(unread !== null
+      ? [
+          {
+            key: "whatsapp",
+            label: "WhatsApp sin leer",
+            value: unread,
+            hint: "Novedades de reservas",
+            tint: "sand" as const,
+            icon: ChatBubbleLeftRightIcon,
+          },
+        ]
+      : []),
+  ];
+
+  // Lo más importante del día, en la tarjeta azul marino. En «Mis pacientes»
+  // es el paciente siguiente y lo pinta MyPatients. Sin nada que destacar, no
+  // sale.
+  const spotlight =
+    view === "desk" && unread ? (
+      <SpotlightCard
+        id="destacado"
+        icon={ChatBubbleLeftRightIcon}
+        title={`${unread} ${
+          unread === 1 ? "novedad" : "novedades"
+        } de WhatsApp sin revisar`}
+        detail="Reservas, cambios y cancelaciones de los pacientes"
+        href="/appointments/whatsapp"
+        action="Ver novedades"
+      />
+    ) : view === "clinic" && drafts.length > 0 ? (
+      <SpotlightCard
+        id="destacado"
+        icon={PencilSquareIcon}
+        title={`${drafts.length} ${
+          drafts.length === 1 ? "borrador sin firmar" : "borradores sin firmar"
+        }`}
+        detail={
+          oldestToSign
+            ? `El más antiguo, del ${longDay(oldestToSign.visitDate)}`
+            : null
+        }
+        href="#borradores"
+        action="Ver los borradores"
+      />
+    ) : null;
+
+  // Cuándo se llena la agenda: se carga aparte para no retrasar Inicio, y va
+  // lo último (al final de la columna derecha).
+  const busyHours = canSeeAgenda && (
+    <Suspense fallback={<BusyHoursSkeleton />}>
+      <BusyHoursSection
+        todayKey={todayKey}
+        practitionerId={onlyMine}
+        own={view === "doctor"}
+        schedule={schedule}
+        whatsapp={view !== "doctor" && unread !== null}
+      />
+    </Suspense>
+  );
   const summary = starting
     ? "Vamos a preparar tu clínica"
     : canSeeAgenda
@@ -474,84 +567,19 @@ export default async function DashboardPage({
         />
       )}
 
+      {!starting && <HomeFigures figures={figures} />}
+
+      {/* Lo destacado primero (arriba en el móvil, arriba a la derecha en el
+          ordenador), después lo de hoy y, al final, lo pendiente y lo demás. */}
       {!starting && view === "doctor" && (
-        <Columns
-          main={
-            <>
-              {canSeeAgenda && (
-                <MyPatients
-                  appointments={today}
-                  lastVisits={dashboard.lastVisits}
-                  tools={tools}
-                  now={now}
-                />
-              )}
-              {(otherEntries.length > 0 || !canSeeAgenda) && (
-                <EntriesCard
-                  title={
-                    canSeeAgenda ? "Otras consultas de hoy" : "Consultas de hoy"
-                  }
-                  entries={otherEntries}
-                />
-              )}
-              <DraftsCard groups={groupDrafts(drafts)} currentUserId={userId} />
-            </>
-          }
-          aside={
-            <>
-              {pendingCard}
-              {pendingSetup && agendaReady && (
-                <SetupMiniCard setup={pendingSetup} />
-              )}
-              {week}
-            </>
-          }
-        />
-      )}
-
-      {!starting && view === "desk" && (
-        <>
-          <PatientSearchCard {...search} />
-          <Columns
-            main={<WaitingRoom appointments={today} tools={tools} />}
-            aside={
-              <>
-                {pendingCard}
-                <FreeSlotsCard
-                  next={slots}
-                  todayKey={todayKey}
-                  appointments={
-                    slots ? appointmentsOn(appointments, slots.dateKey) : []
-                  }
-                  schedule={schedule}
-                  defaultDurationMinutes={
-                    appointmentDefaults.defaultDurationMinutes
-                  }
-                  durationOptions={appointmentDefaults.durationOptions}
-                  appointmentTypes={appointmentTypes}
-                />
-              </>
-            }
-          />
-        </>
-      )}
-
-      {!starting && view === "clinic" && (
-        <Columns
-          main={
-            <>
-              <PractitionersTodayCard
-                todayKey={todayKey}
-                days={practitionersToday(
-                  practitioners ?? [],
-                  todayKey,
-                  today,
-                  schedule,
-                  appointmentDefaults.defaultDurationMinutes,
-                )}
-              />
-              {pendingCard}
-              <WaitingRoom appointments={today} tools={tools} />
+        <div className={HOME_GRID}>
+          {canSeeAgenda ? (
+            <MyPatients
+              appointments={today}
+              lastVisits={dashboard.lastVisits}
+              tools={tools}
+              now={now}
+            >
               {otherEntries.length > 0 && (
                 <EntriesCard
                   title="Otras consultas de hoy"
@@ -559,15 +587,83 @@ export default async function DashboardPage({
                 />
               )}
               <DraftsCard groups={groupDrafts(drafts)} currentUserId={userId} />
-            </>
-          }
-          aside={
-            <>
-              {week}
-              <QuickLinks />
-            </>
-          }
-        />
+            </MyPatients>
+          ) : (
+            <div className={HOME_MAIN}>
+              <EntriesCard title="Consultas de hoy" entries={otherEntries} />
+              <DraftsCard groups={groupDrafts(drafts)} currentUserId={userId} />
+            </div>
+          )}
+          <div className={HOME_ASIDE}>
+            {pendingCard}
+            {pendingSetup && agendaReady && (
+              <SetupMiniCard setup={pendingSetup} />
+            )}
+            {week}
+            {busyHours}
+          </div>
+        </div>
+      )}
+
+      {!starting && view === "desk" && (
+        <>
+          <PatientSearchCard {...search} />
+          <div className={HOME_GRID}>
+            {spotlight && <div className={HOME_SPOT}>{spotlight}</div>}
+            <div className={HOME_MAIN}>
+              <WaitingRoom appointments={today} tools={tools} />
+            </div>
+            <div className={HOME_ASIDE}>
+              {pendingCard}
+              <FreeSlotsCard
+                next={slots}
+                todayKey={todayKey}
+                appointments={
+                  slots ? appointmentsOn(appointments, slots.dateKey) : []
+                }
+                schedule={schedule}
+                defaultDurationMinutes={
+                  appointmentDefaults.defaultDurationMinutes
+                }
+                durationOptions={appointmentDefaults.durationOptions}
+                appointmentTypes={appointmentTypes}
+              />
+              {busyHours}
+            </div>
+          </div>
+        </>
+      )}
+
+      {!starting && view === "clinic" && (
+        <div className={HOME_GRID}>
+          {spotlight && <div className={HOME_SPOT}>{spotlight}</div>}
+          <div className={HOME_MAIN}>
+            <PractitionersTodayCard
+              todayKey={todayKey}
+              days={practitionersToday(
+                practitioners ?? [],
+                todayKey,
+                today,
+                schedule,
+                appointmentDefaults.defaultDurationMinutes,
+              )}
+            />
+            {pendingCard}
+            <WaitingRoom appointments={today} tools={tools} />
+            {otherEntries.length > 0 && (
+              <EntriesCard
+                title="Otras consultas de hoy"
+                entries={otherEntries}
+              />
+            )}
+            <DraftsCard groups={groupDrafts(drafts)} currentUserId={userId} />
+          </div>
+          <div className={HOME_ASIDE}>
+            {week}
+            <QuickLinks />
+            {busyHours}
+          </div>
+        </div>
       )}
     </div>
   );
