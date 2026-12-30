@@ -9,6 +9,7 @@ import {
   TagIcon,
   UserGroupIcon,
   UsersIcon,
+  DocumentCheckIcon,
 } from "@heroicons/react/24/outline";
 import { redirect } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -303,6 +304,15 @@ export async function ConsentsSection() {
   return (
     <SettingsSection id="consents">
       <Card>
+        <CardHeader>
+          <CardTitle
+            icon={DocumentCheckIcon}
+            accent="lilac"
+            className="text-base"
+          >
+            Textos para firmar
+          </CardTitle>
+        </CardHeader>
         <CardContent>
           <ConsentTemplatesList templates={consentTemplates} />
         </CardContent>

@@ -20,6 +20,7 @@ import { getPatientClinicalSummary } from "@/lib/patient-clinical-summary-server
 import { PatientClinicalHeader } from "@/components/patients/patient-clinical-header";
 import type { Patient } from "@/lib/types";
 import { PageHeader } from "@/components/layout/page-header";
+import { Card, CardContent } from "@/components/ui/card";
 
 export default async function NewClinicalEntryPage({
   params,
@@ -81,24 +82,30 @@ export default async function NewClinicalEntryPage({
           aparece en la ficha del paciente con la etiqueta "Borrador" para
           seguir desde cualquier ordenador. Al firmarlo se convierte en la
           consulta (finalize); sin borrador previo se crea directamente. */}
-      <ClinicalEntryForm
-        template={template}
-        enabledFields={enabledFields}
-        referringDoctorSuggestions={suggestions}
-        action={boundAction}
-        draftKey={`clinical-entry-draft:new:${id}`}
-        attachmentsPatientId={id}
-        cancelHref={`/patients/${id}`}
-        exitHref={`/patients/${id}`}
-        responsible={responsible}
-        signing={{ currentUserId: meId }}
-        patientAllergies={clinicalSummary}
-        serverDraft={{
-          save: saveClinicalEntryDraftAction.bind(null, id),
-          finalize: finalizeClinicalEntryDraftAction.bind(null, id),
-          discard: discardClinicalEntryDraftAction.bind(null, id),
-        }}
-      />
+      {/* overflow-visible: con el recorte de Card, los menús del editor
+          se cortarían. */}
+      <Card className="overflow-visible">
+        <CardContent>
+          <ClinicalEntryForm
+            template={template}
+            enabledFields={enabledFields}
+            referringDoctorSuggestions={suggestions}
+            action={boundAction}
+            draftKey={`clinical-entry-draft:new:${id}`}
+            attachmentsPatientId={id}
+            cancelHref={`/patients/${id}`}
+            exitHref={`/patients/${id}`}
+            responsible={responsible}
+            signing={{ currentUserId: meId }}
+            patientAllergies={clinicalSummary}
+            serverDraft={{
+              save: saveClinicalEntryDraftAction.bind(null, id),
+              finalize: finalizeClinicalEntryDraftAction.bind(null, id),
+              discard: discardClinicalEntryDraftAction.bind(null, id),
+            }}
+          />
+        </CardContent>
+      </Card>
     </div>
   );
 }

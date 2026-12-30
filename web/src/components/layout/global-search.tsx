@@ -149,7 +149,7 @@ function SearchBody({ onDone }: { onDone: () => void }) {
                 <span className="block text-sm font-medium">
                   {patient.firstName} {patient.lastName}
                 </span>
-                <span className="block text-xs text-muted-foreground">
+                <span className="block text-detail text-muted-foreground">
                   {patientIdentityLine(patient)}
                 </span>
                 <PatientInsurance patient={patient} />
