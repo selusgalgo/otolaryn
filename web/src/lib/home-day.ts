@@ -1,7 +1,11 @@
 import { shiftDays } from "@/lib/agenda-period";
 import { groupByClinicDay, openHourSlots } from "@/lib/booking";
 import { parseDateKey } from "@/lib/calendar-grid";
-import { clinicDateInputValue } from "@/lib/clinic-time";
+import {
+  clinicDateInputValue,
+  clinicTimeInputValue,
+  formatInClinicTimeZone,
+} from "@/lib/clinic-time";
 import {
   computeDayOccupancy,
   holidayOn,
@@ -270,4 +274,103 @@ export function practitionersToday(
       done: own.filter((a) => a.status === "completed").length,
     };
   });
+}
+
+// Las cifras de arriba de Inicio. Solo datos que ya se tienen de hoy, y nada
+// comparativo. La página decide qué ve cada perfil y aquí se cuenta.
+export type DayFigureKey = "today" | "waiting" | "drafts" | "whatsapp";
+
+export interface DayFigure {
+  key: DayFigureKey;
+  label: string;
+  value: number;
+  // Una frase corta que acompaña al número.
+  hint?: string;
+}
+
+export function dayFigures({
+  today,
+  toSign,
+  unread,
+  showAgenda,
+  showDrafts,
+  clinicWide,
+  now = new Date(),
+}: {
+  // Las citas de hoy que ve quien mira.
+  today: DayAppointment[];
+  // Los borradores que le toca firmar o, en «Toda la clínica», todos.
+  toSign: { visitDate: string }[];
+  // Novedades de WhatsApp sin leer; null si la clínica no lo usa.
+  unread: number | null;
+  // Sin acceso a la Agenda no hay citas que contar.
+  showAgenda: boolean;
+  // Recepción no ve borradores.
+  showDrafts: boolean;
+  clinicWide: boolean;
+  now?: Date;
+}): DayFigure[] {
+  const figures: DayFigure[] = [];
+  if (showAgenda) {
+    const active = today.filter((a) => a.status !== "cancelled");
+    const done = active.filter((a) => a.status === "completed").length;
+    const next = active
+      .filter((a) => a.status === "scheduled" || a.status === "confirmed")
+      .filter((a) => Date.parse(a.scheduledAt) >= now.getTime())
+      .sort(byTime)[0];
+    const inGroup = (group: WaitingGroup) =>
+      today.filter((a) => waitingGroup(a.status) === group).length;
+    const inside = inGroup("inside");
+    figures.push(
+      {
+        key: "today",
+        label: "Citas de hoy",
+        value: active.length,
+        hint:
+          done > 0
+            ? `${done} ${done === 1 ? "atendida" : "atendidas"}`
+            : next
+              ? `La próxima, a las ${clinicTimeInputValue(next.scheduledAt)}`
+              : undefined,
+      },
+      {
+        key: "waiting",
+        label: "En sala de espera",
+        value: inGroup("waiting"),
+        hint: inside > 0 ? `${inside} en consulta` : undefined,
+      },
+    );
+  }
+  if (showDrafts) {
+    const oldest = oldestVisit(toSign);
+    figures.push({
+      key: "drafts",
+      label: clinicWide ? "Borradores sin firmar" : "Borradores por firmar",
+      value: toSign.length,
+      hint: oldest
+        ? `El más antiguo, del ${formatInClinicTimeZone(oldest.visitDate, {
+            day: "numeric",
+            month: "long",
+          })}`
+        : undefined,
+    });
+  }
+  if (unread !== null) {
+    figures.push({
+      key: "whatsapp",
+      label: "WhatsApp sin leer",
+      value: unread,
+      hint: "Novedades de reservas",
+    });
+  }
+  return figures;
+}
+
+// La consulta más antigua de una lista, por su fecha de visita.
+export function oldestVisit<T extends { visitDate: string }>(
+  entries: T[],
+): T | null {
+  return entries.length === 0
+    ? null
+    : entries.reduce((a, b) => (a.visitDate <= b.visitDate ? a : b));
 }
