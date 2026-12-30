@@ -105,6 +105,49 @@ describe("Perfil de la clínica en Configuración", () => {
         screen.getByRole("button", { name: "Quitar el logotipo" }),
       ).toBeVisible();
       expect(dropArea()).not.toBeVisible();
+      // Sin tocar nada no hay nada pendiente de guardar.
+      expect(screen.queryByText(/Sin guardar todavía/)).toBeNull();
+    });
+
+    it("«Cambiar» pesa más que «Quitar»: una lleva borde y la otra va sin él y en rojo", () => {
+      render(<ClinicProfileForm action={action} initialProfile={withLogo} />);
+      const remove = screen.getByRole("button", { name: "Quitar el logotipo" });
+      expect(change()).toHaveAttribute("data-variant", "outline");
+      expect(remove).toHaveAttribute("data-variant", "ghost");
+      expect(remove).toHaveClass("text-destructive");
+      // La habitual va primero.
+      expect(
+        change()!.compareDocumentPosition(remove) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it("cambiarlo o quitarlo avisa de que no se aplica hasta guardar, y al guardar el aviso se va", async () => {
+      action.mockResolvedValue({ success: true });
+      render(<ClinicProfileForm action={action} initialProfile={withLogo} />);
+      fireEvent.click(
+        screen.getByRole("button", { name: "Quitar el logotipo" }),
+      );
+      expect(screen.getByText(/Sin guardar todavía/)).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+      await waitFor(() =>
+        expect(screen.queryByText(/Sin guardar todavía/)).toBeNull(),
+      );
+    });
+
+    it("elegir uno y quitarlo, sin haber tenido ninguno, deja todo como estaba", async () => {
+      render(<ClinicProfileForm action={action} initialProfile={PROFILE} />);
+      fireEvent.change(screen.getByLabelText("Logotipo"), {
+        target: {
+          files: [new File(["logo"], "logo.png", { type: "image/png" })],
+        },
+      });
+      await waitFor(() => expect(change()).not.toBeNull());
+      expect(screen.getByText(/Sin guardar todavía/)).toBeVisible();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Quitar el logotipo" }),
+      );
+      expect(screen.queryByText(/Sin guardar todavía/)).toBeNull();
     });
 
     it("«Cambiar» abre el mismo campo de archivo, y la imagen nueva sustituye a la anterior", async () => {
