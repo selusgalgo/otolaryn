@@ -54,7 +54,7 @@ export function SetupCard({
                 : `Faltan ${missing} pasos de ${total}`}
             </p>
           </div>
-          <p className="text-2xl font-semibold text-primary tabular-nums">
+          <p className="text-2xl font-semibold text-foreground tabular-nums">
             {percent} %
           </p>
         </div>

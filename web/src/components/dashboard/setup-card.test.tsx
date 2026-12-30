@@ -66,6 +66,9 @@ describe("La configuración en Inicio", () => {
       screen.getByRole("progressbar", { name: "Configuración completada" });
     expect(bar()).toHaveAttribute("data-tone", "success");
     expect(bar().firstElementChild).toHaveClass("bg-success");
+    // El porcentaje, en el color de texto de la web, no en azul.
+    expect(screen.getByText("33 %")).toHaveClass("text-foreground");
+    expect(screen.getByText("33 %")).not.toHaveClass("text-primary");
     unmount();
     render(<SetupMiniCard setup={state(partial)} />);
     expect(bar()).toHaveAttribute("data-tone", "success");
