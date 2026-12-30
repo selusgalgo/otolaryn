@@ -2,28 +2,19 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-// Una tarjeta es un panel de tono claro: el título va sobre el panel y el
-// contenido (CardContent), dentro, en un recuadro blanco. `plain` es la
-// tarjeta blanca con borde, para lo que ya es una lista o una tabla entera.
+// Blanca sobre el fondo gris claro de la aplicación, con borde fino y casi
+// sin sombra: lo blanco es siempre «aquí está el contenido».
 function Card({
   className,
   size = "default",
-  tone = "panel",
   ...props
-}: React.ComponentProps<"div"> & {
-  size?: "default" | "sm";
-  tone?: "panel" | "plain";
-}) {
+}: React.ComponentProps<"div"> & { size?: "default" | "sm" }) {
   return (
     <div
       data-slot="card"
       data-size={size}
-      data-tone={tone}
       className={cn(
-        "group/card flex flex-col text-sm text-card-foreground [--card-spacing:--spacing(4)] data-[size=sm]:[--card-spacing:--spacing(3)]",
-        tone === "panel"
-          ? "gap-2 rounded-2xl bg-panel p-2"
-          : "gap-(--card-spacing) overflow-hidden rounded-xl border border-border/60 bg-card py-(--card-spacing) shadow-sm",
+        "group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl border border-border/60 bg-card py-(--card-spacing) text-sm text-card-foreground shadow-xs [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
         className,
       )}
       {...props}
@@ -36,7 +27,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-header"
       className={cn(
-        "group/card-header @container/card-header grid auto-rows-min items-start gap-1 px-2 pt-1 group-data-[tone=plain]/card:px-(--card-spacing) group-data-[tone=plain]/card:py-0 has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto]",
+        "group/card-header @container/card-header grid auto-rows-min items-start gap-1 rounded-t-xl px-(--card-spacing) has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] [.border-b]:pb-(--card-spacing)",
         className,
       )}
       {...props}
@@ -127,10 +118,7 @@ function CardContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-content"
-      className={cn(
-        "rounded-xl bg-card p-(--card-spacing) shadow-xs group-data-[tone=plain]/card:rounded-none group-data-[tone=plain]/card:bg-transparent group-data-[tone=plain]/card:py-0 group-data-[tone=plain]/card:shadow-none",
-        className,
-      )}
+      className={cn("px-(--card-spacing)", className)}
       {...props}
     />
   );
@@ -141,7 +129,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-footer"
       className={cn(
-        "flex items-center px-2 py-1 group-data-[tone=plain]/card:rounded-b-xl group-data-[tone=plain]/card:border-t group-data-[tone=plain]/card:bg-muted/50 group-data-[tone=plain]/card:p-(--card-spacing)",
+        "flex items-center rounded-b-xl border-t bg-muted/50 p-(--card-spacing)",
         className,
       )}
       {...props}

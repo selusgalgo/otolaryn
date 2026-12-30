@@ -80,7 +80,7 @@ export function MonthAgenda({
 
   return (
     <div className="space-y-4">
-      <Card tone="plain" className="py-0">
+      <Card className="py-0">
         <SlotPicker
           year={year}
           month={month}

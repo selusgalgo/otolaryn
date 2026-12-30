@@ -31,7 +31,7 @@ export function PageHeader({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <h1 className="text-2xl font-bold">{title}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
             {meta && (
               <span className="text-sm text-muted-foreground">{meta}</span>
             )}

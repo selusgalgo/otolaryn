@@ -71,7 +71,6 @@
   --color-nav-foreground: var(--nav-foreground);
   --color-nav: var(--nav);
   --color-surface: var(--surface);
-  --color-panel: var(--panel);
   --color-mark-blue: var(--mark-blue);
   --color-mark-blue-soft: var(--mark-blue-soft);
   --color-mark-teal: var(--mark-teal);
@@ -123,13 +122,9 @@
   --white: #ffffff;
   --body: color-mix(in srgb, var(--dark) 66%, var(--white));
   --stock: color-mix(in srgb, var(--dark) 11%, var(--white));
-  /* Dos capas: la página es blanca, cada tarjeta es un panel de este tono y
-     su contenido va dentro en recuadros blancos (ver Card). El color queda
-     para lo que significa algo: estados, avisos y el icono de cada bloque. */
-  --surface: var(--white);
-  --panel: #eef2f8;
+  --surface: #f5f7fb;
   /* El icono de cada bloque (ver CardTitle): cuatro colores para reconocer
-     la sección de un vistazo. Ninguno es rojo, ámbar ni verde, que siguen
+     el bloque de un vistazo. Ninguno es rojo, ámbar ni verde, que siguen
      significando peligro, aviso y correcto. */
   --mark-blue: #0022b0;
   --mark-blue-soft: #d9e2ff;
@@ -324,4 +319,14 @@
   float: left;
   height: 0;
   pointer-events: none;
+}
+
+/* El marco de la aplicación en el ordenador (ver AppFrame): el fondo que
+   asoma al rebotar el desplazamiento y la barra de desplazamiento van en el
+   mismo azul marino, para que la hoja de trabajo no parezca cortada. */
+@media (min-width: 48rem) {
+  html:has([data-app-frame]) {
+    background: var(--nav);
+    scrollbar-color: color-mix(in srgb, var(--white) 35%, var(--nav)) var(--nav);
+  }
 }

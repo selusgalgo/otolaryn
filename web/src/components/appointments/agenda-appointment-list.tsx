@@ -47,7 +47,7 @@ export function AgendaAppointmentList({
   );
 
   return (
-    <Card tone="plain" className="gap-0 py-0">
+    <Card className="gap-0 overflow-hidden py-0">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
         <h2 className="text-base font-semibold">
           {title}{" "}

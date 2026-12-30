@@ -57,7 +57,7 @@ export function SettingsNav({
     // stretch the single mobile column past the viewport.
     <nav
       aria-label="Secciones de configuración"
-      className="sticky top-0 z-30 min-w-0 lg:top-6 lg:col-span-4 xl:col-span-3"
+      className="sticky top-0 z-30 min-w-0 md:top-2 lg:top-6 lg:col-span-4 xl:col-span-3"
     >
       {/* Mobile / tablet: row of pills */}
       <div className="-mx-4 bg-surface/95 px-4 py-2 backdrop-blur lg:hidden">

@@ -74,7 +74,7 @@ export default async function NewClinicalEntryPage({
       <PatientClinicalHeader
         summary={clinicalSummary}
         patientId={id}
-        className="sticky top-0 z-20"
+        className="sticky top-0 z-20 md:top-2"
       />
       {lastVisit && <LastVisitSummary entry={lastVisit} template={template} />}
       {/* Mientras se escribe, el alta se guarda como borrador en el servidor:

@@ -281,8 +281,8 @@ export function PatientHistoryCard({
     : [];
 
   return (
-    <Card id="historia" className="scroll-mt-24">
-      <CardHeader className="flex flex-wrap items-baseline justify-between gap-x-4">
+    <Card id="historia" className="scroll-mt-24 gap-0 pb-0">
+      <CardHeader className="flex flex-wrap items-baseline justify-between gap-x-4 pb-4">
         <CardTitle icon={ClipboardDocumentListIcon}>
           <h2 className="text-base">Historia</h2>
         </CardTitle>
@@ -291,7 +291,7 @@ export function PatientHistoryCard({
           {citas !== null && ` · ${plural(citas, "cita", "citas")}`}
         </p>
       </CardHeader>
-      <CardContent className="overflow-hidden p-0 *:first:border-t-0">
+      <CardContent className="px-0">
         {appointments && firstPage && (
           <section aria-labelledby="proximas-citas" className="border-t">
             <h3

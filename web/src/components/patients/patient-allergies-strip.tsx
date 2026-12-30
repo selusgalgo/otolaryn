@@ -101,7 +101,7 @@ export function PatientAllergiesStrip({
         ALLERGY_TONE[display.tone],
         // Opaca: por debajo pasa la ficha.
         display.tone === "ok" && "bg-card",
-        !editing && "sticky top-0 z-20",
+        !editing && "sticky top-0 z-20 md:top-2",
       )}
     >
       {editing ? (
