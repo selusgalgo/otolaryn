@@ -42,6 +42,11 @@ export const QUICK_FROM_STATUSES = Object.keys(
   QUICK_NEXT,
 ) as AppointmentStatus[];
 
+// A los que vuelve «Deshacer» tras cancelar: el que tuviera, sea cual sea.
+export const UNDO_CANCEL_STATUSES = APPOINTMENT_STATUSES.filter(
+  (status) => status !== "cancelled",
+);
+
 // Los que se pueden pedir con un clic, de cualquier estado.
 export const QUICK_STATUSES: AppointmentStatus[] = [
   "arrived",

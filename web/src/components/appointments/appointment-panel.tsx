@@ -130,11 +130,15 @@ function PatientFacts({ patientId }: { patientId: string }) {
 function PanelBody({
   appointment,
   tools,
+  onCancelled,
 }: {
   appointment: AgendaAppointment;
   tools: AppointmentTools;
+  onCancelled: () => void;
 }) {
-  const { actions, dialogs } = useAppointmentActions(appointment, tools);
+  const { actions, dialogs } = useAppointmentActions(appointment, tools, {
+    onCancelled,
+  });
   const start = clinicTimeInputValue(appointment.scheduledAt);
   const end = clinicTimeInputValue(
     new Date(
@@ -211,7 +215,10 @@ function PanelBody({
         {actions
           .filter((action) => action.id !== "patient")
           .map((action) => (
-            <li key={action.id}>
+            <li
+              key={action.id}
+              className={cn(action.separated && "mt-1 border-t pt-1")}
+            >
               <Button
                 type="button"
                 variant="ghost"
@@ -258,6 +265,9 @@ export function useAppointmentPanel(
           key={appointment.id}
           appointment={appointment}
           tools={tools}
+          // Cancelada: ya no hay nada que hacer aquí, y el aviso con
+          // «Deshacer» se ve mejor sin el panel encima.
+          onCancelled={() => setOpenId(null)}
         />
       </DialogContent>
     </Dialog>

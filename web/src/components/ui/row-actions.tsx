@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
 import { EllipsisVerticalIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,9 @@ export interface RowAction {
   destructive?: boolean;
   overflowOnly?: boolean;
   visibleLabel?: string;
+  // Con una línea por encima en el menú: lo que no debe pulsarse por
+  // cercanía con la acción de al lado.
+  separated?: boolean;
 }
 
 export function RowActions({
@@ -130,15 +134,17 @@ export function RowActions({
               }
 
               return (
-                <DropdownMenuItem
-                  key={action.id}
-                  onSelect={action.onSelect}
-                  disabled={action.disabled}
-                  className={className}
-                >
-                  {action.icon}
-                  {action.label}
-                </DropdownMenuItem>
+                <Fragment key={action.id}>
+                  {action.separated && <DropdownMenuSeparator />}
+                  <DropdownMenuItem
+                    onSelect={action.onSelect}
+                    disabled={action.disabled}
+                    className={className}
+                  >
+                    {action.icon}
+                    {action.label}
+                  </DropdownMenuItem>
+                </Fragment>
               );
             })}
           </DropdownMenuContent>

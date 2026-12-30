@@ -8,7 +8,11 @@ import {
   fetchAppointmentDefaults,
   fetchAppointmentTypes,
 } from "@/lib/appointment-defaults";
-import { QUICK_FROM_STATUSES, QUICK_STATUSES } from "@/lib/appointment-status";
+import {
+  QUICK_FROM_STATUSES,
+  QUICK_STATUSES,
+  UNDO_CANCEL_STATUSES,
+} from "@/lib/appointment-status";
 import { fetchAllAppointments } from "@/lib/appointments-range";
 import { clinicLocalToUtcIso } from "@/lib/clinic-time";
 import type { OccupancyAppointment } from "@/lib/occupancy";
@@ -538,10 +542,9 @@ export async function updateAppointmentAction(
   return { success: true };
 }
 
-// Cancelar y eliminar desde la lista del día de la Agenda (vista Mes): se
-// queda en la misma pantalla y, si falla, devuelve el error para mostrarlo
-// en el diálogo en lugar de lanzarlo. Las de abajo redirigen y las siguen
-// usando la ficha de la cita.
+// Cancelar y eliminar sin salir de la pantalla: si falla, devuelve el error
+// para mostrarlo en el diálogo en lugar de lanzarlo. Eliminar desde la ficha
+// de la cita usa la de abajo, que redirige (la cita deja de existir).
 export async function cancelAppointmentInPlaceAction(
   id: string,
 ): Promise<AppointmentFormState> {
@@ -586,6 +589,19 @@ export async function undoAppointmentStatusAction(
   status: AppointmentStatus,
 ): Promise<AppointmentFormState> {
   if (!QUICK_FROM_STATUSES.includes(status)) {
+    return { error: "El estado no es válido." };
+  }
+  return patchAppointmentStatus(id, status);
+}
+
+// «Deshacer» en el aviso de una cancelación: la cita vuelve al estado que
+// tenía. Si entretanto su hueco se dio a otra, el backend lo rechaza y se
+// dice (ver «reactivated» en AppointmentsService.update).
+export async function undoCancelAppointmentAction(
+  id: string,
+  status: AppointmentStatus,
+): Promise<AppointmentFormState> {
+  if (!UNDO_CANCEL_STATUSES.includes(status)) {
     return { error: "El estado no es válido." };
   }
   return patchAppointmentStatus(id, status);
@@ -636,16 +652,6 @@ export async function deleteAppointmentInPlaceAction(
   revalidatePath("/appointments");
   revalidatePath("/dashboard");
   return { success: true };
-}
-
-export async function cancelAppointmentAction(id: string): Promise<void> {
-  await apiFetch(`/appointments/${id}`, {
-    method: "PATCH",
-    body: { status: "cancelled" },
-  });
-  revalidatePath("/appointments");
-  revalidatePath(`/appointments/${id}`);
-  redirect(`/appointments/${id}`);
 }
 
 // admin/recepcion only (el backend ya devuelve 403 a cualquier otro rol —

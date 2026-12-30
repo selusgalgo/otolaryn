@@ -9,7 +9,6 @@ const actions = vi.hoisted(() => ({
 vi.mock("@/lib/actions/appointments", () => ({
   getAppointmentToEditAction: (id: string) => actions.load(id),
   cancelAppointmentInPlaceAction: (id: string) => actions.cancel(id),
-  cancelAppointmentAction: vi.fn(),
   updateAppointmentAction: vi.fn(),
 }));
 const form = vi.hoisted(() => vi.fn<(props: unknown) => null>(() => null));

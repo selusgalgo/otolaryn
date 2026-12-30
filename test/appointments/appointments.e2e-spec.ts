@@ -282,6 +282,42 @@ describe('Agenda (appointments)', () => {
     expect(nowAllowed.status).toBe(201);
   });
 
+  // «Deshacer» tras cancelar (web): la cita vuelve al estado que tenía, salvo
+  // que entretanto su hueco se haya dado a otra.
+  it('una cita cancelada vuelve a su estado si el hueco sigue libre, y no si ya es de otra', async () => {
+    const at = '2027-04-02T12:00:00.000Z';
+    const created = await request(server)
+      .post(`/patients/${tenantA.patientId}/appointments`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send(slot(at, 30, practitionerA));
+    expect(created.status).toBe(201);
+    const id = (created.body as AppointmentResponse).id;
+    const setStatus = (status: string) =>
+      request(server)
+        .patch(`/appointments/${id}`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ status });
+
+    expect((await setStatus('confirmed')).status).toBe(200);
+    expect((await setStatus('cancelled')).status).toBe(200);
+    const undone = await setStatus('confirmed');
+    expect(undone.status).toBe(200);
+    expect((undone.body as AppointmentResponse).status).toBe('confirmed');
+
+    expect((await setStatus('cancelled')).status).toBe(200);
+    const other = await request(server)
+      .post(`/patients/${tenantA.patientId}/appointments`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send(slot(at, 30, practitionerA));
+    expect(other.status).toBe(201);
+    const blocked = await setStatus('confirmed');
+    expect(blocked.status).toBe(409);
+    const still = await request(server)
+      .get(`/appointments/${id}`)
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect((still.body as AppointmentResponse).status).toBe('cancelled');
+  });
+
   it('reschedules an appointment with PATCH', async () => {
     const created = await request(server)
       .post(`/patients/${tenantA.patientId}/appointments`)

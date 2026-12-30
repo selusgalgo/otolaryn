@@ -65,6 +65,8 @@ export function useAppointmentActions(
     durationOptions,
     appointmentTypes,
   }: AppointmentTools,
+  // Tras cancelarla: el panel de la cita se cierra.
+  { onCancelled }: { onCancelled?: () => void } = {},
 ): { actions: RowAction[]; dialogs: ReactNode } {
   const patientName = appointment.patientName ?? undefined;
   const status = useAppointmentStatus({
@@ -157,6 +159,8 @@ export function useAppointmentActions(
             icon: <TrashIcon />,
             onSelect: () => setDeleteOpen(true),
             destructive: true,
+            // Aparte de «Cancelar cita»: se parecen, y esta no deja rastro.
+            separated: true,
           },
         ]
       : []),
@@ -176,8 +180,11 @@ export function useAppointmentActions(
 
       <CancelAppointmentModal
         id={appointment.id}
+        status={appointment.status}
+        patientName={patientName}
         open={cancelOpen}
         onOpenChange={setCancelOpen}
+        onCancelled={onCancelled}
       />
 
       <Dialog open={deleteOpen} onOpenChange={handleDeleteOpenChange}>

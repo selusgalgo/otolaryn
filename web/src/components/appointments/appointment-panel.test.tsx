@@ -5,10 +5,13 @@ import { agendaViewer } from "@/lib/appointment-next-step";
 import type { AgendaAppointment } from "@/lib/types";
 
 const patient = vi.hoisted(() => vi.fn());
+const cancel = vi.hoisted(() => vi.fn());
+const toastSuccess = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({ toast: { success: toastSuccess, error: vi.fn() } }));
 vi.mock("@/lib/actions/appointments", () => ({
   getAppointmentPatientAction: patient,
   updateAppointmentAction: vi.fn(),
-  cancelAppointmentInPlaceAction: vi.fn(),
+  cancelAppointmentInPlaceAction: cancel,
   deleteAppointmentInPlaceAction: vi.fn(),
 }));
 vi.mock("@/lib/actions/clinical-entries", () => ({}));
@@ -65,6 +68,8 @@ function openPanel() {
 
 beforeEach(() => {
   patient.mockReset();
+  cancel.mockReset();
+  toastSuccess.mockReset();
 });
 
 describe("El panel de una cita", () => {
@@ -93,6 +98,29 @@ describe("El panel de una cita", () => {
     rerender(<Agenda appointments={[]} />);
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+  });
+
+  // Revisión de UX (bloque A4): tras cancelar, el panel seguía abierto sobre
+  // la cita cancelada y sin forma de deshacerlo.
+  it("al cancelar la cita se cierra y deja el aviso con «Deshacer»", async () => {
+    patient.mockResolvedValue({ patient: facts });
+    cancel.mockResolvedValue({ success: true });
+    openPanel();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Cancelar cita" }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Confirmar cancelación" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(toastSuccess).toHaveBeenCalledWith(
+      "Cita de Paciente 1: Cancelada.",
+      expect.objectContaining({
+        action: expect.objectContaining({ label: "Deshacer" }),
+      }),
     );
   });
 

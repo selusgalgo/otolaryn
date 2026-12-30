@@ -82,6 +82,8 @@ export function RelocateActions({
           {...editing}
         />
       )}
+      {/* Sin «Deshacer»: una cita fuera del horario no se podría volver a
+          dar tal cual (el servidor comprueba el hueco al reactivarla). */}
       <CancelAppointmentModal
         id={appointmentId}
         open={cancelOpen}

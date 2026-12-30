@@ -6,7 +6,7 @@ import {
   AppointmentStatusBadge,
   UrgentTag,
 } from "@/components/appointments/appointment-status-badge";
-import { DeleteAppointmentButton } from "@/components/appointments/delete-appointment-button";
+import { DeleteAppointmentMenu } from "@/components/appointments/delete-appointment-button";
 import { EditAppointmentDialog } from "@/components/appointments/edit-appointment-dialog";
 import { StartConsultationButton } from "@/components/appointments/start-consultation-button";
 import { formatPhone } from "@/lib/phone";
@@ -88,10 +88,14 @@ export default async function AppointmentDetailPage({
               appointmentTypes={appointmentTypes}
             />
             {appointment.status !== "cancelled" && (
-              <CancelAppointmentButton id={appointment.id} />
+              <CancelAppointmentButton
+                id={appointment.id}
+                status={appointment.status}
+                patientName={`${patient.firstName} ${patient.lastName}`}
+              />
             )}
             {(me.role === "admin" || me.role === "recepcion") && (
-              <DeleteAppointmentButton id={appointment.id} />
+              <DeleteAppointmentMenu id={appointment.id} />
             )}
           </>
         }
