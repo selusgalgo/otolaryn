@@ -22,6 +22,8 @@ interface OccupancyDayButtonProps {
   isPast: boolean;
   onClick: () => void;
   className?: string;
+  // En el calendario solo un día recibe el tabulador (ver OccupancyCalendar).
+  tabIndex?: number;
 }
 
 // Un día del mes con su ocupación: fondo gris si se puede dar cita y un punto de color si tiene citas.
@@ -35,6 +37,7 @@ export function OccupancyDayButton({
   isPast,
   onClick,
   className,
+  tabIndex,
 }: OccupancyDayButtonProps) {
   const count = appointments.filter((a) => a.status !== "cancelled").length;
   const occupancy = computeDayOccupancy(
@@ -81,6 +84,7 @@ export function OccupancyDayButton({
         .join(". ")}
       aria-pressed={isActive}
       aria-current={isToday ? "date" : undefined}
+      tabIndex={tabIndex}
       onClick={onClick}
       className={cn(
         "relative flex h-12 w-full items-center justify-center rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
