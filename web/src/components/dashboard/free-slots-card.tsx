@@ -1,10 +1,11 @@
 "use client";
 
+import { ClockIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
 import Link from "next/link";
 import { BookSlotDialog } from "@/components/appointments/book-slot-dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { agendaHref } from "@/lib/agenda-period";
 import { bookingAt } from "@/lib/booking";
 import { parseDateKey } from "@/lib/calendar-grid";
@@ -43,9 +44,13 @@ export function FreeSlotsCard({
     slot && bookingAt(slot.agenda, slot.time, defaultDurationMinutes);
   return (
     <Card>
+      <CardHeader>
+        <CardTitle icon={ClockIcon} accent="teal">
+          <h2 className="text-base">Próximos huecos</h2>
+        </CardTitle>
+      </CardHeader>
       <CardContent className="space-y-2">
         <div>
-          <h2 className="text-base font-semibold">Próximos huecos</h2>
           {next && (
             <p className="text-sm text-muted-foreground first-letter:uppercase">
               {next.dateKey === todayKey

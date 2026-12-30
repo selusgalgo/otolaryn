@@ -33,7 +33,7 @@ export function WaitingRoom({
     ? appointments.filter((a) => waitingGroup(a.status) === filter)
     : appointments;
   return (
-    <Card className="gap-0 overflow-hidden py-0">
+    <Card tone="plain" className="gap-0 py-0">
       <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
         <h2 className="text-base font-semibold">Pacientes de hoy</h2>
         {filter && (

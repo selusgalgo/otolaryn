@@ -1,10 +1,11 @@
 "use client";
 
+import { ClipboardDocumentCheckIcon } from "@heroicons/react/24/outline";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { OutsideScheduleList } from "@/components/appointments/outside-schedule-notice";
 import { UnclosedAppointmentsList } from "@/components/appointments/unclosed-appointments-notice";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -98,8 +99,12 @@ export function PendingCard({
     links.length === 0 && unclosed.total === 0 && outside.length === 0;
   return (
     <Card>
+      <CardHeader>
+        <CardTitle icon={ClipboardDocumentCheckIcon} accent="warning">
+          <h2 className="text-base">{title}</h2>
+        </CardTitle>
+      </CardHeader>
       <CardContent>
-        <h2 className="mb-1 text-base font-semibold">{title}</h2>
         {nothing ? (
           <p className="text-sm text-muted-foreground">
             No hay nada pendiente.

@@ -1,5 +1,6 @@
 "use client";
 
+import { IdentificationIcon } from "@heroicons/react/24/outline";
 import {
   useActionState,
   useEffect,
@@ -337,7 +338,13 @@ export function PatientDataCard({
   return (
     <Card id="datos" className="scroll-mt-4">
       <CardHeader className="flex flex-row items-center justify-between gap-2">
-        <CardTitle className="text-base">Datos del paciente</CardTitle>
+        <CardTitle
+          icon={IdentificationIcon}
+          accent="slate"
+          className="text-base"
+        >
+          Datos del paciente
+        </CardTitle>
         {!editing && (
           <Button
             ref={editButtonRef}

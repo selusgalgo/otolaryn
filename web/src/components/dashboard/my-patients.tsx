@@ -168,7 +168,7 @@ export function MyPatients({
         </Card>
       )}
       {rest.length > 0 && (
-        <Card className="gap-0 overflow-hidden py-0">
+        <Card tone="plain" className="gap-0 py-0">
           <div className="border-b px-4 py-3">
             <h2 className="text-base font-semibold">
               {next

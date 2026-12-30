@@ -1,3 +1,4 @@
+import { HeartIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import { formatInClinicTimeZone } from "@/lib/clinic-time";
 import { notFound } from "next/navigation";
@@ -304,9 +305,9 @@ export default async function PatientDetailPage({
               }}
             />
 
-            <Card className="gap-0 pb-0">
-              <CardHeader className="flex flex-wrap items-center justify-between gap-x-4 pb-4">
-                <CardTitle>
+            <Card>
+              <CardHeader className="flex flex-wrap items-center justify-between gap-x-4">
+                <CardTitle icon={HeartIcon} accent="teal">
                   <h2 className="text-base">Datos clínicos</h2>
                 </CardTitle>
                 {recordGaps.length > 0 && !isBlankRecord(recordGaps) && (
@@ -318,7 +319,7 @@ export default async function PatientDetailPage({
                   </Link>
                 )}
               </CardHeader>
-              <CardContent className="px-0">
+              <CardContent className="overflow-hidden p-0 *:first:border-t-0">
                 <PatientNotesRow patientId={id} notes={patient.notes} />
                 <PatientMedicationRow
                   patientId={id}

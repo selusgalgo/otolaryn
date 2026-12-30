@@ -91,7 +91,7 @@ export default function LoginPage() {
           alt="Mederi"
           className="mx-auto mb-8 h-36 w-auto"
         />
-        <Card className="rounded-2xl shadow-lg">
+        <Card tone="plain" className="rounded-2xl shadow-lg">
           <CardContent className="px-6 py-2">
             <h1 className="text-center text-2xl font-semibold tracking-tight">
               {twoFactorFor ? "Verificación en dos pasos" : "Iniciar sesión"}

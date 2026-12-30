@@ -71,6 +71,15 @@
   --color-nav-foreground: var(--nav-foreground);
   --color-nav: var(--nav);
   --color-surface: var(--surface);
+  --color-panel: var(--panel);
+  --color-mark-blue: var(--mark-blue);
+  --color-mark-blue-soft: var(--mark-blue-soft);
+  --color-mark-teal: var(--mark-teal);
+  --color-mark-teal-soft: var(--mark-teal-soft);
+  --color-mark-violet: var(--mark-violet);
+  --color-mark-violet-soft: var(--mark-violet-soft);
+  --color-mark-slate: var(--mark-slate);
+  --color-mark-slate-soft: var(--mark-slate-soft);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -114,7 +123,22 @@
   --white: #ffffff;
   --body: color-mix(in srgb, var(--dark) 66%, var(--white));
   --stock: color-mix(in srgb, var(--dark) 11%, var(--white));
-  --surface: #f5f7fb;
+  /* Dos capas: la página es blanca, cada tarjeta es un panel de este tono y
+     su contenido va dentro en recuadros blancos (ver Card). El color queda
+     para lo que significa algo: estados, avisos y el icono de cada bloque. */
+  --surface: var(--white);
+  --panel: #eef2f8;
+  /* El icono de cada bloque (ver CardTitle): cuatro colores para reconocer
+     la sección de un vistazo. Ninguno es rojo, ámbar ni verde, que siguen
+     significando peligro, aviso y correcto. */
+  --mark-blue: #0022b0;
+  --mark-blue-soft: #d9e2ff;
+  --mark-teal: #0b6470;
+  --mark-teal-soft: #cfeef0;
+  --mark-violet: #5b33b8;
+  --mark-violet-soft: #e5dcfb;
+  --mark-slate: var(--dark);
+  --mark-slate-soft: #dbe2ec;
 
   --card: var(--white);
   --card-foreground: var(--dark);
