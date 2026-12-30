@@ -423,6 +423,11 @@ describe('Roles — RolesGuard + scoping matrix', () => {
     const invalid = await makeUser({ honorific: 'Sr.' }, 'invalid');
     expect(invalid.status).toBe(400);
 
+    // Vacío: ha elegido que no lleve ninguno.
+    const none = await makeUser({ honorific: '' }, 'none');
+    expect(none.status).toBe(201);
+    expect((none.body as UserResponse).honorific).toBe('');
+
     const doctora = await makeUser({ honorific: 'Dra.' }, 'dra');
     expect(doctora.status).toBe(201);
     const doctoraBody = doctora.body as UserResponse;

@@ -128,7 +128,10 @@ export class VeraniaIaService {
     return {
       type,
       people: rows
-        .map((row) => ({ id: row.id, nombre: `${row.honorific} ${row.name}` }))
+        .map((row) => ({
+          id: row.id,
+          nombre: `${row.honorific} ${row.name}`.trim(),
+        }))
         .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
     };
   }

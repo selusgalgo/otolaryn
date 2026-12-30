@@ -15,7 +15,8 @@ export type StaffFunction = 'profesional' | 'recepcion';
 
 // Cómo se antepone el nombre de un médico en pantalla. Solo se usa para
 // quien ejerce como médico; 'Dr.' por defecto (ver UserHonorific migration).
-export type Honorific = 'Dr.' | 'Dra.';
+// '' es «sin tratamiento».
+export type Honorific = 'Dr.' | 'Dra.' | '';
 export type AgendaView = 'day' | 'week' | 'month';
 
 // Deliberately NOT row-level-secured: login must look up a user by email
