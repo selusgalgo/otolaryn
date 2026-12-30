@@ -72,7 +72,7 @@ describe("menú del móvil", () => {
     openMore();
     expect(
       screen.getAllByRole("menuitem").map((item) => item.textContent),
-    ).toEqual(["Usuarios", "Configuración", "Perfil", "Cerrar sesión"]);
+    ).toEqual(["Usuarios", "Configuración", "Mi cuenta", "Cerrar sesión"]);
   });
 
   it.each(["recepcion", "profesional"] as const)(
@@ -82,7 +82,7 @@ describe("menú del móvil", () => {
       openMore();
       expect(
         screen.getAllByRole("menuitem").map((item) => item.textContent),
-      ).toEqual(["Perfil", "Cerrar sesión"]);
+      ).toEqual(["Mi cuenta", "Cerrar sesión"]);
     },
   );
 });

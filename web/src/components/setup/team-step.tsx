@@ -79,7 +79,7 @@ export function TeamStep({
   function handleContinue() {
     const problem =
       teamProblem(choice, others) ??
-      (asksHonorific && !honorific ? "Elige tu tratamiento: Dr. o Dra." : null);
+      (asksHonorific && honorific === null ? "Elige tu tratamiento." : null);
     if (problem || !choice) {
       setError(problem ?? undefined);
       return;

@@ -19,7 +19,7 @@ type People = Pick<
 // null: un borrador que aún no tiene responsable.
 export function responsibleLabel(entry: People): string | null {
   if (!entry.practitionerName) return null;
-  return `${entry.practitionerHonorific ?? "Dr."} ${entry.practitionerName}`;
+  return `${entry.practitionerHonorific ?? "Dr."} ${entry.practitionerName}`.trim();
 }
 
 export function writtenByLabel(entry: People): string | null {

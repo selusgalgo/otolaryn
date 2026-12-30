@@ -5,14 +5,15 @@ import type { Honorific, Role, StaffFunction } from "@/lib/types";
 const ALREADY_TITLED = /^\s*dra?\.?\s/i;
 
 // Antepone "Dr." o "Dra." al nombre de un profesional médico. Sin tratamiento
-// guardado (API anterior, dato que falta) se usa "Dr.", como hasta ahora.
+// guardado (API anterior, dato que falta) se usa "Dr.", como hasta ahora; si se
+// ha elegido que no lleve ninguno (""), el nombre tal cual.
 export function withHonorific(
   name: string,
   honorific?: Honorific | null,
 ): string {
   const clean = name.trim();
   if (ALREADY_TITLED.test(clean)) return clean;
-  return `${honorific ?? "Dr."} ${clean}`;
+  return `${honorific ?? "Dr."} ${clean}`.trim();
 }
 
 interface NamedStaff {

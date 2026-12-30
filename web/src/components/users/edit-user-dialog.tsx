@@ -11,18 +11,14 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { PasswordInput } from "@/components/ui/password-input";
+import { HonorificSelect } from "@/components/users/honorific-select";
 import { PassesConsultationField } from "@/components/users/passes-consultation-field";
 import type { UserFormState } from "@/lib/actions/users";
-import {
-  ASSIGNABLE_ROLES,
-  HONORIFIC_LABELS,
-  HONORIFICS,
-  practicesMedicine,
-  ROLE_LABELS,
-} from "@/lib/roles";
+import { ASSIGNABLE_ROLES, practicesMedicine, ROLE_LABELS } from "@/lib/roles";
 import { userDisplayName } from "@/lib/doctor-name";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
-import type { AppUser } from "@/lib/types";
+import type { AppUser, Honorific } from "@/lib/types";
 
 const initialState: UserFormState = {};
 
@@ -64,7 +60,13 @@ export function EditUserDialog({
   const [staffFunction, setStaffFunction] = useState<string>(
     user.staffFunction ?? "",
   );
-  const [honorific, setHonorific] = useState<string>(user.honorific ?? "Dr.");
+  // Quien aún no pasa consulta tiene «Dr.» guardado sin que nadie lo eligiera:
+  // al marcarle «Pasa consulta» hay que decirlo.
+  const [honorific, setHonorific] = useState<Honorific | null>(
+    practicesMedicine(user.role, user.staffFunction) || user.honorific !== "Dr."
+      ? (user.honorific ?? null)
+      : null,
+  );
   const [dataState, dataFormAction, dataPending] = useActionState(
     updateAction,
     initialState,
@@ -107,22 +109,12 @@ export function EditUserDialog({
           {/* Encima del nombre, que es donde luego se antepone ("Dra. Ana Ruiz"); solo
               para quien ejerce como médico, según el rol y la función de más abajo. */}
           {practicesMedicine(role, staffFunction) && (
-            <div className="space-y-2">
-              <Label htmlFor="editHonorific">Tratamiento</Label>
-              <NativeSelect
-                id="editHonorific"
-                name="honorific"
-                value={honorific}
-                onChange={(e) => setHonorific(e.target.value)}
-                disabled={dataPending}
-              >
-                {HONORIFICS.map((value) => (
-                  <option key={value} value={value}>
-                    {HONORIFIC_LABELS[value]}
-                  </option>
-                ))}
-              </NativeSelect>
-            </div>
+            <HonorificSelect
+              id="editHonorific"
+              value={honorific}
+              onChange={setHonorific}
+              disabled={dataPending}
+            />
           )}
           <div className="grid grid-cols-12 gap-4">
             <div className="col-span-6 space-y-2">
@@ -222,24 +214,21 @@ export function EditUserDialog({
             <div className="grid grid-cols-12 gap-4">
               <div className="col-span-6 space-y-2">
                 <Label htmlFor="newPassword">Contraseña nueva</Label>
-                <Input
+                <PasswordInput
                   id="newPassword"
                   name="newPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={8}
+                  isNew
                   required
                   disabled={passwordPending}
                 />
               </div>
               <div className="col-span-6 space-y-2">
                 <Label htmlFor="confirmPassword">Confirmar</Label>
-                <Input
+                <PasswordInput
                   id="confirmPassword"
                   name="confirmPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={8}
+                  isNew
+                  hint={false}
                   required
                   disabled={passwordPending}
                 />
