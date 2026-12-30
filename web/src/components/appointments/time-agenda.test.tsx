@@ -11,9 +11,6 @@ const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, refresh: vi.fn() }),
 }));
-vi.mock("@/components/appointments/new-appointment-dialog", () => ({
-  NewAppointmentDialog: () => <button type="button">Nueva cita</button>,
-}));
 
 vi.mock("@/lib/actions/appointments", () => ({
   getAppointmentPatientAction: vi.fn(async () => ({
@@ -205,6 +202,98 @@ describe("Agenda por horas", () => {
     expect(
       screen.getByRole("link", { name: "Semana siguiente" }),
     ).toHaveAttribute("href", "/appointments?date=2030-01-22&view=week");
+  });
+
+  // Revisión de UX (bloque C3): en la semana se leía «10:00 Ca…» y no se
+  // sabía de quién era la cita.
+  it("en la semana el bloque lleva solo el nombre; la hora sigue en su título", () => {
+    render(
+      <TimeAgenda
+        {...agenda}
+        view="week"
+        activeKey="2030-01-15"
+        appointments={[cita("1", "luis", "2030-01-17T09:00")]}
+        schedule={schedule}
+        practitioners={practitioners}
+        ownLabel="—"
+        todayKey="2030-01-15"
+      />,
+    );
+    const block = screen.getByRole("link", {
+      name: /^09:00–09:30, Paciente 1/,
+    });
+    expect(block).toHaveTextContent(/^Paciente 1$/);
+    expect(block).toHaveAttribute(
+      "title",
+      "09:00–09:30, Paciente 1, Programada",
+    );
+  });
+
+  it("en el día el bloque sigue llevando la hora", () => {
+    render(
+      <TimeAgenda
+        {...agenda}
+        view="day"
+        activeKey="2030-01-15"
+        appointments={[cita("1", "luis", "2030-01-15T09:00")]}
+        schedule={schedule}
+        practitioners={practitioners}
+        ownLabel="—"
+        todayKey="2030-01-15"
+      />,
+    );
+    expect(
+      screen.getByRole("link", { name: /^09:00–09:30, Paciente 1/ }),
+    ).toHaveTextContent("09:00 Paciente 1");
+  });
+
+  // Las barras de color de los bloques no tenían leyenda.
+  it("bajo la rejilla, la leyenda de los colores: todos los estados menos «Cancelada»", () => {
+    render(
+      <TimeAgenda
+        {...agenda}
+        view="day"
+        activeKey="2030-01-15"
+        appointments={[]}
+        schedule={schedule}
+        practitioners={practitioners}
+        ownLabel="—"
+        todayKey="2030-01-15"
+      />,
+    );
+    const legend = screen.getByRole("list", { name: "Colores de las citas" });
+    expect(
+      within(legend)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "Programada",
+      "Confirmada",
+      "Ha llegado",
+      "En consulta",
+      "Completada",
+      "No presentado",
+    ]);
+  });
+
+  // «Nueva cita» está ahora en la cabecera de la Agenda, igual en las tres
+  // vistas (ver AgendaNewAppointment): aquí ya no se repite.
+  it("la barra del día no repite «Nueva cita»", () => {
+    render(
+      <TimeAgenda
+        {...agenda}
+        view="day"
+        activeKey="2030-01-15"
+        appointments={[]}
+        schedule={schedule}
+        practitioners={practitioners}
+        ownLabel="—"
+        todayKey="2030-01-15"
+      />,
+    );
+    expect(
+      screen.queryByRole("button", { name: "Nueva cita" }),
+    ).not.toBeInTheDocument();
   });
 
   // El nombre se partía a media línea en las citas de media hora.

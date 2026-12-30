@@ -99,6 +99,10 @@ export function AgendaTimeGrid({
   onOpen?: (id: string) => void;
 }) {
   const now = useNowMinutes();
+  // En la semana las columnas son estrechas: en el bloque va solo el nombre
+  // (la hora ya la da la altura a la que está, y sigue en el título y en lo
+  // que lee el lector de pantalla). Con «10:00 Ca…» no se sabía de quién era.
+  const nameOnly = days.length > 1;
   const appointments = allAppointments.filter((a) => a.status !== "cancelled");
   const knownIds = new Set(baseColumns.map((c) => c.id));
   const byColumns = baseColumns.some((c) => c.id);
@@ -376,7 +380,13 @@ export function AgendaTimeGrid({
                                   "truncate",
                             )}
                           >
-                            <span className="font-semibold">{time}</span>{" "}
+                            {!nameOnly && (
+                              <>
+                                <span className="font-semibold">
+                                  {time}
+                                </span>{" "}
+                              </>
+                            )}
                             {patient}
                           </span>
                           {detail && blockHeight >= 40 && (

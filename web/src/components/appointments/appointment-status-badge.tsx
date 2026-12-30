@@ -1,5 +1,8 @@
 import { Badge } from "@/components/ui/badge";
-import { APPOINTMENT_STATUS_LABELS } from "@/lib/appointment-status";
+import {
+  APPOINTMENT_STATUS_LABELS,
+  APPOINTMENT_STATUSES,
+} from "@/lib/appointment-status";
 import type { AppointmentStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -63,6 +66,34 @@ export function AppointmentStatusBadge({
       <span aria-hidden className={cn("size-2 rounded-full", dot)} />
       {APPOINTMENT_STATUS_LABELS[status]}
     </Badge>
+  );
+}
+
+// Los estados que se dibujan en la Agenda por horas (las canceladas no salen),
+// en el orden en que avanza una cita.
+const GRID_STATUSES = APPOINTMENT_STATUSES.filter(
+  (status) => status !== "cancelled",
+);
+
+// Qué significa el color de cada bloque de la Agenda por horas: sin esto, la
+// barra de color de la izquierda no decía nada a quien no lo supiera ya.
+export function AppointmentStatusLegend() {
+  return (
+    <ul
+      aria-label="Colores de las citas"
+      className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"
+    >
+      {GRID_STATUSES.map((status) => (
+        <li key={status} className="flex items-center gap-2">
+          <span
+            aria-hidden
+            data-status={status}
+            className={cn("size-2 rounded-full", STATUS_COLORS[status].dot)}
+          />
+          {APPOINTMENT_STATUS_LABELS[status]}
+        </li>
+      ))}
+    </ul>
   );
 }
 
