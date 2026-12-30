@@ -230,12 +230,36 @@ describe("hoy", () => {
     vi.setSystemTime(new Date(`2030-01-15T${time}:00+01:00`));
   };
 
-  it("pasada la hora de cierre ya no queda hueco", () => {
+  // Revisión de UX (bloque A5): salía "full" («Completo», en rojo) cada tarde
+  // al cerrar, con la agenda medio vacía.
+  it("pasada la hora de cierre ya no queda hueco: la jornada ha terminado, no está completa", () => {
     at("21:00");
     expect(computeDayFreeSlots(TUESDAY, [], schedule(), 30, ["luis"])).toEqual(
       [],
     );
-    expect(computeDayOccupancy(TUESDAY, [], schedule(), ["luis"])).toBe("full");
+    expect(computeDayOccupancy(TUESDAY, [], schedule(), ["luis"])).toBe(
+      "ended",
+    );
+    expect(
+      computeDayOccupancy(TUESDAY, [cita("luis", "09:00", 30)], schedule(), [
+        "luis",
+      ]),
+    ).toBe("ended");
+  });
+
+  it("antes del cierre, un día lleno sigue siendo «Completo»", () => {
+    at("08:00");
+    const lleno = [cita("luis", "08:00", 480), cita("luis", "16:00", 300)];
+    expect(computeDayOccupancy(TUESDAY, lleno, schedule(), ["luis"])).toBe(
+      "full",
+    );
+  });
+
+  it("mañana no ha terminado aunque hoy sí", () => {
+    at("21:00");
+    expect(computeDayOccupancy(WEDNESDAY, [], schedule(), ["luis"])).toBe(
+      "free",
+    );
   });
 
   it("con la mañana pasada, la tarde libre es poco hueco si se llena", () => {
@@ -248,9 +272,9 @@ describe("hoy", () => {
     expect(computeDayOccupancy(TUESDAY, [], schedule(), ["luis"])).toBe("free");
   });
 
-  it("lo que ya pasó no cierra el día: lo completa", () => {
+  it("lo que ya pasó no cierra el día: lo da por terminado", () => {
     at("21:00");
-    expect(computeDayOccupancy(TUESDAY, [], schedule(), ["ana"])).toBe("full");
+    expect(computeDayOccupancy(TUESDAY, [], schedule(), ["ana"])).toBe("ended");
     expect(computeDayOccupancy(TUESDAY, [], schedule([{}]), ["luis"])).toBe(
       "closed",
     );

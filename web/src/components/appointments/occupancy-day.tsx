@@ -1,4 +1,5 @@
 import {
+  ENDED_DAY_LABEL,
   OCCUPANCY_DOTS,
   closedDayMessage,
   computeDayOccupancy,
@@ -43,18 +44,21 @@ export function OccupancyDayButton({
     practitionerIds,
   );
   const isClosed = occupancy === "closed";
-  // Hoy, pasada la última hora de consulta: completo sin ninguna cita.
-  const noTimeLeft = !isPast && count === 0 && occupancy === "full";
-  // Un día pasado, cerrado o sin hora que dar no tiene hueco que ofrecer: sin
+  // Hoy, pasada la última hora de consulta.
+  const hasEnded = occupancy === "ended";
+  // Un día pasado, cerrado o ya terminado no tiene hueco que ofrecer: sin
   // fondo y, si tuvo citas, con un punto gris que solo dice que las hay.
-  const isBookable = !isPast && !isClosed && !noTimeLeft;
-  const dot = isBookable ? OCCUPANCY_DOTS[occupancy] : null;
+  const dot =
+    isPast || occupancy === "closed" || occupancy === "ended"
+      ? null
+      : OCCUPANCY_DOTS[occupancy];
+  const isBookable = dot !== null;
   const countLabel =
     count === 0 ? "Sin citas" : `${count} ${count === 1 ? "cita" : "citas"}`;
   const stateLabel = isClosed
     ? closedDayMessage(date, schedule, practitionerIds)
-    : noTimeLeft
-      ? "No quedan huecos libres este día"
+    : hasEnded && !isPast
+      ? ENDED_DAY_LABEL
       : dot && count > 0
         ? dot.label
         : undefined;

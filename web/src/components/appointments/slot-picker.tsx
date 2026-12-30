@@ -15,11 +15,13 @@ import { TypeDuration } from "@/components/appointments/type-duration";
 import {
   groupByClinicDay,
   hasPractitionerChoice,
+  typeRoster,
   type Booking,
 } from "@/lib/booking";
 import { parseDateKey } from "@/lib/calendar-grid";
 import { clinicTimeInputValue } from "@/lib/clinic-time";
 import {
+  ENDED_DAY_LABEL,
   OCCUPANCY_DOTS,
   canBookAt,
   closedDayMessage,
@@ -94,12 +96,7 @@ export function SlotPicker({
     (t) => t.id === appointmentTypeId,
   );
   // Con un tipo elegido, solo quien lo atiende (vacío: cualquiera).
-  const roster =
-    practitioners && appointmentType?.practitionerIds.length
-      ? practitioners.filter((p) =>
-          appointmentType.practitionerIds.includes(p.id),
-        )
-      : practitioners;
+  const roster = typeRoster(practitioners, appointmentType);
   // El profesional filtrado no atiende el tipo elegido.
   const typeExcludes =
     !!appointmentType &&
@@ -122,8 +119,8 @@ export function SlotPicker({
   const calendarIds = practitionerId ? [practitionerId] : rosterIds;
   const nobodyToBook = rosterIds?.length === 0 || typeExcludes;
 
-  const isClosed =
-    computeDayOccupancy(activeDate, [], schedule, calendarIds) === "closed";
+  const emptyDay = computeDayOccupancy(activeDate, [], schedule, calendarIds);
+  const isClosed = emptyDay === "closed";
   const slots: FreeSlot[] = nobodyToBook
     ? []
     : computeDayFreeSlots(
@@ -155,7 +152,9 @@ export function SlotPicker({
           ? appointmentType
             ? `Nadie atiende «${appointmentType.name}».`
             : "No hay profesionales a los que dar cita."
-          : "No quedan huecos libres este día.";
+          : emptyDay === "ended"
+            ? "La jornada de hoy ha terminado."
+            : "No quedan huecos libres este día.";
 
   // Una hora escrita a mano, con las mismas reglas que las de la lista; si no
   // se puede dar, por qué. Si solo falla el horario (no un solape), con quién
@@ -311,7 +310,9 @@ export function SlotPicker({
                             label: "No pasa consulta este día",
                             dot: "bg-border",
                           }
-                        : OCCUPANCY_DOTS[status];
+                        : status === "ended"
+                          ? { label: ENDED_DAY_LABEL, dot: "bg-border" }
+                          : OCCUPANCY_DOTS[status];
                     return (
                       <NavItem
                         key={p.id}

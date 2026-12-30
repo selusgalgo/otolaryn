@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NewAppointmentDialog } from "./new-appointment-dialog";
 import type { PractitionerOption } from "@/lib/practitioners";
 
@@ -59,6 +59,91 @@ const hour = (time: string) =>
 beforeEach(() => {
   vi.resetAllMocks();
   getMonth.mockResolvedValue(month);
+});
+
+// Revisión de UX (bloque A5): a última hora «Nueva cita» abría en hoy, sin
+// ninguna hora que dar.
+describe("«Nueva cita» cuando hoy ya no quedan horas", () => {
+  const at = (iso: string) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(iso));
+  };
+  afterEach(() => vi.useRealTimers());
+  const day = (name: RegExp) => screen.getByRole("button", { name });
+  const NOTICE =
+    "Hoy ya no quedan horas libres. Se muestra el siguiente día con hueco.";
+
+  it("pasado el cierre, abre en el siguiente día con hueco y lo dice", async () => {
+    // Jueves 17, a las 19:00: la clínica cierra a las 18:00.
+    at("2030-01-17T19:00:00+01:00");
+    open({ defaultDate: undefined });
+    expect(await screen.findByText(NOTICE)).toBeInTheDocument();
+    expect(day(/^viernes, 18 de enero de 2030/)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(await hour("09:00")).toBeInTheDocument();
+    expect(getMonth).toHaveBeenCalledTimes(1);
+  });
+
+  it("salta el fin de semana: del viernes por la tarde al lunes", async () => {
+    at("2030-01-18T19:00:00+01:00");
+    open({ defaultDate: undefined });
+    expect(await screen.findByText(NOTICE)).toBeInTheDocument();
+    expect(day(/^lunes, 21 de enero de 2030/)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("si en lo que queda de mes no hay nada, mira el mes siguiente", async () => {
+    // Jueves 31 de enero, tras el cierre.
+    at("2030-01-31T19:00:00+01:00");
+    open({ defaultDate: undefined });
+    expect(await screen.findByText(NOTICE)).toBeInTheDocument();
+    expect(day(/^viernes, 1 de febrero de 2030/)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(getMonth).toHaveBeenCalledWith(2030, 1);
+  });
+
+  it("con horas todavía hoy, se queda en hoy y no dice nada", async () => {
+    at("2030-01-17T11:00:00+01:00");
+    open({ defaultDate: undefined });
+    expect(await hour("11:00")).toBeInTheDocument();
+    expect(day(/^jueves, 17 de enero de 2030/)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
+  });
+
+  it("al elegir otro día a mano, el aviso desaparece y no vuelve a saltar", async () => {
+    at("2030-01-17T19:00:00+01:00");
+    open({ defaultDate: undefined });
+    expect(await screen.findByText(NOTICE)).toBeInTheDocument();
+    fireEvent.click(day(/^jueves, 17 de enero de 2030/));
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
+    expect(day(/^jueves, 17 de enero de 2030/)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(
+      screen.getByText("La jornada de hoy ha terminado."),
+    ).toBeInTheDocument();
+  });
+
+  it("abierta en un día concreto que no es hoy, no se mueve", async () => {
+    at("2030-01-17T19:00:00+01:00");
+    open({ defaultDate: "2030-01-22" });
+    expect(await hour("09:00")).toBeInTheDocument();
+    expect(day(/^martes, 22 de enero de 2030/)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
+  });
 });
 
 describe("«Nueva cita» en dos pasos", () => {

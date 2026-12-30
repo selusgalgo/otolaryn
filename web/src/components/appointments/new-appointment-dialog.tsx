@@ -14,7 +14,15 @@ import {
 import { BookingForm } from "@/components/appointments/booking-form";
 import { SlotPicker } from "@/components/appointments/slot-picker";
 import { useBookingMonth } from "@/components/appointments/use-booking-month";
-import { hasPractitionerChoice, type Booking } from "@/lib/booking";
+import {
+  bookingCalendarIds,
+  firstDayWithSlots,
+  groupByClinicDay,
+  hasPractitionerChoice,
+  monthDaysFrom,
+  nextMonthKey,
+  type Booking,
+} from "@/lib/booking";
 import { clinicDateInputValue } from "@/lib/clinic-time";
 import type { PractitionerOption } from "@/lib/practitioners";
 import { reviewAppointmentType } from "@/lib/review-appointment-type";
@@ -151,6 +159,65 @@ function Steps({
       ? reviewAppointmentType(data.appointmentTypes, suggestReviewWith)
       : undefined;
   const appointmentTypeId = chosenTypeId ?? suggestedType?.id ?? "";
+  const slotDuration =
+    duration ??
+    (chosenTypeId === null ? suggestedType?.durationMinutes : undefined) ??
+    data?.defaultDurationMinutes;
+
+  // Si hoy ya no queda ninguna hora (jornada terminada o todo dado), abre en
+  // el siguiente día que sí tiene: a última hora lo normal es dar cita para
+  // otro día, y hoy solo enseñaba «No quedan huecos». Solo al abrir en hoy y
+  // hasta que se elija día o profesional; si en lo que queda de mes no hay
+  // nada, mira el mes siguiente y, si tampoco, se queda en hoy.
+  const seekingRef = useRef(activeKey === todayKey);
+  const [skippedToday, setSkippedToday] = useState(false);
+  const stopSeeking = () => {
+    seekingRef.current = false;
+    setSkippedToday(false);
+  };
+  useEffect(() => {
+    if (!seekingRef.current || !ready || !data || !slotDuration) return;
+    const found = firstDayWithSlots(
+      monthDaysFrom(monthKey, todayKey),
+      {
+        byDay: groupByClinicDay(
+          practitionerId
+            ? data.appointments.filter(
+                (a) => a.practitionerId === practitionerId,
+              )
+            : data.appointments,
+        ),
+        schedule: data.schedule,
+        practitionerIds: bookingCalendarIds(
+          practitioners,
+          practitionerId,
+          data.appointmentTypes?.find((t) => t.id === appointmentTypeId),
+        ),
+      },
+      slotDuration,
+    );
+    if (found) {
+      seekingRef.current = false;
+      if (found.dateKey !== todayKey) {
+        setActiveKey(found.dateKey);
+        setSkippedToday(true);
+      }
+    } else if (monthKey === todayKey.slice(0, 7)) {
+      setActiveKey(`${nextMonthKey(monthKey)}-01`);
+    } else {
+      seekingRef.current = false;
+      setActiveKey(todayKey);
+    }
+  }, [
+    ready,
+    data,
+    monthKey,
+    todayKey,
+    practitioners,
+    practitionerId,
+    appointmentTypeId,
+    slotDuration,
+  ]);
 
   const slotRef = useRef<HTMLDivElement>(null);
   const patientRef = useRef<HTMLDivElement>(null);
@@ -171,6 +238,11 @@ function Steps({
 
   return (
     <>
+      {skippedToday && step === "slot" && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Hoy ya no quedan horas libres. Se muestra el siguiente día con hueco.
+        </p>
+      )}
       <div
         ref={slotRef}
         tabIndex={-1}
@@ -185,13 +257,7 @@ function Steps({
             schedule={data.schedule}
             practitioners={practitioners}
             practitionerId={practitionerId}
-            duration={
-              duration ??
-              (chosenTypeId === null
-                ? suggestedType?.durationMinutes
-                : undefined) ??
-              data.defaultDurationMinutes
-            }
+            duration={slotDuration ?? data.defaultDurationMinutes}
             onDurationChange={setDuration}
             durationOptions={data.durationOptions}
             defaultDuration={data.defaultDurationMinutes}
@@ -200,9 +266,13 @@ function Steps({
             onAppointmentTypeChange={setChosenTypeId}
             todayKey={todayKey}
             activeKey={activeKey}
-            onSelectDay={setActiveKey}
+            onSelectDay={(dateKey) => {
+              stopSeeking();
+              setActiveKey(dateKey);
+            }}
             navigate={(dateKey, id) => ({
               onClick: () => {
+                stopSeeking();
                 setActiveKey(dateKey);
                 setPractitionerId(id);
               },

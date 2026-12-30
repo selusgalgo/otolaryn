@@ -2,7 +2,12 @@ import { toDateKey } from "@/lib/calendar-grid";
 import { clinicDateInputValue, clinicMinutesOfDay } from "@/lib/clinic-time";
 import type { AppointmentStatus, Schedule } from "@/lib/types";
 
-export type DayOccupancy = "closed" | "free" | "partial" | "full";
+// "ended": hoy, pasada la última hora de consulta. No es "full": no es que
+// esté lleno, es que ya no queda día.
+export type DayOccupancy = "closed" | "ended" | "free" | "partial" | "full";
+
+// Lo que se dice de un día "ended".
+export const ENDED_DAY_LABEL = "Jornada terminada";
 
 export interface OccupancyAppointment {
   scheduledAt: string;
@@ -202,7 +207,8 @@ const PARTIAL_THRESHOLD = 0.5;
 
 // Verde mientras quede libre más de la mitad del horario, naranja desde que
 // se ocupa la mitad, rojo cuando ya no se puede dar ninguna hora y gris
-// cuando nadie pasa consulta ese día (sin tramos o por ausencia). Con todo el
+// cuando nadie pasa consulta ese día (sin tramos o por ausencia) o cuando hoy
+// ya ha terminado la jornada ("ended"). Con todo el
 // horario ocupado aún se puede dar cita justo a la hora de cierre de un tramo
 // (ver canStart): mientras alguien la tenga libre, sigue en naranja. Con
 // varios profesionales se suma el horario de todos, así que la regla es la
@@ -239,6 +245,11 @@ export function computeDayOccupancy(
           start: Math.max(range.start, nowMinutes),
           end: range.end,
         }));
+    }
+    // Sin esto salía "full" (rojo, «Completo») cada tarde al cerrar, con la
+    // agenda medio vacía.
+    if (calendars.every((calendar) => calendar.open.length === 0)) {
+      return "ended";
     }
   }
 
@@ -451,10 +462,10 @@ export function practitionersFreeAt(
 // Una sola leyenda para todo lo que pinta la ocupación (el calendario de la
 // Agenda, el de Inicio y los puntos de cada profesional): el color lo da un
 // punto, y `onActive` es el mismo color en un tono que se lee sobre el gris
-// oscuro del día marcado. "closed" no tiene punto de color: ese día no se
-// puede dar cita.
+// oscuro del día marcado. "closed" y "ended" no tienen punto de color: ese día
+// no se puede dar cita.
 export const OCCUPANCY_DOTS: Record<
-  Exclude<DayOccupancy, "closed">,
+  Exclude<DayOccupancy, "closed" | "ended">,
   { label: string; dot: string; onActive: string }
 > = {
   free: {
