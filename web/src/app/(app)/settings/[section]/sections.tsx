@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   CalendarDaysIcon,
   ChatBubbleLeftRightIcon,
@@ -12,6 +13,7 @@ import {
   DocumentCheckIcon,
 } from "@heroicons/react/24/outline";
 import { redirect } from "next/navigation";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TwoFactorCard } from "@/components/account/two-factor-card";
 import { OutsideScheduleNotice } from "@/components/appointments/outside-schedule-notice";
@@ -30,6 +32,7 @@ import { PractitionerSchedulesList } from "@/components/settings/practitioner-sc
 import { ScheduleForm } from "@/components/settings/schedule-form";
 import { TeamTwoFactor } from "@/components/settings/team-two-factor";
 import { WhatsappSetupWizard } from "@/components/settings/whatsapp-setup-wizard";
+import { SetupMilestones } from "@/components/settings/setup-milestones";
 import { SettingsSection } from "@/components/settings/settings-section";
 import {
   updateAppointmentDefaultsAction,
@@ -60,6 +63,7 @@ import type {
   AppUser,
   WhatsappBookingSettings,
   WhatsappConnection,
+  SetupState,
 } from "@/lib/types";
 
 // Cada sección de Configuración pide solo sus datos. Las rutas y el permiso de
@@ -358,6 +362,23 @@ export async function SecuritySection() {
           <DeviceLockForm initialDeviceLock={deviceLock} />
         </CardContent>
       </Card>
+    </SettingsSection>
+  );
+}
+
+// Qué falta por configurar. Es la portada en el ordenador (/settings) y una
+// sección más en el móvil (/settings/setup).
+export async function SetupSection({ me }: { me: Me }) {
+  const setup = await apiFetch<SetupState>("/settings/setup-status");
+  return (
+    <SettingsSection id="setup">
+      <Button asChild variant="outline">
+        <Link href="/setup">Abrir la configuración guiada</Link>
+      </Button>
+      <SetupMilestones
+        state={setup}
+        canStartPracticing={canStartPracticing(me.role, me.staffFunction)}
+      />
     </SettingsSection>
   );
 }

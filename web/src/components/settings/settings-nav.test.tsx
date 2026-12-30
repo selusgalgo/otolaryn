@@ -21,8 +21,6 @@ function open(url: string) {
   nav.pathname = window.location.pathname;
   render(<SettingsNav />);
 }
-// Un grupo del menú del ordenador (la fila del móvil lleva los mismos
-// enlaces, sin agrupar).
 const group = (name: string) => screen.getByRole("list", { name });
 const linksOf = (name: string) =>
   within(group(name))
@@ -32,10 +30,11 @@ const linksOf = (name: string) =>
 describe("menú de Configuración", () => {
   it("cada sección es un enlace a su página y se marca la abierta", () => {
     open("/settings/schedule");
-    for (const link of screen.getAllByRole("link", {
-      name: "Puesta en marcha",
-    }))
-      expect(link).toHaveAttribute("href", "/settings");
+    expect(
+      screen
+        .getAllByRole("link", { name: "Puesta en marcha" })
+        .map((link) => link.getAttribute("href")),
+    ).toEqual(["/settings", "/settings/setup"]);
     const links = within(group("Clínica")).getAllByRole("link");
     const current = links.filter((l) => l.getAttribute("aria-current"));
     expect(current).toHaveLength(1);
@@ -56,10 +55,26 @@ describe("menú de Configuración", () => {
       "Compañías de seguros",
       "Consentimientos",
     ]);
-    // La fila del móvil y la portada del ordenador.
-    expect(
-      screen.getAllByRole("link", { name: "Puesta en marcha" }),
-    ).toHaveLength(2);
+  });
+
+  // Revisión de UX (bloque E3): en el móvil era una fila de botones que
+  // enseñaba dos de las ocho secciones.
+  describe("en el móvil", () => {
+    const menu = () => group("Clínica").closest("div.rounded-xl");
+    const back = () => screen.queryByRole("link", { name: "Configuración" });
+
+    it("la portada es la lista entera, sin nada a lo que volver", () => {
+      open("/settings");
+      expect(menu()).not.toHaveClass("max-lg:hidden");
+      expect(back()).toBeNull();
+    });
+
+    it("cada sección lleva arriba cómo volver, y la lista deja sitio", () => {
+      open("/settings/schedule");
+      expect(menu()).toHaveClass("max-lg:hidden");
+      expect(back()).toHaveAttribute("href", "/settings");
+      expect(back()).toHaveClass("lg:hidden");
+    });
   });
 
   it("WhatsApp no sale si la plataforma no lo ha habilitado", () => {

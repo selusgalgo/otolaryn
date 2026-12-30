@@ -2,11 +2,11 @@ import { redirect } from "next/navigation";
 import { SettingsNav } from "@/components/settings/settings-nav";
 import { getCurrentUser } from "@/lib/auth";
 import { apiFetch } from "@/lib/api";
-import { PageHeader } from "@/components/layout/page-header";
+import { SettingsTitle } from "@/components/settings/settings-title";
 
 // Shared shell for every Configuración section: the section menu stays on
-// screen (left column on desktop, pills on mobile) while only the right
-// side changes, so switching sections never goes through an index page.
+// screen on desktop (left column) while only the right side changes. On
+// mobile the menu is the cover page and each section links back to it.
 export default async function SettingsLayout({
   children,
 }: {
@@ -24,9 +24,9 @@ export default async function SettingsLayout({
   );
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Configuración" />
-      <div className="grid items-start gap-6 lg:grid-cols-12">
+    <div className="space-y-4 lg:space-y-6">
+      <SettingsTitle />
+      <div className="grid items-start gap-4 lg:grid-cols-12 lg:gap-6">
         <SettingsNav whatsappEnabled={whatsapp.platformEnabled} />
         <div className="min-w-0 space-y-4 lg:col-span-8 xl:col-span-9">
           {children}
