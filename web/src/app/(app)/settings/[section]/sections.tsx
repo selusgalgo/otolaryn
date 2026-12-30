@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { TwoFactorCard } from "@/components/account/two-factor-card";
 import { OutsideScheduleNotice } from "@/components/appointments/outside-schedule-notice";
 import { AbsencesList } from "@/components/settings/absences-list";
 import { AntecedenteCategoryCard } from "@/components/settings/antecedente-category-card";
@@ -14,6 +15,7 @@ import { InsuranceEntitiesForm } from "@/components/settings/insurance-entities-
 import { OutsideClinicHoursNotice } from "@/components/settings/outside-clinic-hours-notice";
 import { PractitionerSchedulesList } from "@/components/settings/practitioner-schedules-list";
 import { ScheduleForm } from "@/components/settings/schedule-form";
+import { TeamTwoFactor } from "@/components/settings/team-two-factor";
 import { WhatsappSetupWizard } from "@/components/settings/whatsapp-setup-wizard";
 import { SettingsSection } from "@/components/settings/settings-section";
 import {
@@ -23,6 +25,8 @@ import {
   updateWhatsappBookingAction,
 } from "@/lib/actions/settings";
 import { apiFetch } from "@/lib/api";
+import { decodeJwtClaims } from "@/lib/jwt";
+import { getSessionToken } from "@/lib/session";
 import { canStartPracticing } from "@/lib/roles";
 import { clinicDateInputValue } from "@/lib/clinic-time";
 import { withHonorific } from "@/lib/doctor-name";
@@ -39,6 +43,7 @@ import type {
   Me,
   PractitionerSchedules,
   Schedule,
+  TwoFactorStatus,
   AppUser,
   WhatsappBookingSettings,
   WhatsappConnection,
@@ -271,9 +276,26 @@ export async function ConsentsSection() {
 }
 
 export async function SecuritySection() {
-  const deviceLock = await apiFetch<DeviceLock>("/settings/device-lock");
+  const [twoFactor, users, deviceLock, token] = await Promise.all([
+    apiFetch<TwoFactorStatus>("/account/two-factor"),
+    apiFetch<AppUser[]>("/users"),
+    apiFetch<DeviceLock>("/settings/device-lock"),
+    getSessionToken(),
+  ]);
   return (
     <SettingsSection id="security">
+      <TwoFactorCard status={twoFactor} title="Tu verificación en dos pasos" />
+      {/* Con una sola persona, su tarjeta ya lo dice todo. */}
+      {users.filter((user) => user.active).length > 1 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Verificación del equipo</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <TeamTwoFactor users={users} meId={decodeJwtClaims(token)?.sub} />
+          </CardContent>
+        </Card>
+      )}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Dispositivos autorizados</CardTitle>
