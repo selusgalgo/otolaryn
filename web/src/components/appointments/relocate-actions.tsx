@@ -1,13 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { CancelAppointmentModal } from "@/components/appointments/cancel-appointment-button";
-import { EditAppointmentModal } from "@/components/appointments/edit-appointment-dialog";
+import { useChangeTime } from "@/components/appointments/use-change-time";
 import { Button } from "@/components/ui/button";
-import {
-  getAppointmentToEditAction,
-  type AppointmentToEdit,
-} from "@/lib/actions/appointments";
 
 // Las dos salidas de una cita que ya no cabe en el horario: otra hora o
 // cancelarla, sin salir de la lista. La lista no trae la cita entera, así que
@@ -20,21 +16,10 @@ export function RelocateActions({
   appointmentId: string;
   patientName?: string;
 }) {
-  const [editing, setEditing] = useState<AppointmentToEdit | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
-  const [error, setError] = useState("");
-  const [loading, startLoading] = useTransition();
+  const change = useChangeTime({ appointmentId, patientName });
+  const { loading } = change;
   const of = patientName ? ` de ${patientName}` : "";
-
-  function openEdit() {
-    if (loading) return;
-    setError("");
-    startLoading(async () => {
-      const result = await getAppointmentToEditAction(appointmentId);
-      if (result.data) setEditing(result.data);
-      else setError(result.error ?? "No se ha podido abrir la cita.");
-    });
-  }
 
   return (
     <div className="space-y-1">
@@ -48,7 +33,7 @@ export function RelocateActions({
             aria-disabled={loading}
             aria-haspopup="dialog"
             aria-label={`Cambiar hora de la cita${of}`}
-            onClick={openEdit}
+            onClick={change.open}
             className="h-11 sm:h-8"
           >
             {loading ? "Abriendo..." : "Cambiar hora"}
@@ -66,22 +51,7 @@ export function RelocateActions({
           Cancelar cita
         </Button>
       </div>
-      {error && (
-        <p role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      )}
-      {editing && (
-        <EditAppointmentModal
-          open
-          onOpenChange={(open) => {
-            if (!open) setEditing(null);
-          }}
-          patientName={patientName}
-          startWithSlots
-          {...editing}
-        />
-      )}
+      {change.feedback}
       {/* Sin «Deshacer»: una cita fuera del horario no se podría volver a
           dar tal cual (el servidor comprueba el hueco al reactivarla). */}
       <CancelAppointmentModal

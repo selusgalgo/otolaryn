@@ -14,6 +14,7 @@ import {
   UNDO_CANCEL_STATUSES,
 } from "@/lib/appointment-status";
 import { fetchAllAppointments } from "@/lib/appointments-range";
+import { nextAppointment } from "@/lib/patient-appointments";
 import { clinicLocalToUtcIso } from "@/lib/clinic-time";
 import type { OccupancyAppointment } from "@/lib/occupancy";
 import { mapFormError } from "@/lib/form-errors";
@@ -225,6 +226,57 @@ export interface AppointmentToEdit {
   practitioners: PractitionerOption[] | null;
   durationOptions: number[];
   appointmentTypes: AppointmentType[];
+}
+
+// La próxima cita de un paciente, para enseñarla junto a su nombre.
+export interface NextAppointment {
+  id: string;
+  scheduledAt: string;
+  practitionerName: string | null;
+  practitionerHonorific: Appointment["practitionerHonorific"];
+}
+
+// Cuántos pacientes se miran de una vez (los que caben en el buscador).
+const NEXT_APPOINTMENTS_MAX = 10;
+
+// La próxima cita pendiente de cada uno de esos pacientes, para el buscador
+// de Inicio: sin ella, cambiar la cita de quien llama eran siete pasos. Sale
+// de la misma consulta de citas que la ficha, así que quién ve qué lo decide
+// el backend (un profesional, solo las suyas; sin acceso a la Agenda, nada).
+// Si la de alguno falla, ese paciente se queda sin ella: es un dato de más,
+// no puede romper el buscador.
+export async function getNextAppointmentsAction(
+  patientIds: string[],
+): Promise<Record<string, NextAppointment>> {
+  if (!Array.isArray(patientIds)) return {};
+  const ids = [...new Set(patientIds)]
+    .filter((id) => typeof id === "string" && APPOINTMENT_ID.test(id))
+    .slice(0, NEXT_APPOINTMENTS_MAX);
+  const from = encodeURIComponent(new Date().toISOString());
+  const found = await Promise.all(
+    ids.map(async (patientId) => {
+      try {
+        const page = await apiFetch<{ data: Appointment[] }>(
+          `/appointments?patientId=${patientId}&from=${from}&pageSize=5`,
+        );
+        return nextAppointment(page.data);
+      } catch {
+        return null;
+      }
+    }),
+  );
+  const next: Record<string, NextAppointment> = {};
+  ids.forEach((patientId, i) => {
+    const appointment = found[i];
+    if (!appointment) return;
+    next[patientId] = {
+      id: appointment.id,
+      scheduledAt: appointment.scheduledAt,
+      practitionerName: appointment.practitionerName ?? null,
+      practitionerHonorific: appointment.practitionerHonorific ?? null,
+    };
+  });
+  return next;
 }
 
 // Lo que hace falta para cambiar una cita desde una lista que solo lleva lo

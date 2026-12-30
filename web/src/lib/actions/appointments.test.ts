@@ -20,6 +20,7 @@ import {
   getAppointmentToEditAction,
   getBookingMonthAction,
   getMonthAppointmentsAction,
+  getNextAppointmentsAction,
   setAppointmentStatusAction,
   undoAppointmentStatusAction,
   undoCancelAppointmentAction,
@@ -391,6 +392,60 @@ describe("deshacer un cambio de un clic", () => {
       await undoAppointmentStatusAction("a/b", "scheduled"),
     ).toHaveProperty("error");
     expect(apiFetch).not.toHaveBeenCalled();
+  });
+});
+
+// Revisión de UX (bloque C4): en el buscador no se veía la próxima cita del
+// paciente; cambiarla eran siete pasos.
+describe("la próxima cita de los pacientes encontrados", () => {
+  const cita = (id: string, status: string) => ({
+    id,
+    status,
+    scheduledAt: "2030-01-20T09:00:00.000Z",
+    practitionerName: "Ana Pérez",
+    practitionerHonorific: "Dra.",
+  });
+
+  it("pide las de cada uno y se queda con la primera que sigue pendiente", async () => {
+    apiFetch.mockImplementation(async (path: string) =>
+      path.includes("patientId=p1")
+        ? { data: [cita("a0", "cancelled"), cita("a1", "confirmed")] }
+        : { data: [] },
+    );
+    expect(await getNextAppointmentsAction(["p1", "p2"])).toEqual({
+      p1: {
+        id: "a1",
+        scheduledAt: "2030-01-20T09:00:00.000Z",
+        practitionerName: "Ana Pérez",
+        practitionerHonorific: "Dra.",
+      },
+    });
+    expect(apiFetch).toHaveBeenCalledTimes(2);
+    expect(apiFetch.mock.calls[0][0]).toMatch(
+      /^\/appointments\?patientId=p1&from=[^&]+&pageSize=5$/,
+    );
+  });
+
+  it("si la de uno falla (sin acceso a la Agenda), ese se queda sin ella y los demás no", async () => {
+    apiFetch.mockImplementation(async (path: string) => {
+      if (path.includes("patientId=p1")) throw new ApiError(403, "No");
+      return { data: [cita("a2", "scheduled")] };
+    });
+    expect(Object.keys(await getNextAppointmentsAction(["p1", "p2"]))).toEqual([
+      "p2",
+    ]);
+  });
+
+  it("no pide ids que no lo sean, ni repetidos, ni más de diez", async () => {
+    apiFetch.mockResolvedValue({ data: [] });
+    await getNextAppointmentsAction(["../x", "a?b", "p1", "p1"]);
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+    apiFetch.mockClear();
+    await getNextAppointmentsAction(
+      Array.from({ length: 25 }, (_, i) => `p${i}`),
+    );
+    expect(apiFetch).toHaveBeenCalledTimes(10);
+    expect(await getNextAppointmentsAction("p1" as never)).toEqual({});
   });
 });
 
