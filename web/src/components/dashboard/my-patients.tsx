@@ -21,7 +21,7 @@ import {
   clinicTimeInputValue,
   formatInClinicTimeZone,
 } from "@/lib/clinic-time";
-import { nextPatient } from "@/lib/home-day";
+import { nextPatient, TODAY_PATIENTS_ID } from "@/lib/home-day";
 import type { AgendaAppointment, TodayDashboard } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -160,7 +160,7 @@ export function MyPatients({
           />
         </div>
       )}
-      <div className={HOME_MAIN}>
+      <div id={TODAY_PATIENTS_ID} className={cn(HOME_MAIN, "scroll-mt-4")}>
         {!next && (
           <Card>
             <CardContent>

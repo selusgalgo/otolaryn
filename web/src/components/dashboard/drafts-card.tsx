@@ -34,13 +34,12 @@ export function DraftsCard({
   groups: DraftGroup<Draft>[];
   currentUserId?: string;
 }) {
-  const count = groups.reduce((sum, group) => sum + group.drafts.length, 0);
-  if (count === 0) return null;
+  if (groups.length === 0) return null;
   return (
     <Card id="borradores" className="scroll-mt-4">
       <CardHeader>
         <CardTitle icon={PencilSquareIcon} accent="lilac" className="text-base">
-          Borradores pendientes ({count})
+          Borradores pendientes
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">

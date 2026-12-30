@@ -7,7 +7,11 @@ import { useAppointmentPanel } from "@/components/appointments/appointment-panel
 import type { AppointmentTools } from "@/components/appointments/appointment-row-actions";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { waitingGroup, type WaitingGroup } from "@/lib/home-day";
+import {
+  TODAY_PATIENTS_ID,
+  waitingGroup,
+  type WaitingGroup,
+} from "@/lib/home-day";
 import type { AgendaAppointment } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -33,7 +37,10 @@ export function WaitingRoom({
     ? appointments.filter((a) => waitingGroup(a.status) === filter)
     : appointments;
   return (
-    <Card className="gap-0 overflow-hidden py-0">
+    <Card
+      id={TODAY_PATIENTS_ID}
+      className="scroll-mt-4 gap-0 overflow-hidden py-0"
+    >
       <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 border-b px-(--card-spacing) py-3">
         <h2 className="text-base font-semibold">Pacientes de hoy</h2>
         {filter && (

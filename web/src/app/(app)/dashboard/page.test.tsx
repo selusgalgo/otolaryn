@@ -198,15 +198,18 @@ const inicio = async (me: Partial<Me>, view?: string) => {
 };
 const paths = () => api.mock.calls.map(([path]) => path as string);
 
+const figures = () =>
+  within(screen.getByRole("list", { name: "Resumen de hoy" }))
+    .getAllByRole("listitem")
+    .map((item) => item.textContent);
+
 describe("Inicio de un administrador que pasa consulta", () => {
   const me = { role: "admin", staffFunction: "profesional" } as const;
 
   // El encabezado decía la hora de la cita de otro médico.
   it("«la próxima a las» es la de su cita, no la de otro médico", async () => {
     await inicio(me);
-    expect(
-      screen.getByText(/1 cita, la próxima a las 11:30/),
-    ).toBeInTheDocument();
+    expect(figures()[0]).toBe("Citas de hoy1La próxima, a las 11:30");
     expect(screen.getByRole("region", { name: /Paciente mia/ })).toBeVisible();
     expect(screen.queryByText("Paciente otra")).not.toBeInTheDocument();
   });
@@ -214,18 +217,22 @@ describe("Inicio de un administrador que pasa consulta", () => {
   // Contaba los de todos, aunque solo los firma su responsable.
   it("«por firmar» cuenta solo sus borradores", async () => {
     await inicio(me);
+    // Con uno solo, la cifra lleva a firmarlo.
     expect(
-      screen.getByRole("link", { name: /^1 borrador por firmar/ }),
+      screen.getByRole("link", { name: /^Borradores por firmar\s*1/ }),
     ).toHaveAttribute("href", "/patients/p3/clinical-entries/3");
-    expect(screen.getByText("Borradores pendientes (1)")).toBeInTheDocument();
+    expect(screen.getByText("Borradores pendientes")).toBeInTheDocument();
     expect(paths()).toContain("/appointments/unclosed?practitionerId=yo");
   });
 
   it("en «Toda la clínica» están los de todos, por médico, y la configuración", async () => {
     await inicio(me, "clinic");
     expect(
-      screen.getByRole("link", { name: /^3 borradores sin firmar/ }),
-    ).toHaveTextContent("Dra. otra: 2 · Dra. yo: 1");
+      screen.getByRole("region", { name: "Dra. otra (2)" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /^Borradores sin firmar\s*3/ }),
+    ).toHaveAttribute("href", "#borradores");
     expect(screen.getByText("Paciente otra")).toBeInTheDocument();
     expect(
       screen.getByRole("region", { name: "Configuración de la clínica" }),
@@ -234,10 +241,6 @@ describe("Inicio de un administrador que pasa consulta", () => {
   });
 });
 
-const figures = () =>
-  within(screen.getByRole("list", { name: "Resumen de hoy" }))
-    .getAllByRole("listitem")
-    .map((item) => item.textContent);
 const before = (first: HTMLElement, second: HTMLElement) =>
   Boolean(
     first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -254,9 +257,7 @@ describe("Las cifras y lo destacado de Inicio", () => {
     // Lo destacado es su paciente siguiente, antes que el resto.
     const next = screen.getByRole("region", { name: /Paciente mia/ });
     expect(next).toHaveClass("bg-nav");
-    expect(before(next, screen.getByText("Borradores pendientes (1)"))).toBe(
-      true,
-    );
+    expect(before(next, screen.getByText("Borradores pendientes"))).toBe(true);
     expect(screen.getByTestId("horas")).toHaveAttribute("data-own", "true");
     expect(screen.getByTestId("horas")).toHaveAttribute(
       "data-practitioner",
@@ -278,22 +279,21 @@ describe("Las cifras y lo destacado de Inicio", () => {
     expect(figures()).toEqual([
       "Citas de hoy21 atendida",
       "En sala de espera1",
-      "Borradores sin firmar3El más antiguo, del 9 de enero",
+      "Borradores sin firmar3",
       "WhatsApp sin leer2Novedades de reservas",
     ]);
     const spot = screen.getByRole("region", {
-      name: "3 borradores sin firmar",
+      name: "Hay una consulta sin firmar desde el 9 de enero",
     });
     expect(
-      within(spot).getByRole("link", { name: "Ver los borradores" }),
-    ).toHaveAttribute("href", "#borradores");
+      within(spot).getByRole("link", { name: "Ver el borrador" }),
+    ).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/patients\/[^/]+\/clinical-entries\/[^/]+$/),
+    );
     expect(
       before(spot, screen.getByRole("list", { name: "Profesionales hoy" })),
     ).toBe(true);
-    // Lo que ya salía sigue saliendo.
-    expect(
-      screen.getByRole("link", { name: /^3 borradores sin firmar/ }),
-    ).toBeVisible();
     expect(screen.getByText("Accesos rápidos")).toBeVisible();
     expect(screen.getByTestId("horas")).toHaveAttribute("data-own", "false");
     expect(screen.getByTestId("horas")).toHaveAttribute(
@@ -310,12 +310,37 @@ describe("Las cifras y lo destacado de Inicio", () => {
       "WhatsApp sin leer2Novedades de reservas",
     ]);
     const spot = screen.getByRole("region", {
-      name: "2 novedades de WhatsApp sin revisar",
+      name: "Hay novedades de WhatsApp sin revisar",
     });
     expect(
       within(spot).getByRole("link", { name: "Ver novedades" }),
     ).toHaveAttribute("href", "/appointments/whatsapp");
     expect(before(spot, screen.getByText("Pacientes de hoy"))).toBe(true);
+  });
+
+  // Revisión de UX (bloque E1): los borradores salían en la cifra, en la
+  // tarjeta azul, en «pendiente» y en la lista.
+  it("lo que ya cuenta una cifra no se repite en «pendiente» ni en el saludo", async () => {
+    await inicio({ staffFunction: "profesional" }, "clinic");
+    const page = document.body.textContent ?? "";
+    expect(page).not.toMatch(/3 borradores/);
+    expect(page).not.toMatch(/2 novedades/);
+    expect(page).not.toMatch(/citas en la clínica/);
+    expect(page).not.toContain("No hay nada pendiente.");
+  });
+
+  // Revisión de UX (bloque E2): parecían pulsables y no lo eran.
+  it("cada cifra lleva a lo que cuenta", async () => {
+    await inicio({ role: "recepcion" });
+    const links = within(
+      screen.getByRole("list", { name: "Resumen de hoy" }),
+    ).getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      expect.stringMatching(/^\/appointments\?date=2030-01-15&view=day$/),
+      "#pacientes-de-hoy",
+      "/appointments/whatsapp",
+    ]);
+    expect(document.getElementById("pacientes-de-hoy")).not.toBeNull();
   });
 
   it("sin nada que destacar no hay tarjeta azul, y sin WhatsApp no hay su cifra", async () => {
@@ -365,7 +390,7 @@ describe("Inicio de los demás", () => {
       screen.getByRole("searchbox", { name: "Buscar paciente" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /^2 novedades de WhatsApp/ }),
+      screen.getByRole("link", { name: /^WhatsApp sin leer\s*2/ }),
     ).toHaveAttribute("href", "/appointments/whatsapp");
     expect(
       screen.getByRole("button", {

@@ -129,12 +129,15 @@ export function PendingCard({
   links,
   unclosed,
   outside = [],
+  moreAbove = false,
 }: {
   title: string;
   links: PendingLink[];
   unclosed: UnclosedAppointments;
   // Citas por recolocar.
   outside?: AppointmentOutsideSchedule[];
+  // Las cifras de arriba ya cuentan algo por hacer (borradores, WhatsApp).
+  moreAbove?: boolean;
 }) {
   const [dialog, setDialog] = useState<"unclosed" | "outside" | null>(null);
   const close = (open: boolean) => !open && setDialog(null);
@@ -150,7 +153,7 @@ export function PendingCard({
       <CardContent>
         {nothing ? (
           <p className="text-sm text-muted-foreground">
-            No hay nada pendiente.
+            {moreAbove ? "Nada más pendiente." : "No hay nada pendiente."}
           </p>
         ) : (
           <ul aria-label={title} className="divide-y">
