@@ -97,21 +97,21 @@ export function AppointmentDefaultsForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="grid max-w-sm gap-4">
+    <form onSubmit={handleSubmit} noValidate className="grid max-w-md gap-4">
       <fieldset disabled={pending} className="space-y-2">
-        <legend className="text-sm font-medium">
+        <legend className="float-left w-full text-sm font-medium text-muted-foreground">
           Duraciones al dar una cita
         </legend>
-        <p className="text-xs text-muted-foreground">
+        <p className="clear-both text-xs text-muted-foreground">
           Salen como botones en la Agenda y en «Nueva cita». Marca la que
           quieres que aparezca elegida; en cada cita se puede cambiar.
         </p>
-        <ul className="divide-y rounded-lg border">
+        <ul className="divide-y divide-border/60 rounded-lg bg-muted/50">
           {options.map((minutes) => {
             const isDefault = minutes === defaultMinutes;
             return (
-              <li key={minutes} className="flex items-center gap-2 pr-2 pl-3">
-                <label className="flex min-h-10 flex-1 cursor-pointer items-center gap-3 text-sm">
+              <li key={minutes} className="flex items-center gap-2 pr-2 pl-4">
+                <label className="flex min-h-12 flex-1 cursor-pointer items-center gap-3 text-sm font-medium">
                   <input
                     type="radio"
                     name="defaultDurationMinutes"
@@ -125,7 +125,7 @@ export function AppointmentDefaultsForm({
                   />
                   {minutes} min
                   {isDefault && (
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-xs font-normal text-muted-foreground">
                       Por defecto
                     </span>
                   )}

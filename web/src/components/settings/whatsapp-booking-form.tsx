@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useId } from "react";
+import Link from "next/link";
 import {
   WhatsappHoursFields,
   WhatsappMessageFields,
@@ -8,28 +9,15 @@ import {
 } from "./whatsapp-features-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { SettingGroup, SettingRow } from "./setting-rows";
+import { settingsHref } from "./settings-sections";
 import { keepValuesOnSubmit } from "@/lib/form-submit";
 import { useSavedFormGuard } from "@/lib/unsaved-changes";
 import type { AppUser, WhatsappBookingSettings } from "@/lib/types";
 
 type State = { error?: string; success?: boolean };
 type Action = (state: State, data: FormData) => Promise<State>;
-
-function Block({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <fieldset className="grid gap-4 border-t pt-4 first:border-t-0 first:pt-0">
-      <legend className="float-left mb-1 w-full font-medium">{title}</legend>
-      {children}
-    </fieldset>
-  );
-}
 
 // «Configurar citas» de WhatsApp, por bloques y con un solo «Guardar». Las
 // reglas se pueden preparar sin conexión; abrir las reservas, no (`canOpen`).
@@ -45,155 +33,190 @@ export function WhatsappBookingForm({
   canOpen: boolean;
 }) {
   const [state, submit, pending] = useActionState(action, {});
+  // Los interruptores se unen a su título por id: propio de cada formulario,
+  // para que dos en la misma página no se pisen.
+  const uid = useId();
   const guard = useSavedFormGuard(state.success ? state : null);
   const clinicContact = settings.clinicContact ?? { phone: "", hours: "" };
   return (
     <form
       {...guard.formProps}
       onSubmit={keepValuesOnSubmit(submit)}
-      className="grid max-w-lg gap-6"
+      className="grid max-w-2xl gap-6"
     >
       <div className="grid gap-6" inert={pending}>
-        <Block title="Reservas">
-          <div className="grid gap-1">
-            <label className="flex gap-2 text-sm">
-              <input
-                type="checkbox"
+        <SettingGroup title="Reservas">
+          <SettingRow
+            htmlFor={`${uid}-clinicEnabled`}
+            title="Permitir reservas por WhatsApp"
+            description={
+              canOpen || settings.clinicEnabled
+                ? "Los pacientes pueden pedir cita escribiendo al WhatsApp de la clínica."
+                : "Se puede activar cuando la cuenta esté conectada y activa. Mientras, puedes dejar preparadas las reglas."
+            }
+            descriptionId={`${uid}-clinicEnabled-hint`}
+            control={
+              <Switch
+                id={`${uid}-clinicEnabled`}
                 name="clinicEnabled"
                 defaultChecked={settings.clinicEnabled}
                 disabled={!canOpen && !settings.clinicEnabled}
-                aria-describedby="clinicEnabled-hint"
-              />{" "}
-              Permitir reservas por WhatsApp
-            </label>
-            <p
-              id="clinicEnabled-hint"
-              className="text-xs text-muted-foreground"
-            >
-              {canOpen || settings.clinicEnabled
-                ? "Los pacientes pueden pedir cita escribiendo al WhatsApp de la clínica."
-                : "Se puede activar cuando la cuenta esté conectada y activa. Mientras, puedes dejar preparadas las reglas."}
-            </p>
+                aria-describedby={`${uid}-clinicEnabled-hint`}
+              />
+            }
+          />
+          <SettingRow
+            htmlFor={`${uid}-askReason`}
+            title="Preguntar el motivo de la consulta"
+            control={
+              <Switch
+                id={`${uid}-askReason`}
+                name="askReason"
+                defaultChecked={settings.askReason}
+              />
+            }
+          />
+          <SettingRow
+            htmlFor="horizonDays"
+            title="Ofrecer citas hasta (días)"
+            control={
+              <Input
+                id="horizonDays"
+                name="horizonDays"
+                type="number"
+                min={1}
+                max={90}
+                className="w-24"
+                defaultValue={settings.horizonDays}
+                required
+              />
+            }
+          />
+          <SettingRow
+            htmlFor="leadMinutes"
+            title="Antelación mínima (minutos)"
+            control={
+              <Input
+                id="leadMinutes"
+                name="leadMinutes"
+                type="number"
+                min={0}
+                max={10080}
+                className="w-24"
+                defaultValue={settings.leadMinutes}
+                required
+              />
+            }
+          />
+          <div className="px-4 py-3">
+            <fieldset className="space-y-2">
+              <legend className="float-left w-full text-sm font-medium">
+                Profesionales disponibles
+              </legend>
+              <p className="clear-both text-sm text-muted-foreground">
+                La conexión técnica también debe autorizar a los profesionales
+                seleccionados.
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {practitioners.map((p) => (
+                  <label key={p.id} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      name="practitionerIds"
+                      value={p.id}
+                      defaultChecked={settings.practitionerIds.includes(p.id)}
+                      className="size-4 accent-primary"
+                    />{" "}
+                    {p.firstName} {p.lastName}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
           </div>
-          <label className="flex gap-2 text-sm">
-            <input
-              type="checkbox"
-              name="askReason"
-              defaultChecked={settings.askReason}
-            />{" "}
-            Preguntar el motivo de la consulta
-          </label>
-          <div>
-            <Label htmlFor="horizonDays">Ofrecer citas hasta (días)</Label>
-            <Input
-              id="horizonDays"
-              name="horizonDays"
-              type="number"
-              min={1}
-              max={90}
-              defaultValue={settings.horizonDays}
-              required
-            />
-          </div>
-          <div>
-            <Label htmlFor="leadMinutes">Antelación mínima (minutos)</Label>
-            <Input
-              id="leadMinutes"
-              name="leadMinutes"
-              type="number"
-              min={0}
-              max={10080}
-              defaultValue={settings.leadMinutes}
-              required
-            />
-          </div>
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">
-              Profesionales disponibles
-            </legend>
-            <p className="text-xs text-muted-foreground">
-              La conexión técnica también debe autorizar a los profesionales
-              seleccionados.
-            </p>
-            {practitioners.map((p) => (
-              <label key={p.id} className="flex gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  name="practitionerIds"
-                  value={p.id}
-                  defaultChecked={settings.practitionerIds.includes(p.id)}
-                />{" "}
-                {p.firstName} {p.lastName}
-              </label>
-            ))}
-          </fieldset>
-          <p className="text-sm text-muted-foreground">
-            Los tipos de cita se configuran en{" "}
-            <a href="#appointments" className="text-primary underline">
-              Tipos de cita
-            </a>
-            , el mismo catálogo que usa la Agenda. WhatsApp ofrece los marcados
-            con «Se reserva por WhatsApp».
-          </p>
+          <SettingRow
+            title="Tipos de cita"
+            description={
+              <>
+                Se configuran en{" "}
+                {/* Antes era un ancla (#appointments) que en esta página no
+                    llevaba a ningún sitio. */}
+                <Link
+                  href={`${settingsHref("appointments")}#appointment-types`}
+                  className="text-primary underline"
+                >
+                  Tipos de cita
+                </Link>
+                , el mismo catálogo que usa la Agenda. WhatsApp ofrece los
+                marcados con «Se reserva por WhatsApp».
+              </>
+            }
+          />
           <WhatsappHoursFields features={settings.features} />
-          <label className="flex gap-2 text-sm">
-            <input
-              type="checkbox"
-              name="notifyReception"
-              defaultChecked={settings.features.notifyReception}
-            />{" "}
-            Mostrar en la agenda de recepción las reservas, cambios y
-            cancelaciones por WhatsApp
-          </label>
-        </Block>
+          <SettingRow
+            htmlFor={`${uid}-notifyReception`}
+            title="Mostrar en la agenda de recepción las reservas, cambios y cancelaciones por WhatsApp"
+            control={
+              <Switch
+                id={`${uid}-notifyReception`}
+                name="notifyReception"
+                defaultChecked={settings.features.notifyReception}
+              />
+            }
+          />
+        </SettingGroup>
 
-        <Block title="Cancelaciones y cambios">
-          <label className="flex gap-2 text-sm">
-            <input
-              type="checkbox"
-              name="cancellationEnabled"
-              defaultChecked={settings.cancellationEnabled}
-            />
-            Permitir cancelar citas reservadas por WhatsApp
-          </label>
-          <label className="flex gap-2 text-sm">
-            <input
-              type="checkbox"
-              name="reschedule"
-              defaultChecked={settings.features.reschedule}
-            />{" "}
-            Permitir cambiar citas por WhatsApp
-          </label>
-          <div>
-            <Label htmlFor="cancellationNoticeHours">
-              Antelación para cancelar o cambiar (horas)
-            </Label>
-            <Input
-              id="cancellationNoticeHours"
-              name="cancellationNoticeHours"
-              type="number"
-              min={0}
-              max={168}
-              defaultValue={settings.cancellationNoticeHours}
-              required
-            />
-            <p className="mt-1 text-xs text-muted-foreground">
-              Con 0 se puede hasta el inicio de la cita. Fuera de plazo, se
-              indica al paciente que contacte con recepción.
-            </p>
-          </div>
-        </Block>
+        <SettingGroup title="Cancelaciones y cambios">
+          <SettingRow
+            htmlFor={`${uid}-cancellationEnabled`}
+            title="Permitir cancelar citas reservadas por WhatsApp"
+            control={
+              <Switch
+                id={`${uid}-cancellationEnabled`}
+                name="cancellationEnabled"
+                defaultChecked={settings.cancellationEnabled}
+              />
+            }
+          />
+          <SettingRow
+            htmlFor={`${uid}-reschedule`}
+            title="Permitir cambiar citas por WhatsApp"
+            control={
+              <Switch
+                id={`${uid}-reschedule`}
+                name="reschedule"
+                defaultChecked={settings.features.reschedule}
+              />
+            }
+          />
+          <SettingRow
+            htmlFor="cancellationNoticeHours"
+            title="Antelación para cancelar o cambiar (horas)"
+            description="Con 0 se puede hasta el inicio de la cita. Fuera de plazo, se indica al paciente que contacte con recepción."
+            control={
+              <Input
+                id="cancellationNoticeHours"
+                name="cancellationNoticeHours"
+                type="number"
+                min={0}
+                max={168}
+                className="w-24"
+                defaultValue={settings.cancellationNoticeHours}
+                required
+              />
+            }
+          />
+        </SettingGroup>
 
-        <Block title="Mensajes">
+        <SettingGroup title="Mensajes">
           <WhatsappMessageFields
             features={settings.features}
             clinicContact={clinicContact}
           />
-        </Block>
+        </SettingGroup>
 
-        <Block title="Recordatorios">
+        <SettingGroup title="Recordatorios">
           <WhatsappReminderFields features={settings.features} />
-        </Block>
+        </SettingGroup>
       </div>
       {state.error && (
         <p role="alert" className="text-sm text-destructive">

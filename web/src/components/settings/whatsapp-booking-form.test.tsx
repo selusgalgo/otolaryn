@@ -114,6 +114,42 @@ describe("configurar citas de WhatsApp", () => {
     ).not.toBeChecked();
   });
 
+  it("los enlaces a Tipos de cita y al horario llevan a su sección", () => {
+    renderForm();
+    expect(screen.getByRole("link", { name: "Tipos de cita" })).toHaveAttribute(
+      "href",
+      "/settings/appointments#appointment-types",
+    );
+    expect(
+      screen.getByRole("link", { name: "Cambiar el horario" }),
+    ).toHaveAttribute("href", "/settings/schedule#clinic-hours");
+  });
+
+  it("cada opción de sí o no es una casilla con su nombre, dentro del formulario", () => {
+    const { container } = renderForm();
+    const form = container.querySelector("form")!;
+    const sent = () => new FormData(form);
+    const box = screen.getByRole("checkbox", {
+      name: "Preguntar el motivo de la consulta",
+    });
+    const before = sent().has("askReason");
+    fireEvent.click(box);
+    expect(sent().has("askReason")).toBe(!before);
+    // Las demás siguen enviándose con el mismo nombre de campo.
+    for (const name of [
+      "clinicEnabled",
+      "notifyReception",
+      "cancellationEnabled",
+      "reschedule",
+      "restrictHours",
+      "ownReceptionPhone",
+      "customReceptionHours",
+    ])
+      expect(
+        form.querySelector(`input[type=checkbox][name=${name}]`),
+      ).not.toBeNull();
+  });
+
   it("la clínica que ya tenía su propio teléfono lo conserva marcado", () => {
     renderForm(true, {
       ...settings,
